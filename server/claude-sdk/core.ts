@@ -67,6 +67,7 @@ export type { PermissionPolicy } from '@server/domain/session/permission-policy'
 export interface ClaudeOptions {
   sessionId?: string;
   appSessionId?: string;
+  clientMessageId?: string;
   cwd?: string;
   toolsSettings?: ToolSettings;
   permissionMode?: string;
@@ -296,17 +297,11 @@ async function queryClaudeSDK(
 
         // For resumed sessions, query already-injected entry IDs to avoid duplicates
         let excludeEntryIds: string[] = [];
-        let nextUserTurn = 0;
         if (sessionId && effectiveSessionId) {
           try {
             excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(effectiveSessionId);
           } catch (refErr) {
             log.warn('Failed to query session refs for dedup', { err: refErr });
-          }
-          try {
-            nextUserTurn = knowledgeRepo.getNextUserTurn(effectiveSessionId);
-          } catch (turnErr) {
-            log.warn('Failed to compute next user turn', { err: turnErr });
           }
         }
 
@@ -336,7 +331,7 @@ async function queryClaudeSDK(
                 effectiveSessionId,
                 injectedEntryIds,
                 'injection',
-                nextUserTurn
+                options.clientMessageId
               );
             } catch (refErr) {
               log.warn('Failed to track injection refs', { err: refErr });

@@ -1283,41 +1283,35 @@ const knowledgeDb = {
     sessionId: string,
     entryId: string,
     refType: string,
-    userTurn: number = 0
+    clientMessageId?: string
   ): void => {
     db.prepare(
-      `INSERT OR IGNORE INTO session_knowledge_refs (session_id, entry_id, ref_type, user_turn)
+      `INSERT OR IGNORE INTO session_knowledge_refs (session_id, entry_id, ref_type, client_message_id)
        VALUES (?, ?, ?, ?)`
-    ).run(sessionId, entryId, refType, userTurn);
+    ).run(sessionId, entryId, refType, clientMessageId ?? null);
   },
 
   getSessionRefs: (
     sessionId: string
-  ): Array<{ entryId: string; refType: string; createdAt: string; userTurn: number }> => {
+  ): Array<{
+    entryId: string;
+    refType: string;
+    createdAt: string;
+    clientMessageId: string | null;
+  }> => {
     return db
       .prepare(
-        `SELECT entry_id as entryId, ref_type as refType, created_at as createdAt, user_turn as userTurn
+        `SELECT entry_id as entryId, ref_type as refType, created_at as createdAt, client_message_id as clientMessageId
          FROM session_knowledge_refs
          WHERE session_id = ?
-         ORDER BY user_turn ASC, created_at ASC`
+         ORDER BY created_at ASC`
       )
       .all(sessionId) as Array<{
       entryId: string;
       refType: string;
       createdAt: string;
-      userTurn: number;
+      clientMessageId: string | null;
     }>;
-  },
-
-  getMaxUserTurn: (sessionId: string, refType: string): number => {
-    const row = db
-      .prepare(
-        `SELECT COALESCE(MAX(user_turn), -1) as maxTurn
-         FROM session_knowledge_refs
-         WHERE session_id = ? AND ref_type = ?`
-      )
-      .get(sessionId, refType) as { maxTurn: number };
-    return row.maxTurn;
   },
 
   // ── Knowledge Feedback (append-only audit log) ─────────────────────

@@ -150,6 +150,8 @@ interface MessageType {
   isCompactSummary?: boolean;
   /** Working directory for tool invocations (e.g., Bash) */
   cwd?: string;
+  /** Client-generated message ID for correlating knowledge injection refs */
+  clientMessageId?: string;
 }
 
 interface MessageComponentProps {

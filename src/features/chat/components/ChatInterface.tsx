@@ -307,13 +307,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     submitFeedback: submitKnowledgeFeedback,
   } = useKnowledgeFeedback();
 
-  const injectionEntriesByTurn = useMemo(() => {
-    const map = new Map<number, KnowledgeEntry[]>();
+  const injectionEntriesByMessageId = useMemo(() => {
+    const map = new Map<string, KnowledgeEntry[]>();
     for (const ref of knowledgeRefs) {
-      if (ref.refType !== 'injection') continue;
-      const entries = map.get(ref.userTurn) ?? [];
+      if (ref.refType !== 'injection' || !ref.clientMessageId) continue;
+      const entries = map.get(ref.clientMessageId) ?? [];
       entries.push(ref.entry);
-      map.set(ref.userTurn, entries);
+      map.set(ref.clientMessageId, entries);
     }
     return map;
   }, [knowledgeRefs]);
@@ -1554,12 +1554,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         );
                       }
 
-                      const isUserTurnStart =
+                      const isUserMsg =
                         message.type === 'user' &&
                         !(message as Record<string, unknown>).isCompactBoundary;
-                      const turnIdx = turnIndexByMessageIndex[index];
-                      const turnEntries = isUserTurnStart
-                        ? (injectionEntriesByTurn.get(turnIdx) ?? [])
+                      const msgClientId = isUserMsg ? message.clientMessageId : undefined;
+                      const turnEntries = msgClientId
+                        ? (injectionEntriesByMessageId.get(msgClientId) ?? [])
                         : [];
 
                       return (

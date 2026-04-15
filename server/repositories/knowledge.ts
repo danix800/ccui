@@ -287,15 +287,11 @@ class KnowledgeRepository {
     sessionId: string,
     entryIds: string[],
     refType: string,
-    userTurn: number = 0
+    clientMessageId?: string
   ): void {
     for (const entryId of entryIds) {
-      knowledgeDb.addSessionRef(sessionId, entryId, refType, userTurn);
+      knowledgeDb.addSessionRef(sessionId, entryId, refType, clientMessageId);
     }
-  }
-
-  getNextUserTurn(sessionId: string): number {
-    return knowledgeDb.getMaxUserTurn(sessionId, 'injection') + 1;
   }
 
   getSessionRefEntryIds(sessionId: string): string[] {
@@ -307,7 +303,7 @@ class KnowledgeRepository {
     entry: KnowledgeEntry;
     refType: string;
     feedback: string | null;
-    userTurn: number;
+    clientMessageId: string | null;
   }> {
     const refs = knowledgeDb.getSessionRefs(sessionId);
     const feedbacks = knowledgeDb.getFeedbacksForSession(sessionId);
@@ -317,15 +313,13 @@ class KnowledgeRepository {
       .map((ref) => {
         const entry = knowledgeDb.getById(ref.entryId);
         if (!entry) {
-          // Entry was hard-deleted (should be rare after soft-delete migration).
-          // Skip silently — lifecycle cleanup will remove orphaned refs eventually.
           return null;
         }
         return {
           entry,
           refType: ref.refType,
           feedback: feedbackMap.get(ref.entryId) ?? null,
-          userTurn: ref.userTurn,
+          clientMessageId: ref.clientMessageId,
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
