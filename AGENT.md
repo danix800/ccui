@@ -690,6 +690,8 @@ scripts/          # Development scripts
 └── dev-manager.js # Dev server management
 ```
 
+**DATABASE FILE**: `server/database/auth.db`
+
 ---
 
 ## AI Master Configuration
