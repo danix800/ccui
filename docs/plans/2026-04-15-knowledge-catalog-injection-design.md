@@ -14,14 +14,14 @@ The knowledge injection system has two inconsistencies:
 
 ## Design Decisions
 
-| Decision                 | Choice                                                          | Rationale                                                                                                                          |
-| ------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `query_knowledge` format | Catalog only (no `detail` param)                                | Clean separation: `query_knowledge` = browse, `get_knowledge` = read. YAGNI.                                                       |
-| Per-message FTS input    | Current message only                                            | Simple, direct. Each turn does fresh FTS matching against the current message.                                                     |
-| Dedup strategy           | None (fresh match per turn)                                     | Originally planned `excludeEntryIds`, but dropped because `<system-reminder>` embed makes each turn independent — no dedup needed. |
-| Injection mechanism      | Embed in user message text as `<system-reminder>` block         | `systemPrompt.append` only takes effect on the SDK's first turn; persistent sessions reuse the Query object and ignore it.         |
-| Message ID tracking      | `<!-- ccui-mid:UUID -->` marker embedded in message content     | SDK strips custom fields from message objects but preserves content text verbatim. Needed for per-message injection card matching. |
-| Per-message injection UI | `clientMessageId` maps knowledge refs to specific user messages | Enables injection cards to appear next to the correct user message, not just the first one.                                        |
+| Decision                 | Choice                                                           | Rationale                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `query_knowledge` format | Catalog only (no `detail` param)                                 | Clean separation: `query_knowledge` = browse, `get_knowledge` = read. YAGNI.                                                                       |
+| Per-message FTS input    | Current message only                                             | Simple, direct. Each turn does fresh FTS matching against the current message.                                                                     |
+| Dedup strategy           | `excludeEntryIds` from session refs                              | Prevents the same entry from being re-injected on subsequent turns. Refs are queried before `buildKnowledgeBlock` and passed as `excludeEntryIds`. |
+| Injection mechanism      | Embed in user message text as `<system-reminder>` block          | `systemPrompt.append` only takes effect on the SDK's first turn; persistent sessions reuse the Query object and ignore it.                         |
+| Message ID tracking      | `<!-- ccui-mid:UUID -->` marker inside `<system-reminder>` block | All CCUI metadata lives in a single `<system-reminder>` block in `core.ts`. SDK preserves content text verbatim in JSONL.                          |
+| Per-message injection UI | `clientMessageId` maps knowledge refs to specific user messages  | Enables injection cards to appear next to the correct user message, not just the first one.                                                        |
 
 ## Feature 1: query_knowledge → Catalog Format
 
@@ -60,38 +60,47 @@ The SDK's `QueryEngine` builds `systemPrompt` once at initialization (line 321).
 The SDK strips unknown custom fields from message objects but preserves content text. To correlate knowledge injection refs with specific messages after session reload:
 
 - Frontend generates `clientMessageId` (UUID) **before** adding the optimistic message to React state
-- Backend embeds `<!-- ccui-mid:UUID -->` as a prefix in message text content (`message-handling.ts`)
-- Frontend extracts `clientMessageId` from JSONL content during `messageConverter.ts` processing
+- Backend embeds `<!-- ccui-mid:UUID -->` inside the `<system-reminder>` block in `core.ts`
+- Frontend extracts `clientMessageId` from `<system-reminder>` block during `messageConverter.ts` processing (with legacy fallback for standalone marker format)
 - Session knowledge refs store `clientMessageId` for per-message injection card matching
+
+### Dedup Across Turns
+
+Same knowledge entry should not be re-injected on subsequent turns within the same session:
+
+- Before calling `buildKnowledgeBlock()`, query `knowledgeRepo.getSessionRefEntryIds(sessionId)` to get all previously injected entry IDs
+- Pass them as `excludeEntryIds` to `buildKnowledgeBlock()`, which filters them out before formatting
+- This ensures the injection UI correctly shows each entry only on the message where it was first matched
 
 ### Changes
 
 **File: `server/claude-sdk/core.ts`**
 
 - Remove `!sessionId` condition, so injection runs on every `queryClaudeSDK()` call
-- Embed catalog in user message text: `command = command + '\n<system-reminder>\n' + knowledgeBlock + '\n</system-reminder>'`
+- Query session refs for `excludeEntryIds` dedup before calling `buildKnowledgeBlock()`
+- Build `<system-reminder>` block containing both `<!-- ccui-mid:UUID -->` and knowledge catalog
 - Track refs with `clientMessageId` via `knowledgeRepo.addSessionRefs()`
 
 **File: `server/claude-sdk/message-handling.ts`**
 
-- `textToSDKUserMessage()` accepts optional `clientMessageId` parameter
-- Embeds `<!-- ccui-mid:UUID -->` as prefix in text content
+- `textToSDKUserMessage()` — no longer handles `ccui-mid` (moved to `core.ts`)
 
 **File: `server/claude-sdk/stream-handler.ts`**
 
-- Both reuse path and new-session path pass `options.clientMessageId` to `textToSDKUserMessage()`
+- No longer passes `clientMessageId` to `textToSDKUserMessage()`
 
 **File: `server/utils/knowledge-injection.ts`**
 
-- Add `excludeEntryIds?: string[]` to `BuildKnowledgeBlockOptions` (infrastructure for future dedup, not currently used)
+- `excludeEntryIds?: string[]` in `BuildKnowledgeBlockOptions` — actively used for dedup
 
 **File: `server/utils/message-metadata.ts`**
 
-- Strip `<!-- ccui-mid:UUID -->` markers and `<system-reminder>` knowledge catalog blocks from display text
+- Strip `<system-reminder>` blocks containing knowledge catalog (includes ccui-mid inside)
+- Legacy standalone `<!-- ccui-mid:UUID -->` marker also stripped for backward compat
 
 **File: `server/database/connection.ts`**
 
-- Migration: add `user_turn` and `client_message_id` columns to `session_knowledge_refs`
+- Migration: add `client_message_id` column to `session_knowledge_refs`
 
 **File: `server/database/knowledge.ts`**
 
@@ -101,14 +110,14 @@ The SDK strips unknown custom fields from message objects but preserves content 
 
 - `addSessionRefs()` passes `clientMessageId` to DB layer
 - `getSessionRefsWithEntries()` returns `clientMessageId` and `createdAt`
-- New `getSessionRefEntryIds()` helper
+- `getSessionRefEntryIds()` — returns list of entry IDs for dedup
 
 ### Frontend Changes
 
 **File: `src/features/chat/components/ChatInput/useMessageSubmit.ts`**
 
 - `createClientMessageId()` moved **before** `setChatMessages()` so React state includes it immediately
-- Added `onRefreshKnowledgeRefs` callback — refreshes knowledge refs 2s after submit
+- Added `onRefreshKnowledgeRefs` callback — dual fetch at 800ms + 3s after submit
 
 **File: `src/features/chat/components/ChatInterface.tsx`**
 
@@ -117,7 +126,7 @@ The SDK strips unknown custom fields from message objects but preserves content 
 
 **File: `src/utils/messageConverter.ts`**
 
-- Extracts `clientMessageId` from `<!-- ccui-mid:UUID -->` marker in JSONL content
+- Extracts `clientMessageId` from inside `<system-reminder>` block (new format) or standalone marker (legacy)
 - Strips `<system-reminder>` knowledge catalog blocks from display content
 - `ConvertedMessage` interface includes `clientMessageId`
 
@@ -125,21 +134,24 @@ The SDK strips unknown custom fields from message objects but preserves content 
 
 - `query_knowledge` / `list_knowledge` tool results render as `KnowledgeInjectionCard` (catalog view)
 - `get_knowledge` / `reinforce_knowledge` render as `KnowledgeRefBadge` (detail view)
+- `toKnowledgeEntry()` factory converts tool result entries to full KnowledgeEntry shape
 
 ### Data Flow
 
 ```
 User message (turn N)
   → Frontend: createClientMessageId() → included in optimistic React state
-  → Backend: extractKeywords(currentMessage)
-  → FTS query → candidate entries
-  → formatKnowledgeCatalog() → embed in user message text as <system-reminder>
-  → textToSDKUserMessage() → embed <!-- ccui-mid:UUID --> in content
-  → addSessionRefs(sessionId, entryIds, 'injection', clientMessageId)
-  → Frontend: 2s delay → fetchSessionRefs() → injectionById map → render cards
+  → Backend core.ts:
+    → getSessionRefEntryIds(sessionId) → excludeEntryIds (dedup)
+    → extractKeywords(currentMessage) → FTS query → candidate entries (minus excluded)
+    → formatKnowledgeCatalog() → knowledgeBlock
+    → Build <system-reminder> block: ccui-mid + knowledgeBlock
+    → Append to command text
+    → addSessionRefs(sessionId, entryIds, 'injection', clientMessageId)
+  → Frontend: 800ms + 3s → fetchSessionRefs() → injectionById map → render cards
 
 JSONL reload:
-  → messageConverter extracts ccui-mid from content → clientMessageId
+  → messageConverter extracts ccui-mid from <system-reminder> block → clientMessageId
   → strips <system-reminder> catalog from display
   → ChatInterface matches clientMessageId → renders injection cards
 ```
@@ -149,24 +161,24 @@ JSONL reload:
 | File                                                         | Change                                                                         |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------ |
 | `mcp-server/server.py`                                       | New `_fmt_knowledge_catalog_entry`, update `query_knowledge` handler           |
-| `server/claude-sdk/core.ts`                                  | Remove `!sessionId` gate, embed catalog in message text as `<system-reminder>` |
-| `server/claude-sdk/message-handling.ts`                      | `textToSDKUserMessage()` embeds `<!-- ccui-mid:UUID -->`                       |
-| `server/claude-sdk/stream-handler.ts`                        | Pass `clientMessageId` to `textToSDKUserMessage()`                             |
-| `server/utils/knowledge-injection.ts`                        | Add `excludeEntryIds` option (infrastructure)                                  |
-| `server/utils/message-metadata.ts`                           | Strip `ccui-mid` markers and `<system-reminder>` catalog blocks                |
-| `server/database/connection.ts`                              | Migration: `user_turn`, `client_message_id` columns                            |
+| `server/claude-sdk/core.ts`                                  | Remove `!sessionId` gate, embed catalog + ccui-mid in `<system-reminder>`      |
+| `server/claude-sdk/message-handling.ts`                      | Simplified — ccui-mid moved to core.ts                                         |
+| `server/claude-sdk/stream-handler.ts`                        | Simplified — no longer passes clientMessageId                                  |
+| `server/utils/knowledge-injection.ts`                        | `excludeEntryIds` option (actively used for dedup)                             |
+| `server/utils/message-metadata.ts`                           | Strip `<system-reminder>` blocks (includes ccui-mid), legacy standalone strip  |
+| `server/database/connection.ts`                              | Migration: `client_message_id` column                                          |
 | `server/database/knowledge.ts`                               | `addSessionRef` / `getSessionRefs` support `clientMessageId`                   |
-| `server/repositories/knowledge.ts`                           | `addSessionRefs` passes `clientMessageId`, new `getSessionRefEntryIds()`       |
+| `server/repositories/knowledge.ts`                           | `addSessionRefs` passes `clientMessageId`, `getSessionRefEntryIds()` for dedup |
 | `shared/models/api/messages.ts`                              | `clientMessageId` field in `SessionMessageDtoSchema`                           |
 | `src/features/chat/components/ChatInput/index.tsx`           | Pass `onRefreshKnowledgeRefs` prop                                             |
-| `src/features/chat/components/ChatInput/useMessageSubmit.ts` | `clientMessageId` timing fix, refresh callback                                 |
+| `src/features/chat/components/ChatInput/useMessageSubmit.ts` | `clientMessageId` timing fix, dual-fetch refresh callback                      |
 | `src/features/chat/components/ChatInterface.tsx`             | Per-message `injectionById` map, injection card rendering                      |
 | `src/features/chat/components/KnowledgeInjectionCard.tsx`    | Configurable `i18nPrefix` prop                                                 |
-| `src/features/chat/components/MessageComponent.tsx`          | Catalog view for `query_knowledge` / `list_knowledge` tool results             |
+| `src/features/chat/components/MessageComponent.tsx`          | Catalog view for tool results, `toKnowledgeEntry()` factory                    |
 | `src/hooks/useKnowledgeFeedback.ts`                          | `clientMessageId`, `createdAt` in `SessionKnowledgeRef`                        |
 | `src/i18n/locales/en/chat.json`                              | i18n keys for `memory.queryCatalog`                                            |
 | `src/i18n/locales/zh-CN/chat.json`                           | i18n keys for `memory.queryCatalog`                                            |
-| `src/utils/messageConverter.ts`                              | Extract `ccui-mid`, strip `<system-reminder>`, `clientMessageId` field         |
+| `src/utils/messageConverter.ts`                              | Extract ccui-mid from `<system-reminder>`, strip catalog, `clientMessageId`    |
 
 ## What's NOT Changing
 
@@ -180,3 +192,4 @@ JSONL reload:
 1. **`<system-reminder>` survives JSONL serialization** — confirmed: content embedded before SDK processing is preserved in JSONL transcript
 2. **SDK does NOT stream initial user message** — only `tool_use_result` type user messages are streamed back, so `ccui-mid` must be extracted from JSONL, not from streaming events
 3. **FTS keyword hit count filter** — can aggressively filter entries when user messages contain many non-relevant words (e.g., "国歌" in a long sentence). This is a known filter policy limitation, not a bug.
+4. **Dedup works correctly** — same entry ID is not re-injected on subsequent turns; injection card only shows on the first matching message
