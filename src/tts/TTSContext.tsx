@@ -1,9 +1,10 @@
 // src/tts/TTSContext.tsx
-import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { EdgeTTSEngine } from '@/tts/engines/EdgeTTSEngine';
 import { WebSpeechEngine } from '@/tts/engines/WebSpeechEngine';
 import { PlaybackController } from '@/tts/PlaybackController';
+import { TTSContext } from '@/tts/tts-context-value';
 import { createLogger } from '@/utils/logger';
 
 import type { PlaybackState, TTSContextValue, TTSSourceType, TTSVoice } from '@/tts/types';
@@ -38,8 +39,6 @@ function createEngine(type: TTSEngineType): WebSpeechEngine | EdgeTTSEngine {
   if (type === 'edge-tts') return new EdgeTTSEngine();
   return new WebSpeechEngine();
 }
-
-export const TTSContext = createContext<TTSContextValue | null>(null);
 
 export const TTSProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isSupported =

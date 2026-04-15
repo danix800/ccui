@@ -79,18 +79,7 @@ const TTSButton: React.FC<TTSButtonProps> = ({ contentId, text, className = '' }
         clickTimeoutRef.current = null;
       }, 300);
     }
-  }, [
-    isThisPlaying,
-    isThisPaused,
-    state,
-    pause,
-    resume,
-    stop,
-    speak,
-    contentId,
-    text,
-    isClickBlocked,
-  ]);
+  }, [isThisPlaying, isThisPaused, pause, resume, stop, speak, contentId, text, isClickBlocked]);
 
   if (!isSupported) return null;
 

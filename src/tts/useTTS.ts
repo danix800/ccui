@@ -1,7 +1,7 @@
 // src/tts/useTTS.ts
 import { useContext } from 'react';
 
-import { TTSContext } from '@/tts/TTSContext';
+import { TTSContext } from '@/tts/tts-context-value';
 
 import type { TTSContextValue } from '@/tts/types';
 

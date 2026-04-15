@@ -3,7 +3,7 @@ import { createLogger } from '@server/utils/logger';
 
 import type { EvaluationReport, EvaluatorIssue } from '@shared/types/evaluator';
 
-const log = createLogger(import.meta.url);
+const _log = createLogger(import.meta.url);
 
 export interface ParsedReport {
   pass: boolean;

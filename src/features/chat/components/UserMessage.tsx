@@ -302,6 +302,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
     message?.video?.videoPath,
     message?.video?.url,
     selectedProject?.name,
+    selectedProject?.path,
     lazyVideoUrl,
     loadVideoFromPath,
   ]);

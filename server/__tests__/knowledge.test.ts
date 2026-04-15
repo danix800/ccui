@@ -725,7 +725,7 @@ describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
       )
       .run(entry.id);
 
-    const stats = runCleanup();
+    const _stats = runCleanup();
     // Should NOT be purged because it has a session ref
     expect(kDb.getById(entry.id)).not.toBeNull();
     expect(kDb.getById(entry.id)!.status).toBe('deprecated');
