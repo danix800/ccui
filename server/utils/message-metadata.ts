@@ -27,7 +27,6 @@
  * 2. `<!-- session-identity:parent|child|master-start -->...<!-- session-identity:...-end -->` blocks
  * 3. Legacy `[AI Master] ` prefix
  * 4. `<system-reminder>` blocks containing `<shared-knowledge-catalog>` (includes ccui-mid inside)
- * 5. Standalone `<!-- ccui-mid:UUID -->` marker (legacy format, before it was moved into system-reminder)
  */
 export function stripMessageMetadata(text: string): string {
   // 1. Remove sender-type prefix
@@ -49,9 +48,6 @@ export function stripMessageMetadata(text: string): string {
     /\n?<system-reminder>\s*\n?(?:<!-- ccui-mid:[\w-]+ -->\s*\n?)?<shared-knowledge-catalog[\s\S]*?<\/shared-knowledge-catalog>\s*\n?<\/system-reminder>/g,
     ''
   );
-
-  // 5. Remove standalone ccui-mid marker (legacy format, before moved into system-reminder)
-  result = result.replace(/^<!-- ccui-mid:[a-f0-9-]+ -->\n?/, '');
 
   return result.trim();
 }

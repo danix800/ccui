@@ -527,22 +527,14 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     content = decodeHtmlEntities(String(msg.message?.content || ''));
   }
 
-  // Extract clientMessageId from <system-reminder> block (new format: ccui-mid inside block)
-  // or from standalone marker at start of content (legacy format).
+  // Extract clientMessageId from <system-reminder> block where ccui-mid is embedded.
   // See also: server/claude-sdk/core.ts (embedding), server/utils/message-metadata.ts (strip)
   const SR_MID_REGEX = /<system-reminder>\s*\n?<!-- ccui-mid:([\w-]+) -->/;
-  const LEGACY_MID_REGEX = /^<!-- ccui-mid:([\w-]+) -->\n/;
   let clientMessageId: string | undefined;
 
   const srMidMatch = content.match(SR_MID_REGEX);
   if (srMidMatch) {
     clientMessageId = srMidMatch[1];
-  } else {
-    const legacyMatch = content.match(LEGACY_MID_REGEX);
-    if (legacyMatch) {
-      clientMessageId = legacyMatch[1];
-      content = content.slice(legacyMatch[0].length);
-    }
   }
 
   // Strip <system-reminder> blocks containing knowledge catalog (handles ccui-mid inside too)
