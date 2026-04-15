@@ -11,6 +11,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { authenticatedFetch } from '@/utils/api';
+
 const CATEGORY_COLORS: Record<string, string> = {
   pattern: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
   decision: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300',
@@ -62,18 +64,33 @@ function renderFormattedContent(text: string): React.ReactNode {
 }
 
 /**
+ * Module-level cache for lazily-fetched knowledge entry content.
+ * Shared across all ContentPopover instances; lives for the page session.
+ */
+const contentCache = new Map<string, string>();
+
+/**
  * Content popover that appears on hover with the full knowledge entry text.
  * Uses a React portal to render at document.body level, avoiding overflow clipping.
+ *
+ * When `content` is empty and `entryId` is provided, fetches the full entry
+ * content on first hover via `batch-get` API and caches the result.
  */
 export const ContentPopover: React.FC<{
   content: string;
   alwaysShow?: boolean;
+  entryId?: string;
   children: React.ReactNode;
-}> = ({ content, alwaysShow = false, children }) => {
+}> = ({ content, alwaysShow = false, entryId, children }) => {
   const [show, setShow] = useState(false);
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+  const [fetchedContent, setFetchedContent] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const displayContent = fetchedContent ?? content;
+  const canFetch = !content && !!entryId;
 
   const handleEnter = useCallback(() => {
     timeoutRef.current = setTimeout(() => {
@@ -86,8 +103,33 @@ export const ContentPopover: React.FC<{
         });
       }
       setShow(true);
+
+      // Lazy-fetch content if empty but entryId is available
+      if (canFetch && !fetchedContent) {
+        const cached = contentCache.get(entryId!);
+        if (cached) {
+          setFetchedContent(cached);
+        } else {
+          setLoading(true);
+          authenticatedFetch('/api/internal/knowledge/batch-get', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: [entryId], includeDeprecated: true }),
+          })
+            .then((r) => r.json())
+            .then((data: { entries?: Array<{ content?: string }> }) => {
+              const c = data.entries?.[0]?.content ?? '';
+              contentCache.set(entryId!, c);
+              setFetchedContent(c);
+            })
+            .catch(() => {
+              /* best-effort */
+            })
+            .finally(() => setLoading(false));
+        }
+      }
     }, 300);
-  }, []);
+  }, [canFetch, entryId, fetchedContent]);
 
   const handleLeave = useCallback(() => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -101,18 +143,19 @@ export const ContentPopover: React.FC<{
     };
   }, []);
 
+  // No popover: short content and not fetchable
   const isShort = !alwaysShow && content.length <= 60;
-  const isEmpty = !content;
+  const shouldSkip = isShort && !canFetch;
 
   return (
     <span
       ref={triggerRef}
       className="relative flex-1 min-w-0"
-      onMouseEnter={isShort || isEmpty ? undefined : handleEnter}
-      onMouseLeave={isShort || isEmpty ? undefined : handleLeave}
+      onMouseEnter={shouldSkip ? undefined : handleEnter}
+      onMouseLeave={shouldSkip ? undefined : handleLeave}
     >
       {children}
-      {!isShort &&
+      {!shouldSkip &&
         show &&
         coords &&
         createPortal(
@@ -130,7 +173,13 @@ export const ContentPopover: React.FC<{
               bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600
               text-xs text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap break-words"
           >
-            {renderFormattedContent(content)}
+            {loading ? (
+              <span className="text-gray-400 italic">Loading...</span>
+            ) : displayContent ? (
+              renderFormattedContent(displayContent)
+            ) : (
+              <span className="text-gray-400 italic">No content</span>
+            )}
           </div>,
           document.body
         )}

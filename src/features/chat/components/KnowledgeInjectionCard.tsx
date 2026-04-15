@@ -110,7 +110,7 @@ const InjectionEntryRow: React.FC<{
       <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
         {index}
       </span>
-      <ContentPopover content={entry.content} alwaysShow={!!entry.title}>
+      <ContentPopover content={entry.content} alwaysShow={!!entry.title} entryId={entry.id}>
         <span
           className={`block truncate cursor-default ${
             isDeleted
