@@ -84,7 +84,12 @@ interface UseKnowledgeReturn {
   setFilters: (f: KnowledgeFilters) => void;
   // Actions
   refresh: () => Promise<void>;
-  addEntry: (content: string, category: KnowledgeCategory, tags: string[]) => Promise<boolean>;
+  addEntry: (
+    title: string,
+    content: string,
+    category: KnowledgeCategory,
+    tags: string[]
+  ) => Promise<boolean>;
   deleteEntry: (id: string) => Promise<boolean>;
   deprecateEntry: (id: string) => Promise<boolean>;
   clearAll: () => Promise<{ deleted: Record<string, number>; seeded: number } | null>;
@@ -184,11 +189,17 @@ export function useKnowledge(): UseKnowledgeReturn {
   // ── Add entry ────────────────────────────────────────────────────────────
 
   const addEntry = useCallback(
-    async (content: string, category: KnowledgeCategory, tags: string[]): Promise<boolean> => {
+    async (
+      title: string,
+      content: string,
+      category: KnowledgeCategory,
+      tags: string[]
+    ): Promise<boolean> => {
       try {
         const res = await authenticatedFetch(`${API_BASE}/knowledge`, {
           method: 'POST',
           body: JSON.stringify({
+            title,
             content,
             category,
             tags,

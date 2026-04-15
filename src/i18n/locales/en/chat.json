@@ -432,6 +432,7 @@
       "button": "Add",
       "title": "Add Knowledge Entry",
       "content": "Content",
+      "titlePlaceholder": "Enter a concise title...",
       "contentPlaceholder": "Enter knowledge content...",
       "category": "Category",
       "tags": "Tags",

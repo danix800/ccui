@@ -298,27 +298,34 @@ const EntryCard: React.FC<EntryCardProps> = ({
 };
 
 interface AddFormProps {
-  onSave: (content: string, category: KnowledgeCategory, tags: string[]) => Promise<boolean>;
+  onSave: (
+    title: string,
+    content: string,
+    category: KnowledgeCategory,
+    tags: string[]
+  ) => Promise<boolean>;
   onCancel: () => void;
   t: (key: string) => string;
 }
 
 const AddForm: React.FC<AddFormProps> = ({ onSave, onCancel, t }) => {
+  const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [category, setCategory] = useState<KnowledgeCategory>('pattern');
   const [tagsInput, setTagsInput] = useState('');
   const [saving, setSaving] = useState(false);
 
   const handleSave = async (): Promise<void> => {
-    if (!content.trim()) return;
+    if (!title.trim() || !content.trim()) return;
     setSaving(true);
     const tags = tagsInput
       .split(',')
       .map((t) => t.trim())
       .filter(Boolean);
-    const ok = await onSave(content.trim(), category, tags);
+    const ok = await onSave(title.trim(), content.trim(), category, tags);
     setSaving(false);
     if (ok) {
+      setTitle('');
       setContent('');
       setCategory('pattern');
       setTagsInput('');
@@ -331,6 +338,13 @@ const AddForm: React.FC<AddFormProps> = ({ onSave, onCancel, t }) => {
       <div className="text-xs font-medium text-gray-600 dark:text-gray-300">
         {t('memory.add.title')}
       </div>
+      <input
+        type="text"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder={t('memory.add.titlePlaceholder')}
+        className="w-full text-sm border border-gray-300 dark:border-gray-600 rounded px-2 py-1.5 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-200 focus:outline-none focus:ring-1 focus:ring-blue-400"
+      />
       <textarea
         value={content}
         onChange={(e) => setContent(e.target.value)}
@@ -365,7 +379,7 @@ const AddForm: React.FC<AddFormProps> = ({ onSave, onCancel, t }) => {
         </button>
         <button
           onClick={handleSave}
-          disabled={saving || !content.trim()}
+          disabled={saving || !title.trim() || !content.trim()}
           className="text-xs px-2 py-1 rounded bg-blue-500 text-white hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {saving ? <Loader2 size={12} className="animate-spin" /> : t('memory.add.save')}

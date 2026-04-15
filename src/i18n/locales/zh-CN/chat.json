@@ -432,6 +432,7 @@
       "button": "添加",
       "title": "添加知识条目",
       "content": "内容",
+      "titlePlaceholder": "输入简短标题...",
       "contentPlaceholder": "输入知识内容...",
       "category": "分类",
       "tags": "标签",
