@@ -14,6 +14,7 @@
 
 import { spawn, execSync } from 'child_process';
 import fs from 'fs/promises';
+import fsSync from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -163,6 +164,87 @@ async function list() {
 }
 
 /**
+ * Merge token_usage_daily from a worktree's auth.db into the main instance's auth.db.
+ * Uses the sqlite3 CLI so this script has no Node module dependencies.
+ */
+function mergeWorktreeCosts(worktreePath) {
+  const worktreeDbPath = path.join(worktreePath, 'server', 'database', 'auth.db');
+
+  // Check if worktree db exists
+  if (!fsSync.existsSync(worktreeDbPath)) {
+    console.log('  No auth.db found in worktree (instance was never started). Skipping cost merge.');
+    return;
+  }
+
+  // Resolve main instance db path (may be a symlink)
+  const mainDbLink = path.join(PROJECT_ROOT, 'server', 'database', 'auth.db');
+  let mainDbPath;
+  try {
+    mainDbPath = fsSync.readlinkSync(mainDbLink);
+    // readlinkSync returns the raw link target; resolve relative to the symlink's directory
+    if (!path.isAbsolute(mainDbPath)) {
+      mainDbPath = path.resolve(path.dirname(mainDbLink), mainDbPath);
+    }
+  } catch {
+    // Not a symlink — use the path directly
+    mainDbPath = mainDbLink;
+  }
+
+  if (!fsSync.existsSync(mainDbPath)) {
+    console.warn(`  Warning: Main auth.db not found at ${mainDbPath}. Skipping cost merge.`);
+    return;
+  }
+
+  // Query worktree db stats before merging
+  let rowCount = 0;
+  let totalCost = 0;
+  try {
+    const statsJson = execSync(
+      `sqlite3 "${worktreeDbPath}" "SELECT json_object('rows', COUNT(*), 'cost', COALESCE(SUM(cost_usd), 0)) FROM token_usage_daily;"`,
+      { encoding: 'utf8', stdio: 'pipe' }
+    ).trim();
+    const stats = JSON.parse(statsJson);
+    rowCount = stats.rows ?? 0;
+    totalCost = stats.cost ?? 0;
+  } catch (err) {
+    console.warn(`  Warning: Could not query worktree db stats: ${err.message}. Skipping cost merge.`);
+    return;
+  }
+
+  if (rowCount === 0) {
+    console.log('  Worktree auth.db has no token usage data. Skipping cost merge.');
+    return;
+  }
+
+  console.log(`  Merging ${rowCount} row(s) ($${totalCost.toFixed(6)} USD) from worktree into main db...`);
+
+  // Build the merge SQL
+  const mergeSQL = [
+    `ATTACH DATABASE '${worktreeDbPath.replace(/'/g, "''")}' AS wt;`,
+    `INSERT INTO main.token_usage_daily (date, model, project_path, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, total_tokens, cost_usd, request_count)`,
+    `SELECT date, model, project_path, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, total_tokens, cost_usd, request_count`,
+    `FROM wt.token_usage_daily`,
+    `ON CONFLICT(date, model, project_path) DO UPDATE SET`,
+    `  input_tokens = input_tokens + excluded.input_tokens,`,
+    `  output_tokens = output_tokens + excluded.output_tokens,`,
+    `  cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,`,
+    `  cache_creation_tokens = cache_creation_tokens + excluded.cache_creation_tokens,`,
+    `  total_tokens = total_tokens + excluded.total_tokens,`,
+    `  cost_usd = cost_usd + excluded.cost_usd,`,
+    `  request_count = request_count + excluded.request_count;`,
+    `DETACH DATABASE wt;`
+  ].join(' ');
+
+  try {
+    execSync(`sqlite3 "${mainDbPath}" "${mergeSQL}"`, { encoding: 'utf8', stdio: 'pipe' });
+    console.log(`  Cost merge complete: ${rowCount} row(s) merged ($${totalCost.toFixed(6)} USD).`);
+  } catch (err) {
+    console.warn(`  Warning: Cost merge failed: ${err.message}`);
+    console.warn('  Worktree will still be removed. Cost data from this worktree may be lost.');
+  }
+}
+
+/**
  * Remove a worktree
  */
 async function remove(name) {
@@ -186,6 +268,10 @@ async function remove(name) {
   }
 
   console.log(`Removing worktree: ${name}`);
+
+  // Merge token usage costs before deletion
+  console.log('Merging token usage costs from worktree...');
+  mergeWorktreeCosts(worktreePath);
 
   // Remove git worktree
   try {
