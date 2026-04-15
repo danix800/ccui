@@ -71,6 +71,7 @@ interface UseMessageSubmitParams {
   setVideoUploading: (v: boolean) => void;
   setVideoError: (v: string | null) => void;
   setVideoProcessingStatus: (v: string | null) => void;
+  onRefreshKnowledgeRefs?: (sessionId: string) => void;
 }
 
 // Use the canonical type from useImageOperations
@@ -119,6 +120,7 @@ export function useMessageSubmit({
   setVideoUploading,
   setVideoError,
   setVideoProcessingStatus,
+  onRefreshKnowledgeRefs,
 }: UseMessageSubmitParams): UseMessageSubmitReturn {
   const handleSubmit = useCallback(
     async (
@@ -432,6 +434,14 @@ export function useMessageSubmit({
         }
       }
 
+      // Refresh knowledge session refs after backend writes injection refs
+      // Backend writes refs before SDK stream starts, so 2s delay is sufficient
+      if (appSessionId && onRefreshKnowledgeRefs) {
+        setTimeout(() => {
+          onRefreshKnowledgeRefs(appSessionId);
+        }, 2000);
+      }
+
       setInput('');
       clearImages();
       clearVideo();
@@ -478,6 +488,7 @@ export function useMessageSubmit({
       setVideoUploading,
       setVideoError,
       setVideoProcessingStatus,
+      onRefreshKnowledgeRefs,
     ]
   );
 

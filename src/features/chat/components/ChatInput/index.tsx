@@ -124,6 +124,8 @@ interface ChatInputProps {
   onClearSuggestion?: () => void;
   /** Called when user accepts suggestion (Tab/Right Arrow) — returns text */
   onAcceptSuggestion?: () => string | null;
+  /** Refresh knowledge refs after message submit (for per-message injection) */
+  onRefreshKnowledgeRefs?: (sessionId: string) => void;
 }
 
 function ChatInput({
@@ -172,6 +174,7 @@ function ChatInput({
   promptSuggestion,
   onClearSuggestion,
   onAcceptSuggestion,
+  onRefreshKnowledgeRefs,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -451,6 +454,7 @@ function ChatInput({
     setVideoUploading,
     setVideoError,
     setVideoProcessingStatus,
+    onRefreshKnowledgeRefs,
   });
 
   const { selectFile, selectCommand } = useSelectionHandlers({
