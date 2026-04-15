@@ -102,13 +102,14 @@ export const ContentPopover: React.FC<{
   }, []);
 
   const isShort = !alwaysShow && content.length <= 60;
+  const isEmpty = !content;
 
   return (
     <span
       ref={triggerRef}
       className="relative flex-1 min-w-0"
-      onMouseEnter={isShort ? undefined : handleEnter}
-      onMouseLeave={isShort ? undefined : handleLeave}
+      onMouseEnter={isShort || isEmpty ? undefined : handleEnter}
+      onMouseLeave={isShort || isEmpty ? undefined : handleLeave}
     >
       {children}
       {!isShort &&
