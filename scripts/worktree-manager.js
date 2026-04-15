@@ -218,20 +218,27 @@ function mergeWorktreeCosts(worktreePath) {
 
   console.log(`  Merging ${rowCount} row(s) ($${totalCost.toFixed(6)} USD) from worktree into main db...`);
 
-  // Build the merge SQL
+  // Build the merge SQL using two-step approach compatible with all SQLite versions:
+  // Step 1: accumulate into rows that already exist in main
+  // Step 2: insert rows that don't exist yet in main (OR IGNORE skips duplicates)
+  const wtDb = worktreeDbPath.replace(/'/g, "''");
+  const matchCond =
+    'w.date = token_usage_daily.date AND w.model = token_usage_daily.model AND w.project_path = token_usage_daily.project_path';
   const mergeSQL = [
-    `ATTACH DATABASE '${worktreeDbPath.replace(/'/g, "''")}' AS wt;`,
-    `INSERT INTO main.token_usage_daily (date, model, project_path, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, total_tokens, cost_usd, request_count)`,
-    `SELECT date, model, project_path, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, total_tokens, cost_usd, request_count`,
-    `FROM wt.token_usage_daily`,
-    `ON CONFLICT(date, model, project_path) DO UPDATE SET`,
-    `  input_tokens = input_tokens + excluded.input_tokens,`,
-    `  output_tokens = output_tokens + excluded.output_tokens,`,
-    `  cache_read_tokens = cache_read_tokens + excluded.cache_read_tokens,`,
-    `  cache_creation_tokens = cache_creation_tokens + excluded.cache_creation_tokens,`,
-    `  total_tokens = total_tokens + excluded.total_tokens,`,
-    `  cost_usd = cost_usd + excluded.cost_usd,`,
-    `  request_count = request_count + excluded.request_count;`,
+    `ATTACH DATABASE '${wtDb}' AS wt;`,
+    `UPDATE main.token_usage_daily SET`,
+    `  input_tokens = input_tokens + (SELECT w.input_tokens FROM wt.token_usage_daily w WHERE ${matchCond}),`,
+    `  output_tokens = output_tokens + (SELECT w.output_tokens FROM wt.token_usage_daily w WHERE ${matchCond}),`,
+    `  cache_read_tokens = cache_read_tokens + (SELECT w.cache_read_tokens FROM wt.token_usage_daily w WHERE ${matchCond}),`,
+    `  cache_creation_tokens = cache_creation_tokens + (SELECT w.cache_creation_tokens FROM wt.token_usage_daily w WHERE ${matchCond}),`,
+    `  total_tokens = total_tokens + (SELECT w.total_tokens FROM wt.token_usage_daily w WHERE ${matchCond}),`,
+    `  cost_usd = cost_usd + (SELECT w.cost_usd FROM wt.token_usage_daily w WHERE ${matchCond}),`,
+    `  request_count = request_count + (SELECT w.request_count FROM wt.token_usage_daily w WHERE ${matchCond})`,
+    `  WHERE EXISTS (SELECT 1 FROM wt.token_usage_daily w WHERE ${matchCond});`,
+    `INSERT OR IGNORE INTO main.token_usage_daily`,
+    `  (date, model, project_path, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, total_tokens, cost_usd, request_count)`,
+    `  SELECT date, model, project_path, input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens, total_tokens, cost_usd, request_count`,
+    `  FROM wt.token_usage_daily;`,
     `DETACH DATABASE wt;`
   ].join(' ');
 
