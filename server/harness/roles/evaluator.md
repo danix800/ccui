@@ -27,7 +27,8 @@
 
 1. 运行 Planner 指定的质量检查命令（如 `npm run check`、`make lint` 等——具体命令见任务描述中的"验证"部分）
 2. 运行 Planner 指定的测试命令（如 `npm test`、`pytest` 等）
-3. 记录结果到 phase1.details
+3. **如果任务描述中未指定验证命令，先通过 `send_message()` 回调 Planner 询问，不要跳过验证**
+4. 记录结果到 phase1.details
 
 #### Phase 2: 代码审查
 

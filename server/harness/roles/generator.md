@@ -19,7 +19,7 @@
    - 完成后调用 `update_feature(id, 'completed')`
    - 遇到阻塞时调用 `update_feature(id, 'blocked', notes='具体原因')`
 4. 每个功能点完成即 git commit
-5. 全部完成后，运行 Planner 指定的质量检查命令（如 `npm run check`、`make lint` 等——具体命令见任务描述中的"验证"部分）
+5. 全部完成后，运行 Planner 指定的质量检查命令（如 `npm run check`、`make lint` 等——具体命令见任务描述中的"验证"部分）。**如果任务描述中未指定验证命令，先通过 `send_message()` 回调 Planner 询问，不要跳过验证**
 6. 调用 `get_feature_stats(session_id)` 确认无 pending 项
 7. 调用 `submit_completion(session_id, payload)` 提交交付报告。payload 应包含：
    - `changedFiles` — 修改/新增的文件列表
