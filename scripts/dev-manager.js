@@ -396,6 +396,7 @@ async function start({ prod = false } = {}) {
       command: prod ? 'npm run start' : 'npm run dev',
       mode,
       commitSha: startCommitSha,
+      log: path.join(PROJECT_ROOT, 'server.log'),
     },
     env: {
       WORKTREE_NAME: worktreeName,
