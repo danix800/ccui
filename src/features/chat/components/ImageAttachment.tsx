@@ -36,6 +36,8 @@ const ImageAttachment: React.FC<ImageAttachmentProps> = ({
   // Handle keyboard events for accessibility
   const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
       setShowFullPreview(false);
     }
   };
