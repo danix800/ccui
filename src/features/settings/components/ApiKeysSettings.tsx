@@ -1,7 +1,8 @@
-import { Key, Copy, Check, Github } from 'lucide-react';
+import { Key, Copy, Check } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import GithubIcon from '@/components/icons/GithubIcon';
 import { Button } from '@/components/ui/button';
 import { KeyManagementSection } from '@/features/settings/components/KeyManagementSection';
 import { authenticatedFetch } from '@/utils/api';
@@ -208,7 +209,7 @@ function ApiKeysSettings() {
       <KeyManagementSection
         title={t('apiKeys.github.title')}
         description={t('apiKeys.github.description')}
-        icon={Github}
+        icon={GithubIcon}
         items={githubTokenItems}
         emptyMessage={t('apiKeys.github.empty')}
         config={githubTokenConfig}

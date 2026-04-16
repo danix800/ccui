@@ -1,7 +1,8 @@
-import { Key, Github } from 'lucide-react';
+import { Key } from 'lucide-react';
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import GithubIcon from '@/components/icons/GithubIcon';
 import ApiKeyForm from '@/features/settings/components/ApiKeyForm';
 import CredentialSection from '@/features/settings/components/CredentialSection';
 import GitHubCredentialForm from '@/features/settings/components/GitHubCredentialForm';
@@ -223,7 +224,7 @@ function CredentialsSettings() {
       />
 
       <CredentialSection
-        icon={Github}
+        icon={GithubIcon}
         title={t('apiKeys.github.title')}
         description={t('apiKeys.github.descriptionAlt')}
         credentials={githubCredentials}

@@ -78,7 +78,12 @@ async function handleImages(
       }
 
       const [, mimeType, base64Data] = matches;
-      const extension = mimeType.split('/')[1] || 'png';
+      const validMediaTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
+      type ImageMediaType = (typeof validMediaTypes)[number];
+      const mediaType: ImageMediaType = validMediaTypes.includes(mimeType as ImageMediaType)
+        ? (mimeType as ImageMediaType)
+        : 'image/png';
+      const extension = mediaType.split('/')[1] || 'png';
       const filename = `image_${index}.${extension}`;
       const filepath = path.join(imageDir, filename);
 
@@ -91,7 +96,7 @@ async function handleImages(
         type: 'image',
         source: {
           type: 'base64',
-          media_type: mimeType,
+          media_type: mediaType,
           data: base64Data,
         },
       });
