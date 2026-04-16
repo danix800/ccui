@@ -19,16 +19,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         project_path: Optional[str] = None,
     ) -> str:
         """
-        Create a structured feature list for a session to track implementation progress.
-
-        Each feature becomes a trackable item with status (pending → in_progress → completed).
-        Use this before starting a Generator session to define what needs to be built.
+        Create a feature list to track implementation progress.
+        Each feature becomes a trackable item (pending → in_progress → completed).
 
         Args:
-            session_id: The Planner's own session ID (the creator/owner of this feature list).
-                        This is YOUR session ID — NOT the Generator's session ID (which doesn't
-                        exist yet at the time you create the feature list).
-            features: List of features, each with 'name' (required), 'description', 'acceptance_criteria'
+            session_id: YOUR (Planner's) session ID, not the Generator's.
+            features: List of dicts with 'name' (required), 'description', 'acceptance_criteria'
             project_path: Optional project path for context
         """
         try:
@@ -61,15 +57,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         notes: Optional[str] = None,
     ) -> str:
         """
-        Update the status of a feature item.
-
-        Call this as you complete each feature to track progress.
-        IMPORTANT: Do not declare your task complete while any features are still 'pending'.
+        Update feature item status. Don't declare task complete while features are 'pending'.
 
         Args:
-            feature_id: The feature item ID (e.g., 'fl-abc123-1')
-            status: New status — one of: pending, in_progress, completed, blocked, skipped
-            notes: Optional notes explaining the status change
+            feature_id: Feature item ID (e.g. 'fl-abc123-1')
+            status: pending | in_progress | completed | blocked | skipped
+            notes: Optional status change explanation
         """
         try:
             async with httpx.AsyncClient() as client:
@@ -94,13 +87,11 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         status: Optional[str] = None,
     ) -> str:
         """
-        Get the feature list for a session, optionally filtered by status.
-
-        Use this to review what features are defined and their current status.
+        Get a session's feature list, optionally filtered by status.
 
         Args:
             session_id: The session ID to look up
-            status: Optional filter — pending, in_progress, completed, blocked, skipped
+            status: Optional: pending | in_progress | completed | blocked | skipped
         """
         try:
             async with httpx.AsyncClient() as client:
@@ -133,10 +124,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         session_id: str,
     ) -> str:
         """
-        Get aggregated statistics for a session's feature list.
-
-        Returns counts by status. Use this to quickly check if all features are done
-        before declaring your task complete.
+        Get feature list stats (counts by status). Check before declaring task complete.
 
         Args:
             session_id: The session ID to look up
@@ -180,15 +168,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         feature_list_id: Optional[str] = None,
     ) -> str:
         """
-        Submit a completion report when you finish your Generator task.
-
-        The payload should include: taskDescription, acceptanceCriteria, status,
-        selfEvaluation (eslint/typecheck/test results), outputs, knownIssues.
+        Submit Generator completion report.
 
         Args:
-            session_id: Your session ID (the Generator session)
-            payload: Completion data as a JSON object
-            feature_list_id: Optional feature list ID to associate with
+            session_id: Generator session ID
+            payload: {taskDescription, acceptanceCriteria, status, selfEvaluation, outputs, knownIssues}
+            feature_list_id: Optional associated feature list ID
         """
         try:
             report_id = f"rpt-{uuid.uuid4().hex[:12]}"
@@ -221,14 +206,14 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         feature_list_id: Optional[str] = None,
     ) -> str:
         """
-        Submit an evaluation report after reviewing a Generator's work.
+        Submit evaluation report after reviewing Generator's work.
 
         Args:
-            session_id: Your session ID (the Evaluator session)
-            related_session_id: The Generator session ID being evaluated
+            session_id: Evaluator session ID
+            related_session_id: Generator session ID being evaluated
             payload: Evaluation data (phases 1-3, issues, summary)
-            recommendation: One of: approve, require_fix, human_review
-            feature_list_id: Optional feature list ID that was verified
+            recommendation: approve | require_fix | human_review
+            feature_list_id: Optional feature list ID verified
         """
         try:
             report_id = f"rpt-{uuid.uuid4().hex[:12]}"
@@ -260,11 +245,11 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         type: Optional[str] = None,
     ) -> str:
         """
-        Get harness reports (completion or evaluation) for a session.
+        Get harness reports for a session.
 
         Args:
-            session_id: The session ID to look up reports for
-            type: Optional filter — 'completion' or 'evaluation'
+            session_id: The session ID
+            type: Optional: 'completion' or 'evaluation'
         """
         try:
             async with httpx.AsyncClient() as client:
@@ -302,16 +287,13 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         time_range: Optional[str] = None,
     ) -> str:
         """
-        Query external observability data (logs, metrics, events).
-
-        Use this to check runtime behavior, error rates, or external service status
-        when implementing or reviewing code.
+        Query external observability data.
 
         Args:
-            query_type: Type of query — 'logs', 'metrics', or 'events'
+            query_type: 'logs' | 'metrics' | 'events'
             query: Free-form query string
-            source: Optional adapter name (e.g., 'stripe', 'github', 'sentry')
-            time_range: Optional time range (e.g., '1h', '24h', '7d')
+            source: Optional adapter (e.g. 'stripe', 'sentry')
+            time_range: Optional range (e.g. '1h', '24h', '7d')
         """
         try:
             async with httpx.AsyncClient() as client:

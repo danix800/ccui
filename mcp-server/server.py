@@ -384,14 +384,13 @@ async def send_message(
     permission_mode: Optional[str] = None
 ) -> str:
     """
-    Send a message to an existing Claude Code session.
+    Send a message to an existing session.
 
     Args:
-        project_path: The full path to the project directory
-        session_id: The session ID to send the message to
+        project_path: Full path to the project directory
+        session_id: Target session ID
         message: The message to send
-        permission_mode: Optional permission mode to use for this message (auto_safe, manual, bypass_all).
-                        If not provided, uses the stored permission policy from session creation.
+        permission_mode: Optional override: auto_safe | manual | bypass_all
     """
     try:
         async with httpx.AsyncClient() as client:
@@ -911,26 +910,17 @@ async def query_knowledge(
     include_deprecated: bool = False,
 ) -> str:
     """
-    Query the shared CCUI knowledge store for relevant entries.
-
-    Returns catalog summaries (title, category, tags) — NOT full content.
-    To read full content of specific entries, use get_knowledge(entry_ids=[...]).
-
-    Supports full-text search (when query is provided) and structured filtering.
-    Use this to retrieve cross-session, cross-project knowledge accumulated by
-    any agent (Claude Code, Codex, OpenCode, or human-entered).
-
-    When retrieving knowledge, increment use_count is applied automatically.
-    Prefer project-scoped queries when working in a known project.
+    Query the knowledge store. Returns catalog summaries (title, category, tags),
+    NOT full content. Use get_knowledge(entry_ids=[...]) for full details.
 
     Args:
-        query: Full-text search query (leave empty to list all matching filters)
-        scope: Filter by scope: 'global', 'project:<id>', or 'branch:<name>'
-        project_id: Filter by project identifier (e.g. "github.com/user/repo")
-        category: Filter: pattern | decision | gotcha | preference | fact
-        tags: Filter entries that have any of these tags
-        min_confidence: Minimum confidence threshold (default 0.3)
-        limit: Maximum entries to return (default 20)
+        query: Full-text search query (empty = list all matching filters)
+        scope: 'global', 'project:<id>', or 'branch:<name>'
+        project_id: Filter by project (e.g. "github.com/user/repo")
+        category: pattern | decision | gotcha | preference | fact
+        tags: Filter entries having any of these tags
+        min_confidence: Minimum confidence (default 0.3)
+        limit: Max entries to return (default 20)
         include_deprecated: Include deprecated entries (default False)
     """
     try:
@@ -1034,15 +1024,12 @@ async def list_knowledge(
     offset: int = 0,
 ) -> str:
     """
-    List knowledge entries with pagination for browsing.
-
-    Unlike query_knowledge (which does FTS search), this returns entries in
-    sorted order without a text search. Use for reviewing what's stored.
+    Browse knowledge entries with pagination (no text search).
 
     Args:
-        scope: Filter by scope ('global', 'project:<id>', 'branch:<name>')
-        category: Filter: pattern | decision | gotcha | preference | fact
-        sort_by: Sort order: updated_at | confidence | use_count (default: updated_at)
+        scope: 'global', 'project:<id>', or 'branch:<name>'
+        category: pattern | decision | gotcha | preference | fact
+        sort_by: updated_at (default) | confidence | use_count
         limit: Entries per page (default 20)
         offset: Pagination offset (default 0)
     """
@@ -1091,21 +1078,18 @@ async def link_knowledge(
     reason: str = "",
 ) -> str:
     """
-    Create relationships between knowledge entries or update their status.
+    Manage knowledge entry lifecycle.
 
-    Use this to manage knowledge lifecycle:
-      - 'supersede': entry_id supersedes target_id (target becomes deprecated,
-        entry_id records that it replaces target_id). Use when you have better info.
-      - 'deprecate': mark an entry as deprecated (no longer accurate/relevant).
-        If target_id is provided, deprecates target_id; otherwise deprecates entry_id.
-      - 'contest': mark an entry as contested (uncertain, contradicted by other info).
-        entry_id contests target_id.
+    Actions:
+      - 'supersede': entry_id replaces target_id (target deprecated)
+      - 'deprecate': mark entry as no longer accurate (deprecates target_id if given, else entry_id)
+      - 'contest': mark target_id as contested by entry_id
 
     Args:
-        entry_id: The ID of the knowledge entry performing the action
+        entry_id: The acting knowledge entry ID
         action: 'supersede' | 'deprecate' | 'contest'
-        target_id: The ID of the entry being superseded/deprecated/contested
-        reason: Human-readable reason for the action (for audit trail)
+        target_id: The entry being acted upon
+        reason: Explanation for audit trail
     """
     try:
         async with httpx.AsyncClient() as client:
@@ -1158,15 +1142,12 @@ async def reinforce_knowledge(
     confidence: Optional[float] = None,
 ) -> str:
     """
-    Reinforce a knowledge entry's confidence score.
-
-    Call this when you verify that a knowledge entry is still accurate,
-    or when you cite/use knowledge from the store in your work.
+    Reinforce a knowledge entry's confidence. Call when verifying accuracy
+    or citing knowledge in your work.
 
     Args:
-        entry_id: The ID of the knowledge entry to reinforce
-        confidence: Optional absolute confidence (0-1). If provided, sets the confidence
-            directly (e.g., 0.95 for human-confirmed). If omitted, bumps by +0.05.
+        entry_id: The knowledge entry ID
+        confidence: Absolute confidence 0-1 (e.g. 0.95). If omitted, bumps +0.05.
     """
     try:
         async with httpx.AsyncClient() as client:
@@ -1196,16 +1177,11 @@ async def reinforce_knowledge(
 @mcp.tool()
 async def cleanup_knowledge() -> str:
     """
-    Run knowledge store cleanup: decay stale entries, deprecate low-confidence ones,
-    resolve contested entries, purge old deprecated entries.
-
-    This performs four operations:
-    1. Decay: Entries idle 14+ days lose 0.01 confidence/day (floor 0.1)
-    2. Deprecate: Entries with confidence < 0.3 and idle 14+ days → deprecated
-    3. Resolve: Contested entries with confidence gap > 0.3 after 7+ days → winner stays, loser deprecated
-    4. Purge: Deprecated entries older than 90 days → permanently deleted
-
-    Safe to run anytime. Idempotent.
+    Run knowledge store cleanup (safe, idempotent):
+    1. Decay: idle 14+ days → -0.01 confidence/day (floor 0.1)
+    2. Deprecate: confidence < 0.3 and idle 14+ days
+    3. Resolve: contested entries with gap > 0.3 after 7+ days
+    4. Purge: deprecated 90+ days → permanently deleted
     """
     try:
         async with httpx.AsyncClient() as client:
@@ -1232,17 +1208,12 @@ async def cleanup_knowledge() -> str:
 @mcp.tool()
 async def delete_knowledge(entry_id: str) -> str:
     """
-    Soft-delete a knowledge entry by ID.
-
-    Marks the entry as 'deleted'. It will no longer appear in queries or
-    injections, but session refs are preserved. A background cleanup job
-    will hard-delete it after 30 days if no active sessions reference it.
-
-    Use link_knowledge(action='deprecate') instead if the knowledge is
-    outdated but still has reference value.
+    Soft-delete a knowledge entry. No longer appears in queries.
+    Hard-deleted after 30 days. Use link_knowledge(action='deprecate')
+    if the entry is outdated but still has reference value.
 
     Args:
-        entry_id: The ID of the knowledge entry to delete
+        entry_id: The knowledge entry ID to delete
     """
     try:
         async with httpx.AsyncClient() as client:
@@ -1264,11 +1235,7 @@ async def delete_knowledge(entry_id: str) -> str:
 @mcp.tool()
 async def knowledge_metrics(days: int = 7) -> str:
     """
-    Get detailed knowledge store metrics for observability.
-
-    Returns inventory (totals, confidence distribution, source types),
-    activity (recent creates/updates/uses, top entries, stale count),
-    and lifecycle metrics (avg confidence, contested/auto-extracted counts).
+    Get knowledge store metrics: inventory, activity, and lifecycle stats.
 
     Args:
         days: Time window for activity metrics (default 7)
@@ -1339,14 +1306,11 @@ async def archaeology_get_pending_sessions(
     limit: int = 20,
 ) -> str:
     """
-    Get sessions with unprocessed messages for knowledge archaeology extraction.
-
-    Returns sessions that have new conversation turns not yet analyzed for
-    knowledge extraction. Use this as the first step in an archaeology run.
+    Get sessions with unprocessed messages for knowledge extraction.
 
     Args:
-        project_path: The full path to the project directory
-        limit: Maximum number of sessions to return (default: 20)
+        project_path: Full path to the project directory
+        limit: Max sessions to return (default 20)
     """
     try:
         project_name = path_to_project_name(project_path)
@@ -1389,16 +1353,13 @@ async def archaeology_get_unprocessed_messages(
 ) -> str:
     """
     Get unprocessed messages from a session for knowledge extraction.
-
-    Returns filtered conversation messages (empty messages excluded) from the
-    last processed position onward. Each message includes a cursor value for
-    incremental progress tracking.
+    Each message includes a cursor for incremental progress tracking.
 
     Args:
-        session_id: Session ID to read messages from
-        project_path: The full path to the project directory
-        limit: Maximum number of messages to return (default: all)
-        offset: Skip this many filtered messages before returning (default: 0)
+        session_id: Session ID to read from
+        project_path: Full path to the project directory
+        limit: Max messages to return (default: all)
+        offset: Skip N messages before returning (default: 0)
     """
     try:
         project_name = path_to_project_name(project_path)
@@ -1461,17 +1422,14 @@ async def archaeology_mark_processed(
     skipped_count: int = 0,
 ) -> str:
     """
-    Mark extraction progress for a session after processing its messages.
-
-    Call this after analyzing a session's messages and extracting any knowledge.
-    Pass the cursor value from the last processed message to record progress.
+    Mark extraction progress for a session. Pass cursor from the last processed message.
 
     Args:
         session_id: Session ID that was processed
-        project_path: The full path to the project directory
-        cursor: Cursor value from the last processed message
-        extracted_count: Number of knowledge entries extracted in this batch
-        skipped_count: Number of candidates reviewed but not extracted
+        project_path: Full path to the project directory
+        cursor: Cursor from the last processed message
+        extracted_count: Number of entries extracted this batch
+        skipped_count: Number of candidates skipped
     """
     try:
         project_name = path_to_project_name(project_path)
