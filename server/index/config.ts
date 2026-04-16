@@ -38,11 +38,6 @@ export function loadEnv(): void {
   log.debug(`PORT from env: ${process.env.PORT}`);
 }
 
-// Special prefix marker for AI Master messages
-// This marker is used by the frontend to distinguish AI Master messages from user messages
-// Format: [AI Master] at the start of the message - this is visible but clearly indicates the source
-export const AI_MASTER_MESSAGE_MARKER = '[AI Master] ';
-
 // Session status constants
 export const SESSION_STATUS = {
   RUNNING: 'running', // Task is actively running

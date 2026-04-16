@@ -142,43 +142,8 @@ using the save_knowledge tool.`;
  * Build agent-specific behavior hints for catalog mode.
  * Tells the agent how to use the catalog: look up full details via get_knowledge.
  */
-function buildCatalogBehaviorHints(
-  agentType: AgentType,
-  injectedCount: number,
-  totalAvailable?: number
-): string {
-  const availableHint =
-    totalAvailable && totalAvailable > injectedCount
-      ? ` (${injectedCount} matched your task / ${totalAvailable} total in store)`
-      : ` (${injectedCount} entries matched your task)`;
-
-  const preamble = `KNOWLEDGE CATALOG — Cross-session memory${availableHint}.
-Titles below are index summaries only — full entries contain the actual knowledge (code patterns, decisions, gotchas, etc.).`;
-
-  const readInstruction = `BEFORE starting your task: call get_knowledge(entry_ids=[...]) for any entries whose titles look relevant. Do this first, not after you've already started working.`;
-
-  if (agentType === 'claude') {
-    return `
-${preamble}
-${readInstruction}
-These entries complement your local MEMORY.md with cross-session knowledge saved by other agents.`;
-  }
-
-  return `
-${preamble}
-${readInstruction}
-You have no other persistent memory — this catalog is your only source of prior context.`;
-}
-
-/**
- * Build catalog footer with usage hints.
- */
-function buildCatalogFooter(): string {
-  return (
-    `get_knowledge(entry_ids=["<8-char-id>", ...]) — read full content of entries above.\n` +
-    `query_knowledge(query="topic") — search for knowledge not matched in this catalog.\n` +
-    `save_knowledge(title="...", content="...", category="...", scope="...") — persist new insights for future sessions.`
-  );
+function buildCatalogHintLine(): string {
+  return `BEFORE starting: call get_knowledge(entry_ids=[...]) for relevant entries. Then: query_knowledge to search, save_knowledge to persist.`;
 }
 
 /**
@@ -198,12 +163,13 @@ function buildCatalogFooter(): string {
  */
 export function formatKnowledgeCatalog(
   entries: KnowledgeEntry[],
-  agentType: AgentType = 'claude',
+  _agentType: AgentType = 'claude',
   totalAvailable?: number
 ): string {
   if (entries.length === 0 && !totalAvailable) return '';
 
-  const behaviorHints = buildCatalogBehaviorHints(agentType, entries.length, totalAvailable);
+  const matched = entries.length;
+  const total = totalAvailable ?? matched;
 
   // Group by scope
   const projectEntries = entries.filter((e) => e.scope.startsWith('project:'));
@@ -212,42 +178,23 @@ export function formatKnowledgeCatalog(
 
   const sections: string[] = [];
 
-  const formatLine = `Format: [id] [category] title (tags: ...)  — use id in get_knowledge(entry_ids=["id", ...])`;
-
   if (projectEntries.length > 0) {
-    sections.push(
-      `## Project knowledge (${projectEntries.length} entries)\n` +
-        projectEntries.map(formatCatalogEntry).join('\n')
-    );
+    sections.push(`## Project knowledge\n` + projectEntries.map(formatCatalogEntry).join('\n'));
   }
 
   if (branchEntries.length > 0) {
-    sections.push(
-      `## Branch knowledge (${branchEntries.length} entries)\n` +
-        branchEntries.map(formatCatalogEntry).join('\n')
-    );
+    sections.push(`## Branch knowledge\n` + branchEntries.map(formatCatalogEntry).join('\n'));
   }
 
   if (globalEntries.length > 0) {
-    sections.push(
-      `## Global knowledge (${globalEntries.length} entries)\n` +
-        globalEntries.map(formatCatalogEntry).join('\n')
-    );
+    sections.push(`## Global knowledge\n` + globalEntries.map(formatCatalogEntry).join('\n'));
   }
 
   const body = sections.join('\n\n');
-  const footer = buildCatalogFooter();
-
-  const matched = entries.length;
-  const total = totalAvailable ?? matched;
+  const hint = buildCatalogHintLine();
 
   return (
-    `\n<shared-knowledge-catalog source="ccui-knowledge-store" matched="${matched}" total="${total}">\n` +
-    `${behaviorHints}\n\n` +
-    `${formatLine}\n\n` +
-    `${body}\n\n` +
-    `${footer}\n` +
-    `</shared-knowledge-catalog>\n`
+    `\n<knowledge matched="${matched}/${total}">\n` + `${hint}\n\n` + `${body}\n` + `</knowledge>\n`
   );
 }
 

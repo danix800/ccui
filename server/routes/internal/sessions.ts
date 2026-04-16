@@ -24,6 +24,7 @@ import { runOpencode } from '@server/opencode-cli';
 import appSessionService from '@server/services/app-session-service';
 import { buildKnowledgeInjectionForMessage } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
+import { shortSessionId } from '@server/utils/message-metadata';
 import { transformToContractEvents } from '@server/ws/adapters/index';
 import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
@@ -441,6 +442,13 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           projectPath: projectPath,
           provider: resolvedProvider,
         });
+
+        // Determine sender type from caller's project path (needed before options)
+        const senderType =
+          fromProjectPath && path.resolve(fromProjectPath) === path.resolve(AI_MASTER_WORKSPACE)
+            ? 'master'
+            : 'session';
+
         const options = {
           cwd: projectPath,
           projectPath: projectPath,
@@ -450,6 +458,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           model: model,
           permissionPolicy: permissionPolicy || { mode: 'manual' },
           enablePermissionHook: enablePermissionHook || false,
+          senderType: resolvedProvider === 'claude' ? senderType : undefined,
           toolsSettings: {
             allowedTools: [],
             disallowedTools: [],
@@ -486,12 +495,6 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           enablePermissionHook: options.enablePermissionHook,
         });
 
-        // Determine sender type from caller's project path
-        const senderType =
-          fromProjectPath && path.resolve(fromProjectPath) === path.resolve(AI_MASTER_WORKSPACE)
-            ? 'master'
-            : 'session';
-
         // Note: Do NOT inject a sender identity block here. The MCP server's
         // create_session already injects a parent identity block (with parent_session_id
         // and parent_project_path) when provided. Adding a "child" block here would be
@@ -503,17 +506,16 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           log.info('harness role detected', { harnessRole, appSessionId });
         }
 
-        const markedMessage = `<!-- sender-type:${senderType} -->` + roleResolvedMessage;
-
-        // For non-Claude providers, inject knowledge into the initial message
-        // (Claude sessions get injection via system prompt append in core.ts)
-        let finalMessage = markedMessage;
-        if (resolvedProvider !== 'claude' && projectPath) {
-          finalMessage = await buildKnowledgeInjectionForMessage(
-            markedMessage,
-            projectPath,
-            resolvedProvider
-          );
+        // For Claude: sender metadata is passed via options.senderType and injected
+        // into <system-reminder> by core.ts. For non-Claude: inject directly into message.
+        let finalMessage: string;
+        if (resolvedProvider === 'claude') {
+          finalMessage = roleResolvedMessage;
+        } else {
+          const markedMessage = `<!-- sender-type:${senderType} -->` + roleResolvedMessage;
+          finalMessage = projectPath
+            ? await buildKnowledgeInjectionForMessage(markedMessage, projectPath, resolvedProvider)
+            : markedMessage;
         }
 
         log.debug('sending initial message', {
@@ -733,8 +735,8 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             ? 'master'
             : 'session';
 
-        // Auto-append sender identity block so the receiving session knows who sent this
-        let senderIdentityBlock = '';
+        // Build compact sender identity (replaces old multi-line block)
+        let senderIdentity: { role: string; sessionId: string; projectPath: string } | undefined;
         if (fromProjectPath) {
           // Look up the caller's app session ID from active sessions
           // Skip the target session (sessionId) to avoid matching the receiver when
@@ -752,22 +754,17 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             }
           }
 
-          const role = senderType === 'master' ? 'AI Master' : 'child';
           const idLabel = senderType === 'master' ? 'master' : 'child';
-          senderIdentityBlock =
-            `\n\n<!-- session-identity:${idLabel}-start -->\n` +
-            '\n---\n\n' +
-            `# ${role.toUpperCase()} SESSION IDENTITY\n\n` +
-            `The following is the identity of the ${role} session (who sent this message):\n\n` +
-            `- \`${idLabel}-session-id\`: \`${callerAppSessionId || 'unknown'}\`\n` +
-            `- \`${idLabel}-project-path\`: \`${fromProjectPath}\`\n` +
-            `\n<!-- session-identity:${idLabel}-end -->\n`;
+          senderIdentity = {
+            role: idLabel,
+            sessionId: callerAppSessionId || 'unknown',
+            projectPath: fromProjectPath,
+          };
         }
 
-        const markedMessage = `<!-- sender-type:${senderType} -->` + message + senderIdentityBlock;
         log.debug('sending message', {
           senderType,
-          messagePreview: markedMessage.substring(0, 100),
+          messagePreview: message.substring(0, 100),
         });
 
         // Check if the target session has an active Pushable input stream.
@@ -777,8 +774,20 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         const pushableInput = sessionByApp?.input || sessionByProvider?.input || null;
 
         if (pushableInput) {
+          // Pushable path: bypasses queryClaudeSDK, so knowledge injection and ccui-mid
+          // are intentionally skipped. Only sender metadata is injected.
+          const metaParts = [`<!-- sender-type:${senderType} -->`];
+          if (senderIdentity) {
+            const shortId = shortSessionId(senderIdentity.sessionId);
+            metaParts.push(
+              `<!-- session-identity:${senderIdentity.role} session=${shortId} project=${senderIdentity.projectPath} -->`
+            );
+          }
+          const pushMessage =
+            message + `\n<system-reminder>\n${metaParts.join('\n')}\n</system-reminder>`;
+
           const activeKey = sessionByApp?.input ? rawSessionId : sessionId;
-          const sdkMessage = textToSDKUserMessage(markedMessage, sessionId, [], 'next');
+          const sdkMessage = textToSDKUserMessage(pushMessage, sessionId, [], 'next');
           pushableInput.push(sdkMessage);
 
           // Mark session as running again (it was completed after the last turn)
@@ -819,9 +828,15 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         }
 
         // Session has no pushable input — resume with a new query (existing behavior)
+        // Pass sender metadata via options for core.ts to inject into <system-reminder>
+        const finalOptions = {
+          ...options,
+          senderType,
+          senderIdentity,
+        };
 
         // Start the query in the background
-        queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>
+        queryClaudeSDK(message, finalOptions, minimalWriter).catch((err) =>
           log.error('query error', { err })
         );
 

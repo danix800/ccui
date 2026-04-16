@@ -33,9 +33,6 @@ export default function createAiMasterRouter(dependencies: AiMasterDependencies)
 
   const log = createLogger(import.meta.url);
 
-  // Special prefix marker for AI Master messages
-  const AI_MASTER_MESSAGE_MARKER = '[AI Master] ';
-
   // ============================================================================
   // AI Master Communication Routes
   // ============================================================================
@@ -106,9 +103,7 @@ ${message}`;
             sessionId: aiMasterSessionId ?? undefined,
           };
 
-          const markedMessage = AI_MASTER_MESSAGE_MARKER + formattedMessage;
-
-          queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>
+          queryClaudeSDK(formattedMessage, options, minimalWriter).catch((err) =>
             log.error('AI Master Send: Query error:', { err })
           );
 
@@ -139,9 +134,7 @@ ${message}`;
             permissionPolicy: { mode: 'auto_safe' as const },
           };
 
-          const markedMessage = AI_MASTER_MESSAGE_MARKER + formattedMessage;
-
-          queryClaudeSDK(markedMessage, options, minimalWriter).catch((err) =>
+          queryClaudeSDK(formattedMessage, options, minimalWriter).catch((err) =>
             log.error('AI Master Send: Query error:', { err })
           );
 

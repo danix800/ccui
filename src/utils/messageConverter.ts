@@ -528,8 +528,9 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
   }
 
   // Extract clientMessageId from <system-reminder> block where ccui-mid is embedded.
+  // Updated regex handles new format where sender-type/identity lines may precede ccui-mid.
   // See also: server/claude-sdk/core.ts (embedding), server/utils/message-metadata.ts (strip)
-  const SR_MID_REGEX = /<system-reminder>\s*\n?<!-- ccui-mid:([\w-]+) -->/;
+  const SR_MID_REGEX = /<system-reminder>[\s\S]*?<!-- ccui-mid:([\w-]+) -->/;
   let clientMessageId: string | undefined;
 
   const srMidMatch = content.match(SR_MID_REGEX);
@@ -537,22 +538,51 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     clientMessageId = srMidMatch[1];
   }
 
-  // Strip <system-reminder> blocks containing knowledge catalog (handles ccui-mid inside too)
+  // Extract sender-type from system-reminder (new format) or message prefix (old format)
+  let senderType: SenderType = 'user';
+  const srBlock = content.match(/<system-reminder>[\s\S]*?<\/system-reminder>/);
+  // Extract compact session-identity lines from <system-reminder> before stripping
+  let extractedIdentityLines = '';
+  if (srBlock) {
+    const srSenderMatch = srBlock[0].match(/<!-- sender-type:(user|master|session) -->/);
+    if (srSenderMatch) {
+      senderType = srSenderMatch[1] as SenderType;
+    }
+    // Capture all compact session-identity comments so they survive system-reminder removal
+    const identityMatches = srBlock[0].match(
+      /<!-- session-identity:(?:parent|child|master) session=\S+ project=\S+ -->/g
+    );
+    if (identityMatches) {
+      extractedIdentityLines = '\n' + identityMatches.join('\n');
+    }
+  }
+
+  // Strip all <system-reminder> blocks (CCUI metadata: knowledge, ccui-mid, sender-type, identity)
+  content = content.replace(/\n?<system-reminder>[\s\S]*?<\/system-reminder>/g, '');
+
+  // Re-inject extracted session-identity lines so the parser can find them downstream
+  if (extractedIdentityLines) {
+    content += extractedIdentityLines;
+  }
+
+  // Backward compat: sender-type prefix at start of text (old format)
+  if (senderType === 'user') {
+    const SENDER_PREFIX_REGEX = /^<!-- sender-type:(user|master|session) -->/;
+    const prefixMatch = content.match(SENDER_PREFIX_REGEX);
+    if (prefixMatch) {
+      senderType = prefixMatch[1] as SenderType;
+      content = content.slice(prefixMatch[0].length);
+    }
+  }
+
+  // Backward compat: strip old multi-line session-identity blocks
   content = content.replace(
-    /\n?<system-reminder>\s*\n?(?:<!-- ccui-mid:[\w-]+ -->\s*\n?)?<shared-knowledge-catalog[\s\S]*?<\/shared-knowledge-catalog>\s*\n?<\/system-reminder>/g,
+    /\n?\n?<!-- session-identity:(?:parent|child|master)-start -->[\s\S]*?<!-- session-identity:(?:parent|child|master)-end -->\n?/g,
     ''
   );
 
-  // Detect sender type from structured marker (new approach)
-  const SENDER_TYPE_REGEX = /^<!-- sender-type:(user|master|session) -->/;
-  const senderTypeMatch = content.match(SENDER_TYPE_REGEX);
-  let senderType: SenderType = 'user';
-
-  if (senderTypeMatch) {
-    senderType = senderTypeMatch[1] as SenderType;
-    content = content.slice(senderTypeMatch[0].length);
-  } else {
-    // Backward compatibility: detect AI Master from legacy prefix
+  // Backward compatibility: detect AI Master from legacy prefix
+  if (senderType === 'user') {
     const AI_MASTER_MARKER = '[AI Master] ';
     if (content.startsWith(AI_MASTER_MARKER)) {
       senderType = 'master';

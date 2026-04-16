@@ -37,6 +37,7 @@ import appSessionRepository from '@server/repositories/app-session';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
+import { shortSessionId } from '@server/utils/message-metadata';
 import { CLAUDE_MODELS } from '@shared/modelConstants';
 
 const log = createLogger(import.meta.url);
@@ -75,6 +76,8 @@ export interface ClaudeOptions {
   images?: unknown[];
   model?: string;
   resumeSessionAt?: string;
+  senderType?: string;
+  senderIdentity?: { role: string; sessionId: string; projectPath: string };
   userPreferences?: {
     theme?: string;
     language?: string;
@@ -289,10 +292,9 @@ async function queryClaudeSDK(
     // Map CLI options to SDK format
     const sdkOptions = mapCliOptionsToSDK(options);
 
-    // Inject knowledge catalog into user message text (every turn, fresh match).
-    // Embedded as <system-reminder> so it survives persistent session reuse
-    // (systemPrompt.append only takes effect on the first turn).
-    // Also embeds ccui-mid marker inside the same block for JSONL reload matching.
+    // --- Knowledge injection (best-effort, never blocks session) ---
+    let knowledgeBlock: string | null = null;
+    let injectedEntryIds: string[] = [];
     if (options.cwd) {
       try {
         const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
@@ -313,26 +315,44 @@ async function queryClaudeSDK(
           }
         }
 
-        const { block: knowledgeBlock, injectedEntryIds } = await buildKnowledgeBlock(
-          options.cwd,
-          'claude',
-          command,
-          {
-            useLLMSelection,
-            sessionId: effectiveSessionId,
-            excludeEntryIds,
-          }
-        );
+        const result = await buildKnowledgeBlock(options.cwd, 'claude', command, {
+          useLLMSelection,
+          sessionId: effectiveSessionId,
+          excludeEntryIds,
+        });
+        knowledgeBlock = result.block;
+        injectedEntryIds = result.injectedEntryIds;
+      } catch (err) {
+        log.warn('Knowledge injection failed, continuing without', { err });
+      }
+    }
+
+    // --- Build <system-reminder> with all CCUI metadata ---
+    // All CCUI metadata (sender-type, session-identity, ccui-mid, knowledge catalog)
+    // lives in a single <system-reminder> block appended to the user message.
+    // See also: src/utils/messageConverter.ts (frontend extraction, same patterns)
+    {
+      const reminderParts: string[] = [];
+
+      if (options.senderType) {
+        reminderParts.push(`<!-- sender-type:${options.senderType} -->`);
+      }
+      if (options.senderIdentity) {
+        const { role, sessionId: sid, projectPath: pp } = options.senderIdentity;
+        const shortId = shortSessionId(sid);
+        reminderParts.push(`<!-- session-identity:${role} session=${shortId} project=${pp} -->`);
+      }
+      if (options.clientMessageId) {
+        reminderParts.push(`<!-- ccui-mid:${options.clientMessageId} -->`);
+      }
+      if (knowledgeBlock) {
+        reminderParts.push(knowledgeBlock);
+      }
+
+      if (reminderParts.length > 0) {
+        command = command + `\n<system-reminder>\n${reminderParts.join('\n')}\n</system-reminder>`;
+
         if (knowledgeBlock) {
-          // Build <system-reminder> block with optional ccui-mid marker and catalog.
-          // ccui-mid is embedded here (not in message-handling.ts) so all CCUI metadata
-          // lives in a single <system-reminder> block.
-          // See also: src/utils/messageConverter.ts (frontend extraction, same patterns)
-          const ccuiMidLine = options.clientMessageId
-            ? `<!-- ccui-mid:${options.clientMessageId} -->\n`
-            : '';
-          command =
-            command + `\n<system-reminder>\n${ccuiMidLine}${knowledgeBlock}\n</system-reminder>`;
           log.info('Knowledge injection: embedded catalog in user message', {
             entryCount: injectedEntryIds.length,
             isResume: !!sessionId,
@@ -340,6 +360,7 @@ async function queryClaudeSDK(
           });
 
           // Track which entries were injected into this session
+          const effectiveSessionId = options.appSessionId || sessionId;
           if (injectedEntryIds.length > 0 && effectiveSessionId) {
             try {
               knowledgeRepo.addSessionRefs(
@@ -353,9 +374,6 @@ async function queryClaudeSDK(
             }
           }
         }
-      } catch (err) {
-        // Knowledge injection is best-effort — never block session
-        log.warn('Knowledge injection failed, continuing without', { err });
       }
     }
 
