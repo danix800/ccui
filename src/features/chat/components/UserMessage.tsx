@@ -118,6 +118,10 @@ const BubbleCode: Components['code'] = ({ node, className, children, ...props })
 /** Markdown components for bubble mode (white text on colored background) */
 const bubbleMarkdownComponents: Components = {
   code: BubbleCode,
+  // Strip the outer <pre> that ReactMarkdown wraps around fenced code blocks.
+  // CodeBlock already renders its own <pre> via SyntaxHighlighter, so the extra
+  // wrapper only causes nested-pre issues and prevents contain:inline-size from working.
+  pre: ({ children }) => <>{children}</>,
   h1: ({ children }) => <h1 className="text-lg font-bold mb-1">{children}</h1>,
   h2: ({ children }) => <h2 className="text-base font-bold mb-1">{children}</h2>,
   h3: ({ children }) => <h3 className="text-sm font-bold mb-1">{children}</h3>,

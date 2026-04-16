@@ -799,7 +799,7 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
 
   // Code block with syntax highlighting
   return (
-    <div className="relative group my-2">
+    <div className="relative group my-2" style={{ contain: 'inline-size' }}>
       {/* Language label */}
       {language && language !== 'text' && (
         <div className="absolute top-2 left-3 z-10 text-xs text-gray-400 font-medium uppercase">

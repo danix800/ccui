@@ -725,12 +725,24 @@
     hyphens: auto;
   }
 
-  /* Force wrap long URLs and code */
-  .chat-message pre,
-  .chat-message code {
+  /* Inline code: wrap normally */
+  .chat-message code:not(pre code) {
     white-space: pre-wrap !important;
     word-break: break-all;
     overflow-wrap: break-word;
+  }
+
+  /* Block code: horizontal scroll, no wrap */
+  .chat-message pre {
+    overflow-x: auto;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .chat-message pre code {
+    white-space: pre !important;
+    word-break: normal;
+    overflow-wrap: normal;
   }
 
   /* Prevent horizontal scroll in chat area */
