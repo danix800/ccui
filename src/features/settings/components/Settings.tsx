@@ -8,6 +8,7 @@ import CodexMcpServerFormModal from '@/features/settings/components/CodexMcpServ
 import CredentialsSettings from '@/features/settings/components/CredentialsSettings';
 import DingTalkSettings from '@/features/settings/components/DingTalkSettings';
 import KeyboardShortcutsSettings from '@/features/settings/components/KeyboardShortcutsSettings';
+import KnowledgeTab from '@/features/settings/components/KnowledgeTab';
 import McpServerFormModal from '@/features/settings/components/McpServerFormModal';
 import NtfySettings from '@/features/settings/components/NtfySettings';
 import SettingsHeader from '@/features/settings/components/SettingsHeader';
@@ -477,6 +478,9 @@ const Settings: React.FC<SettingsProps> = ({
                 <TasksSettings />
               </div>
             )}
+
+            {/* Knowledge Tab */}
+            {activeTab === 'knowledge' && <KnowledgeTab />}
 
             {/* API & Tokens Tab */}
             {activeTab === 'api' && (

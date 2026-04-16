@@ -1,4 +1,4 @@
-import { Bell, GitBranch, Key, Keyboard, Volume2 } from 'lucide-react';
+import { Bell, Brain, GitBranch, Key, Keyboard, Volume2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface TabNavigationProps {
@@ -40,6 +40,15 @@ const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, setActiveTab }
       ),
     },
     { id: 'tasks', label: t('mainTabs.tasks') },
+    {
+      id: 'knowledge',
+      label: (
+        <>
+          <Brain className="w-4 h-4 inline mr-2" />
+          {t('mainTabs.knowledge', 'Knowledge')}
+        </>
+      ),
+    },
     {
       id: 'notifications',
       label: (
