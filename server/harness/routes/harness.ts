@@ -4,7 +4,7 @@ import { harnessDb } from '@server/harness/database/harness-db';
 import { queryObservability } from '@server/harness/observability/query-router';
 import { createLogger } from '@server/utils/logger';
 
-import type { FeatureStatus, ReportType } from '@shared/types/harness';
+import type { FeatureStatus, Recommendation, ReportType } from '@shared/types/harness';
 import type { Request, Response, Router, NextFunction } from 'express';
 
 const log = createLogger(import.meta.url);
@@ -115,6 +115,36 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         featureListId,
         recommendation,
       });
+      // Record PGE event for completion/evaluation submissions
+      try {
+        const featureListIdForEvent = featureListId || report.featureListId;
+        if (featureListIdForEvent) {
+          const eventType =
+            type === 'completion'
+              ? ('completion_submitted' as const)
+              : type === 'evaluation'
+                ? ('evaluation_submitted' as const)
+                : null;
+          if (eventType) {
+            harnessDb.createEvent({
+              featureListId: featureListIdForEvent,
+              eventType,
+              sessionId,
+              payload: {
+                reportId: report.id,
+                ...(type === 'completion'
+                  ? { status: (payload as { status?: string })?.status }
+                  : {}),
+                ...(type === 'evaluation'
+                  ? { recommendation: recommendation as Recommendation }
+                  : {}),
+              },
+            });
+          }
+        }
+      } catch (eventErr) {
+        log.warn('failed to record harness event for report', { eventErr });
+      }
       res.status(201).json({ success: true, data: report });
     } catch (error) {
       log.error('create report error', { err: error });
@@ -190,6 +220,84 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         res.json({ success: true, data: result });
       } catch (error) {
         log.error('observability query error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ── Harness Sessions ──
+
+  // GET /harness/sessions/:sessionId
+  router.get('/harness/sessions/:sessionId', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const session = harnessDb.getHarnessSession(req.params.sessionId);
+      if (!session) return res.status(404).json({ error: 'Harness session not found' });
+      res.json({ success: true, data: session });
+    } catch (error) {
+      log.error('get harness session error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // GET /harness/sessions/by-parent/:parentId
+  router.get(
+    '/harness/sessions/by-parent/:parentId',
+    localhostOnly,
+    (req: Request, res: Response) => {
+      try {
+        const sessions = harnessDb.getHarnessSessionsByParent(req.params.parentId);
+        res.json({ success: true, data: sessions });
+      } catch (error) {
+        log.error('get harness sessions by parent error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // GET /harness/sessions/by-feature-list/:id
+  router.get(
+    '/harness/sessions/by-feature-list/:id',
+    localhostOnly,
+    (req: Request, res: Response) => {
+      try {
+        const sessions = harnessDb.getHarnessSessionsByFeatureList(req.params.id);
+        res.json({ success: true, data: sessions });
+      } catch (error) {
+        log.error('get harness sessions by feature list error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ── Harness Events ──
+
+  // GET /harness/events/:featureListId
+  router.get('/harness/events/:featureListId', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const events = harnessDb.getEventsByFeatureList(req.params.featureListId);
+      res.json({ success: true, data: events });
+    } catch (error) {
+      log.error('get harness events error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ── Reports by Feature List ──
+
+  // GET /harness/reports/by-feature-list/:id
+  router.get(
+    '/harness/reports/by-feature-list/:id',
+    localhostOnly,
+    (req: Request, res: Response) => {
+      try {
+        const type = req.query.type as string | undefined;
+        const reports = harnessDb.getReportsByFeatureList(
+          req.params.id,
+          type as ReportType | undefined
+        );
+        res.json({ success: true, data: reports });
+      } catch (error) {
+        log.error('get reports by feature list error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
