@@ -134,3 +134,10 @@ export interface HarnessEvent {
 // ── Role Injection ──
 
 export type HarnessRole = 'generator' | 'evaluator';
+
+// ── Soft Delete ──
+
+export interface SoftDeleteResult {
+  deleted: number;
+  errors: string[];
+}
