@@ -104,11 +104,7 @@ const BASIC_KEYS = [
   'extraction.auto_extract',
 ];
 
-const ADVANCED_KEYS = [
-  'injection.llm_threshold',
-  'injection.max_chars',
-  'injection.min_confidence',
-];
+const ADVANCED_KEYS = ['injection.llm_threshold', 'injection.min_confidence'];
 
 export default function KnowledgeTab() {
   const { t } = useTranslation('settings');

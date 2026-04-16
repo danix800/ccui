@@ -126,10 +126,6 @@
       "label": "LLM Threshold",
       "description": "Min candidates before LLM selection activates (1-20)"
     },
-    "injection.max_chars": {
-      "label": "Max Characters",
-      "description": "Max chars in injection block (500-10000)"
-    },
     "injection.min_confidence": {
       "label": "Min Confidence",
       "description": "Minimum entry confidence for injection (0.0-1.0)"

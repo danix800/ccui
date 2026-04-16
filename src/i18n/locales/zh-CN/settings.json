@@ -126,10 +126,6 @@
       "label": "LLM 阈值",
       "description": "触发 LLM 筛选的最小候选数 (1-20)"
     },
-    "injection.max_chars": {
-      "label": "最大字符数",
-      "description": "注入块的最大字符数 (500-10000)"
-    },
     "injection.min_confidence": {
       "label": "最低置信度",
       "description": "注入所需的最低条目置信度 (0.0-1.0)"

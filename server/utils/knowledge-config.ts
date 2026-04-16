@@ -9,7 +9,6 @@ export interface InjectionConfig {
   catalogSize: number;
   llmSelection: boolean;
   llmThreshold: number;
-  maxChars: number;
   minConfidence: number;
   autoExtract: boolean;
 }
@@ -59,15 +58,6 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
     minBound: 1,
     maxBound: 20,
     step: 1,
-    isBoolean: false,
-  },
-  {
-    key: 'injection.max_chars',
-    envVar: null,
-    defaultValue: 4000,
-    minBound: 500,
-    maxBound: 10000,
-    step: 500,
     isBoolean: false,
   },
   {
@@ -136,7 +126,6 @@ export function getInjectionConfig(): InjectionConfig {
     catalogSize: readValue(CONFIG_MAP.get('injection.catalog_size')!),
     llmSelection: readValue(CONFIG_MAP.get('injection.llm_selection')!) === 1,
     llmThreshold: readValue(CONFIG_MAP.get('injection.llm_threshold')!),
-    maxChars: readValue(CONFIG_MAP.get('injection.max_chars')!),
     minConfidence: readValue(CONFIG_MAP.get('injection.min_confidence')!),
     autoExtract: readValue(CONFIG_MAP.get('extraction.auto_extract')!) === 1,
   };

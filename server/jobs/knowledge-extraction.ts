@@ -10,7 +10,7 @@ const log = createLogger(import.meta.url);
 /**
  * Auto-extract knowledge from a completed session.
  * Uses session summary if available, falls back to last assistant message.
- * Gated by KNOWLEDGE_AUTO_EXTRACT env var (opt-in, default: disabled).
+ * Gated by injection config autoExtract (opt-in, default: disabled).
  */
 export function autoExtractSessionKnowledge(sessionId: string, projectPath?: string): void {
   if (!getInjectionConfig().autoExtract) return;
