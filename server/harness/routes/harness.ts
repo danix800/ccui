@@ -4,7 +4,12 @@ import { harnessDb } from '@server/harness/database/harness-db';
 import { queryObservability } from '@server/harness/observability/query-router';
 import { createLogger } from '@server/utils/logger';
 
-import type { FeatureStatus, Recommendation, ReportType } from '@shared/types/harness';
+import type {
+  FeatureStatus,
+  HarnessSessionStatus,
+  Recommendation,
+  ReportType,
+} from '@shared/types/harness';
 import type { Request, Response, Router, NextFunction } from 'express';
 
 const log = createLogger(import.meta.url);
@@ -298,6 +303,92 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         res.json({ success: true, data: reports });
       } catch (error) {
         log.error('get reports by feature list error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ── Delete Operations (Soft Delete) ──
+
+  // DELETE /harness/feature-lists/:id
+  router.delete('/harness/feature-lists/:id', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const result = harnessDb.softDeleteFeatureList(req.params.id);
+      if (result.deleted === 0 && result.errors.length === 0) {
+        return res.status(404).json({ error: 'Feature list not found or already deleted' });
+      }
+      if (result.errors.length > 0) {
+        return res.status(500).json({ error: result.errors.join('; '), deleted: result.deleted });
+      }
+      res.json({ success: true, data: result });
+    } catch (error) {
+      log.error('delete feature list error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // DELETE /harness/reports/:id
+  router.delete('/harness/reports/:id', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const result = harnessDb.softDeleteReport(req.params.id);
+      if (result.deleted === 0 && result.errors.length === 0) {
+        return res.status(404).json({ error: 'Report not found or already deleted' });
+      }
+      if (result.errors.length > 0) {
+        return res.status(500).json({ error: result.errors.join('; '), deleted: result.deleted });
+      }
+      res.json({ success: true, data: result });
+    } catch (error) {
+      log.error('delete report error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // DELETE /harness/sessions/:sessionId
+  router.delete('/harness/sessions/:sessionId', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const result = harnessDb.softDeleteHarnessSession(req.params.sessionId);
+      if (result.deleted === 0 && result.errors.length === 0) {
+        return res.status(404).json({ error: 'Harness session not found or already deleted' });
+      }
+      if (result.errors.length > 0) {
+        return res.status(500).json({ error: result.errors.join('; '), deleted: result.deleted });
+      }
+      res.json({ success: true, data: result });
+    } catch (error) {
+      log.error('delete harness session error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // ── Status Updates ──
+
+  // PATCH /harness/sessions/:sessionId/status
+  router.patch(
+    '/harness/sessions/:sessionId/status',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { status } = req.body;
+        const validStatuses: HarnessSessionStatus[] = [
+          'active',
+          'completed',
+          'failed',
+          'timed_out',
+        ];
+        if (!status || !validStatuses.includes(status)) {
+          return res
+            .status(400)
+            .json({ error: `status must be one of: ${validStatuses.join(', ')}` });
+        }
+        const updated = harnessDb.updateHarnessSessionStatus(req.params.sessionId, status);
+        if (!updated) {
+          return res.status(404).json({ error: 'Harness session not found' });
+        }
+        res.json({ success: true });
+      } catch (error) {
+        log.error('update harness session status error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
