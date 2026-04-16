@@ -121,18 +121,6 @@ const AI_MASTER_ORCHESTRATION_TOOLS = [
   // Permission management
   'mcp__claude-code-ui__get_pending_permissions',
   'mcp__claude-code-ui__respond_to_permission',
-  // Cross-session coordination
-  'mcp__claude-code-ui__report_to_master',
-  'mcp__claude-code-ui__get_pending_reports',
-  'mcp__claude-code-ui__mark_report_handled',
-  'mcp__claude-code-ui__get_message_stats',
-  'mcp__claude-code-ui__set_session_summary',
-  // Task orchestration
-  'mcp__claude-code-ui__create_orchestration_task',
-  'mcp__claude-code-ui__update_orchestration_task',
-  'mcp__claude-code-ui__list_orchestration_tasks',
-  'mcp__claude-code-ui__get_ready_tasks',
-  'mcp__claude-code-ui__get_orchestration_stats',
   // MCP resource reading (safe read-only operations)
   'ListMcpResourcesTool',
   'ReadMcpResourceTool',
