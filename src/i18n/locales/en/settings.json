@@ -101,8 +101,43 @@
     "git": "Git",
     "apiTokens": "API & Tokens",
     "tasks": "Tasks",
+    "knowledge": "Knowledge",
     "notifications": "Notifications",
     "shortcuts": "Shortcuts"
+  },
+  "knowledge": {
+    "injection.enabled": {
+      "label": "Auto Injection",
+      "description": "Enable knowledge auto-injection into session context"
+    },
+    "injection.catalog_size": {
+      "label": "Catalog Size",
+      "description": "Max entries per injection (1-50)"
+    },
+    "injection.llm_selection": {
+      "label": "LLM Selection",
+      "description": "Use LLM to filter relevant entries"
+    },
+    "extraction.auto_extract": {
+      "label": "Auto Extract",
+      "description": "Extract knowledge from session completions"
+    },
+    "injection.llm_threshold": {
+      "label": "LLM Threshold",
+      "description": "Min candidates before LLM selection activates (1-20)"
+    },
+    "injection.max_chars": {
+      "label": "Max Characters",
+      "description": "Max chars in injection block (500-10000)"
+    },
+    "injection.min_confidence": {
+      "label": "Min Confidence",
+      "description": "Minimum entry confidence for injection (0.0-1.0)"
+    },
+    "advanced": "Advanced",
+    "save": "Save Settings",
+    "saving": "Saving...",
+    "saved": "Saved"
   },
   "appearanceSettings": {
     "darkMode": {

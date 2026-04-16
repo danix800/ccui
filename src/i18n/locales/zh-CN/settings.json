@@ -101,8 +101,43 @@
     "git": "Git",
     "apiTokens": "API 和令牌",
     "tasks": "任务",
+    "knowledge": "知识库",
     "notifications": "通知",
     "shortcuts": "快捷键"
+  },
+  "knowledge": {
+    "injection.enabled": {
+      "label": "自动注入",
+      "description": "启用知识自动注入到会话上下文"
+    },
+    "injection.catalog_size": {
+      "label": "目录大小",
+      "description": "每次注入的最大条目数 (1-50)"
+    },
+    "injection.llm_selection": {
+      "label": "LLM 筛选",
+      "description": "使用 LLM 过滤相关条目"
+    },
+    "extraction.auto_extract": {
+      "label": "自动提取",
+      "description": "从会话完成中提取知识"
+    },
+    "injection.llm_threshold": {
+      "label": "LLM 阈值",
+      "description": "触发 LLM 筛选的最小候选数 (1-20)"
+    },
+    "injection.max_chars": {
+      "label": "最大字符数",
+      "description": "注入块的最大字符数 (500-10000)"
+    },
+    "injection.min_confidence": {
+      "label": "最低置信度",
+      "description": "注入所需的最低条目置信度 (0.0-1.0)"
+    },
+    "advanced": "高级设置",
+    "save": "保存设置",
+    "saving": "保存中...",
+    "saved": "已保存"
   },
   "appearanceSettings": {
     "darkMode": {
