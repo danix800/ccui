@@ -1530,6 +1530,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     atBottomStateChange={(atBottom) => {
                       setIsUserScrolledUp(!atBottom);
                     }}
+                    atBottomThreshold={150}
                     atTopStateChange={(atTop) => {
                       setIsAtTop(atTop);
                     }}
