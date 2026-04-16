@@ -95,6 +95,42 @@ export interface EvaluatorIssue {
   suggestion: string;
 }
 
+// ── Harness Sessions ──
+
+export type HarnessSessionStatus = 'active' | 'completed' | 'failed' | 'timed_out';
+
+export interface HarnessSession {
+  sessionId: string;
+  role: HarnessRole;
+  parentSessionId: string | null;
+  featureListId: string | null;
+  iteration: number;
+  status: HarnessSessionStatus;
+  deletedAt: string | null;
+  createdAt: string;
+}
+
+// ── Harness Events ──
+
+export type HarnessEventType =
+  | 'feature_list_created'
+  | 'generator_started'
+  | 'completion_submitted'
+  | 'evaluator_started'
+  | 'evaluation_submitted'
+  | 'iteration_requested'
+  | 'approved'
+  | 'session_timeout';
+
+export interface HarnessEvent {
+  id: number;
+  featureListId: string;
+  eventType: HarnessEventType;
+  sessionId: string | null;
+  payload: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 // ── Role Injection ──
 
 export type HarnessRole = 'generator' | 'evaluator';
