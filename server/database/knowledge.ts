@@ -583,13 +583,14 @@ const knowledgeDb = {
 
     // Raw FTS5 query — supports native OR syntax, bypasses jieba_query/simple_query
     if (rawFtsQuery) {
+      // Note: confidence filter is NOT applied here — callers do post-filtering
+      // so that BM25 ranking is stable regardless of min_confidence threshold.
       let sql = `
         SELECT ke.*, knowledge_fts.rank AS fts_rank FROM knowledge_entries ke
         JOIN knowledge_fts ON knowledge_fts.rowid = ke.rowid
         WHERE knowledge_fts MATCH ?
-          AND ke.confidence >= ?
       `;
-      const params: (string | number)[] = [rawFtsQuery, minConfidence];
+      const params: (string | number)[] = [rawFtsQuery];
 
       if (!includeDeprecated) {
         sql += " AND ke.status NOT IN ('deprecated', 'deleted')";

@@ -315,7 +315,6 @@ export async function buildKnowledgeBlock(
       allEntries = knowledgeRepo.query({
         rawFtsQuery,
         scopes,
-        minConfidence: injectionConfig.minConfidence,
         limit: 20,
         includeDeprecated: false,
       });
@@ -451,7 +450,20 @@ export async function buildKnowledgeBlock(
 
   // Limit to KNOWLEDGE_CATALOG_SIZE entries (default 10)
   const KNOWLEDGE_CATALOG_SIZE = injectionConfig.catalogSize;
-  const limited = selected.slice(0, KNOWLEDGE_CATALOG_SIZE);
+  let limited = selected.slice(0, KNOWLEDGE_CATALOG_SIZE);
+
+  // Post-filter by confidence AFTER catalog_size limit.
+  // This guarantees subset property: raising min_confidence can only remove
+  // entries from the result, never reveal different ones.
+  const beforeConfFilter = limited.length;
+  limited = limited.filter((e) => e.confidence >= injectionConfig.minConfidence);
+  if (limited.length < beforeConfFilter) {
+    log.debug('Knowledge injection: confidence post-filter', {
+      before: beforeConfFilter,
+      after: limited.length,
+      minConfidence: injectionConfig.minConfidence,
+    });
+  }
 
   if (limited.length === 0) {
     try {
