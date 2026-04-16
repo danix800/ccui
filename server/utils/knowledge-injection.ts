@@ -2,6 +2,7 @@ import { tokenizeWithJieba } from '@server/database/connection';
 import { knowledgeDb } from '@server/database/knowledge';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { containsCJK, segmentCJKText, CJK_STOPWORDS } from '@server/utils/cjk-segmentation';
+import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { formatKnowledgeCatalog } from '@server/utils/knowledge-formatter';
 import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
 import { createLogger } from '@server/utils/logger';
@@ -250,6 +251,11 @@ export async function buildKnowledgeBlock(
   taskContext?: string,
   options?: BuildKnowledgeBlockOptions
 ): Promise<KnowledgeBlockResult> {
+  const injectionConfig = getInjectionConfig();
+  if (!injectionConfig.enabled) {
+    return { block: '', injectedEntryIds: [] };
+  }
+
   const projectId = resolveProjectId(projectPath);
   const branch = getCurrentBranch(projectPath);
   const sessionId = options?.sessionId;
@@ -309,7 +315,7 @@ export async function buildKnowledgeBlock(
       allEntries = knowledgeRepo.query({
         rawFtsQuery,
         scopes,
-        minConfidence: 0.5,
+        minConfidence: injectionConfig.minConfidence,
         limit: 20,
         includeDeprecated: false,
       });
@@ -426,7 +432,7 @@ export async function buildKnowledgeBlock(
 
   // Layer B: LLM-assisted selection (optional)
   let selected = allEntries;
-  const llmThreshold = parseInt(process.env.KNOWLEDGE_LLM_THRESHOLD ?? '3', 10);
+  const llmThreshold = injectionConfig.llmThreshold;
   if (options?.useLLMSelection && cleanedTaskContext && allEntries.length > llmThreshold) {
     try {
       const selectedIds = await llmSelectRelevant(cleanedTaskContext, allEntries, 10);
@@ -444,7 +450,7 @@ export async function buildKnowledgeBlock(
   }
 
   // Limit to KNOWLEDGE_CATALOG_SIZE entries (default 10)
-  const KNOWLEDGE_CATALOG_SIZE = parseInt(process.env.KNOWLEDGE_CATALOG_SIZE ?? '10', 10);
+  const KNOWLEDGE_CATALOG_SIZE = injectionConfig.catalogSize;
   const limited = selected.slice(0, KNOWLEDGE_CATALOG_SIZE);
 
   if (limited.length === 0) {
@@ -530,7 +536,9 @@ export async function buildKnowledgeInjectionForMessage(
 ): Promise<string> {
   try {
     const agentType = provider as 'claude' | 'codex' | 'opencode' | 'cursor';
-    const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION !== 'false';
+    const injConfig = getInjectionConfig();
+    if (!injConfig.enabled) return message;
+    const useLLMSelection = injConfig.llmSelection;
     const { block: knowledgeBlock } = await buildKnowledgeBlock(projectPath, agentType, message, {
       useLLMSelection,
     });

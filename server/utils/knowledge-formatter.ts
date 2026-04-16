@@ -7,7 +7,7 @@ import type { KnowledgeEntry } from '@server/database/knowledge';
  */
 type AgentType = 'claude' | 'codex' | 'opencode' | 'cursor';
 
-const MAX_KNOWLEDGE_CHARS = 4000; // ~1000 tokens
+const DEFAULT_MAX_KNOWLEDGE_CHARS = 4000; // ~1000 tokens
 
 /**
  * Build agent-specific behavior hints for the knowledge block (Layer C).
@@ -75,7 +75,7 @@ Save knowledge DURING your work, not just at the end — insights are easy to fo
 export function formatKnowledgeForContext(
   entries: KnowledgeEntry[],
   agentType: AgentType = 'claude',
-  maxChars: number = MAX_KNOWLEDGE_CHARS,
+  maxChars: number = DEFAULT_MAX_KNOWLEDGE_CHARS,
   totalAvailable?: number
 ): string {
   if (entries.length === 0 && !totalAvailable) return '';

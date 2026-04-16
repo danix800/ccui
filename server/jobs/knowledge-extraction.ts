@@ -1,6 +1,7 @@
 import { getSession } from '@server/claude-sdk/session-management';
 import { getLastAssistantMessage } from '@server/claude-sdk/suggestion';
 import knowledgeRepo from '@server/repositories/knowledge';
+import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { createLogger } from '@server/utils/logger';
 import { resolveProjectId, getCurrentBranch } from '@server/utils/project-identity';
 
@@ -12,7 +13,7 @@ const log = createLogger(import.meta.url);
  * Gated by KNOWLEDGE_AUTO_EXTRACT env var (opt-in, default: disabled).
  */
 export function autoExtractSessionKnowledge(sessionId: string, projectPath?: string): void {
-  if (process.env.KNOWLEDGE_AUTO_EXTRACT !== 'true') return;
+  if (!getInjectionConfig().autoExtract) return;
 
   try {
     if (knowledgeRepo.hasEntriesForSession(sessionId)) {

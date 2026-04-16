@@ -35,6 +35,7 @@ import {
 } from '@server/claude-sdk/tool-executor';
 import appSessionRepository from '@server/repositories/app-session';
 import knowledgeRepo from '@server/repositories/knowledge';
+import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
 import { CLAUDE_MODELS } from '@shared/modelConstants';
@@ -296,31 +297,36 @@ async function queryClaudeSDK(
     let injectedEntryIds: string[] = [];
     if (options.cwd) {
       try {
-        const useLLMSelection = process.env.KNOWLEDGE_LLM_SELECTION === 'true';
-        const effectiveSessionId = options.appSessionId || sessionId;
+        const injConfig = getInjectionConfig();
+        if (!injConfig.enabled) {
+          log.debug('Knowledge injection disabled via config');
+        } else {
+          const useLLMSelection = injConfig.llmSelection;
+          const effectiveSessionId = options.appSessionId || sessionId;
 
-        // Dedup: exclude entries already injected in prior turns of this session
-        let excludeEntryIds: string[] | undefined;
-        if (effectiveSessionId) {
-          try {
-            excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(effectiveSessionId);
-            if (excludeEntryIds.length > 0) {
-              log.debug('Knowledge dedup: excluding previously injected entries', {
-                count: excludeEntryIds.length,
-              });
+          // Dedup: exclude entries already injected in prior turns of this session
+          let excludeEntryIds: string[] | undefined;
+          if (effectiveSessionId) {
+            try {
+              excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(effectiveSessionId);
+              if (excludeEntryIds.length > 0) {
+                log.debug('Knowledge dedup: excluding previously injected entries', {
+                  count: excludeEntryIds.length,
+                });
+              }
+            } catch (err) {
+              log.warn('Failed to query existing session refs for dedup', { err });
             }
-          } catch (err) {
-            log.warn('Failed to query existing session refs for dedup', { err });
           }
-        }
 
-        const result = await buildKnowledgeBlock(options.cwd, 'claude', command, {
-          useLLMSelection,
-          sessionId: effectiveSessionId,
-          excludeEntryIds,
-        });
-        knowledgeBlock = result.block;
-        injectedEntryIds = result.injectedEntryIds;
+          const result = await buildKnowledgeBlock(options.cwd, 'claude', command, {
+            useLLMSelection,
+            sessionId: effectiveSessionId,
+            excludeEntryIds,
+          });
+          knowledgeBlock = result.block;
+          injectedEntryIds = result.injectedEntryIds;
+        }
       } catch (err) {
         log.warn('Knowledge injection failed, continuing without', { err });
       }
