@@ -8,35 +8,62 @@ import type { HarnessRole } from '@shared/types/harness';
 const log = createLogger(import.meta.url);
 
 const ROLE_PATTERN = /<role>(generator|evaluator)<\/role>/;
+const FEATURE_LIST_PATTERN = /<feature-list>(fl-[a-z0-9]+)<\/feature-list>/;
+const PARENT_SESSION_PATTERN = /<!-- session-identity:parent session=(\S+) project=(\S+) -->/;
 
 const ROLES_DIR = path.join(import.meta.dirname, 'roles');
 
-/**
- * Detect <role>...</role> tag in initial_message and replace it with
- * the full role prompt template from server/harness/roles/{role}.md.
- *
- * Returns the transformed message and the detected role (if any).
- */
-export function injectRolePrompt(initialMessage: string): {
+export interface HarnessInjectionResult {
   message: string;
   role: HarnessRole | null;
-} {
-  const match = initialMessage.match(ROLE_PATTERN);
-  if (!match) {
-    return { message: initialMessage, role: null };
+  featureListId: string | null;
+  parentSessionId: string | null;
+}
+
+/**
+ * Detect harness tags in initial_message:
+ * - <role>generator|evaluator</role> → inject full role prompt
+ * - <feature-list>fl-xxx</feature-list> → extract and remove
+ * - <!-- session-identity:parent session=XXX project=YYY --> → extract parent session ID
+ *
+ * Returns the transformed message and extracted metadata.
+ */
+export function injectRolePrompt(initialMessage: string): HarnessInjectionResult {
+  let message = initialMessage;
+  let role: HarnessRole | null = null;
+  let featureListId: string | null = null;
+  let parentSessionId: string | null = null;
+
+  // Extract role and inject template
+  const roleMatch = message.match(ROLE_PATTERN);
+  if (roleMatch) {
+    role = roleMatch[1] as HarnessRole;
+    const templatePath = path.join(ROLES_DIR, `${role}.md`);
+
+    try {
+      const template = fs.readFileSync(templatePath, 'utf8');
+      message = message.replace(ROLE_PATTERN, template);
+      log.info('role prompt injected', { role, templateLength: template.length });
+    } catch (error) {
+      log.error('failed to read role template', { role, templatePath, err: error });
+      role = null;
+    }
   }
 
-  const role = match[1] as HarnessRole;
-  const templatePath = path.join(ROLES_DIR, `${role}.md`);
-
-  try {
-    const template = fs.readFileSync(templatePath, 'utf8');
-    const message = initialMessage.replace(ROLE_PATTERN, template);
-    log.info('role prompt injected', { role, templateLength: template.length });
-    return { message, role };
-  } catch (error) {
-    log.error('failed to read role template', { role, templatePath, err: error });
-    // Fall through — return original message without injection
-    return { message: initialMessage, role: null };
+  // Extract feature list ID
+  const featureListMatch = message.match(FEATURE_LIST_PATTERN);
+  if (featureListMatch) {
+    featureListId = featureListMatch[1];
+    message = message.replace(FEATURE_LIST_PATTERN, '').trim();
+    log.debug('feature list ID extracted', { featureListId });
   }
+
+  // Extract parent session ID (from MCP server injection)
+  const parentMatch = initialMessage.match(PARENT_SESSION_PATTERN);
+  if (parentMatch) {
+    parentSessionId = parentMatch[1];
+    log.debug('parent session ID extracted', { parentSessionId });
+  }
+
+  return { message, role, featureListId, parentSessionId };
 }
