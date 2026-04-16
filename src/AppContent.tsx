@@ -100,6 +100,8 @@ function AppContent(): JSX.Element {
     setShowQuickSettings,
     autoExpandTools,
     setAutoExpandTools,
+    expandKnowledge,
+    setExpandKnowledge,
     showRawParameters,
     setShowRawParameters,
     showBashOutput,
@@ -408,6 +410,8 @@ function AppContent(): JSX.Element {
           onToggle={(show) => setShowQuickSettings(show)}
           autoExpandTools={autoExpandTools}
           onAutoExpandChange={(show) => setAutoExpandTools(show)}
+          expandKnowledge={expandKnowledge}
+          onExpandKnowledgeChange={(expand) => setExpandKnowledge(expand)}
           showRawParameters={showRawParameters}
           onShowRawParametersChange={(show) => setShowRawParameters(show)}
           showBashOutput={showBashOutput}

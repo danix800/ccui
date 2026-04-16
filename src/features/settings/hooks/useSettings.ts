@@ -34,6 +34,8 @@ interface UseSettingsReturn {
   // Application settings
   autoExpandTools: boolean;
   setAutoExpandTools: (expand: boolean) => void;
+  expandKnowledge: boolean;
+  setExpandKnowledge: (expand: boolean) => void;
   showRawParameters: boolean;
   setShowRawParameters: (show: boolean) => void;
   showBashOutput: boolean;
@@ -81,6 +83,7 @@ export const useSettings = (): UseSettingsReturn => {
 
   // Application settings with localStorage persistence
   const [autoExpandTools, setAutoExpandTools] = useLocalStorage<boolean>('autoExpandTools', false);
+  const [expandKnowledge, setExpandKnowledge] = useLocalStorage<boolean>('expandKnowledge', false);
   const [showRawParameters, setShowRawParameters] = useLocalStorage<boolean>(
     'showRawParameters',
     false
@@ -171,6 +174,8 @@ export const useSettings = (): UseSettingsReturn => {
     // Application settings
     autoExpandTools,
     setAutoExpandTools,
+    expandKnowledge,
+    setExpandKnowledge,
     showRawParameters,
     setShowRawParameters,
     showBashOutput,

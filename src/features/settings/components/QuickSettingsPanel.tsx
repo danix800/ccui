@@ -14,12 +14,14 @@ interface QuickSettingsPanelProps {
   autoExpandTools?: boolean;
   autoScrollToBottom?: boolean;
   enableNotifications?: boolean;
+  expandKnowledge?: boolean;
   isMobile?: boolean;
   isOpen: boolean;
   notificationPermission?: NotificationPermission;
   onAutoExpandChange?: (expand: boolean) => void;
   onAutoScrollChange?: (scroll: boolean) => void;
   onEnableNotificationsChange?: (enable: boolean) => void;
+  onExpandKnowledgeChange?: (expand: boolean) => void;
   onRequestNotificationPermission?: () => void;
   onSendByCtrlEnterChange?: (send: boolean) => void;
   onShowRawParametersChange?: (show: boolean) => void;
@@ -37,6 +39,8 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
   onToggle,
   autoExpandTools,
   onAutoExpandChange,
+  expandKnowledge,
+  onExpandKnowledgeChange,
   showRawParameters,
   onShowRawParametersChange,
   showBashOutput,
@@ -97,6 +101,8 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
             <ToolDisplaySettings
               autoExpandTools={autoExpandTools}
               onAutoExpandChange={onAutoExpandChange}
+              expandKnowledge={expandKnowledge}
+              onExpandKnowledgeChange={onExpandKnowledgeChange}
               showRawParameters={showRawParameters}
               onShowRawParametersChange={onShowRawParametersChange}
               showBashOutput={showBashOutput}

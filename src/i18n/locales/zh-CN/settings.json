@@ -61,6 +61,7 @@
     },
     "darkMode": "深色模式",
     "autoExpandTools": "自动展开工具",
+    "expandKnowledge": "展开注入知识",
     "showRawParameters": "显示原始参数",
     "showBashOutput": "显示 Bash 执行结果",
     "showThinking": "显示思考过程",

@@ -38,7 +38,13 @@ export const KnowledgeInjectionCard: React.FC<KnowledgeInjectionCardProps> = ({
   forQueryKnowledge: forQuery = false,
 }) => {
   const { t } = useTranslation('chat');
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem('expandKnowledge') === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   if (entries.length === 0) return null;
 

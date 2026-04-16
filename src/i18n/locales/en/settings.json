@@ -61,6 +61,7 @@
     },
     "darkMode": "Dark Mode",
     "autoExpandTools": "Auto-expand tools",
+    "expandKnowledge": "Expand injected knowledge",
     "showRawParameters": "Show raw parameters",
     "showBashOutput": "Show Bash output",
     "showThinking": "Show thinking",

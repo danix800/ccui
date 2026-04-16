@@ -220,7 +220,13 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
   variant = 'query',
 }) => {
   const { t } = useTranslation('chat');
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(() => {
+    try {
+      return localStorage.getItem('expandKnowledge') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [confidenceOverrides, setConfidenceOverrides] = useState<Record<string, number>>({});
   const [statusOverrides, setStatusOverrides] = useState<Record<string, string>>({});
 
