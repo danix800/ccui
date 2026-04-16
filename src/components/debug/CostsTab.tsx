@@ -67,38 +67,6 @@ function shortModel(model: string): string {
     .join(' ');
 }
 
-// ── Reusable stat card (matches MemoryTab) ──────────────────────────
-function StatCard({
-  label,
-  value,
-  isDarkMode,
-}: {
-  label: string;
-  value: string;
-  isDarkMode: boolean;
-}) {
-  return (
-    <div
-      style={{
-        padding: '6px 10px',
-        background: isDarkMode ? '#1f2937' : '#f0f0f0',
-        borderRadius: 2,
-      }}
-    >
-      <div
-        style={{
-          fontSize: 10,
-          color: isDarkMode ? '#9ca3af' : '#666666',
-          textTransform: 'uppercase',
-        }}
-      >
-        {label}
-      </div>
-      <div style={{ fontSize: 14, color: '#569cd6', fontWeight: 600 }}>{value}</div>
-    </div>
-  );
-}
-
 // ── Component ────────────────────────────────────────────────────────
 const CostsTab: React.FC = () => {
   const [range, setRange] = useState<TimeRange>('30d');
@@ -170,34 +138,55 @@ const CostsTab: React.FC = () => {
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      {/* Time range selector */}
+      {/* Time range selector + summary stats */}
       <div
         style={{
           display: 'flex',
-          gap: 0,
+          alignItems: 'center',
           padding: '6px 10px',
           borderBottom: `1px solid ${colors.border}`,
           flexShrink: 0,
         }}
       >
-        {ranges.map((r) => (
-          <button
-            key={r.value}
-            onClick={() => setRange(r.value)}
+        <div style={{ display: 'flex', gap: 0 }}>
+          {ranges.map((r) => (
+            <button
+              key={r.value}
+              onClick={() => setRange(r.value)}
+              style={{
+                padding: '3px 10px',
+                background: range === r.value ? '#007acc' : 'transparent',
+                color: range === r.value ? '#fff' : colors.textSecondary,
+                border: 'none',
+                borderRadius: 2,
+                cursor: 'pointer',
+                fontSize: 11,
+                fontFamily: 'inherit',
+              }}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
+        {data && !loading && (
+          <div
             style={{
-              padding: '3px 10px',
-              background: range === r.value ? '#007acc' : 'transparent',
-              color: range === r.value ? '#fff' : colors.textSecondary,
-              border: 'none',
-              borderRadius: 2,
-              cursor: 'pointer',
+              marginLeft: 'auto',
               fontSize: 11,
-              fontFamily: 'inherit',
+              color: colors.textSecondary,
+              whiteSpace: 'nowrap',
             }}
           >
-            {r.label}
-          </button>
-        ))}
+            {t('debug.costs.totalCost')}:{' '}
+            <span style={{ color: '#569cd6' }}>{fmtCost(data.totalCostUsd)}</span>
+            {'  ·  '}
+            {t('debug.costs.totalTokens')}:{' '}
+            <span style={{ color: '#569cd6' }}>{fmt(data.totalTokens)}</span>
+            {'  ·  '}
+            {t('debug.costs.requests')}:{' '}
+            <span style={{ color: '#569cd6' }}>{data.totalRequests}</span>
+          </div>
+        )}
       </div>
 
       {/* Scrollable content */}
@@ -234,25 +223,6 @@ const CostsTab: React.FC = () => {
           </div>
         ) : (
           <>
-            {/* Overview cards */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <StatCard
-                label={t('debug.costs.totalCost')}
-                value={fmtCost(data.totalCostUsd)}
-                isDarkMode={isDarkMode}
-              />
-              <StatCard
-                label={t('debug.costs.totalTokens')}
-                value={fmt(data.totalTokens)}
-                isDarkMode={isDarkMode}
-              />
-              <StatCard
-                label={t('debug.costs.requests')}
-                value={String(data.totalRequests)}
-                isDarkMode={isDarkMode}
-              />
-            </div>
-
             {/* Cost Trend Chart */}
             {data.timeline && data.timeline.length >= 2 && (
               <>
