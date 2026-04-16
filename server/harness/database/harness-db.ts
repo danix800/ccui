@@ -244,21 +244,23 @@ export const harnessDb = {
   },
 
   getFeatureList(listId: string, statusFilter?: FeatureStatus): FeatureList | undefined {
-    const listRow = db.prepare('SELECT * FROM feature_lists WHERE id = ?').get(listId) as
-      | FeatureListRow
-      | undefined;
+    const listRow = db
+      .prepare('SELECT * FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
+      .get(listId) as FeatureListRow | undefined;
     if (!listRow) return undefined;
 
     let itemRows: FeatureItemRow[];
     if (statusFilter) {
       itemRows = db
         .prepare(
-          'SELECT * FROM feature_items WHERE feature_list_id = ? AND status = ? ORDER BY seq'
+          'SELECT * FROM feature_items WHERE feature_list_id = ? AND status = ? AND deleted_at IS NULL ORDER BY seq'
         )
         .all(listId, statusFilter) as FeatureItemRow[];
     } else {
       itemRows = db
-        .prepare('SELECT * FROM feature_items WHERE feature_list_id = ? ORDER BY seq')
+        .prepare(
+          'SELECT * FROM feature_items WHERE feature_list_id = ? AND deleted_at IS NULL ORDER BY seq'
+        )
         .all(listId) as FeatureItemRow[];
     }
 
@@ -273,7 +275,7 @@ export const harnessDb = {
 
   getFeatureListBySession(sessionId: string): FeatureList | undefined {
     const listRow = db
-      .prepare('SELECT * FROM feature_lists WHERE session_id = ?')
+      .prepare('SELECT * FROM feature_lists WHERE session_id = ? AND deleted_at IS NULL')
       .get(sessionId) as FeatureListRow | undefined;
     if (!listRow) return undefined;
     return this.getFeatureList(listRow.id);
@@ -282,7 +284,7 @@ export const harnessDb = {
   updateFeature(featureId: string, input: UpdateFeatureInput): boolean {
     const completedAt = input.status === 'completed' ? new Date().toISOString() : null;
     const stmt = db.prepare(
-      'UPDATE feature_items SET status = ?, notes = COALESCE(?, notes), completed_at = COALESCE(?, completed_at), updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+      'UPDATE feature_items SET status = ?, notes = COALESCE(?, notes), completed_at = COALESCE(?, completed_at), updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL'
     );
     const result = stmt.run(input.status, input.notes || null, completedAt, featureId) as RunResult;
     if (result.changes > 0) {
@@ -294,7 +296,7 @@ export const harnessDb = {
   getFeatureStats(listId: string): FeatureStats {
     const rows = db
       .prepare(
-        'SELECT status, COUNT(*) as count FROM feature_items WHERE feature_list_id = ? GROUP BY status'
+        'SELECT status, COUNT(*) as count FROM feature_items WHERE feature_list_id = ? AND deleted_at IS NULL GROUP BY status'
       )
       .all(listId) as CountRow[];
 
@@ -364,9 +366,9 @@ export const harnessDb = {
   },
 
   getReport(id: string): HarnessReport | undefined {
-    const row = db.prepare('SELECT * FROM harness_reports WHERE id = ?').get(id) as
-      | ReportRow
-      | undefined;
+    const row = db
+      .prepare('SELECT * FROM harness_reports WHERE id = ? AND deleted_at IS NULL')
+      .get(id) as ReportRow | undefined;
     return row ? toHarnessReport(row) : undefined;
   },
 
@@ -375,12 +377,14 @@ export const harnessDb = {
     if (type) {
       rows = db
         .prepare(
-          'SELECT * FROM harness_reports WHERE session_id = ? AND type = ? ORDER BY created_at DESC'
+          'SELECT * FROM harness_reports WHERE session_id = ? AND type = ? AND deleted_at IS NULL ORDER BY created_at DESC'
         )
         .all(sessionId, type) as ReportRow[];
     } else {
       rows = db
-        .prepare('SELECT * FROM harness_reports WHERE session_id = ? ORDER BY created_at DESC')
+        .prepare(
+          'SELECT * FROM harness_reports WHERE session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC'
+        )
         .all(sessionId) as ReportRow[];
     }
     return rows.map(toHarnessReport);
@@ -394,13 +398,13 @@ export const harnessDb = {
     if (type) {
       row = db
         .prepare(
-          'SELECT * FROM harness_reports WHERE related_session_id = ? AND type = ? ORDER BY created_at DESC LIMIT 1'
+          'SELECT * FROM harness_reports WHERE related_session_id = ? AND type = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1'
         )
         .get(relatedSessionId, type) as ReportRow | undefined;
     } else {
       row = db
         .prepare(
-          'SELECT * FROM harness_reports WHERE related_session_id = ? ORDER BY created_at DESC LIMIT 1'
+          'SELECT * FROM harness_reports WHERE related_session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1'
         )
         .get(relatedSessionId) as ReportRow | undefined;
     }
@@ -515,12 +519,14 @@ export const harnessDb = {
     if (type) {
       rows = db
         .prepare(
-          'SELECT * FROM harness_reports WHERE feature_list_id = ? AND type = ? ORDER BY created_at DESC'
+          'SELECT * FROM harness_reports WHERE feature_list_id = ? AND type = ? AND deleted_at IS NULL ORDER BY created_at DESC'
         )
         .all(featureListId, type) as ReportRow[];
     } else {
       rows = db
-        .prepare('SELECT * FROM harness_reports WHERE feature_list_id = ? ORDER BY created_at DESC')
+        .prepare(
+          'SELECT * FROM harness_reports WHERE feature_list_id = ? AND deleted_at IS NULL ORDER BY created_at DESC'
+        )
         .all(featureListId) as ReportRow[];
     }
     return rows.map(toHarnessReport);
