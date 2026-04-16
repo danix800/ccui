@@ -1422,6 +1422,12 @@ const knowledgeDb = {
     ).run(key, value, updatedBy, value, updatedBy);
   },
 
+  deleteConfigKeys: (keys: string[]): void => {
+    if (keys.length === 0) return;
+    const placeholders = keys.map(() => '?').join(',');
+    db.prepare(`DELETE FROM knowledge_config WHERE key IN (${placeholders})`).run(...keys);
+  },
+
   getAllConfig: (): Array<{
     key: string;
     value: number;
@@ -1711,6 +1717,7 @@ export interface KnowledgeDb {
   query: (options: QueryKnowledgeOptions) => KnowledgeEntry[];
   list: (options: ListKnowledgeOptions) => { entries: KnowledgeEntry[]; totalCount: number };
   setConfig: (key: string, value: number, updatedBy: 'auto' | 'human') => void;
+  deleteConfigKeys: (keys: string[]) => void;
   getConfig: (
     key: string
   ) => { value: number; minBound: number | null; maxBound: number | null } | null;

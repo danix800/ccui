@@ -1,5 +1,5 @@
 // src/features/settings/components/KnowledgeTab.tsx
-import { AlertCircle, Check, Loader2, Save } from 'lucide-react';
+import { AlertCircle, Check, Loader2, RotateCcw, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useKnowledgeConfig } from '@/features/settings/hooks/useKnowledgeConfig';
@@ -106,7 +106,8 @@ const CONFIG_KEYS = [
 
 export default function KnowledgeTab() {
   const { t } = useTranslation('settings');
-  const { loading, saveStatus, error, updateLocal, save, getConfig } = useKnowledgeConfig();
+  const { loading, saveStatus, error, updateLocal, save, resetToDefaults, getConfig } =
+    useKnowledgeConfig();
 
   if (loading) {
     return (
@@ -156,7 +157,7 @@ export default function KnowledgeTab() {
     <div className="space-y-6 p-4 md:p-6">
       <div className="space-y-0">{CONFIG_KEYS.map(renderConfig)}</div>
 
-      {/* Save Button + Status */}
+      {/* Save Button + Reset Button + Status */}
       <div className="flex items-center gap-3 pt-2">
         <button
           onClick={save}
@@ -175,6 +176,14 @@ export default function KnowledgeTab() {
             : saveStatus === 'saved'
               ? t('knowledge.saved', 'Saved')
               : t('knowledge.save', 'Save Settings')}
+        </button>
+        <button
+          onClick={resetToDefaults}
+          disabled={saveStatus === 'saving'}
+          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-50 transition-colors"
+        >
+          <RotateCcw className="w-4 h-4" />
+          {t('knowledge.resetDefaults', 'Reset Defaults')}
         </button>
         {error && (
           <div className="flex items-center gap-1 text-sm text-red-500">

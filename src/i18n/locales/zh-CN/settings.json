@@ -133,7 +133,8 @@
     "advanced": "高级设置",
     "save": "保存设置",
     "saving": "保存中...",
-    "saved": "已保存"
+    "saved": "已保存",
+    "resetDefaults": "恢复默认值"
   },
   "appearanceSettings": {
     "darkMode": {

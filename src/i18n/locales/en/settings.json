@@ -133,7 +133,8 @@
     "advanced": "Advanced",
     "save": "Save Settings",
     "saving": "Saving...",
-    "saved": "Saved"
+    "saved": "Saved",
+    "resetDefaults": "Reset Defaults"
   },
   "appearanceSettings": {
     "darkMode": {

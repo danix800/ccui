@@ -189,3 +189,11 @@ export function setConfigValue(key: string, value: number): string | null {
   knowledgeDb.setConfig(key, value, 'human');
   return null;
 }
+
+/** Delete all config rows so values fall back to env/defaults. */
+export function resetAllConfig(): void {
+  const keys = CONFIG_ITEMS.map((item) => item.key);
+  knowledgeDb.deleteConfigKeys(keys);
+  invalidateConfigCache();
+  log.info('Knowledge config reset to defaults', { keys });
+}

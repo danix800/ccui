@@ -79,10 +79,31 @@ export function useKnowledgeConfig() {
     }
   }, [configs]);
 
+  const resetToDefaults = useCallback(async () => {
+    try {
+      setSaveStatus('saving');
+      const res = await authenticatedFetch('/api/settings/knowledge', { method: 'DELETE' });
+      if (!res.ok) {
+        const data = (await res.json()) as { error: string };
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as { configs: ConfigItem[] };
+      setConfigs(data.configs);
+      setSaveStatus('saved');
+      setError(null);
+      setTimeout(() => setSaveStatus('idle'), 2000);
+    } catch (err) {
+      log.error('Failed to reset knowledge config', { err });
+      setError(err instanceof Error ? err.message : 'Reset failed');
+      setSaveStatus('error');
+      setTimeout(() => setSaveStatus('idle'), 3000);
+    }
+  }, []);
+
   const getConfig = useCallback(
     (key: string): ConfigItem | undefined => configs.find((c) => c.key === key),
     [configs]
   );
 
-  return { configs, loading, saveStatus, error, updateLocal, save, getConfig };
+  return { configs, loading, saveStatus, error, updateLocal, save, resetToDefaults, getConfig };
 }

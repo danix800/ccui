@@ -14,6 +14,7 @@ import {
   getAllConfigWithDefaults,
   setConfigValue,
   invalidateConfigCache,
+  resetAllConfig,
 } from '@server/utils/knowledge-config';
 import { createLogger } from '@server/utils/logger';
 import { toAPIKeyViewModel } from '@shared/models/core/settings';
@@ -695,6 +696,17 @@ router.put('/knowledge', async (req: Request, res: Response): Promise<void> => {
   } catch (error) {
     log.error('Error updating knowledge config', { err: error });
     res.status(500).json({ error: 'Failed to update knowledge config' });
+  }
+});
+
+router.delete('/knowledge', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    resetAllConfig();
+    const configs = getAllConfigWithDefaults();
+    res.json({ configs });
+  } catch (error) {
+    log.error('Error resetting knowledge config', { err: error });
+    res.status(500).json({ error: 'Failed to reset knowledge config' });
   }
 });
 
