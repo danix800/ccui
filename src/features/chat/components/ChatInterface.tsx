@@ -1518,7 +1518,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       }
                     }}
                     data={visibleMessages}
-                    overscan={600}
+                    overscan={800}
                     followOutput={(isAtBottom) => {
                       if (isNavigatingRef.current) return false;
                       return isAtBottom ? 'smooth' : false;
