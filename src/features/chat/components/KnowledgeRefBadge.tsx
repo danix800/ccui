@@ -7,7 +7,7 @@ import {
   ThumbsUp,
   Trash2,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -83,25 +83,56 @@ export const ContentPopover: React.FC<{
   children: React.ReactNode;
 }> = ({ content, alwaysShow = false, entryId, children }) => {
   const [show, setShow] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
   const [fetchedContent, setFetchedContent] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const triggerRef = useRef<HTMLSpanElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const displayContent = fetchedContent ?? content;
   const canFetch = !content && !!entryId;
 
+  // Position popover after each render — runs before browser paint, no flicker
+  useLayoutEffect(() => {
+    const el = popoverRef.current;
+    const trigger = triggerRef.current;
+    if (!show || !el || !trigger) return;
+
+    const triggerRect = trigger.getBoundingClientRect();
+    const vh = window.innerHeight;
+    const vw = window.innerWidth;
+    const gap = 8;
+    const pad = 8; // viewport edge padding
+
+    const spaceAbove = triggerRect.top - gap - pad;
+    const spaceBelow = vh - triggerRect.bottom - gap - pad;
+    const above = spaceAbove > spaceBelow;
+    const maxH = Math.min(vh * 0.5, above ? spaceAbove : spaceBelow);
+
+    el.style.maxHeight = `${maxH}px`;
+
+    // Measure actual height after constraining
+    const h = el.offsetHeight;
+    const w = el.offsetWidth;
+
+    // Vertical placement
+    if (above) {
+      el.style.top = `${triggerRect.top - gap - h}px`;
+    } else {
+      el.style.top = `${triggerRect.bottom + gap}px`;
+    }
+
+    // Horizontal: clamp within viewport
+    let left = triggerRect.left;
+    if (left + w > vw - pad) left = vw - w - pad;
+    if (left < pad) left = pad;
+    el.style.left = `${left}px`;
+
+    el.style.visibility = 'visible';
+  }, [show, displayContent, loading]);
+
   const handleEnter = useCallback(() => {
     timeoutRef.current = setTimeout(() => {
-      if (triggerRef.current) {
-        const rect = triggerRef.current.getBoundingClientRect();
-        const showAbove = rect.top > 200;
-        setCoords({
-          top: showAbove ? rect.top + window.scrollY : rect.bottom + window.scrollY + 4,
-          left: rect.left + window.scrollX,
-        });
-      }
       setShow(true);
 
       // Lazy-fetch content if empty but entryId is available
@@ -157,19 +188,11 @@ export const ContentPopover: React.FC<{
       {children}
       {!shouldSkip &&
         show &&
-        coords &&
         createPortal(
           <div
-            style={{
-              position: 'absolute',
-              top: coords.top,
-              left: coords.left,
-              transform:
-                triggerRef.current && triggerRef.current.getBoundingClientRect().top > 200
-                  ? 'translateY(-100%) translateY(-8px)'
-                  : undefined,
-            }}
-            className="z-[9999] w-80 max-w-[90vw] p-3 rounded-lg shadow-lg border
+            ref={popoverRef}
+            style={{ visibility: 'hidden' }}
+            className="fixed z-[9999] w-[28rem] max-w-[90vw] overflow-y-auto p-3 rounded-lg shadow-lg border
               bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600
               text-xs text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap break-words"
           >
