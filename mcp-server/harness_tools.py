@@ -316,4 +316,42 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp.tool()
+    async def get_harness_timeline(
+        feature_list_id: str,
+    ) -> str:
+        """
+        Get PGE workflow timeline for a feature list.
+        Shows all orchestration events (generator_started, completion_submitted, etc.)
+        with timestamps, useful for understanding workflow progress and duration.
+
+        Args:
+            feature_list_id: The feature list ID (e.g. 'fl-abc123def456')
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/events/{feature_list_id}",
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code != 200:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
+
+                events = response.json().get("data", [])
+                if not events:
+                    return f"No events found for feature list {feature_list_id}."
+
+                lines = [f"PGE Timeline for {feature_list_id} ({len(events)} events):", ""]
+                for evt in events:
+                    ts = evt.get("createdAt", "unknown")
+                    etype = evt.get("eventType", "unknown")
+                    sid = evt.get("sessionId", "—")
+                    payload = evt.get("payload")
+                    payload_str = f" | {json.dumps(payload)}" if payload else ""
+                    lines.append(f"  [{ts}] {etype} (session: {sid}){payload_str}")
+                return "\n".join(lines)
+        except Exception as e:
+            return f"Error: {str(e)}"
+
     log("Harness tools registered successfully")
