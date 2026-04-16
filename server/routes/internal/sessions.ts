@@ -17,6 +17,7 @@ import {
 import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
 import { writeGeneratorCompletion } from '@server/evaluator/generator-completion';
+import { harnessDb } from '@server/harness/database/harness-db';
 import { injectRolePrompt } from '@server/harness/role-injector';
 import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { queryCodex } from '@server/openai-codex';
@@ -499,10 +500,40 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // and parent_project_path) when provided. Adding a "child" block here would be
         // semantically wrong — the caller IS the parent, not a child.
 
-        // Inject harness role prompt if <role>...</role> tag is present
-        const { message: roleResolvedMessage, role: harnessRole } = injectRolePrompt(message);
+        // Inject harness role prompt and extract metadata tags
+        const {
+          message: roleResolvedMessage,
+          role: harnessRole,
+          featureListId: harnessFeatureListId,
+          parentSessionId: harnessParentSessionId,
+        } = injectRolePrompt(message);
         if (harnessRole) {
-          log.info('harness role detected', { harnessRole, appSessionId });
+          log.info('harness role detected', {
+            harnessRole,
+            appSessionId,
+            featureListId: harnessFeatureListId,
+            parentSessionId: harnessParentSessionId,
+          });
+          // Persist role + parent-child relationship
+          try {
+            harnessDb.createHarnessSession({
+              sessionId: appSessionId,
+              role: harnessRole,
+              parentSessionId: harnessParentSessionId,
+              featureListId: harnessFeatureListId,
+            });
+            // Record PGE event
+            if (harnessFeatureListId) {
+              harnessDb.createEvent({
+                featureListId: harnessFeatureListId,
+                eventType: `${harnessRole}_started`,
+                sessionId: appSessionId,
+                payload: { iteration: 1 },
+              });
+            }
+          } catch (err) {
+            log.warn('failed to persist harness session metadata', { err });
+          }
         }
 
         // For Claude: sender metadata is passed via options.senderType and injected
