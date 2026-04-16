@@ -1514,6 +1514,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     scrollerRef={(el) => {
                       if (el instanceof HTMLElement) {
                         el.setAttribute('data-chat-scroll', '');
+                        el.tabIndex = -1; // Make focusable for browser extensions like Vimium
                       }
                     }}
                     data={visibleMessages}
