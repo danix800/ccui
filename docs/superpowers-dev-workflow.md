@@ -90,13 +90,22 @@ add_project({ project_path: '.worktrees/<feature-name>' });
 
 ### 阶段 5：executing-plans（worktree 子会话）
 
-主会话通过 `create_session` 在 worktree 项目中启动子会话，initial_message 指向 plan 文件。
+**除非用户指定其他方式，首选 PGE（Planner-Generator-Evaluator）工作流执行计划。**
 
-子会话负责：
+PGE 工作流由主会话（Planner）编排：
 
-- 读取 plan 文件
-- 按步骤实现代码
-- 完成后 commit
+1. `create_feature_list()` 创建功能清单
+2. `create_session()` 启动 Generator 子会话（`<role>generator</role>`），传入 plan 文件路径和 feature list ID
+3. Generator 完成后回调，Planner 通过 `get_report()` 获取交付报告
+4. `create_session()` 启动 Evaluator 子会话（`<role>evaluator</role>`），审查 Generator 的工作
+5. 根据 Evaluator 的 recommendation（approve / require_fix / human_review）决定下一步
+
+详细流程参考知识库中的 "Harness Engineering: PGE Workflow" 条目。
+
+**备选方式**（需用户明确指定）：
+
+- Subagent-Driven：每个 task 一个子 agent，task 间 review
+- Inline Execution：当前 session 批量执行
 
 ### 阶段 6：verification-before-completion（worktree 子会话）
 
