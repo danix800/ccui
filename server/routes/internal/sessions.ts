@@ -24,7 +24,6 @@ import { runOpencode } from '@server/opencode-cli';
 import appSessionService from '@server/services/app-session-service';
 import { buildKnowledgeInjectionForMessage } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
-import { shortSessionId } from '@server/utils/message-metadata';
 import { transformToContractEvents } from '@server/ws/adapters/index';
 import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
@@ -604,7 +603,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
     express.json(),
     async (req: Request, res: Response) => {
       const { sessionId: rawSessionId } = req.params;
-      const { projectPath, message, permissionMode, fromProjectPath } = req.body;
+      const { projectPath, message, permissionMode, fromProjectPath, fromSessionId } = req.body;
 
       if (!projectPath || !message) {
         return res.status(400).json({ error: 'projectPath and message are required' });
@@ -738,19 +737,21 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         // Build compact sender identity (replaces old multi-line block)
         let senderIdentity: { role: string; sessionId: string; projectPath: string } | undefined;
         if (fromProjectPath) {
-          // Look up the caller's app session ID from active sessions
-          // Skip the target session (sessionId) to avoid matching the receiver when
-          // caller and receiver share the same projectPath
-          let callerAppSessionId: string | null = null;
-          const activeSessions = getActiveClaudeSDKSessions();
-          const resolvedFromPath = path.resolve(fromProjectPath);
-          for (const s of activeSessions) {
-            if (s.sessionId === sessionId) continue;
-            if (s.projectPath && path.resolve(s.projectPath) === resolvedFromPath) {
-              callerAppSessionId = await appSessionService.getAppSessionIdByProviderSession(
-                s.sessionId
-              );
-              if (callerAppSessionId) break;
+          // Prefer the explicit fromSessionId (set by MCP server from APP_SESSION_ID env).
+          // Fall back to scanning active sessions by project path (less reliable when
+          // multiple sessions share the same projectPath or when sessions are between queries).
+          let callerAppSessionId: string | null = fromSessionId || null;
+          if (!callerAppSessionId) {
+            const activeSessions = getActiveClaudeSDKSessions();
+            const resolvedFromPath = path.resolve(fromProjectPath);
+            for (const s of activeSessions) {
+              if (s.sessionId === sessionId) continue;
+              if (s.projectPath && path.resolve(s.projectPath) === resolvedFromPath) {
+                callerAppSessionId = await appSessionService.getAppSessionIdByProviderSession(
+                  s.sessionId
+                );
+                if (callerAppSessionId) break;
+              }
             }
           }
 
@@ -778,9 +779,8 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           // are intentionally skipped. Only sender metadata is injected.
           const metaParts = [`<!-- sender-type:${senderType} -->`];
           if (senderIdentity) {
-            const shortId = shortSessionId(senderIdentity.sessionId);
             metaParts.push(
-              `<!-- session-identity:${senderIdentity.role} session=${shortId} project=${senderIdentity.projectPath} -->`
+              `<!-- session-identity:${senderIdentity.role} session=${senderIdentity.sessionId} project=${senderIdentity.projectPath} -->`
             );
           }
           const pushMessage =
@@ -829,8 +829,13 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
 
         // Session has no pushable input — resume with a new query (existing behavior)
         // Pass sender metadata via options for core.ts to inject into <system-reminder>
+        // Include appSessionId so knowledge refs are stored under the right ID,
+        // and clientMessageId so the frontend can match refs to this specific message.
+        const clientMessageId = crypto.randomUUID();
         const finalOptions = {
           ...options,
+          appSessionId: rawSessionId,
+          clientMessageId,
           senderType,
           senderIdentity,
         };

@@ -249,26 +249,10 @@ async def create_session(
                 )
 
             parent_context = (
-                "\n\n<!-- session-identity:parent-start -->\n"
-                "\n"
-                "---\n"
-                "\n"
-                "# PARENT SESSION IDENTITY\n"
-                "\n"
-                "The following is the identity of the parent session (who created this session):\n"
-                "\n"
-                f"- `parent-session-id`: `{parent_session_id}`\n"
-                f"- `parent-project-path`: `{parent_project_path}`\n"
-                "\n"
-                "When your task is complete, reply to the parent session using the `send_message` MCP tool with these parameters:\n"
-                "\n"
-                "- `project_path`: use `parent-project-path` above\n"
-                "- `session_id`: use `parent-session-id` above\n"
-                "- `message`: your result summary\n"
-                "\n"
-                "Note: Your sender identity is automatically attached by the system.\n"
-                "\n"
-                "<!-- session-identity:parent-end -->\n"
+                "\n<system-reminder>\n"
+                f"<!-- session-identity:parent session={parent_session_id} project={parent_project_path} -->\n"
+                f"When done, reply via send_message(project_path=\"{parent_project_path}\", session_id=\"{parent_session_id}\", message=<summary>).\n"
+                "</system-reminder>"
             )
             final_message = initial_message + parent_context
 
@@ -397,7 +381,8 @@ async def send_message(
             payload = {
                 "projectPath": project_path,
                 "message": message,
-                "fromProjectPath": FROM_PROJECT_PATH
+                "fromProjectPath": FROM_PROJECT_PATH,
+                "fromSessionId": os.environ.get("APP_SESSION_ID", ""),
             }
             if permission_mode:
                 payload["permissionMode"] = permission_mode

@@ -538,22 +538,24 @@ function processUserMessage(msg: RawMessage): ConvertedMessage | null {
     clientMessageId = srMidMatch[1];
   }
 
-  // Extract sender-type from system-reminder (new format) or message prefix (old format)
+  // Extract sender-type and session-identity from ALL system-reminder blocks.
+  // Normally core.ts merges into a single block, but old JSONL data may have multiple.
   let senderType: SenderType = 'user';
-  const srBlock = content.match(/<system-reminder>[\s\S]*?<\/system-reminder>/);
-  // Extract compact session-identity lines from <system-reminder> before stripping
+  const allSRBlocks = content.match(/<system-reminder>[\s\S]*?<\/system-reminder>/g) || [];
   let extractedIdentityLines = '';
-  if (srBlock) {
-    const srSenderMatch = srBlock[0].match(/<!-- sender-type:(user|master|session) -->/);
-    if (srSenderMatch) {
-      senderType = srSenderMatch[1] as SenderType;
+
+  for (const block of allSRBlocks) {
+    if (senderType === 'user') {
+      const srSenderMatch = block.match(/<!-- sender-type:(user|master|session) -->/);
+      if (srSenderMatch) {
+        senderType = srSenderMatch[1] as SenderType;
+      }
     }
-    // Capture all compact session-identity comments so they survive system-reminder removal
-    const identityMatches = srBlock[0].match(
+    const identityMatches = block.match(
       /<!-- session-identity:(?:parent|child|master) session=\S+ project=\S+ -->/g
     );
     if (identityMatches) {
-      extractedIdentityLines = '\n' + identityMatches.join('\n');
+      extractedIdentityLines += '\n' + identityMatches.join('\n');
     }
   }
 

@@ -37,7 +37,6 @@ import appSessionRepository from '@server/repositories/app-session';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
-import { shortSessionId } from '@server/utils/message-metadata';
 import { CLAUDE_MODELS } from '@shared/modelConstants';
 
 const log = createLogger(import.meta.url);
@@ -330,17 +329,32 @@ async function queryClaudeSDK(
     // --- Build <system-reminder> with all CCUI metadata ---
     // All CCUI metadata (sender-type, session-identity, ccui-mid, knowledge catalog)
     // lives in a single <system-reminder> block appended to the user message.
+    // If the message already contains a <system-reminder> (e.g. from MCP server.py
+    // parent identity injection), extract its contents and merge into one block.
     // See also: src/utils/messageConverter.ts (frontend extraction, same patterns)
     {
       const reminderParts: string[] = [];
+
+      // Extract and merge any existing <system-reminder> blocks from the message
+      const existingBlocks = command.match(/<system-reminder>([\s\S]*?)<\/system-reminder>/g) || [];
+      if (existingBlocks.length > 0) {
+        log.info('system-reminder merge: found existing blocks', {
+          count: existingBlocks.length,
+          previews: existingBlocks.map((b) => b.slice(0, 120)),
+        });
+        for (const block of existingBlocks) {
+          const inner = block.replace(/<\/?system-reminder>/g, '').trim();
+          if (inner) reminderParts.push(inner);
+        }
+        command = command.replace(/\n?<system-reminder>[\s\S]*?<\/system-reminder>/g, '');
+      }
 
       if (options.senderType) {
         reminderParts.push(`<!-- sender-type:${options.senderType} -->`);
       }
       if (options.senderIdentity) {
         const { role, sessionId: sid, projectPath: pp } = options.senderIdentity;
-        const shortId = shortSessionId(sid);
-        reminderParts.push(`<!-- session-identity:${role} session=${shortId} project=${pp} -->`);
+        reminderParts.push(`<!-- session-identity:${role} session=${sid} project=${pp} -->`);
       }
       if (options.clientMessageId) {
         reminderParts.push(`<!-- ccui-mid:${options.clientMessageId} -->`);
@@ -351,6 +365,13 @@ async function queryClaudeSDK(
 
       if (reminderParts.length > 0) {
         command = command + `\n<system-reminder>\n${reminderParts.join('\n')}\n</system-reminder>`;
+
+        log.info('system-reminder: built final block', {
+          partCount: reminderParts.length,
+          hasSenderType: !!options.senderType,
+          hasCcuiMid: !!options.clientMessageId,
+          commandTail: command.slice(-400),
+        });
 
         if (knowledgeBlock) {
           log.info('Knowledge injection: embedded catalog in user message', {

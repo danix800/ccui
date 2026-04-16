@@ -48,11 +48,3 @@ export function stripMessageMetadata(text: string): string {
 
   return result.trim();
 }
-
-/**
- * Truncate an app-session ID to a short display form (first 12 chars).
- * Passthrough for IDs that don't match the `app-` prefix or are already short.
- */
-export function shortSessionId(sid: string): string {
-  return sid.startsWith('app-') && sid.length > 12 ? sid.slice(0, 12) : sid;
-}
