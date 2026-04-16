@@ -121,12 +121,16 @@ export default function KnowledgeTab() {
 
   const enabled = getConfig('injection.enabled');
   const isDisabled = enabled ? enabled.value === 0 : false;
+  const llmSelectionOff = getConfig('injection.llm_selection')?.value !== 1;
 
   const renderConfig = (key: string) => {
     const config = getConfig(key);
     if (!config) return null;
 
-    const disabled = key !== 'injection.enabled' && isDisabled;
+    // injection.enabled OFF → disable everything except the toggle itself
+    // injection.llm_selection OFF → additionally disable llm_threshold
+    let disabled = key !== 'injection.enabled' && isDisabled;
+    if (key === 'injection.llm_threshold' && llmSelectionOff) disabled = true;
     const label = t(`knowledge.${key}.label`, key);
     const description = t(`knowledge.${key}.description`, '');
 
