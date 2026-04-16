@@ -14,6 +14,7 @@ import type {
   HarnessSessionStatus,
   ReportType,
   Recommendation,
+  SoftDeleteResult,
 } from '@shared/types/harness';
 
 const log = createLogger(import.meta.url);
@@ -530,5 +531,119 @@ export const harnessDb = {
         .all(featureListId) as ReportRow[];
     }
     return rows.map(toHarnessReport);
+  },
+
+  // ── Soft Delete Operations ──
+
+  softDeleteFeatureList(featureListId: string): SoftDeleteResult {
+    const now = new Date().toISOString();
+    const errors: string[] = [];
+    let deleted = 0;
+
+    const transaction = db.transaction(() => {
+      // Soft-delete the feature list
+      const listResult = db
+        .prepare('UPDATE feature_lists SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL')
+        .run(now, featureListId) as RunResult;
+      deleted += listResult.changes;
+
+      // Soft-delete associated feature items
+      const itemResult = db
+        .prepare(
+          'UPDATE feature_items SET deleted_at = ? WHERE feature_list_id = ? AND deleted_at IS NULL'
+        )
+        .run(now, featureListId) as RunResult;
+      deleted += itemResult.changes;
+
+      // Soft-delete associated reports
+      const reportResult = db
+        .prepare(
+          'UPDATE harness_reports SET deleted_at = ? WHERE feature_list_id = ? AND deleted_at IS NULL'
+        )
+        .run(now, featureListId) as RunResult;
+      deleted += reportResult.changes;
+
+      // Soft-delete associated events
+      const eventResult = db
+        .prepare(
+          'UPDATE harness_events SET deleted_at = ? WHERE feature_list_id = ? AND deleted_at IS NULL'
+        )
+        .run(now, featureListId) as RunResult;
+      deleted += eventResult.changes;
+
+      // Soft-delete associated harness sessions
+      const sessionResult = db
+        .prepare(
+          'UPDATE harness_sessions SET deleted_at = ? WHERE feature_list_id = ? AND deleted_at IS NULL'
+        )
+        .run(now, featureListId) as RunResult;
+      deleted += sessionResult.changes;
+    });
+
+    try {
+      transaction();
+      log.info('feature list soft-deleted', { featureListId, deleted });
+    } catch (err) {
+      errors.push((err as Error).message);
+      log.error('failed to soft-delete feature list', { featureListId, err });
+    }
+
+    return { deleted, errors };
+  },
+
+  softDeleteReport(reportId: string): SoftDeleteResult {
+    const now = new Date().toISOString();
+    const errors: string[] = [];
+    let deleted = 0;
+
+    try {
+      const result = db
+        .prepare('UPDATE harness_reports SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL')
+        .run(now, reportId) as RunResult;
+      deleted = result.changes;
+      if (deleted > 0) {
+        log.info('report soft-deleted', { reportId });
+      }
+    } catch (err) {
+      errors.push((err as Error).message);
+      log.error('failed to soft-delete report', { reportId, err });
+    }
+
+    return { deleted, errors };
+  },
+
+  softDeleteHarnessSession(sessionId: string): SoftDeleteResult {
+    const now = new Date().toISOString();
+    const errors: string[] = [];
+    let deleted = 0;
+
+    try {
+      const result = db
+        .prepare(
+          'UPDATE harness_sessions SET deleted_at = ? WHERE session_id = ? AND deleted_at IS NULL'
+        )
+        .run(now, sessionId) as RunResult;
+      deleted = result.changes;
+      if (deleted > 0) {
+        log.info('harness session soft-deleted', { sessionId });
+      }
+    } catch (err) {
+      errors.push((err as Error).message);
+      log.error('failed to soft-delete harness session', { sessionId, err });
+    }
+
+    return { deleted, errors };
+  },
+
+  // ── Status Update Operations ──
+
+  updateHarnessSessionStatus(sessionId: string, status: HarnessSessionStatus): boolean {
+    const result = db
+      .prepare('UPDATE harness_sessions SET status = ? WHERE session_id = ? AND deleted_at IS NULL')
+      .run(status, sessionId) as RunResult;
+    if (result.changes > 0) {
+      log.info('harness session status updated', { sessionId, status });
+    }
+    return result.changes > 0;
   },
 };
