@@ -147,9 +147,22 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
       const el = container
         ? container.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
         : document.getElementById(id);
-      if (el) {
+      if (!el) return;
+
+      // Find Virtuoso's scroller container
+      const scroller = container?.closest<HTMLElement>('[data-chat-scroll]');
+      if (!scroller) {
+        // fallback for non-Virtuoso contexts
         el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
       }
+
+      // Manually compute target offset to avoid scrollIntoView misfiring in
+      // nested overflow:hidden containers (Virtuoso virtualisation).
+      const elRect = el.getBoundingClientRect();
+      const scrollerRect = scroller.getBoundingClientRect();
+      const targetTop = elRect.top - scrollerRect.top + scroller.scrollTop - 16; // 16px padding
+      scroller.scrollTo({ top: targetTop, behavior: 'smooth' });
     },
     [contentRef]
   );
