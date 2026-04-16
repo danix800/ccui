@@ -27,9 +27,11 @@ npm run worktree:remove <name>    # Remove a worktree
 
 ## CRITICAL: Self-Development Orchestration Workflow
 
-**⚠️ MANDATORY for code changes**: Do NOT directly edit source files (`.ts`, `.tsx`, `.js`, `.jsx`, `.css`, `.json` under `src/` or `server/`) in the main worktree. Create a worktree and delegate to a child session.
+**⚠️ MANDATORY**: Do NOT modify any files in the main worktree unless the user explicitly asks. All changes (code, docs, config, plans, specs) go through worktrees and child sessions.
 
-**Exceptions**: research/exploration tasks, and editing docs/config files (e.g., `AGENT.md`).
+**The only exception** is research/exploration tasks (reading files, running queries, no writes).
+
+See `docs/superpowers-dev-workflow.md` for the full workflow: brainstorming → design (conversational, no files) → worktree → writing-plans → executing-plans → merge.
 
 ### Steps
 
