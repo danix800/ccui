@@ -28,6 +28,22 @@ try {
   // Column already exists — expected on subsequent startups
 }
 
+// Runtime migration: add deleted_at column to existing harness tables
+const softDeleteMigrations = [
+  { table: 'feature_lists', column: 'deleted_at', type: 'DATETIME DEFAULT NULL' },
+  { table: 'feature_items', column: 'deleted_at', type: 'DATETIME DEFAULT NULL' },
+  { table: 'harness_reports', column: 'deleted_at', type: 'DATETIME DEFAULT NULL' },
+];
+
+for (const { table, column, type } of softDeleteMigrations) {
+  try {
+    db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run();
+    log.info(`migration: added ${column} column to ${table}`);
+  } catch {
+    // Column already exists — expected on subsequent startups
+  }
+}
+
 // ── Database row interfaces ──
 
 interface FeatureListRow {
