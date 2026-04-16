@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import CostTrendChart from '@/components/debug/CostTrendChart';
+import TokenTrendChart from '@/components/debug/TokenTrendChart';
 import { useTheme } from '@/contexts/useTheme';
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
@@ -19,7 +21,16 @@ interface HistoryData {
   totalCacheReadTokens?: number;
   totalCacheCreationTokens?: number;
   byModel?: Record<string, { tokens: number; costUsd: number }>;
-  timeline?: { date: string; totalTokens: number; costUsd: number }[];
+  timeline?: {
+    date: string;
+    totalTokens: number;
+    costUsd: number;
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheCreationTokens: number;
+    requestCount: number;
+  }[];
 }
 
 type TimeRange = 'today' | '7d' | '30d' | 'all';
@@ -241,6 +252,22 @@ const CostsTab: React.FC = () => {
                 isDarkMode={isDarkMode}
               />
             </div>
+
+            {/* Cost Trend Chart */}
+            {data.timeline && data.timeline.length >= 2 && (
+              <>
+                <div style={sectionTitle}>{t('debug.costs.costTrend')}</div>
+                <CostTrendChart data={data.timeline} isDarkMode={isDarkMode} />
+              </>
+            )}
+
+            {/* Token Trend Chart */}
+            {data.timeline && data.timeline.length >= 2 && (
+              <>
+                <div style={sectionTitle}>{t('debug.costs.tokenTrend')}</div>
+                <TokenTrendChart data={data.timeline} isDarkMode={isDarkMode} />
+              </>
+            )}
 
             {/* Token Breakdown */}
             {(data.totalInputTokens != null || data.totalOutputTokens != null) && (

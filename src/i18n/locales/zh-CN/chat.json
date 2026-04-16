@@ -577,7 +577,10 @@
       "cacheRead": "缓存读取",
       "cacheWrite": "缓存写入",
       "byModel": "按模型",
-      "timeline": "时间线"
+      "timeline": "时间线",
+      "costTrend": "费用趋势",
+      "tokenTrend": "Token 趋势",
+      "cumulative": "累积"
     },
     "dev": {
       "title": "工作树",

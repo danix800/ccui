@@ -577,7 +577,10 @@
       "cacheRead": "Cache Read",
       "cacheWrite": "Cache Write",
       "byModel": "By Model",
-      "timeline": "Timeline"
+      "timeline": "Timeline",
+      "costTrend": "Cost Trend",
+      "tokenTrend": "Token Trend",
+      "cumulative": "Cumulative"
     },
     "dev": {
       "title": "Worktrees",

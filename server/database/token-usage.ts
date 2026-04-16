@@ -29,6 +29,11 @@ export interface TokenUsageTimelineEntry {
   date: string;
   totalTokens: number;
   costUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+  requestCount: number;
 }
 
 export interface TokenUsageModelSummary {
@@ -83,6 +88,11 @@ interface TimelineRow {
   date: string;
   totalTokens: number;
   costUsd: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheCreationTokens: number;
+  requestCount: number;
 }
 
 const tokenUsageDb = {
@@ -191,7 +201,14 @@ const tokenUsageDb = {
     const timelineRows = db
       .prepare(
         `
-      SELECT ${dateExpr} AS date, SUM(total_tokens) AS totalTokens, SUM(cost_usd) AS costUsd
+      SELECT ${dateExpr} AS date,
+        SUM(total_tokens) AS totalTokens,
+        SUM(cost_usd) AS costUsd,
+        SUM(input_tokens) AS inputTokens,
+        SUM(output_tokens) AS outputTokens,
+        SUM(cache_read_tokens) AS cacheReadTokens,
+        SUM(cache_creation_tokens) AS cacheCreationTokens,
+        SUM(request_count) AS requestCount
       FROM token_usage_daily WHERE ${whereSQL}
       GROUP BY ${dateExpr} ORDER BY date
     `
@@ -202,6 +219,11 @@ const tokenUsageDb = {
       date: row.date,
       totalTokens: row.totalTokens,
       costUsd: row.costUsd,
+      inputTokens: row.inputTokens,
+      outputTokens: row.outputTokens,
+      cacheReadTokens: row.cacheReadTokens,
+      cacheCreationTokens: row.cacheCreationTokens,
+      requestCount: row.requestCount,
     }));
 
     return {
