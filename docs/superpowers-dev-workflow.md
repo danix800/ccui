@@ -78,7 +78,7 @@ add_project({ project_path: '.worktrees/<feature-name>' });
 
 ### 阶段 4：writing-plans（worktree 内）
 
-在 worktree 根目录创建 `PLAN.md`，包含：
+在 worktree 中创建 plan 文件，路径约定为 `docs/superpowers/plans/YYYY-MM-DD-<feature-name>-plan.md`（与 spec 的 `docs/superpowers/specs/` 对齐），包含：
 
 - 目标描述
 - 分步实施计划（每步列出要改的文件和具体内容）
@@ -90,11 +90,11 @@ add_project({ project_path: '.worktrees/<feature-name>' });
 
 ### 阶段 5：executing-plans（worktree 子会话）
 
-主会话通过 `create_session` 在 worktree 项目中启动子会话，initial_message 指向 `PLAN.md`。
+主会话通过 `create_session` 在 worktree 项目中启动子会话，initial_message 指向 plan 文件。
 
 子会话负责：
 
-- 读取 PLAN.md
+- 读取 plan 文件
 - 按步骤实现代码
 - 完成后 commit
 
@@ -150,7 +150,7 @@ git branch -d feature/<feature-name>
 
 - **brainstorming**：口头讨论，探索需求——做什么、不做什么、优先级
 - **设计**：口头讨论，技术方案——怎么做、用什么、改哪些文件
-- **writing-plans**：产出可执行的 `PLAN.md` 文件，包含具体步骤和验收标准
+- **writing-plans**：产出可执行的 plan 文件（`docs/superpowers/plans/YYYY-MM-DD-<feature-name>-plan.md`），包含具体步骤和验收标准
 
 三者是递进关系：brainstorming 确定需求 → 设计确定方案 → writing-plans 把方案落成文件。
 
