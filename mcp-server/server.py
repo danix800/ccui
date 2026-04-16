@@ -209,21 +209,24 @@ async def create_session(
     parent_project_path: Optional[str] = None
 ) -> str:
     """
-    Create a new Claude Code session in a project and send an initial message.
+    Create a new Claude Code session and send an initial message.
 
-    Supports parent-child callback: pass parent_session_id + parent_project_path
-    so the child session can reply back via send_message.
+    IMPORTANT — parent-child callback: to let the child session reply back
+    via send_message, you MUST pass parent_session_id and parent_project_path.
+    Get YOUR values from <session-context> in your system prompt:
+      parent_session_id  ← <app-session-id>
+      parent_project_path ← <project-path>
 
     Args:
-        project_path: Full path to the project directory
+        project_path: Full path to the project directory for the NEW session
         initial_message: The task/message to send to the session
         model: Model to use (default: claude-sonnet-4-6)
         provider: 'claude' (default) | 'cursor' | 'codex' | 'opencode'
         permission_mode: 'auto_safe' (default) | 'manual' | 'bypass_all'
         enable_permission_hook: Enable PermissionRequest hook (default: False)
         wait_for_session_id: Poll until sessionId is available (default: True)
-        parent_session_id: Caller's app-session-id for callback pattern
-        parent_project_path: Caller's project-path for callback pattern
+        parent_session_id: YOUR app-session-id (from <session-context>). Required for child to reply.
+        parent_project_path: YOUR project-path (from <session-context>). Required for child to reply.
     """
     import asyncio
 
@@ -370,9 +373,12 @@ async def send_message(
     """
     Send a message to an existing session.
 
+    Common use: child sessions reply to their parent using the session_id
+    and project_path from the parent identity injected in the initial message.
+
     Args:
-        project_path: Full path to the project directory
-        session_id: Target session ID
+        project_path: Target session's project path
+        session_id: Target session's app-session-id
         message: The message to send
         permission_mode: Optional override: auto_safe | manual | bypass_all
     """
