@@ -348,3 +348,37 @@ CREATE TABLE IF NOT EXISTS harness_reports (
 
 CREATE INDEX IF NOT EXISTS idx_harness_reports_session ON harness_reports(session_id);
 CREATE INDEX IF NOT EXISTS idx_harness_reports_type ON harness_reports(type);
+
+-- Harness session role + parent-child tracking
+CREATE TABLE IF NOT EXISTS harness_sessions (
+    session_id TEXT PRIMARY KEY REFERENCES app_sessions(app_session_id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    parent_session_id TEXT,
+    feature_list_id TEXT REFERENCES feature_lists(id),
+    iteration INTEGER DEFAULT 1,
+    status TEXT DEFAULT 'active',
+    deleted_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_harness_sessions_parent ON harness_sessions(parent_session_id);
+CREATE INDEX IF NOT EXISTS idx_harness_sessions_feature_list ON harness_sessions(feature_list_id);
+CREATE INDEX IF NOT EXISTS idx_harness_sessions_role ON harness_sessions(role);
+
+-- PGE workflow event log
+CREATE TABLE IF NOT EXISTS harness_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    feature_list_id TEXT NOT NULL REFERENCES feature_lists(id) ON DELETE CASCADE,
+    event_type TEXT NOT NULL,
+    session_id TEXT,
+    payload TEXT,
+    deleted_at DATETIME DEFAULT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_harness_events_feature_list ON harness_events(feature_list_id);
+CREATE INDEX IF NOT EXISTS idx_harness_events_type ON harness_events(event_type);
+
+-- Missing indexes on harness_reports
+CREATE INDEX IF NOT EXISTS idx_harness_reports_related ON harness_reports(related_session_id);
+CREATE INDEX IF NOT EXISTS idx_harness_reports_feature_list ON harness_reports(feature_list_id);
