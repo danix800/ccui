@@ -336,6 +336,18 @@ export const api = {
       }),
   },
 
+  // Harness endpoints
+  harness: {
+    featureListBySession: (sessionId: string): Promise<Response> =>
+      authenticatedFetch(`/api/internal/harness/feature-lists/by-session/${sessionId}`),
+    featureStats: (listId: string): Promise<Response> =>
+      authenticatedFetch(`/api/internal/harness/feature-lists/${listId}/stats`),
+    reportsBySession: (sessionId: string): Promise<Response> =>
+      authenticatedFetch(`/api/internal/harness/reports/by-session/${sessionId}`),
+    eventsByFeatureList: (featureListId: string): Promise<Response> =>
+      authenticatedFetch(`/api/internal/harness/events/${featureListId}`),
+  },
+
   // Archive endpoints
   archives: {
     list: (params?: {
