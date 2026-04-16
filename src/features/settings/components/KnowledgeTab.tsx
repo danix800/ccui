@@ -1,6 +1,5 @@
 // src/features/settings/components/KnowledgeTab.tsx
-import { AlertCircle, Check, ChevronDown, ChevronRight, Loader2, Save } from 'lucide-react';
-import { useState } from 'react';
+import { AlertCircle, Check, Loader2, Save } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useKnowledgeConfig } from '@/features/settings/hooks/useKnowledgeConfig';
@@ -97,19 +96,17 @@ function ConfigRow({
   );
 }
 
-const BASIC_KEYS = [
+const CONFIG_KEYS = [
   'injection.enabled',
   'injection.catalog_size',
+  'injection.min_confidence',
   'injection.llm_selection',
-  'extraction.auto_extract',
+  'injection.llm_threshold',
 ];
-
-const ADVANCED_KEYS = ['injection.llm_threshold', 'injection.min_confidence'];
 
 export default function KnowledgeTab() {
   const { t } = useTranslation('settings');
   const { loading, saveStatus, error, updateLocal, save, getConfig } = useKnowledgeConfig();
-  const [showAdvanced, setShowAdvanced] = useState(false);
 
   if (loading) {
     return (
@@ -157,28 +154,7 @@ export default function KnowledgeTab() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      {/* Basic Section */}
-      <div className="space-y-0">{BASIC_KEYS.map(renderConfig)}</div>
-
-      {/* Advanced Section */}
-      <div>
-        <button
-          onClick={() => setShowAdvanced(!showAdvanced)}
-          className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-        >
-          {showAdvanced ? (
-            <ChevronDown className="w-4 h-4" />
-          ) : (
-            <ChevronRight className="w-4 h-4" />
-          )}
-          {t('knowledge.advanced', 'Advanced')}
-        </button>
-        {showAdvanced && (
-          <div className={`mt-2 space-y-0 ${isDisabled ? 'opacity-50' : ''}`}>
-            {ADVANCED_KEYS.map(renderConfig)}
-          </div>
-        )}
-      </div>
+      <div className="space-y-0">{CONFIG_KEYS.map(renderConfig)}</div>
 
       {/* Save Button + Status */}
       <div className="flex items-center gap-3 pt-2">
