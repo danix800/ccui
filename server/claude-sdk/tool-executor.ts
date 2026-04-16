@@ -118,9 +118,6 @@ const AI_MASTER_ORCHESTRATION_TOOLS = [
   'mcp__claude-code-ui__send_message',
   'mcp__claude-code-ui__abort_session',
   'mcp__claude-code-ui__delete_session',
-  // Permission management
-  'mcp__claude-code-ui__get_pending_permissions',
-  'mcp__claude-code-ui__respond_to_permission',
   // MCP resource reading (safe read-only operations)
   'ListMcpResourcesTool',
   'ReadMcpResourceTool',
