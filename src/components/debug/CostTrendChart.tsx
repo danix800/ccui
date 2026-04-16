@@ -81,7 +81,7 @@ const CostTrendChart: React.FC<CostTrendChartProps> = ({ data, isDarkMode }) => 
           tickLine={false}
           axisLine={false}
           tickFormatter={(v: number) => (v === 0 ? '$0' : `$${v.toFixed(2)}`)}
-          width={40}
+          width={52}
         />
         <Tooltip content={<CustomTooltip isDarkMode={isDarkMode} />} />
         <Area

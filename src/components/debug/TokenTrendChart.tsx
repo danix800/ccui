@@ -110,7 +110,7 @@ const TokenTrendChart: React.FC<TokenTrendChartProps> = ({ data, isDarkMode }) =
           tickLine={false}
           axisLine={false}
           tickFormatter={fmt}
-          width={36}
+          width={48}
         />
         <Tooltip content={<CustomTooltip isDarkMode={isDarkMode} />} />
         {SERIES.map((s) => (
