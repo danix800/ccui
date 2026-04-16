@@ -10,6 +10,11 @@ import {
   startStream,
   stopStream,
 } from '@server/notifications/stream-client';
+import {
+  getAllConfigWithDefaults,
+  setConfigValue,
+  invalidateConfigCache,
+} from '@server/utils/knowledge-config';
 import { createLogger } from '@server/utils/logger';
 import { toAPIKeyViewModel } from '@shared/models/core/settings';
 
@@ -647,6 +652,49 @@ router.post('/dingtalk/stream/test-card', async (_req: Request, res: Response): 
   } catch (error) {
     const msg = error instanceof Error ? error.message : 'unknown error';
     res.status(500).json({ success: false, error: msg });
+  }
+});
+
+// ===============================
+// Knowledge Injection Config
+// ===============================
+
+router.get('/knowledge', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const configs = getAllConfigWithDefaults();
+    res.json({ configs });
+  } catch (error) {
+    log.error('Error fetching knowledge config', { err: error });
+    res.status(500).json({ error: 'Failed to fetch knowledge config' });
+  }
+});
+
+router.put('/knowledge', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { configs } = req.body as { configs?: Record<string, number> };
+    if (!configs || typeof configs !== 'object') {
+      res.status(400).json({ error: 'Missing configs object in request body' });
+      return;
+    }
+
+    for (const [key, value] of Object.entries(configs)) {
+      if (typeof value !== 'number' || isNaN(value)) {
+        res.status(400).json({ error: `Invalid value for ${key}: must be a number`, key, value });
+        return;
+      }
+      const err = setConfigValue(key, value);
+      if (err) {
+        res.status(400).json({ error: err, key, value });
+        return;
+      }
+    }
+
+    invalidateConfigCache();
+    const updated = getAllConfigWithDefaults();
+    res.json({ configs: updated });
+  } catch (error) {
+    log.error('Error updating knowledge config', { err: error });
+    res.status(500).json({ error: 'Failed to update knowledge config' });
   }
 });
 
