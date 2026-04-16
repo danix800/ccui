@@ -354,4 +354,87 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp.tool()
+    async def delete_feature_list(
+        feature_list_id: str,
+    ) -> str:
+        """
+        Soft-delete a feature list and all associated data (items, reports, events, sessions).
+        Data is not permanently removed — it is marked as deleted and excluded from queries.
+
+        Args:
+            feature_list_id: The feature list ID to delete (e.g. 'fl-abc123def456')
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.delete(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code == 404:
+                    return f"Feature list {feature_list_id} not found or already deleted."
+                if response.status_code != 200:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
+
+                data = response.json().get("data", {})
+                deleted = data.get("deleted", 0)
+                return f"Feature list {feature_list_id} soft-deleted ({deleted} records affected)."
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    @mcp.tool()
+    async def delete_harness_report(
+        report_id: str,
+    ) -> str:
+        """
+        Soft-delete a harness report.
+        Data is not permanently removed — it is marked as deleted and excluded from queries.
+
+        Args:
+            report_id: The report ID to delete
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.delete(
+                    f"{claude_code_ui_url}/api/internal/harness/reports/{report_id}",
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code == 404:
+                    return f"Report {report_id} not found or already deleted."
+                if response.status_code != 200:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
+
+                return f"Report {report_id} soft-deleted."
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    @mcp.tool()
+    async def delete_harness_session(
+        session_id: str,
+    ) -> str:
+        """
+        Soft-delete a harness session record.
+        Data is not permanently removed — it is marked as deleted and excluded from queries.
+
+        Args:
+            session_id: The harness session ID to delete
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.delete(
+                    f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code == 404:
+                    return f"Harness session {session_id} not found or already deleted."
+                if response.status_code != 200:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
+
+                return f"Harness session {session_id} soft-deleted."
+        except Exception as e:
+            return f"Error: {str(e)}"
+
     log("Harness tools registered successfully")
