@@ -1163,3 +1163,35 @@ export function buildLinearView<T extends { id?: string; parentUuid?: string }>(
     return false;
   });
 }
+
+/**
+ * Strip CCUI metadata markers from message text for display/copy.
+ *
+ * Removes:
+ * - `<!-- sender-type:user|master|session -->` prefix (legacy)
+ * - `<!-- session-identity:*-start -->...end -->` blocks (legacy)
+ * - `<system-reminder>` blocks (contain sender-type, identity, ccui-mid, knowledge)
+ * - Legacy `[AI Master] ` prefix
+ */
+export function stripCcuiMetadata(text: string): string {
+  let result = text;
+
+  // Remove sender-type prefix (legacy)
+  result = result.replace(/^<!-- sender-type:(?:user|master|session) -->/, '');
+
+  // Remove session identity blocks (legacy)
+  result = result.replace(
+    /<!-- session-identity:(?:parent|child|master)-start -->[\s\S]*?<!-- session-identity:(?:parent|child|master)-end -->/g,
+    ''
+  );
+
+  // Remove AI Master prefix (legacy)
+  if (result.startsWith('[AI Master] ')) {
+    result = result.slice('[AI Master] '.length);
+  }
+
+  // Remove all <system-reminder> blocks
+  result = result.replace(/\n?<system-reminder>[\s\S]*?<\/system-reminder>/g, '');
+
+  return result.trim();
+}

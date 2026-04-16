@@ -10,6 +10,7 @@ import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTo
 import { useBubbleResize } from '@/hooks/useBubbleResize';
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
+import { stripCcuiMetadata } from '@/utils/messageConverter';
 import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
 import { pathToProjectName } from '@shared/utils/project-name';
 
@@ -631,7 +632,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
           )}
           {Boolean(message.content) && (
             <CopyButton
-              text={rawContentStr}
+              text={stripCcuiMetadata(contentStr)}
               variant="user"
               className="opacity-0 group-hover:opacity-100 transition-opacity"
             />
