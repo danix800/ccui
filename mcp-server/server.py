@@ -211,44 +211,19 @@ async def create_session(
     """
     Create a new Claude Code session in a project and send an initial message.
 
-    Supports a **parent session callback** pattern: pass `parent_session_id` and
-    `parent_project_path` (your own identity from `<session-context>`) so the child
-    session receives instructions on how to reply back to you via `send_message`.
+    Supports parent-child callback: pass parent_session_id + parent_project_path
+    so the child session can reply back via send_message.
 
     Args:
-        project_path: The full path to the project directory
-        initial_message: The initial message/task to send to the session
-        model: The model to use (default: claude-sonnet-4-6)
-        provider: The AI provider to use (default: claude). Options:
-            - 'claude': Claude Code CLI (default)
-            - 'cursor': Cursor AI
-            - 'codex': OpenAI Codex
-            - 'opencode': OpenCode
-        permission_mode: Permission handling mode:
-            - 'auto_safe': Auto-allow read-only operations, auto-deny dangerous (default, recommended)
-            - 'manual': All permissions require user approval in UI
-            - 'bypass_all': Skip all permission checks (dangerous, not recommended)
-        enable_permission_hook: If True, setup PermissionRequest hook for AI Master
-            to approve/deny permissions (default: False, not recommended as LLMs can't monitor)
-        wait_for_session_id: If True, poll until sessionId is available (default: True)
-        parent_session_id: Optional session ID of the parent (caller) session.
-            Pass your own app-session-id from <session-context> so the child session
-            can send messages back to you via send_message.
-        parent_project_path: Optional project path of the parent (caller) session.
-            Pass your own project-path from <session-context> so the child session
-            knows where to reach you.
-
-    Example (callback pattern)::
-
-        # Parent session spawns a child and expects a reply
-        result = await create_session(
-            project_path="/path/to/child/project",
-            initial_message="Analyze the logs and report findings.",
-            parent_session_id="app-<your-session-id>",   # from your <session-context>
-            parent_project_path="/path/to/parent/project",
-        )
-        # The child will call send_message() to reply. The backend automatically
-        # determines sender type based on the caller's project path.
+        project_path: Full path to the project directory
+        initial_message: The task/message to send to the session
+        model: Model to use (default: claude-sonnet-4-6)
+        provider: 'claude' (default) | 'cursor' | 'codex' | 'opencode'
+        permission_mode: 'auto_safe' (default) | 'manual' | 'bypass_all'
+        enable_permission_hook: Enable PermissionRequest hook (default: False)
+        wait_for_session_id: Poll until sessionId is available (default: True)
+        parent_session_id: Caller's app-session-id for callback pattern
+        parent_project_path: Caller's project-path for callback pattern
     """
     import asyncio
 
@@ -838,67 +813,33 @@ async def save_knowledge(
     """
     Save a knowledge entry to the shared CCUI knowledge store.
 
-    Knowledge entries capture insights that are worth persisting across sessions.
-    Choose the category carefully:
+    Categories (choose carefully):
+      - pattern: Recurring code/architecture conventions observed in code
+      - decision: Architecture/design choices WITH rationale (why, not just what)
+      - gotcha: Non-obvious pitfalls or footguns that caused/could cause bugs
+      - preference: Explicit user/team preferences for tools, style, conventions
+      - fact: Objective project facts (URLs, ports, credentials, limits)
 
-      - 'pattern': Recurring code/architecture patterns observed in the project.
-        Example: "All backend modules use createLogger(import.meta.url) for logging"
-        Use when: you notice a convention that repeats across multiple files or modules.
-        vs preference: pattern is observed from code; preference is explicitly stated by the user.
-
-      - 'decision': Architecture or design decisions WITH rationale (why, not just what).
-        Example: "Chose SQLite over Postgres for zero-ops single-machine deployment"
-        Use when: recording WHY a technical choice was made, not just what the choice is.
-        vs fact: decision includes rationale; fact is just an objective datum.
-
-      - 'gotcha': Non-obvious pitfalls, footguns, things that caused or could cause bugs.
-        Example: "git rebase on shared files can silently drop code — always diff-verify before merge"
-        Use when: something surprised you or caused a bug due to non-intuitive behavior.
-        vs pattern: gotcha is a negative lesson (what NOT to do); pattern is a positive convention.
-
-      - 'preference': Explicit user or team preferences for tools, style, or conventions.
-        Example: "User requires diagnostic logging before any code fix — no guess-and-fix"
-        Use when: the user or team explicitly states how they want things done.
-        vs pattern: preference is a stated instruction; pattern is an observed practice.
-
-      - 'fact': Objective project facts — URLs, ports, API limits, credentials structure.
-        Example: "Test credentials: test/test1234; dev server port read from .dev-server.json"
-        Use when: recording a concrete, verifiable piece of information with no rationale needed.
-
-    The system checks for similar entries and returns warnings if found.
-    A new entry is always created — review the warnings and use
-    link_knowledge(action='supersede') to replace older entries if appropriate.
+    Returns warnings if similar entries exist. Use link_knowledge(action='supersede')
+    to replace older entries when appropriate.
 
     Args:
-        title: A concise, self-contained summary (10-50 chars recommended).
-            Shown as a one-line catalog index — too short loses precision,
-            too long bloats the injected system prompt.
-            Do NOT repeat the category in the title (catalog already shows [category] title).
-        content: The full knowledge entry (200-800 chars recommended).
-            Must be understandable without reading the original session.
-            Include: what, why, and how-to-avoid/how-to-use.
-            Avoid: verbose prose, full code listings, session-specific context.
-        category: One of: pattern | decision | gotcha | preference | fact
-        scope: REQUIRED. One of 'global', 'project:<project_id>', or 'branch:<branch_name>'.
-            Most knowledge is project-specific — use 'project:<project_id>' unless
-            the insight genuinely applies to any project (e.g. general git tips,
-            universal CLI patterns, language-agnostic debugging techniques).
-            When scope is 'project:...', you MUST also set the project_id parameter.
-        tags: Optional list of tags for filtering (e.g. ["websocket", "auth"])
-        confidence: How confident you are (0.0-1.0, default 0.7)
-        evidence: File:line references supporting this knowledge (e.g. ["src/ws.ts:42"])
-        supersedes: List of entry IDs this entry replaces
-        project_id: Project identifier (normalized git remote, e.g. "github.com/user/repo").
-            Required when scope is 'project:...'. Derive from `git remote get-url origin`
-            and normalize to 'github.com/user/repo' format (strip protocol and .git suffix).
-        branch: Branch name (used when scope is 'branch:<name>')
-        source_type: How this entry was created. Default 'session'.
-            - 'session': Saved by an agent during a live conversation (default)
-            - 'extraction': Mined from archived/historical sessions by archaeology jobs
-            - 'human': Manually added by a user
-        source_tool: Which tool/client created this entry.
-            'claude-code' | 'codex' | 'opencode' | 'manual'
-        source_id: Session ID or identifier of the session saving this knowledge
+        title: Concise summary (10-50 chars). Shown as catalog index line.
+            Don't repeat category in title.
+        content: Full entry (200-800 chars). Self-contained, no session context.
+        category: pattern | decision | gotcha | preference | fact
+        scope: 'global', 'project:<project_id>', or 'branch:<branch_name>'.
+            Most knowledge is project-specific. Set project_id when using 'project:...'.
+        tags: Optional filtering tags (e.g. ["websocket", "auth"])
+        confidence: 0.0-1.0 (default 0.7)
+        evidence: File:line references (e.g. ["src/ws.ts:42"])
+        supersedes: Entry IDs this replaces
+        project_id: Normalized git remote (e.g. "github.com/user/repo").
+            Required when scope is 'project:...'.
+        branch: Branch name (for scope 'branch:...')
+        source_type: 'session' (default) | 'extraction' | 'human'
+        source_tool: 'claude-code' | 'codex' | 'opencode' | 'manual'
+        source_id: Session ID of the saving session
     """
     try:
         async with httpx.AsyncClient() as client:
