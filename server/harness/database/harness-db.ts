@@ -6,12 +6,27 @@ import type {
   FeatureList,
   FeatureStats,
   FeatureStatus,
+  HarnessEvent,
+  HarnessEventType,
   HarnessReport,
+  HarnessRole,
+  HarnessSession,
+  HarnessSessionStatus,
   ReportType,
   Recommendation,
 } from '@shared/types/harness';
 
 const log = createLogger(import.meta.url);
+
+// Runtime migration: add updated_at column to feature_items if missing
+try {
+  db.prepare(
+    'ALTER TABLE feature_items ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP'
+  ).run();
+  log.info('migration: added updated_at column to feature_items');
+} catch {
+  // Column already exists — expected on subsequent startups
+}
 
 // ── Database row interfaces ──
 
@@ -42,6 +57,27 @@ interface ReportRow {
   feature_list_id: string | null;
   payload: string;
   recommendation: string | null;
+  created_at: string;
+}
+
+interface HarnessSessionRow {
+  session_id: string;
+  role: string;
+  parent_session_id: string | null;
+  feature_list_id: string | null;
+  iteration: number;
+  status: string;
+  deleted_at: string | null;
+  created_at: string;
+}
+
+interface HarnessEventRow {
+  id: number;
+  feature_list_id: string;
+  event_type: string;
+  session_id: string | null;
+  payload: string | null;
+  deleted_at: string | null;
   created_at: string;
 }
 
@@ -79,6 +115,30 @@ function toHarnessReport(row: ReportRow): HarnessReport {
     featureListId: row.feature_list_id,
     payload: JSON.parse(row.payload),
     recommendation: row.recommendation as Recommendation | null,
+    createdAt: row.created_at,
+  };
+}
+
+function toHarnessSession(row: HarnessSessionRow): HarnessSession {
+  return {
+    sessionId: row.session_id,
+    role: row.role as HarnessRole,
+    parentSessionId: row.parent_session_id,
+    featureListId: row.feature_list_id,
+    iteration: row.iteration,
+    status: row.status as HarnessSessionStatus,
+    deletedAt: row.deleted_at,
+    createdAt: row.created_at,
+  };
+}
+
+function toHarnessEvent(row: HarnessEventRow): HarnessEvent {
+  return {
+    id: row.id,
+    featureListId: row.feature_list_id,
+    eventType: row.event_type as HarnessEventType,
+    sessionId: row.session_id,
+    payload: row.payload ? JSON.parse(row.payload) : null,
     createdAt: row.created_at,
   };
 }
@@ -146,6 +206,18 @@ export const harnessDb = {
     const items = transaction();
     log.info('feature list created', { id, sessionId, itemCount: items.length });
 
+    // Record PGE event
+    try {
+      this.createEvent({
+        featureListId: id,
+        eventType: 'feature_list_created',
+        sessionId,
+        payload: { itemCount: items.length },
+      });
+    } catch (err) {
+      log.warn('failed to record feature_list_created event', { err });
+    }
+
     return {
       id,
       sessionId,
@@ -194,7 +266,7 @@ export const harnessDb = {
   updateFeature(featureId: string, input: UpdateFeatureInput): boolean {
     const completedAt = input.status === 'completed' ? new Date().toISOString() : null;
     const stmt = db.prepare(
-      'UPDATE feature_items SET status = ?, notes = COALESCE(?, notes), completed_at = COALESCE(?, completed_at) WHERE id = ?'
+      'UPDATE feature_items SET status = ?, notes = COALESCE(?, notes), completed_at = COALESCE(?, completed_at), updated_at = CURRENT_TIMESTAMP WHERE id = ?'
     );
     const result = stmt.run(input.status, input.notes || null, completedAt, featureId) as RunResult;
     if (result.changes > 0) {
@@ -317,5 +389,124 @@ export const harnessDb = {
         .get(relatedSessionId) as ReportRow | undefined;
     }
     return row ? toHarnessReport(row) : undefined;
+  },
+
+  // ── Harness Sessions ──
+
+  createHarnessSession(input: {
+    sessionId: string;
+    role: HarnessRole;
+    parentSessionId?: string | null;
+    featureListId?: string | null;
+    iteration?: number;
+  }): HarnessSession {
+    const { sessionId, role, parentSessionId = null, featureListId = null, iteration = 1 } = input;
+
+    db.prepare(
+      'INSERT INTO harness_sessions (session_id, role, parent_session_id, feature_list_id, iteration) VALUES (?, ?, ?, ?, ?)'
+    ).run(sessionId, role, parentSessionId, featureListId, iteration);
+
+    log.info('harness session created', { sessionId, role, parentSessionId, featureListId });
+
+    return {
+      sessionId,
+      role,
+      parentSessionId,
+      featureListId,
+      iteration,
+      status: 'active',
+      deletedAt: null,
+      createdAt: new Date().toISOString(),
+    };
+  },
+
+  getHarnessSession(sessionId: string): HarnessSession | undefined {
+    const row = db
+      .prepare('SELECT * FROM harness_sessions WHERE session_id = ? AND deleted_at IS NULL')
+      .get(sessionId) as HarnessSessionRow | undefined;
+    return row ? toHarnessSession(row) : undefined;
+  },
+
+  getHarnessSessionsByParent(parentSessionId: string): HarnessSession[] {
+    const rows = db
+      .prepare(
+        'SELECT * FROM harness_sessions WHERE parent_session_id = ? AND deleted_at IS NULL ORDER BY created_at'
+      )
+      .all(parentSessionId) as HarnessSessionRow[];
+    return rows.map(toHarnessSession);
+  },
+
+  getHarnessSessionsByFeatureList(featureListId: string): HarnessSession[] {
+    const rows = db
+      .prepare(
+        'SELECT * FROM harness_sessions WHERE feature_list_id = ? AND deleted_at IS NULL ORDER BY created_at'
+      )
+      .all(featureListId) as HarnessSessionRow[];
+    return rows.map(toHarnessSession);
+  },
+
+  updateHarnessSessionIteration(sessionId: string, iteration: number): boolean {
+    const result = db
+      .prepare(
+        'UPDATE harness_sessions SET iteration = ? WHERE session_id = ? AND deleted_at IS NULL'
+      )
+      .run(iteration, sessionId) as RunResult;
+    return result.changes > 0;
+  },
+
+  // ── Harness Events ──
+
+  createEvent(input: {
+    featureListId: string;
+    eventType: HarnessEventType;
+    sessionId?: string | null;
+    payload?: Record<string, unknown> | null;
+  }): HarnessEvent {
+    const { featureListId, eventType, sessionId = null, payload = null } = input;
+    const payloadJson = payload ? JSON.stringify(payload) : null;
+
+    const result = db
+      .prepare(
+        'INSERT INTO harness_events (feature_list_id, event_type, session_id, payload) VALUES (?, ?, ?, ?)'
+      )
+      .run(featureListId, eventType, sessionId, payloadJson) as { lastInsertRowid: number };
+
+    log.debug('harness event recorded', { featureListId, eventType, sessionId });
+
+    return {
+      id: Number(result.lastInsertRowid),
+      featureListId,
+      eventType,
+      sessionId,
+      payload,
+      createdAt: new Date().toISOString(),
+    };
+  },
+
+  getEventsByFeatureList(featureListId: string): HarnessEvent[] {
+    const rows = db
+      .prepare(
+        'SELECT * FROM harness_events WHERE feature_list_id = ? AND deleted_at IS NULL ORDER BY created_at'
+      )
+      .all(featureListId) as HarnessEventRow[];
+    return rows.map(toHarnessEvent);
+  },
+
+  // ── Reports (补齐) ──
+
+  getReportsByFeatureList(featureListId: string, type?: ReportType): HarnessReport[] {
+    let rows: ReportRow[];
+    if (type) {
+      rows = db
+        .prepare(
+          'SELECT * FROM harness_reports WHERE feature_list_id = ? AND type = ? ORDER BY created_at DESC'
+        )
+        .all(featureListId, type) as ReportRow[];
+    } else {
+      rows = db
+        .prepare('SELECT * FROM harness_reports WHERE feature_list_id = ? ORDER BY created_at DESC')
+        .all(featureListId) as ReportRow[];
+    }
+    return rows.map(toHarnessReport);
   },
 };
