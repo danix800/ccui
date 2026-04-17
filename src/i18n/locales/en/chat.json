@@ -251,7 +251,20 @@
     "presentExitTitle": "Exit (ESC)",
     "filterAll": "All",
     "filterSmart": "Smart",
-    "filterChat": "Chat"
+    "filterChat": "Chat",
+    "harness": "Harness"
+  },
+  "harness": {
+    "features": "Features",
+    "reports": "Reports",
+    "timeline": "Timeline",
+    "noData": "No harness data for this session",
+    "minimized": "minimized",
+    "completed": "Completed",
+    "inProgress": "In Progress",
+    "pending": "Pending",
+    "blocked": "Blocked",
+    "skipped": "Skipped"
   },
   "outline": {
     "title": "Outline",
