@@ -23,6 +23,7 @@ import { Virtuoso } from 'react-virtuoso';
 import ClaudeStatus from '@/components/ClaudeStatus';
 import MemoryDebugWindow from '@/components/debug/MemoryDebugWindow';
 import FloatingCanvas from '@/components/FloatingCanvas';
+import FloatingHarness from '@/components/FloatingHarness';
 import FloatingMemory from '@/components/FloatingMemory';
 import FloatingNotebook from '@/components/FloatingNotebook';
 import RewindMessageSelector from '@/components/RewindMessageSelector';
@@ -427,6 +428,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showMemory', String(showMemory));
   }, [showMemory]);
+  const [showHarness, setShowHarness] = useState(
+    () => localStorage.getItem('showHarness') === 'true'
+  );
+  useEffect(() => {
+    localStorage.setItem('showHarness', String(showHarness));
+  }, [showHarness]);
 
   // Editor panel state
   const [showEditor, setShowEditor] = useState(() => localStorage.getItem('showEditor') === 'true');
@@ -1886,6 +1893,37 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         </svg>
                       </button>
 
+                      {/* Harness */}
+                      <button
+                        onClick={() => setShowHarness((v) => !v)}
+                        className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                          showHarness
+                            ? 'bg-blue-500 border-blue-500 text-white'
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        }`}
+                        title="Toggle harness panel"
+                      >
+                        <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                          {t('fab.harness', 'Harness')}
+                        </span>
+                        <svg
+                          className="w-4 h-4 flex-shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect x="8" y="2" width="8" height="4" rx="1" ry="1" />
+                          <path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2" />
+                          <path d="M12 11h4" />
+                          <path d="M12 16h4" />
+                          <path d="M8 11h.01" />
+                          <path d="M8 16h.01" />
+                        </svg>
+                      </button>
+
                       {/* Split View */}
                       <button
                         onClick={() => onSplitChange?.(!isSplitEnabled)}
@@ -2009,6 +2047,15 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               onExportJsonChange={setExportJson}
               onClose={closeCanvas}
               onAttach={handleCanvasAttach}
+            />
+          )}
+
+          {/* Floating Harness */}
+          {showHarness && (
+            <FloatingHarness
+              visible={showHarness}
+              sessionId={currentSessionId || selectedSession?.id || null}
+              onClose={() => setShowHarness(false)}
             />
           )}
 
