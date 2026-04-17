@@ -128,16 +128,16 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       try {
         const featureListIdForEvent = featureListId || report.featureListId;
         if (featureListIdForEvent) {
-          const eventType =
+          const primaryEventType =
             type === 'completion'
               ? ('completion_submitted' as const)
               : type === 'evaluation'
                 ? ('evaluation_submitted' as const)
                 : null;
-          if (eventType) {
+          if (primaryEventType) {
             harnessDb.createEvent({
               featureListId: featureListIdForEvent,
-              eventType,
+              eventType: primaryEventType,
               sessionId,
               payload: {
                 reportId: report.id,
@@ -149,6 +149,23 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
                   : {}),
               },
             });
+          }
+          // For evaluation reports, also emit a semantic outcome event
+          if (type === 'evaluation' && recommendation) {
+            const outcomeEventType =
+              recommendation === 'approve'
+                ? ('approved' as const)
+                : recommendation === 'require_fix'
+                  ? ('iteration_requested' as const)
+                  : null;
+            if (outcomeEventType) {
+              harnessDb.createEvent({
+                featureListId: featureListIdForEvent,
+                eventType: outcomeEventType,
+                sessionId,
+                payload: { reportId: report.id, recommendation: recommendation as Recommendation },
+              });
+            }
           }
         }
       } catch (eventErr) {

@@ -407,10 +407,16 @@ function ReportsTab({ reports }: { reports: HarnessReport[] }) {
 // ── Timeline Tab ──
 
 function eventColor(eventType: string): string {
-  if (eventType.includes('completed') || eventType.includes('approve')) return 'bg-green-500';
-  if (eventType.includes('blocked') || eventType.includes('fail') || eventType.includes('reject'))
+  if (
+    eventType === 'approved' ||
+    eventType === 'completion_submitted' ||
+    eventType === 'evaluation_submitted'
+  )
+    return 'bg-green-500';
+  if (eventType === 'session_timeout' || eventType.includes('fail') || eventType.includes('reject'))
     return 'bg-red-500';
-  if (eventType.includes('progress') || eventType.includes('start')) return 'bg-blue-500';
+  if (eventType === 'iteration_requested' || eventType.includes('blocked')) return 'bg-yellow-500';
+  if (eventType.includes('start') || eventType.includes('progress')) return 'bg-blue-500';
   return 'bg-gray-400';
 }
 
