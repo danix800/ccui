@@ -80,6 +80,8 @@ Planner 会话能看到自己创建的 Feature List，但看不到 Evaluator 提
 - Completion Report：任务描述、自评结果、outputs、known issues
 - Evaluation Report：overall + recommendation + phase 1-3 详情
 
+**与 M3 的集成（方案 B）**：Reports tab 顶部直接复用 `PGECycleSummaryCard` 组件（由 M3 前端任务 T3-A 实现）。工作台实现时不重建该组件，仅 import 引用。前提：T3-A 已完成。
+
 #### Timeline Tab
 
 与现有实现一致：
