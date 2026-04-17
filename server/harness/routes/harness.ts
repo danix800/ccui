@@ -14,6 +14,16 @@ import type { Request, Response, Router, NextFunction } from 'express';
 
 const log = createLogger(import.meta.url);
 
+const VALID_REPORT_TYPES = new Set(['completion', 'evaluation']);
+const VALID_RECOMMENDATIONS = new Set(['approve', 'require_fix', 'human_review']);
+const VALID_FEATURE_STATUSES = new Set([
+  'pending',
+  'in_progress',
+  'completed',
+  'blocked',
+  'skipped',
+]);
+
 interface HarnessDependencies {
   localhostOnly: (req: Request, res: Response, next: NextFunction) => void;
 }
@@ -84,6 +94,11 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         const { featureId } = req.params;
         const { status, notes } = req.body;
         if (!status) return res.status(400).json({ error: 'status is required' });
+        if (!VALID_FEATURE_STATUSES.has(status)) {
+          return res.status(400).json({
+            error: `invalid status: '${status}'. must be one of: ${[...VALID_FEATURE_STATUSES].join(', ')}`,
+          });
+        }
         const updated = harnessDb.updateFeature(featureId, { status, notes });
         if (!updated) return res.status(404).json({ error: 'Feature item not found' });
         res.json({ success: true });
@@ -114,6 +129,19 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         req.body;
       if (!id || !sessionId || !type || !payload) {
         return res.status(400).json({ error: 'id, sessionId, type, and payload are required' });
+      }
+      if (!VALID_REPORT_TYPES.has(type)) {
+        return res.status(400).json({
+          error: `invalid type: '${type}'. must be one of: ${[...VALID_REPORT_TYPES].join(', ')}`,
+        });
+      }
+      if (type === 'evaluation' && !recommendation) {
+        return res.status(400).json({ error: 'recommendation is required for evaluation reports' });
+      }
+      if (recommendation && !VALID_RECOMMENDATIONS.has(recommendation)) {
+        return res.status(400).json({
+          error: `invalid recommendation: '${recommendation}'. must be one of: ${[...VALID_RECOMMENDATIONS].join(', ')}`,
+        });
       }
       const normalizedPayload =
         type === 'completion'
