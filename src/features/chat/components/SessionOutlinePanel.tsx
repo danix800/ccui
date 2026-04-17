@@ -314,6 +314,54 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   const [flSummaries, setFlSummaries] = useState<FlBriefSummary[]>([]);
   const [selectedFlId, setSelectedFlId] = useState<string | null>(null);
 
+  // Resizable harness panel height (persisted in localStorage)
+  const HARNESS_HEIGHT_KEY = 'outlineHarnessHeight';
+  const MIN_HARNESS_H = 120;
+  const MAX_HARNESS_H = 600;
+  const DEFAULT_HARNESS_H = 280;
+
+  const [harnessHeight, setHarnessHeight] = useState(() => {
+    const saved = localStorage.getItem(HARNESS_HEIGHT_KEY);
+    if (saved) {
+      const n = Number(saved);
+      if (n >= MIN_HARNESS_H && n <= MAX_HARNESS_H) return n;
+    }
+    return DEFAULT_HARNESS_H;
+  });
+
+  const isResizingHarness = useRef(false);
+  const resizeStartY = useRef(0);
+  const resizeStartH = useRef(0);
+
+  const onSplitPointerDown = useCallback(
+    (e: React.PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+      isResizingHarness.current = true;
+      resizeStartY.current = e.clientY;
+      resizeStartH.current = harnessHeight;
+    },
+    [harnessHeight]
+  );
+
+  const onSplitPointerMove = useCallback((e: React.PointerEvent) => {
+    if (!isResizingHarness.current) return;
+    // Dragging up = negative deltaY = increase height
+    const deltaY = resizeStartY.current - e.clientY;
+    const newH = Math.min(MAX_HARNESS_H, Math.max(MIN_HARNESS_H, resizeStartH.current + deltaY));
+    setHarnessHeight(newH);
+  }, []);
+
+  const onSplitPointerUp = useCallback(() => {
+    if (!isResizingHarness.current) return;
+    isResizingHarness.current = false;
+    setHarnessHeight((h) => {
+      localStorage.setItem(HARNESS_HEIGHT_KEY, String(h));
+      return h;
+    });
+  }, []);
+
   useEffect(() => {
     localStorage.setItem('outlineFeatureListCollapsed', String(flCollapsed));
   }, [flCollapsed]);
@@ -954,111 +1002,125 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
           )}
         </div>
 
-        {/* Harness Detail — collapsible bottom section */}
+        {/* Harness Detail — resizable bottom section */}
         {flSummaries.length > 0 && (
-          <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 flex flex-col">
-            {/* Header: collapse toggle + name + FL selector + stats */}
-            <div className="flex items-center gap-1.5 w-full px-3 py-1.5">
-              <button
-                onClick={() => setFlCollapsed((v) => !v)}
-                className="flex items-center gap-1.5 min-w-0 flex-shrink text-xs text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100 transition-colors"
-              >
-                <span
-                  className={`transition-transform text-[10px] ${flCollapsed ? '-rotate-90' : ''}`}
-                >
-                  ▼
-                </span>
-                <span className="font-medium truncate">
-                  {selectedFL?.name ||
-                    flSummaries.find((fl) => fl.id === selectedFlId)?.name ||
-                    t('harness.features', 'Features')}
-                </span>
-              </button>
-
-              {/* FL selector dropdown (only when > 1 feature list) */}
-              {flSummaries.length > 1 && (
-                <FlSelector
-                  summaries={flSummaries}
-                  selected={selectedFlId}
-                  onChange={setSelectedFlId}
-                />
-              )}
-
-              {/* Stats */}
-              {featureStats && (
-                <span className="text-[10px] text-gray-400 ml-auto shrink-0">
-                  {featureStats.completed}/{featureStats.total}
-                </span>
-              )}
+          <>
+            {/* Drag handle / splitbar */}
+            <div
+              onPointerDown={onSplitPointerDown}
+              onPointerMove={onSplitPointerMove}
+              onPointerUp={onSplitPointerUp}
+              className="flex-shrink-0 h-1.5 cursor-row-resize group border-t border-gray-200 dark:border-gray-700 hover:bg-primary/30 active:bg-primary/50 transition-colors touch-none"
+            >
+              <div className="mx-auto mt-0.5 w-8 h-0.5 rounded-full bg-gray-300 dark:bg-gray-600 group-hover:bg-primary/60" />
             </div>
-
-            {/* Tab bar (visible only when expanded) */}
-            {!flCollapsed && (
-              <div className="flex items-center gap-0.5 px-3 pb-1.5">
-                {(
-                  [
-                    {
-                      key: 'features' as HarnessTab,
-                      label: t('harness.features', 'Features'),
-                    },
-                    { key: 'reports' as HarnessTab, label: t('harness.reports', 'Reports') },
-                    {
-                      key: 'timeline' as HarnessTab,
-                      label: t('harness.timeline', 'Timeline'),
-                    },
-                    { key: 'sessions' as HarnessTab, label: 'Sessions' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.key}
-                    onClick={() => setHarnessTab(tab.key)}
-                    className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
-                      harnessTab === tab.key
-                        ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200'
-                        : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
-                    }`}
+            <div
+              className="flex-shrink-0 flex flex-col"
+              style={!flCollapsed ? { height: harnessHeight } : undefined}
+            >
+              {/* Header: collapse toggle + name + FL selector + stats */}
+              <div className="flex items-center gap-1.5 w-full px-3 py-1.5">
+                <button
+                  onClick={() => setFlCollapsed((v) => !v)}
+                  className="flex items-center gap-1.5 min-w-0 flex-shrink text-xs text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100 transition-colors"
+                >
+                  <span
+                    className={`transition-transform text-[10px] ${flCollapsed ? '-rotate-90' : ''}`}
                   >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-            )}
+                    ▼
+                  </span>
+                  <span className="font-medium truncate">
+                    {selectedFL?.name ||
+                      flSummaries.find((fl) => fl.id === selectedFlId)?.name ||
+                      t('harness.features', 'Features')}
+                  </span>
+                </button>
 
-            {/* Tab content */}
-            {!flCollapsed && (
-              <div className="max-h-[40vh] overflow-y-auto">
-                {harnessLoading && !harnessHasData ? (
-                  <div className="flex items-center justify-center py-6">
-                    <span className="text-xs text-gray-400">Loading...</span>
-                  </div>
-                ) : !harnessHasData ? (
-                  <div className="text-center text-xs text-gray-400 dark:text-gray-500 py-6">
-                    {t('harness.noData', 'No harness data')}
-                  </div>
-                ) : (
-                  <>
-                    {harnessTab === 'features' && (
-                      <FeaturesTab items={selectedFL?.items ?? []} stats={featureStats} t={t} />
-                    )}
-                    {harnessTab === 'reports' && (
-                      <ReportsTab
-                        reports={reports}
-                        cycleSummary={cycleSummary}
-                        sessions={harnessSessions}
-                      />
-                    )}
-                    {harnessTab === 'timeline' && <TimelineTab events={events} />}
-                    {harnessTab === 'sessions' && (
-                      <SessionsTab
-                        sessions={harnessSessions}
-                        onNavigateToSession={onNavigateToSession}
-                      />
-                    )}
-                  </>
+                {/* FL selector dropdown (only when > 1 feature list) */}
+                {flSummaries.length > 1 && (
+                  <FlSelector
+                    summaries={flSummaries}
+                    selected={selectedFlId}
+                    onChange={setSelectedFlId}
+                  />
+                )}
+
+                {/* Stats */}
+                {featureStats && (
+                  <span className="text-[10px] text-gray-400 ml-auto shrink-0">
+                    {featureStats.completed}/{featureStats.total}
+                  </span>
                 )}
               </div>
-            )}
-          </div>
+
+              {/* Tab bar (visible only when expanded) */}
+              {!flCollapsed && (
+                <div className="flex items-center gap-0.5 px-3 pb-1.5">
+                  {(
+                    [
+                      {
+                        key: 'features' as HarnessTab,
+                        label: t('harness.features', 'Features'),
+                      },
+                      { key: 'reports' as HarnessTab, label: t('harness.reports', 'Reports') },
+                      {
+                        key: 'timeline' as HarnessTab,
+                        label: t('harness.timeline', 'Timeline'),
+                      },
+                      { key: 'sessions' as HarnessTab, label: 'Sessions' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.key}
+                      onClick={() => setHarnessTab(tab.key)}
+                      className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                        harnessTab === tab.key
+                          ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200'
+                          : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {/* Tab content */}
+              {!flCollapsed && (
+                <div className="flex-1 min-h-0 overflow-y-auto">
+                  {harnessLoading && !harnessHasData ? (
+                    <div className="flex items-center justify-center py-6">
+                      <span className="text-xs text-gray-400">Loading...</span>
+                    </div>
+                  ) : !harnessHasData ? (
+                    <div className="text-center text-xs text-gray-400 dark:text-gray-500 py-6">
+                      {t('harness.noData', 'No harness data')}
+                    </div>
+                  ) : (
+                    <>
+                      {harnessTab === 'features' && (
+                        <FeaturesTab items={selectedFL?.items ?? []} stats={featureStats} t={t} />
+                      )}
+                      {harnessTab === 'reports' && (
+                        <ReportsTab
+                          reports={reports}
+                          cycleSummary={cycleSummary}
+                          sessions={harnessSessions}
+                        />
+                      )}
+                      {harnessTab === 'timeline' && <TimelineTab events={events} />}
+                      {harnessTab === 'sessions' && (
+                        <SessionsTab
+                          sessions={harnessSessions}
+                          onNavigateToSession={onNavigateToSession}
+                        />
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
         )}
       </div>
 
