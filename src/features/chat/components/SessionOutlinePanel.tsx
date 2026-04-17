@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { FeaturesTab } from '@/components/FloatingHarness';
 import { RawFileSelector, RawJsonlView } from '@/features/chat/components/OutlineRaw';
 import { OutlineTreeNode } from '@/features/chat/components/OutlineTree';
 import { BranchSelector } from '@/features/chat/components/OutlineTree/BranchSelector';
@@ -9,6 +10,7 @@ import {
   extractBranchOptions,
   type BranchOption,
 } from '@/features/chat/utils/branchOptions';
+import { api } from '@/utils/api';
 
 import type { RawJsonlViewHandle } from '@/features/chat/components/OutlineRaw';
 import type { ViewingBranch } from '@/features/chat/hooks/useSessionOutline';
@@ -18,6 +20,7 @@ import type {
   OutlineForestResponse,
   RawOutlineResponse,
 } from '@shared/models/api/messages';
+import type { FeatureList, FeatureStats } from '@shared/types/harness';
 
 type OutlineViewMode = 'linear' | 'tree' | 'raw';
 
@@ -221,6 +224,61 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     if (!treeData || treeData.segments.length === 0) return new Map<string, string>();
     return computeBranchLabels(treeData);
   }, [treeData]);
+
+  // ── Feature List for current session ──
+  const [featureList, setFeatureList] = useState<FeatureList | null>(null);
+  const [featureStats, setFeatureStats] = useState<FeatureStats | null>(null);
+  const [flCollapsed, setFlCollapsed] = useState(
+    () => localStorage.getItem('outlineFeatureListCollapsed') === 'true'
+  );
+
+  useEffect(() => {
+    localStorage.setItem('outlineFeatureListCollapsed', String(flCollapsed));
+  }, [flCollapsed]);
+
+  // Fetch feature list by session (+ poll every 10s)
+  useEffect(() => {
+    if (!sessionId) {
+      setFeatureList(null);
+      setFeatureStats(null);
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchFL = async () => {
+      try {
+        const res = await api.harness.featureListBySession(sessionId);
+        if (cancelled) return;
+        if (res.ok) {
+          const json = (await res.json()) as { data: FeatureList };
+          setFeatureList(json.data);
+          // Fetch stats
+          const statsRes = await api.harness.featureStats(json.data.id);
+          if (cancelled) return;
+          if (statsRes.ok) {
+            const statsJson = (await statsRes.json()) as { data: FeatureStats };
+            setFeatureStats(statsJson.data);
+          }
+        } else {
+          setFeatureList(null);
+          setFeatureStats(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setFeatureList(null);
+          setFeatureStats(null);
+        }
+      }
+    };
+
+    fetchFL();
+    const id = setInterval(fetchFL, 10_000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [sessionId]);
 
   // Re-select branch when branchOptions change (new session / new tree data)
   useEffect(() => {
@@ -671,124 +729,150 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
         </div>
       )}
 
-      {/* Content area */}
-      <div ref={listRef} className="flex-1 overflow-y-auto">
-        {viewMode === 'raw' ? (
-          // Raw JSONL view
-          <RawJsonlView
-            ref={rawViewRef}
-            data={rawData ?? null}
-            isLoading={isRawLoading ?? false}
-            onFetch={(opts) => onFetchRaw?.(opts)}
-            onLoadMore={onLoadMoreRaw}
-          />
-        ) : viewMode === 'tree' ? (
-          // Tree view
-          isTreeLoading ? (
-            <div className="p-4 text-center text-sm text-gray-400">Loading tree...</div>
-          ) : !treeData || treeData.segments.length === 0 ? (
-            <div className="p-4 text-center text-sm text-gray-400">No tree data</div>
-          ) : (
-            <div>
-              {treeData.segments.map((segment) => (
-                <OutlineTreeNode
-                  key={segment.id}
-                  node={segment}
-                  collapseState={collapseState ?? new Map()}
-                  onToggle={onToggleNode ?? (() => {})}
-                  onNavigate={onNavigate}
-                  onSwitchBranch={onSwitchBranch ?? (() => {})}
-                  activeMessageIds={activeMessageIds}
-                  detail={detail}
-                  branchLabels={branchLabels}
-                />
-              ))}
-            </div>
-          )
-        ) : (
-          // Linear view – show all entries, highlight search matches
-          <>
-            {isLoading ? (
-              <div className="p-4 text-center text-sm text-gray-400">Loading...</div>
-            ) : branchFilteredEntries.length === 0 ? (
-              <div className="p-4 text-center text-sm text-gray-400">No entries</div>
+      {/* Content area + Feature List */}
+      <div className="flex-1 min-h-0 flex flex-col">
+        {/* Outline content */}
+        <div ref={listRef} className="flex-1 overflow-y-auto min-h-0">
+          {viewMode === 'raw' ? (
+            // Raw JSONL view
+            <RawJsonlView
+              ref={rawViewRef}
+              data={rawData ?? null}
+              isLoading={isRawLoading ?? false}
+              onFetch={(opts) => onFetchRaw?.(opts)}
+              onLoadMore={onLoadMoreRaw}
+            />
+          ) : viewMode === 'tree' ? (
+            // Tree view
+            isTreeLoading ? (
+              <div className="p-4 text-center text-sm text-gray-400">Loading tree...</div>
+            ) : !treeData || treeData.segments.length === 0 ? (
+              <div className="p-4 text-center text-sm text-gray-400">No tree data</div>
             ) : (
-              branchFilteredEntries.map((entry) => {
-                // Render compact_boundary as a divider
-                if (entry.messageType === 'compact_boundary') {
-                  return (
-                    <div
-                      key={`${entry.id}-${entry.globalIndex}`}
-                      className="flex items-center gap-2 px-3 py-1 border-b border-dashed border-gray-100 dark:border-gray-800"
-                    >
-                      <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
-                      <span className="text-[10px] text-amber-600 dark:text-amber-400 whitespace-nowrap">
-                        {entry.content || 'compact'}
-                      </span>
-                      <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
-                    </div>
-                  );
-                }
-
-                const isActive = activeEntryIds.has(entry.id);
-                const isMatch = matchedEntryIdSet.has(entry.id);
-                const isCurrentMatch =
-                  isMatch &&
-                  matchedEntries.length > 0 &&
-                  matchedEntries[currentMatchIndex]?.id === entry.id;
-                return (
-                  <button
-                    key={`${entry.id}-${entry.globalIndex}`}
-                    data-entry-id={entry.id}
-                    onClick={() => onNavigate(entry.id, entry.messageIndex)}
-                    className={`w-full text-left px-3 py-1 border-b transition-colors ${
-                      isCurrentMatch
-                        ? 'bg-yellow-50 dark:bg-yellow-500/15 border-yellow-200 dark:border-yellow-500/30'
-                        : isMatch
-                          ? 'bg-yellow-50/50 dark:bg-yellow-500/5 border-yellow-100 dark:border-yellow-500/10'
-                          : isActive
-                            ? 'bg-blue-50 dark:bg-blue-500/15 border-blue-100 dark:border-blue-500/30'
-                            : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`text-xs font-medium flex-shrink-0 ${
-                          entry.role === 'user'
-                            ? 'text-blue-600 dark:text-blue-400'
-                            : 'text-green-600 dark:text-green-400'
-                        }`}
+              <div>
+                {treeData.segments.map((segment) => (
+                  <OutlineTreeNode
+                    key={segment.id}
+                    node={segment}
+                    collapseState={collapseState ?? new Map()}
+                    onToggle={onToggleNode ?? (() => {})}
+                    onNavigate={onNavigate}
+                    onSwitchBranch={onSwitchBranch ?? (() => {})}
+                    activeMessageIds={activeMessageIds}
+                    detail={detail}
+                    branchLabels={branchLabels}
+                  />
+                ))}
+              </div>
+            )
+          ) : (
+            // Linear view – show all entries, highlight search matches
+            <>
+              {isLoading ? (
+                <div className="p-4 text-center text-sm text-gray-400">Loading...</div>
+              ) : branchFilteredEntries.length === 0 ? (
+                <div className="p-4 text-center text-sm text-gray-400">No entries</div>
+              ) : (
+                branchFilteredEntries.map((entry) => {
+                  // Render compact_boundary as a divider
+                  if (entry.messageType === 'compact_boundary') {
+                    return (
+                      <div
+                        key={`${entry.id}-${entry.globalIndex}`}
+                        className="flex items-center gap-2 px-3 py-1 border-b border-dashed border-gray-100 dark:border-gray-800"
                       >
-                        {entry.role === 'user' ? 'U' : 'A'}
-                      </span>
-                      {entry.messageType === 'tool_use' && (
-                        <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex-shrink-0">
-                          {entry.toolName || 'tool'}
+                        <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
+                        <span className="text-[10px] text-amber-600 dark:text-amber-400 whitespace-nowrap">
+                          {entry.content || 'compact'}
                         </span>
-                      )}
-                      {entry.messageType === 'thinking' && (
-                        <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 flex-shrink-0">
-                          thinking
+                        <div className="flex-1 border-t border-dashed border-amber-300 dark:border-amber-700" />
+                      </div>
+                    );
+                  }
+
+                  const isActive = activeEntryIds.has(entry.id);
+                  const isMatch = matchedEntryIdSet.has(entry.id);
+                  const isCurrentMatch =
+                    isMatch &&
+                    matchedEntries.length > 0 &&
+                    matchedEntries[currentMatchIndex]?.id === entry.id;
+                  return (
+                    <button
+                      key={`${entry.id}-${entry.globalIndex}`}
+                      data-entry-id={entry.id}
+                      onClick={() => onNavigate(entry.id, entry.messageIndex)}
+                      className={`w-full text-left px-3 py-1 border-b transition-colors ${
+                        isCurrentMatch
+                          ? 'bg-yellow-50 dark:bg-yellow-500/15 border-yellow-200 dark:border-yellow-500/30'
+                          : isMatch
+                            ? 'bg-yellow-50/50 dark:bg-yellow-500/5 border-yellow-100 dark:border-yellow-500/10'
+                            : isActive
+                              ? 'bg-blue-50 dark:bg-blue-500/15 border-blue-100 dark:border-blue-500/30'
+                              : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-gray-100 dark:border-gray-800'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`text-xs font-medium flex-shrink-0 ${
+                            entry.role === 'user'
+                              ? 'text-blue-600 dark:text-blue-400'
+                              : 'text-green-600 dark:text-green-400'
+                          }`}
+                        >
+                          {entry.role === 'user' ? 'U' : 'A'}
                         </span>
-                      )}
-                      {entry.content && (
-                        <span className="text-xs text-gray-500 dark:text-gray-400 truncate min-w-0">
-                          {isMatch ? (
-                            <HighlightText text={entry.content} query={searchQuery} />
-                          ) : (
-                            entry.content
-                          )}
+                        {entry.messageType === 'tool_use' && (
+                          <span className="text-[10px] px-1 py-0 rounded bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 flex-shrink-0">
+                            {entry.toolName || 'tool'}
+                          </span>
+                        )}
+                        {entry.messageType === 'thinking' && (
+                          <span className="text-[10px] px-1 py-0 rounded bg-yellow-100 dark:bg-yellow-900 text-yellow-700 dark:text-yellow-300 flex-shrink-0">
+                            thinking
+                          </span>
+                        )}
+                        {entry.content && (
+                          <span className="text-xs text-gray-500 dark:text-gray-400 truncate min-w-0">
+                            {isMatch ? (
+                              <HighlightText text={entry.content} query={searchQuery} />
+                            ) : (
+                              entry.content
+                            )}
+                          </span>
+                        )}
+                        <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">
+                          {formatTime(entry.timestamp)}
                         </span>
-                      )}
-                      <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">
-                        {formatTime(entry.timestamp)}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Feature List — collapsible bottom section */}
+        {featureList && (
+          <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700">
+            <button
+              onClick={() => setFlCollapsed((v) => !v)}
+              className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              <span className={`transition-transform ${flCollapsed ? '-rotate-90' : ''}`}>▼</span>
+              <span className="font-medium truncate">{featureList.name || 'Features'}</span>
+              {featureStats && (
+                <span className="text-[10px] text-gray-400 ml-auto shrink-0">
+                  {featureStats.completed}/{featureStats.total}
+                </span>
+              )}
+            </button>
+            {!flCollapsed && (
+              <div className="max-h-[40vh] overflow-y-auto">
+                <FeaturesTab items={featureList.items} stats={featureStats} t={t} />
+              </div>
             )}
-          </>
+          </div>
         )}
       </div>
 

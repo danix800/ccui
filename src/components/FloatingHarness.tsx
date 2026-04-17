@@ -57,7 +57,7 @@ interface FloatingHarnessProps {
 
 // ── Status Badge helpers ──
 
-function statusBadgeVariant(
+export function statusBadgeVariant(
   status: string
 ): 'success' | 'default' | 'secondary' | 'destructive' | 'outline' {
   switch (status) {
@@ -77,9 +77,9 @@ function statusBadgeVariant(
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type TFn = (...args: any[]) => any;
+export type TFn = (...args: any[]) => any;
 
-function statusLabel(status: string, t: TFn): string {
+export function statusLabel(status: string, t: TFn): string {
   switch (status) {
     case 'completed':
       return t('harness.completed', 'Completed');
@@ -131,7 +131,7 @@ function formatDuration(ms: number): string {
 
 // ── Sub-components ──
 
-function ProgressBar({ stats }: { stats: FeatureStats }) {
+export function ProgressBar({ stats }: { stats: FeatureStats }) {
   const total = stats.total || 1;
   const pct = (n: number) => `${((n / total) * 100).toFixed(1)}%`;
   return (
@@ -152,7 +152,7 @@ function ProgressBar({ stats }: { stats: FeatureStats }) {
   );
 }
 
-function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
+export function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
   return (
     <div className="flex items-start gap-2 py-1.5 px-2 border-b border-gray-100 dark:border-gray-800 last:border-0">
       <Badge variant={statusBadgeVariant(item.status)} className="mt-0.5 shrink-0 text-[10px]">
@@ -170,7 +170,7 @@ function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
 
 // ── Features Tab ──
 
-function FeaturesTab({
+export function FeaturesTab({
   items,
   stats,
   t,
