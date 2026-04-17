@@ -21,11 +21,31 @@
 4. 每个功能点完成即 git commit
 5. 全部完成后，按任务描述中的验证方案逐步执行验证。验证方案应包含具体步骤、使用工具和预期结果（如 `npm run check` → 0 error，`curl` 命令 → 预期响应，E2E 测试步骤等）。**如果任务描述中无验证方案，先通过 `send_message()` 回调 Planner 询问，不要跳过验证**
 6. 调用 `get_feature_stats(session_id)` 确认无 pending 项
-7. 调用 `submit_completion(session_id, payload)` 提交交付报告。payload 应包含：
-   - `changedFiles` — 修改/新增的文件列表
-   - `testResults` — 测试和质量检查的运行结果
-   - `notes` — 实现说明、技术决策、已知限制
-   - `knownIssues` — 已知但未解决的问题（如有）
+7. 调用 `submit_completion(session_id, payload)` 提交交付报告。payload **必须**严格按照以下结构：
+
+   ```json
+   {
+     "taskDescription": "简要描述完成的任务",
+     "acceptanceCriteria": ["验收条件1", "验收条件2"],
+     "status": "completed",
+     "selfEvaluation": {
+       "eslint": "pass",
+       "typecheck": "pass",
+       "test": "pass"
+     },
+     "outputs": ["file1.ts", "file2.ts"],
+     "knownIssues": ["已知问题1"]
+   }
+   ```
+
+   字段说明：
+   - `taskDescription` — 字符串，简要描述完成的任务
+   - `acceptanceCriteria` — **字符串数组**，列出任务的验收条件
+   - `status` — 必须为 `"completed"` 或 `"failed"`
+   - `selfEvaluation` — **必填对象**，必须运行项目质量检查（`npm run check`）并按检查项逐一报告 `"pass"` / `"fail"` / `"skip"`；不可省略
+   - `outputs` — **字符串数组**，列出所有修改或新建的文件路径；不可为字符串
+   - `knownIssues` — **字符串数组**，列出已知但未解决的问题；无问题时填 `[]`，不可为字符串
+
 8. 通过 `send_message(project_path, session_id, message)` 回调 Planner，告知完成。`session_id` 和 `project_path` 使用 Planner 在 `create_session` 时通过 `parent_session_id` 和 `parent_project_path` 传入的值
 
 ### 规则
