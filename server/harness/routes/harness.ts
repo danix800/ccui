@@ -111,6 +111,21 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   );
 
+  // GET /harness/feature-lists/by-session/:sessionId/all — return ALL feature lists for a session
+  router.get(
+    '/harness/feature-lists/by-session/:sessionId/all',
+    localhostOnly,
+    (req: Request, res: Response) => {
+      try {
+        const lists = harnessDb.getFeatureListsBySession(req.params.sessionId);
+        res.json({ success: true, data: lists });
+      } catch (error) {
+        log.error('get feature lists by session error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
   // PUT /harness/feature-items/:featureId
   router.put(
     '/harness/feature-items/:featureId',

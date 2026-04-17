@@ -354,6 +354,8 @@ export const api = {
       authenticatedFetch(`/api/internal/harness/feature-lists/${listId}`),
     featureListBySession: (sessionId: string): Promise<Response> =>
       authenticatedFetch(`/api/internal/harness/feature-lists/by-session/${sessionId}`),
+    featureListsBySession: (sessionId: string): Promise<Response> =>
+      authenticatedFetch(`/api/internal/harness/feature-lists/by-session/${sessionId}/all`),
     featureStats: (listId: string): Promise<Response> =>
       authenticatedFetch(`/api/internal/harness/feature-lists/${listId}/stats`),
     reportsBySession: (sessionId: string): Promise<Response> =>

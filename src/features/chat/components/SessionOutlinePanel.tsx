@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { FeaturesTab } from '@/components/FloatingHarness';
+import {
+  FeaturesTab,
+  ReportsTab,
+  SessionsTab,
+  TimelineTab,
+  type HarnessTab,
+} from '@/components/FloatingHarness';
 import { RawFileSelector, RawJsonlView } from '@/features/chat/components/OutlineRaw';
 import { OutlineTreeNode } from '@/features/chat/components/OutlineTree';
 import { BranchSelector } from '@/features/chat/components/OutlineTree/BranchSelector';
@@ -10,6 +16,7 @@ import {
   extractBranchOptions,
   type BranchOption,
 } from '@/features/chat/utils/branchOptions';
+import { useHarnessData } from '@/hooks/useHarnessData';
 import { api } from '@/utils/api';
 
 import type { RawJsonlViewHandle } from '@/features/chat/components/OutlineRaw';
@@ -20,9 +27,18 @@ import type {
   OutlineForestResponse,
   RawOutlineResponse,
 } from '@shared/models/api/messages';
-import type { FeatureList, FeatureStats } from '@shared/types/harness';
+import type { FeatureStats } from '@shared/types/harness';
 
 type OutlineViewMode = 'linear' | 'tree' | 'raw';
+
+/** Lightweight summary returned by the "all FLs for session" endpoint */
+interface FlBriefSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  createdAt: string;
+  stats: FeatureStats;
+}
 
 interface SessionOutlinePanelProps {
   visible: boolean;
@@ -144,6 +160,69 @@ const DetailSelector: React.FC<{
   );
 };
 
+// ── Feature-list dropdown selector (upward-opening, compact) ──
+
+const FlSelector: React.FC<{
+  summaries: FlBriefSummary[];
+  selected: string | null;
+  onChange: (id: string) => void;
+}> = ({ summaries, selected, onChange }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setIsOpen(false);
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, [isOpen]);
+
+  const current = summaries.find((fl) => fl.id === selected);
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="text-[10px] px-1.5 py-0.5 rounded border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors flex items-center gap-0.5"
+      >
+        <span className="truncate max-w-[8rem]">{current?.name || 'Select...'}</span>
+        <span className="text-[8px]">▼</span>
+      </button>
+
+      {isOpen && (
+        <div className="absolute bottom-full right-0 mb-1 z-20 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow-lg min-w-[12rem] max-h-[16rem] overflow-y-auto">
+          {summaries.map((fl) => {
+            const isSel = fl.id === selected;
+            return (
+              <button
+                key={fl.id}
+                onClick={() => {
+                  onChange(fl.id);
+                  setIsOpen(false);
+                }}
+                className={`w-full text-left px-3 py-1.5 text-[10px] transition-colors ${
+                  isSel
+                    ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                    : 'hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-400'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate">{fl.name || fl.id.slice(0, 14)}</span>
+                  <span className="text-gray-400 shrink-0">
+                    {fl.stats.completed}/{fl.stats.total}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
 const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   visible,
   entries,
@@ -225,60 +304,81 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     return computeBranchLabels(treeData);
   }, [treeData]);
 
-  // ── Feature List for current session ──
-  const [featureList, setFeatureList] = useState<FeatureList | null>(null);
-  const [featureStats, setFeatureStats] = useState<FeatureStats | null>(null);
+  // ── Harness Section State ──
   const [flCollapsed, setFlCollapsed] = useState(
     () => localStorage.getItem('outlineFeatureListCollapsed') === 'true'
   );
+  const [harnessTab, setHarnessTab] = useState<HarnessTab>('features');
+  const [flSummaries, setFlSummaries] = useState<FlBriefSummary[]>([]);
+  const [selectedFlId, setSelectedFlId] = useState<string | null>(null);
 
   useEffect(() => {
     localStorage.setItem('outlineFeatureListCollapsed', String(flCollapsed));
   }, [flCollapsed]);
 
-  // Fetch feature list by session (+ poll every 10s)
+  // Fetch all feature lists for the current session (+ poll every 10s)
   useEffect(() => {
     if (!sessionId) {
-      setFeatureList(null);
-      setFeatureStats(null);
+      setFlSummaries([]);
+      setSelectedFlId(null);
       return;
     }
 
     let cancelled = false;
 
-    const fetchFL = async () => {
+    const fetchFLs = async () => {
       try {
-        const res = await api.harness.featureListBySession(sessionId);
+        const res = await api.harness.featureListsBySession(sessionId);
         if (cancelled) return;
         if (res.ok) {
-          const json = (await res.json()) as { data: FeatureList };
-          setFeatureList(json.data);
-          // Fetch stats
-          const statsRes = await api.harness.featureStats(json.data.id);
-          if (cancelled) return;
-          if (statsRes.ok) {
-            const statsJson = (await statsRes.json()) as { data: FeatureStats };
-            setFeatureStats(statsJson.data);
-          }
+          const json = (await res.json()) as { data: FlBriefSummary[] };
+          setFlSummaries(json.data);
+          // Auto-select first if nothing selected yet (or previous selection gone)
+          setSelectedFlId((prev) => {
+            if (prev && json.data.some((fl) => fl.id === prev)) return prev;
+            return json.data.length > 0 ? json.data[0].id : null;
+          });
         } else {
-          setFeatureList(null);
-          setFeatureStats(null);
+          setFlSummaries([]);
+          setSelectedFlId(null);
         }
       } catch {
         if (!cancelled) {
-          setFeatureList(null);
-          setFeatureStats(null);
+          setFlSummaries([]);
+          setSelectedFlId(null);
         }
       }
     };
 
-    fetchFL();
-    const id = setInterval(fetchFL, 10_000);
+    fetchFLs();
+    const id = setInterval(fetchFLs, 10_000);
     return () => {
       cancelled = true;
       clearInterval(id);
     };
   }, [sessionId]);
+
+  // Full harness data for the selected feature list
+  const {
+    featureList: selectedFL,
+    featureStats,
+    cycleSummary,
+    reports,
+    events,
+    sessions: harnessSessions,
+    isLoading: harnessLoading,
+    hasData: harnessHasData,
+    refresh: refreshHarness,
+  } = useHarnessData(selectedFlId);
+
+  // Auto-poll harness detail every 10s
+  useEffect(() => {
+    if (!selectedFlId) return;
+    const id = setInterval(() => {
+      if (!harnessLoading) refreshHarness();
+    }, 10_000);
+    return () => clearInterval(id);
+  }, [selectedFlId, harnessLoading, refreshHarness]);
 
   // Re-select branch when branchOptions change (new session / new tree data)
   useEffect(() => {
@@ -852,24 +952,103 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
           )}
         </div>
 
-        {/* Feature List — collapsible bottom section */}
-        {featureList && (
-          <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700">
-            <button
-              onClick={() => setFlCollapsed((v) => !v)}
-              className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-            >
-              <span className={`transition-transform ${flCollapsed ? '-rotate-90' : ''}`}>▼</span>
-              <span className="font-medium truncate">{featureList.name || 'Features'}</span>
+        {/* Harness Detail — collapsible bottom section */}
+        {flSummaries.length > 0 && (
+          <div className="flex-shrink-0 border-t border-gray-200 dark:border-gray-700 flex flex-col">
+            {/* Header: collapse toggle + name + FL selector + stats */}
+            <div className="flex items-center gap-1.5 w-full px-3 py-1.5">
+              <button
+                onClick={() => setFlCollapsed((v) => !v)}
+                className="flex items-center gap-1.5 min-w-0 flex-shrink text-xs text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100 transition-colors"
+              >
+                <span
+                  className={`transition-transform text-[10px] ${flCollapsed ? '-rotate-90' : ''}`}
+                >
+                  ▼
+                </span>
+                <span className="font-medium truncate">
+                  {selectedFL?.name ||
+                    flSummaries.find((fl) => fl.id === selectedFlId)?.name ||
+                    t('harness.features', 'Features')}
+                </span>
+              </button>
+
+              {/* FL selector dropdown (only when > 1 feature list) */}
+              {flSummaries.length > 1 && (
+                <FlSelector
+                  summaries={flSummaries}
+                  selected={selectedFlId}
+                  onChange={setSelectedFlId}
+                />
+              )}
+
+              {/* Stats */}
               {featureStats && (
                 <span className="text-[10px] text-gray-400 ml-auto shrink-0">
                   {featureStats.completed}/{featureStats.total}
                 </span>
               )}
-            </button>
+            </div>
+
+            {/* Tab bar (visible only when expanded) */}
+            {!flCollapsed && (
+              <div className="flex items-center gap-0.5 px-3 pb-1.5">
+                {(
+                  [
+                    {
+                      key: 'features' as HarnessTab,
+                      label: t('harness.features', 'Features'),
+                    },
+                    { key: 'reports' as HarnessTab, label: t('harness.reports', 'Reports') },
+                    {
+                      key: 'timeline' as HarnessTab,
+                      label: t('harness.timeline', 'Timeline'),
+                    },
+                    { key: 'sessions' as HarnessTab, label: 'Sessions' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    onClick={() => setHarnessTab(tab.key)}
+                    className={`px-1.5 py-0.5 rounded text-[10px] transition-colors ${
+                      harnessTab === tab.key
+                        ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200'
+                        : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Tab content */}
             {!flCollapsed && (
               <div className="max-h-[40vh] overflow-y-auto">
-                <FeaturesTab items={featureList.items} stats={featureStats} t={t} />
+                {harnessLoading && !harnessHasData ? (
+                  <div className="flex items-center justify-center py-6">
+                    <span className="text-xs text-gray-400">Loading...</span>
+                  </div>
+                ) : !harnessHasData ? (
+                  <div className="text-center text-xs text-gray-400 dark:text-gray-500 py-6">
+                    {t('harness.noData', 'No harness data')}
+                  </div>
+                ) : (
+                  <>
+                    {harnessTab === 'features' && (
+                      <FeaturesTab items={selectedFL?.items ?? []} stats={featureStats} t={t} />
+                    )}
+                    {harnessTab === 'reports' && (
+                      <ReportsTab
+                        reports={reports}
+                        cycleSummary={cycleSummary}
+                        sessions={harnessSessions}
+                      />
+                    )}
+                    {harnessTab === 'timeline' && <TimelineTab events={events} />}
+                    {harnessTab === 'sessions' && <SessionsTab sessions={harnessSessions} />}
+                  </>
+                )}
               </div>
             )}
           </div>

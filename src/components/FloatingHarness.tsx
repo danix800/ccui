@@ -35,7 +35,7 @@ import type {
 } from '@shared/types/harness';
 import type { CSSProperties } from 'react';
 
-type HarnessTab = 'features' | 'reports' | 'timeline' | 'sessions';
+export type HarnessTab = 'features' | 'reports' | 'timeline' | 'sessions';
 type ListFilter = 'all' | 'active' | 'completed';
 
 interface Position {
@@ -521,7 +521,7 @@ function EvaluationReportSection({
   );
 }
 
-function ReportsTab({
+export function ReportsTab({
   reports,
   cycleSummary,
   sessions,
@@ -566,7 +566,7 @@ function eventColor(eventType: string): string {
   return 'bg-gray-400';
 }
 
-function TimelineTab({ events }: { events: HarnessEvent[] }) {
+export function TimelineTab({ events }: { events: HarnessEvent[] }) {
   if (events.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">
@@ -624,7 +624,7 @@ function roleBadgeColor(role: string): string {
     : 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300';
 }
 
-function SessionsTab({ sessions }: { sessions: HarnessSession[] }) {
+export function SessionsTab({ sessions }: { sessions: HarnessSession[] }) {
   if (sessions.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">

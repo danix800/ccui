@@ -374,6 +374,23 @@ export const harnessDb = {
     return this.getFeatureList(listRow.id);
   },
 
+  /** Return all feature lists (with stats) for a given session. */
+  getFeatureListsBySession(sessionId: string) {
+    const rows = db
+      .prepare(
+        'SELECT * FROM feature_lists WHERE session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC'
+      )
+      .all(sessionId) as FeatureListRow[];
+    return rows.map((row) => ({
+      id: row.id,
+      sessionId: row.session_id,
+      name: row.name ?? '',
+      description: row.description ?? null,
+      createdAt: row.created_at,
+      stats: this.getFeatureStats(row.id),
+    }));
+  },
+
   getFeatureLists(options?: {
     status?: 'active' | 'completed';
     sort?: string;
