@@ -213,7 +213,7 @@ function CompletionReportSection({ report }: { report: HarnessReport }) {
         </div>
       </div>
       {/* Outputs */}
-      {payload.outputs && payload.outputs.length > 0 && (
+      {Array.isArray(payload.outputs) && payload.outputs.length > 0 && (
         <div className="space-y-1">
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Outputs</span>
           <ul className="text-xs text-gray-500 dark:text-gray-400 list-disc list-inside">
@@ -224,7 +224,7 @@ function CompletionReportSection({ report }: { report: HarnessReport }) {
         </div>
       )}
       {/* Known issues */}
-      {payload.knownIssues && payload.knownIssues.length > 0 && (
+      {Array.isArray(payload.knownIssues) && payload.knownIssues.length > 0 && (
         <div className="space-y-1">
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Known Issues</span>
           <ul className="text-xs text-red-400 list-disc list-inside">
