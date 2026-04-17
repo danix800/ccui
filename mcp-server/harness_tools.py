@@ -83,22 +83,30 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
 
     @mcp.tool()
     async def get_feature_list(
-        session_id: str,
+        session_id: Optional[str] = None,
         status: Optional[str] = None,
+        feature_list_id: Optional[str] = None,
     ) -> str:
         """
-        Get a session's feature list, optionally filtered by status.
+        Get a feature list, optionally filtered by status.
 
         Args:
-            session_id: The session ID to look up
+            session_id: The Planner session ID that owns the feature list (use this OR feature_list_id)
             status: Optional: pending | in_progress | completed | blocked | skipped
+            feature_list_id: Direct feature list ID (e.g. fl-abc123). Prefer this when available.
         """
+        if not session_id and not feature_list_id:
+            return "Error: provide either session_id (Planner's session ID) or feature_list_id"
         try:
             async with httpx.AsyncClient() as client:
-                url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
+                if feature_list_id:
+                    url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}"
+                else:
+                    url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
                 response = await client.get(url, headers=get_headers(), timeout=30.0)
                 if response.status_code == 404:
-                    return f"No feature list found for session {session_id}."
+                    lookup = feature_list_id or session_id
+                    return f"No feature list found for {lookup}."
                 if response.status_code != 200:
                     return f"Error: HTTP {response.status_code} - {response.text}"
 
@@ -121,27 +129,32 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
 
     @mcp.tool()
     async def get_feature_stats(
-        session_id: str,
+        session_id: Optional[str] = None,
+        feature_list_id: Optional[str] = None,
     ) -> str:
         """
         Get feature list stats (counts by status). Check before declaring task complete.
 
         Args:
-            session_id: The session ID to look up
+            session_id: The Planner session ID that owns the feature list (use this OR feature_list_id)
+            feature_list_id: Direct feature list ID (e.g. fl-abc123). Prefer this when available.
         """
+        if not session_id and not feature_list_id:
+            return "Error: provide either session_id (Planner's session ID) or feature_list_id"
         try:
             async with httpx.AsyncClient() as client:
-                # First get the list to find its ID
-                list_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
-                list_resp = await client.get(list_url, headers=get_headers(), timeout=30.0)
-                if list_resp.status_code == 404:
-                    return f"No feature list found for session {session_id}."
-                if list_resp.status_code != 200:
-                    return f"Error: HTTP {list_resp.status_code}"
-
-                list_id = list_resp.json().get("data", {}).get("id")
+                list_id = feature_list_id
                 if not list_id:
-                    return "Error: could not determine feature list ID"
+                    # Resolve session → list ID
+                    list_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
+                    list_resp = await client.get(list_url, headers=get_headers(), timeout=30.0)
+                    if list_resp.status_code == 404:
+                        return f"No feature list found for session {session_id}."
+                    if list_resp.status_code != 200:
+                        return f"Error: HTTP {list_resp.status_code}"
+                    list_id = list_resp.json().get("data", {}).get("id")
+                    if not list_id:
+                        return "Error: could not determine feature list ID"
 
                 stats_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/{list_id}/stats"
                 stats_resp = await client.get(stats_url, headers=get_headers(), timeout=30.0)
