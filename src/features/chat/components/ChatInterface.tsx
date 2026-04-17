@@ -435,6 +435,17 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showHarness', String(showHarness));
   }, [showHarness]);
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Cmd+Ctrl+Shift+W (Mac: metaKey+ctrlKey+shiftKey+w)
+      if (e.metaKey && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'w') {
+        e.preventDefault();
+        setShowHarness((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   // Editor panel state
   const [showEditor, setShowEditor] = useState(() => localStorage.getItem('showEditor') === 'true');
@@ -1907,7 +1918,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                               ? 'bg-blue-500 border-blue-500 text-white'
                               : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
                           }`}
-                          title="Toggle tasks panel"
+                          title="Toggle tasks panel (⌘⌃⇧W)"
                         >
                           <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
                             {t('fab.harness', 'Harness')}
