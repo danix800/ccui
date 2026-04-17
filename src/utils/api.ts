@@ -338,6 +338,20 @@ export const api = {
 
   // Harness endpoints
   harness: {
+    featureLists: (options?: {
+      status?: 'active' | 'completed';
+      limit?: number;
+      offset?: number;
+    }): Promise<Response> => {
+      const params = new URLSearchParams();
+      if (options?.status) params.set('status', options.status);
+      if (options?.limit) params.set('limit', String(options.limit));
+      if (options?.offset) params.set('offset', String(options.offset));
+      const qs = params.toString();
+      return authenticatedFetch(`/api/internal/harness/feature-lists${qs ? `?${qs}` : ''}`);
+    },
+    featureList: (listId: string): Promise<Response> =>
+      authenticatedFetch(`/api/internal/harness/feature-lists/${listId}`),
     featureListBySession: (sessionId: string): Promise<Response> =>
       authenticatedFetch(`/api/internal/harness/feature-lists/by-session/${sessionId}`),
     featureStats: (listId: string): Promise<Response> =>
@@ -348,6 +362,8 @@ export const api = {
       authenticatedFetch(`/api/internal/harness/reports/by-feature-list/${listId}`),
     eventsByFeatureList: (featureListId: string): Promise<Response> =>
       authenticatedFetch(`/api/internal/harness/events/${featureListId}`),
+    sessionsByFeatureList: (featureListId: string): Promise<Response> =>
+      authenticatedFetch(`/api/internal/harness/sessions/by-feature-list/${featureListId}`),
     featureListSummary: (listId: string): Promise<Response> =>
       authenticatedFetch(`/api/internal/harness/feature-lists/${listId}/summary`),
     hasData: (sessionId: string): Promise<Response> =>

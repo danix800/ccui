@@ -148,6 +148,19 @@ export interface CycleSummary {
   evaluatorIssues: { high: number; medium: number; low: number };
 }
 
+// ── Feature List Summary (for list view) ──
+
+export interface FeatureListSummary {
+  id: string;
+  sessionId: string;
+  projectPath: string | null;
+  createdAt: string;
+  stats: FeatureStats;
+  sessionCount: { generator: number; evaluator: number };
+  latestEvent: { eventType: HarnessEventType; createdAt: string } | null;
+  hasApprovedEvaluation: boolean;
+}
+
 // ── Soft Delete ──
 
 export interface SoftDeleteResult {

@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   CheckCircle,
   ClipboardList,
   Clock,
@@ -6,6 +7,7 @@ import {
   Maximize2,
   Minimize2,
   Minus,
+  Users,
   X,
   XCircle,
 } from 'lucide-react';
@@ -14,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Badge } from '@/components/ui/badge';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
+import { useFeatureLists } from '@/hooks/useFeatureLists';
 import { useHarnessData } from '@/hooks/useHarnessData';
 import { bringToFront } from '@/utils/windowZIndex';
 
@@ -23,13 +26,16 @@ import type {
   EvaluationPayload,
   EvaluatorIssue,
   FeatureItem,
+  FeatureListSummary,
   FeatureStats,
   HarnessEvent,
   HarnessReport,
+  HarnessSession,
 } from '@shared/types/harness';
 import type { CSSProperties } from 'react';
 
-type HarnessTab = 'features' | 'reports' | 'timeline';
+type HarnessTab = 'features' | 'reports' | 'timeline' | 'sessions';
+type ListFilter = 'all' | 'active' | 'completed';
 
 interface Position {
   x: number;
@@ -42,7 +48,6 @@ interface Size {
 }
 
 interface FloatingHarnessProps {
-  sessionId: string | null;
   onClose?: () => void;
   visible?: boolean;
 }
@@ -88,6 +93,29 @@ function statusLabel(status: string, t: TFn): string {
   }
 }
 
+// ── Time helpers ──
+
+function timeAgo(isoDate: string): string {
+  const diffMs = Date.now() - new Date(isoDate).getTime();
+  const minutes = Math.floor(diffMs / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
+
+function formatDuration(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+}
+
 // ── Sub-components ──
 
 function ProgressBar({ stats }: { stats: FeatureStats }) {
@@ -105,7 +133,7 @@ function ProgressBar({ stats }: { stats: FeatureStats }) {
         <div className="bg-red-500 h-full" style={{ width: pct(stats.blocked) }} />
       )}
       {stats.skipped > 0 && (
-        <div className="bg-gray-400 h-full" style={{ width: pct(stats.skipped) }} />
+        <div className="bg-yellow-400 h-full" style={{ width: pct(stats.skipped) }} />
       )}
     </div>
   );
@@ -172,16 +200,6 @@ function FeaturesTab({
 }
 
 // ── PGE Cycle Summary Card ──
-
-function formatDuration(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  if (minutes > 0) return `${minutes}m ${seconds}s`;
-  return `${seconds}s`;
-}
 
 function outcomeColor(outcome: string | null): string {
   switch (outcome) {
@@ -260,14 +278,28 @@ function PassFailIcon({ status }: { status: 'pass' | 'fail' | 'skip' | boolean }
   );
 }
 
-function CompletionReportSection({ report }: { report: HarnessReport }) {
+function CompletionReportSection({
+  report,
+  sessions,
+}: {
+  report: HarnessReport;
+  sessions: HarnessSession[];
+}) {
   const payload = report.payload as CompletionPayload;
+  const session = sessions.find((s) => s.sessionId === report.sessionId);
   return (
     <div className="border border-gray-200 dark:border-gray-700 rounded-md p-3 space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
-          Completion Report
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+            Completion Report
+          </span>
+          {session && (
+            <Badge variant="secondary" className="text-[10px]">
+              {session.role}
+            </Badge>
+          )}
+        </div>
         <Badge variant={payload.status === 'completed' ? 'success' : 'destructive'}>
           {payload.status}
         </Badge>
@@ -366,14 +398,28 @@ function IssueRow({ issue }: { issue: EvaluatorIssue }) {
   );
 }
 
-function EvaluationReportSection({ report }: { report: HarnessReport }) {
+function EvaluationReportSection({
+  report,
+  sessions,
+}: {
+  report: HarnessReport;
+  sessions: HarnessSession[];
+}) {
   const payload = report.payload as EvaluationPayload;
+  const session = sessions.find((s) => s.sessionId === report.sessionId);
   return (
     <div className="border border-gray-200 dark:border-gray-700 rounded-md p-3 space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
-          Evaluation Report
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+            Evaluation Report
+          </span>
+          {session && (
+            <Badge variant="secondary" className="text-[10px]">
+              {session.role}
+            </Badge>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <Badge variant={payload.overall === 'pass' ? 'success' : 'destructive'}>
             {payload.overall}
@@ -465,9 +511,11 @@ function EvaluationReportSection({ report }: { report: HarnessReport }) {
 function ReportsTab({
   reports,
   cycleSummary,
+  sessions,
 }: {
   reports: HarnessReport[];
   cycleSummary: CycleSummary | null;
+  sessions: HarnessSession[];
 }) {
   const completions = reports.filter((r) => r.type === 'completion');
   const evaluations = reports.filter((r) => r.type === 'evaluation');
@@ -475,10 +523,10 @@ function ReportsTab({
     <div className="flex flex-col gap-3 p-3 overflow-y-auto h-full">
       {cycleSummary?.cycleEndedAt && <PGECycleSummaryCard summary={cycleSummary} />}
       {completions.map((r) => (
-        <CompletionReportSection key={r.id} report={r} />
+        <CompletionReportSection key={r.id} report={r} sessions={sessions} />
       ))}
       {evaluations.map((r) => (
-        <EvaluationReportSection key={r.id} report={r} />
+        <EvaluationReportSection key={r.id} report={r} sessions={sessions} />
       ))}
       {reports.length === 0 && (
         <div className="text-center text-xs text-gray-400 dark:text-gray-500 py-8">
@@ -538,15 +586,302 @@ function TimelineTab({ events }: { events: HarnessEvent[] }) {
   );
 }
 
-// ── Main Component ──
+// ── Sessions Tab ──
 
-const FloatingHarness: React.FC<FloatingHarnessProps> = ({
-  sessionId,
-  onClose,
-  visible = true,
-}) => {
+function sessionStatusVariant(
+  status: string
+): 'success' | 'default' | 'secondary' | 'destructive' | 'outline' {
+  switch (status) {
+    case 'completed':
+      return 'success';
+    case 'active':
+      return 'default';
+    case 'failed':
+      return 'destructive';
+    case 'timed_out':
+      return 'outline';
+    default:
+      return 'secondary';
+  }
+}
+
+function roleBadgeColor(role: string): string {
+  return role === 'generator'
+    ? 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300'
+    : 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300';
+}
+
+function SessionsTab({ sessions }: { sessions: HarnessSession[] }) {
+  if (sessions.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">
+        <Users size={24} className="mb-2 opacity-50" />
+        <span className="text-xs">No sessions yet</span>
+      </div>
+    );
+  }
+  return (
+    <div className="p-3 overflow-y-auto h-full space-y-2">
+      {sessions.map((session) => (
+        <div
+          key={session.sessionId}
+          className="border border-gray-200 dark:border-gray-700 rounded-md p-2.5 space-y-1.5"
+        >
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span
+                className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${roleBadgeColor(session.role)}`}
+              >
+                {session.role}
+              </span>
+              <Badge variant={sessionStatusVariant(session.status)} className="text-[10px]">
+                {session.status}
+              </Badge>
+            </div>
+            <span className="text-[10px] text-gray-400 dark:text-gray-500">
+              #{session.iteration}
+            </span>
+          </div>
+          <div className="text-[10px] text-gray-400 dark:text-gray-500 font-mono truncate">
+            {session.sessionId}
+          </div>
+          <div className="text-[10px] text-gray-400 dark:text-gray-500">
+            {new Date(session.createdAt).toLocaleString()}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Feature List Card (for list view) ──
+
+function FeatureListCard({ fl, onClick }: { fl: FeatureListSummary; onClick: () => void }) {
+  const { stats, sessionCount, latestEvent } = fl;
+  const total = stats.total || 1;
+  const pct = (n: number) => `${((n / total) * 100).toFixed(1)}%`;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full text-left border border-gray-200 dark:border-gray-700 rounded-lg p-3 space-y-2 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
+    >
+      {/* Header: ID + time */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-mono text-gray-500 dark:text-gray-400 truncate max-w-[60%]">
+          {fl.id}
+        </span>
+        <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+          {timeAgo(fl.createdAt)}
+        </span>
+      </div>
+
+      {/* Progress summary text */}
+      <div className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-2 gap-y-0.5">
+        <span>
+          {stats.completed}/{stats.total} completed
+        </span>
+        {stats.inProgress > 0 && <span>{stats.inProgress} in progress</span>}
+        {stats.pending > 0 && <span>{stats.pending} pending</span>}
+        {stats.blocked > 0 && <span className="text-red-400">{stats.blocked} blocked</span>}
+      </div>
+
+      {/* Segmented progress bar */}
+      <div className="w-full h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden flex">
+        {stats.completed > 0 && (
+          <div className="bg-green-500 h-full" style={{ width: pct(stats.completed) }} />
+        )}
+        {stats.inProgress > 0 && (
+          <div className="bg-blue-500 h-full" style={{ width: pct(stats.inProgress) }} />
+        )}
+        {stats.pending > 0 && (
+          <div className="bg-gray-400 h-full" style={{ width: pct(stats.pending) }} />
+        )}
+        {stats.blocked > 0 && (
+          <div className="bg-red-500 h-full" style={{ width: pct(stats.blocked) }} />
+        )}
+        {stats.skipped > 0 && (
+          <div className="bg-yellow-400 h-full" style={{ width: pct(stats.skipped) }} />
+        )}
+      </div>
+
+      {/* Session count + latest event */}
+      <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-gray-500">
+        <span>
+          {sessionCount.generator} generator{sessionCount.generator !== 1 ? 's' : ''}
+          {' \u00B7 '}
+          {sessionCount.evaluator} evaluator{sessionCount.evaluator !== 1 ? 's' : ''}
+        </span>
+        {latestEvent && (
+          <span className="truncate ml-2">
+            {latestEvent.eventType} {timeAgo(latestEvent.createdAt)}
+          </span>
+        )}
+      </div>
+    </button>
+  );
+}
+
+// ── List View ──
+
+function ListView({ onSelectFL }: { onSelectFL: (id: string) => void }) {
+  const [filter, setFilter] = useState<ListFilter>('all');
+  const statusOption = filter === 'all' ? undefined : filter;
+  const { featureLists, loading, error } = useFeatureLists({
+    status: statusOption as 'active' | 'completed' | undefined,
+  });
+
+  const filters: { key: ListFilter; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'active', label: 'Active' },
+    { key: 'completed', label: 'Completed' },
+  ];
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Filter bar */}
+      <div className="flex items-center gap-1 px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+        {filters.map((f) => (
+          <button
+            key={f.key}
+            onClick={() => setFilter(f.key)}
+            className={`px-2 py-0.5 rounded text-xs transition-colors ${
+              filter === f.key
+                ? 'bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-200'
+                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+        {loading && featureLists.length === 0 ? (
+          <div className="flex items-center justify-center h-full">
+            <Loader2 size={24} className="animate-spin text-gray-400" />
+          </div>
+        ) : error ? (
+          <div className="text-center text-xs text-red-400 py-8">{error}</div>
+        ) : featureLists.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">
+            <ClipboardList size={48} className="mb-3 opacity-30" />
+            <p className="text-sm">No PGE workflows yet</p>
+          </div>
+        ) : (
+          featureLists.map((fl) => (
+            <FeatureListCard key={fl.id} fl={fl} onClick={() => onSelectFL(fl.id)} />
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Detail View ──
+
+function DetailView({ featureListId, onBack }: { featureListId: string; onBack: () => void }) {
   const { t } = useTranslation('chat');
   const [activeTab, setActiveTab] = useState<HarnessTab>('features');
+  const {
+    featureList,
+    featureStats,
+    cycleSummary,
+    reports,
+    events,
+    sessions,
+    isLoading,
+    hasData,
+    refresh,
+  } = useHarnessData(featureListId);
+
+  // Auto-poll every 10 s
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (!isLoading) {
+        refresh();
+      }
+    }, 10_000);
+    return () => clearInterval(id);
+  }, [isLoading, refresh]);
+
+  const tabs: { key: HarnessTab; label: string }[] = [
+    { key: 'features', label: t('harness.features', 'Features') },
+    { key: 'reports', label: t('harness.reports', 'Reports') },
+    { key: 'timeline', label: t('harness.timeline', 'Timeline') },
+    { key: 'sessions', label: 'Sessions' },
+  ];
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Breadcrumb + tabs */}
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+        <button
+          onClick={onBack}
+          className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 transition-colors"
+          title="Back to list"
+        >
+          <ArrowLeft size={14} />
+        </button>
+        <span className="text-xs text-gray-400 dark:text-gray-500">PGE Workbench</span>
+        <span className="text-xs text-gray-400 dark:text-gray-500">&gt;</span>
+        <span className="text-xs font-mono text-gray-600 dark:text-gray-300 truncate">
+          {featureListId}
+        </span>
+        <div className="flex items-center gap-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-auto">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-2 py-0.5 rounded text-xs transition-colors ${
+                activeTab === tab.key
+                  ? 'bg-white dark:bg-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Tab content */}
+      <div className="flex-1 min-h-0 overflow-hidden">
+        {isLoading && !hasData ? (
+          <div className="flex items-center justify-center h-full">
+            <Loader2 size={24} className="animate-spin text-gray-400" />
+          </div>
+        ) : !hasData ? (
+          <div className="flex flex-col items-center justify-center h-full">
+            <ClipboardList size={48} className="mb-3 text-gray-300 dark:text-gray-600" />
+            <p className="text-sm text-gray-500 dark:text-gray-400">
+              {t('harness.noData', 'No harness data')}
+            </p>
+          </div>
+        ) : (
+          <>
+            {activeTab === 'features' && (
+              <FeaturesTab items={featureList?.items ?? []} stats={featureStats} t={t} />
+            )}
+            {activeTab === 'reports' && (
+              <ReportsTab reports={reports} cycleSummary={cycleSummary} sessions={sessions} />
+            )}
+            {activeTab === 'timeline' && <TimelineTab events={events} />}
+            {activeTab === 'sessions' && <SessionsTab sessions={sessions} />}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Main Component ──
+
+const FloatingHarness: React.FC<FloatingHarnessProps> = ({ onClose, visible = true }) => {
+  const { t } = useTranslation('chat');
+  const [selectedFL, setSelectedFL] = useState<string | null>(null);
   const [isMinimized, setIsMinimized] = useState(
     () => localStorage.getItem('floatingHarnessMinimized') === 'true'
   );
@@ -567,23 +902,10 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
   }, [isMaximized]);
 
   const windowRef = useRef<HTMLDivElement>(null);
-  const { featureList, featureStats, cycleSummary, reports, events, isLoading, hasData, refresh } =
-    useHarnessData(sessionId);
 
   const handleFocus = useCallback(() => {
     setZIndex(bringToFront());
   }, []);
-
-  // Auto-poll every 10 s when visible and not minimized
-  useEffect(() => {
-    if (!visible || isMinimized) return;
-    const id = setInterval(() => {
-      if (!isLoading) {
-        refresh();
-      }
-    }, 10_000);
-    return () => clearInterval(id);
-  }, [visible, isMinimized, isLoading, refresh]);
 
   const defaultPosition: Position = {
     x: Math.max(50, (window.innerWidth - 700) / 2),
@@ -654,12 +976,6 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
         zIndex,
       };
 
-  const tabs: { key: HarnessTab; label: string }[] = [
-    { key: 'features', label: t('harness.features', 'Features') },
-    { key: 'reports', label: t('harness.reports', 'Reports') },
-    { key: 'timeline', label: t('harness.timeline', 'Timeline') },
-  ];
-
   return (
     <div
       ref={windowRef}
@@ -714,25 +1030,8 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
           <div className="flex items-center space-x-2">
             <ClipboardList size={14} className="text-gray-500 dark:text-gray-400" />
             <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
-              {t('fab.harness', 'Harness')}
+              {t('fab.harness', 'PGE Workbench')}
             </span>
-          </div>
-
-          {/* Tabs */}
-          <div className="flex items-center space-x-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-2 window-controls">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`px-2 py-0.5 rounded text-xs transition-colors ${
-                  activeTab === tab.key
-                    ? 'bg-white dark:bg-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
-                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
           </div>
         </div>
 
@@ -765,27 +1064,10 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
       {/* Content */}
       {!isMinimized && (
         <div className="flex-1 min-h-0 overflow-hidden">
-          {isLoading && !hasData ? (
-            <div className="flex items-center justify-center h-full">
-              <Loader2 size={24} className="animate-spin text-gray-400" />
-            </div>
-          ) : !hasData ? (
-            <div className="flex flex-col items-center justify-center h-full">
-              <ClipboardList size={48} className="mb-3 text-gray-300 dark:text-gray-600" />
-              <p className="text-sm text-gray-500 dark:text-gray-400">
-                {t('harness.noData', 'No harness data for this session')}
-              </p>
-            </div>
+          {selectedFL ? (
+            <DetailView featureListId={selectedFL} onBack={() => setSelectedFL(null)} />
           ) : (
-            <>
-              {activeTab === 'features' && (
-                <FeaturesTab items={featureList?.items ?? []} stats={featureStats} t={t} />
-              )}
-              {activeTab === 'reports' && (
-                <ReportsTab reports={reports} cycleSummary={cycleSummary} />
-              )}
-              {activeTab === 'timeline' && <TimelineTab events={events} />}
-            </>
+            <ListView onSelectFL={setSelectedFL} />
           )}
         </div>
       )}
@@ -793,7 +1075,7 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
       {/* Minimized placeholder */}
       {isMinimized && (
         <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-          {t('fab.harness', 'Harness')} — {t('harness.minimized', 'minimized')}
+          {t('fab.harness', 'PGE Workbench')} — {t('harness.minimized', 'minimized')}
         </div>
       )}
 

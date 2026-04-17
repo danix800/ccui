@@ -9,6 +9,7 @@ import type {
   FeatureStats,
   HarnessEvent,
   HarnessReport,
+  HarnessSession,
 } from '@shared/types/harness';
 
 const log = createLogger('useHarnessData');
@@ -19,46 +20,44 @@ interface UseHarnessDataReturn {
   cycleSummary: CycleSummary | null;
   reports: HarnessReport[];
   events: HarnessEvent[];
+  sessions: HarnessSession[];
   isLoading: boolean;
   error: string | null;
   hasData: boolean;
   refresh: () => Promise<void>;
 }
 
-export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
+export function useHarnessData(featureListId: string | null): UseHarnessDataReturn {
   const [featureList, setFeatureList] = useState<FeatureList | null>(null);
   const [featureStats, setFeatureStats] = useState<FeatureStats | null>(null);
   const [cycleSummary, setCycleSummary] = useState<CycleSummary | null>(null);
   const [reports, setReports] = useState<HarnessReport[]>([]);
   const [events, setEvents] = useState<HarnessEvent[]>([]);
+  const [sessions, setSessions] = useState<HarnessSession[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = useCallback(async () => {
-    if (!sessionId) return;
+    if (!featureListId) return;
     setIsLoading(true);
     setError(null);
 
     try {
-      // Fetch feature list and session-scoped reports in parallel
-      const [listRes, sessionReportsRes] = await Promise.all([
-        api.harness.featureListBySession(sessionId),
-        api.harness.reportsBySession(sessionId),
-      ]);
+      // Fetch feature list by ID
+      const listRes = await api.harness.featureList(featureListId);
 
-      // Process feature list
       if (listRes.ok) {
         const listData = (await listRes.json()) as { data: FeatureList };
         const list = listData.data;
         setFeatureList(list);
 
-        // Fetch stats, events, summary, and feature-list-scoped reports in parallel
-        // Events/summary endpoints may not exist yet, so catch individually
-        const [statsRes, eventsRes, flReportsRes, summaryRes] = await Promise.all([
-          api.harness.featureStats(list.id),
-          api.harness.eventsByFeatureList(list.id).catch(() => null),
-          api.harness.reportsByFeatureList(list.id).catch(() => null),
-          api.harness.featureListSummary(list.id).catch(() => null),
+        // Fetch stats, events, reports, summary, and sessions in parallel
+        const [statsRes, eventsRes, reportsRes, summaryRes, sessionsRes] = await Promise.all([
+          api.harness.featureStats(featureListId),
+          api.harness.eventsByFeatureList(featureListId).catch(() => null),
+          api.harness.reportsByFeatureList(featureListId).catch(() => null),
+          api.harness.featureListSummary(featureListId).catch(() => null),
+          api.harness.sessionsByFeatureList(featureListId).catch(() => null),
         ]);
 
         if (statsRes.ok) {
@@ -80,40 +79,28 @@ export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
           setCycleSummary(null);
         }
 
-        // Merge session reports with feature-list reports (dedup by id)
-        const sessionReports: HarnessReport[] = sessionReportsRes.ok
-          ? ((await sessionReportsRes.json()) as { data: HarnessReport[] }).data
-          : [];
-        const flReports: HarnessReport[] = flReportsRes?.ok
-          ? ((await flReportsRes.json()) as { data: HarnessReport[] }).data
-          : [];
-        const reportMap = new Map<string, HarnessReport>();
-        for (const r of sessionReports) reportMap.set(r.id, r);
-        for (const r of flReports) reportMap.set(r.id, r);
-        setReports(Array.from(reportMap.values()));
+        if (reportsRes?.ok) {
+          const reportsData = (await reportsRes.json()) as { data: HarnessReport[] };
+          setReports(reportsData.data);
+        } else {
+          setReports([]);
+        }
+
+        if (sessionsRes?.ok) {
+          const sessionsData = (await sessionsRes.json()) as { data: HarnessSession[] };
+          setSessions(sessionsData.data);
+        } else {
+          setSessions([]);
+        }
       } else if (listRes.status === 404) {
         setFeatureList(null);
         setFeatureStats(null);
         setCycleSummary(null);
         setEvents([]);
-
-        // No feature list — use session reports only
-        if (sessionReportsRes.ok) {
-          const reportsData = (await sessionReportsRes.json()) as { data: HarnessReport[] };
-          setReports(reportsData.data);
-        } else {
-          setReports([]);
-        }
+        setReports([]);
+        setSessions([]);
       } else {
         log.warn('failed to fetch feature list', { status: listRes.status });
-
-        // Still show session reports
-        if (sessionReportsRes.ok) {
-          const reportsData = (await sessionReportsRes.json()) as { data: HarnessReport[] };
-          setReports(reportsData.data);
-        } else {
-          setReports([]);
-        }
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
@@ -122,7 +109,7 @@ export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
     } finally {
       setIsLoading(false);
     }
-  }, [sessionId]);
+  }, [featureListId]);
 
   useEffect(() => {
     fetchData();
@@ -136,6 +123,7 @@ export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
     cycleSummary,
     reports,
     events,
+    sessions,
     isLoading,
     error,
     hasData,
