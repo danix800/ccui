@@ -63,7 +63,7 @@
 | 3.1 | Watchdog auto-start        | Check server startup logs                                           | Log contains watchdog start message with configured timeouts                                                |
 | 3.2 | Env var: generator timeout | Set `HARNESS_GENERATOR_TIMEOUT_MS=5000` (5s), start server          | Log shows 5s generator timeout                                                                              |
 | 3.3 | Env var: evaluator timeout | Set `HARNESS_EVALUATOR_TIMEOUT_MS=3000` (3s)                        | Log shows 3s evaluator timeout                                                                              |
-| 3.4 | Timeout detection          | Create harness session (generator), wait > timeout + check interval | `harness_sessions.status` → `timed_out`; `session_timeout` event recorded with `{role, elapsed_ms}` payload |
+| 3.4 | Timeout detection          | Create harness session (generator), wait > timeout + check interval | `harness_sessions.status` → `timed_out`; `session_timeout` event recorded with `{timedOutAt, role}` payload |
 | 3.5 | Completed session immune   | Session with `status='completed'` exists, wait past timeout         | NOT marked as `timed_out`                                                                                   |
 | 3.6 | Watchdog stop on shutdown  | Stop dev server                                                     | No watchdog errors in shutdown logs; timer cleaned up                                                       |
 
