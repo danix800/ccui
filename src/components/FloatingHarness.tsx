@@ -499,6 +499,7 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
   }, []);
 
   const toggleMaximize = useCallback(() => {
+    setIsMinimized(false);
     if (isMaximized) {
       setIsMaximized(false);
       if (beforeMaximize) {
