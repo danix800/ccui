@@ -16,6 +16,7 @@ import mime from 'mime-types';
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@server/claude-sdk';
 import { archiveDb } from '@server/database/archive';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
+import { harnessDb } from '@server/harness/database/harness-db';
 import { SESSION_STATUS, AI_MASTER_WORKSPACE } from '@server/index/config';
 import { getFileTree } from '@server/index/file-tree';
 import { broadcastProgress } from '@server/index/projects-watcher';
@@ -731,7 +732,16 @@ export function mountRoutes(app: Application, _PORT: number): void {
           offset: parseInt(offset, 10),
           provider: typeof provider === 'string' ? provider : 'all',
         });
-        res.json(result);
+
+        // Enrich sessions with hasPgeData (Planner sessions own a feature list)
+        const sessionIds = result.sessions.map((s) => s.id);
+        const pgeSet = harnessDb.getFeatureListSessionIds(sessionIds);
+        const sessions = result.sessions.map((s) => ({
+          ...s,
+          hasPgeData: pgeSet.has(s.id),
+        }));
+
+        res.json({ ...result, sessions });
       } catch (error: unknown) {
         res.status(500).json({ error: getErrorMessage(error) });
       }

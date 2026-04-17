@@ -708,6 +708,21 @@ export const harnessDb = {
 
   // ── Existence Check ──
 
+  /**
+   * Batch check: returns the Set of app session IDs (from the provided list)
+   * that own a feature list (i.e. are Planner sessions).
+   */
+  getFeatureListSessionIds(appSessionIds: string[]): Set<string> {
+    if (appSessionIds.length === 0) return new Set();
+    const placeholders = appSessionIds.map(() => '?').join(',');
+    const rows = db
+      .prepare(
+        `SELECT DISTINCT session_id FROM feature_lists WHERE session_id IN (${placeholders}) AND deleted_at IS NULL`
+      )
+      .all(...appSessionIds) as { session_id: string }[];
+    return new Set(rows.map((r) => r.session_id));
+  },
+
   checkSessionHasData(sessionId: string): {
     hasFeatureList: boolean;
     hasReports: boolean;

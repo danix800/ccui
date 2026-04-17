@@ -99,6 +99,7 @@ export const SessionListItemSchema = z
     projectName: z.string(),
     totalTokens: z.number().optional(),
     costUsd: z.number().optional(),
+    hasPgeData: z.boolean().optional(),
   })
   .strict();
 

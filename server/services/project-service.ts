@@ -9,6 +9,7 @@
 
 import { toProjectListItem } from '@server/adapters/project-list-item';
 import { toSessionListItem } from '@server/adapters/session-list-item';
+import { harnessDb } from '@server/harness/database/harness-db';
 import {
   getProjects as getProjectsData,
   addProjectManually as addProject,
@@ -224,9 +225,17 @@ class ProjectService {
           (item): item is NonNullable<typeof item> => item !== null
         );
 
+        // Enrich sessions with hasPgeData (Planner sessions own a feature list)
+        const sessionIds = compactItems.map((s) => s.id);
+        const pgeSet = harnessDb.getFeatureListSessionIds(sessionIds);
+        const enrichedItems = compactItems.map((s) => ({
+          ...s,
+          hasPgeData: pgeSet.has(s.id),
+        }));
+
         return toProjectListItem({
           discoveredProject: project as DiscoveredProject,
-          sessions: compactItems,
+          sessions: enrichedItems,
           appSessions,
         });
       })
