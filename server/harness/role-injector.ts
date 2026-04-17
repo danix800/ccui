@@ -58,6 +58,15 @@ export function injectRolePrompt(initialMessage: string): HarnessInjectionResult
     log.debug('feature list ID extracted', { featureListId });
   }
 
+  // Fallback: extract fl-xxx from plain text if tag not found (only for harness roles)
+  if (!featureListId && role) {
+    const plainFlMatch = message.match(/\bfl-[a-zA-Z0-9]{6,}\b/);
+    if (plainFlMatch) {
+      featureListId = plainFlMatch[0];
+      log.debug('feature list ID extracted via fallback', { featureListId });
+    }
+  }
+
   // Extract parent session ID (from MCP server injection)
   const parentMatch = initialMessage.match(PARENT_SESSION_PATTERN);
   if (parentMatch) {

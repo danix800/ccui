@@ -95,7 +95,17 @@ function statusLabel(status: string, t: TFn): string {
 // ── Time helpers ──
 
 function timeAgo(isoDate: string): string {
-  const diffMs = Date.now() - new Date(isoDate).getTime();
+  // Ensure UTC interpretation for timestamps without timezone info.
+  // SQLite CURRENT_TIMESTAMP returns UTC without 'Z' suffix (e.g. "2026-04-17 11:29:53")
+  let dateStr = isoDate;
+  if (
+    !dateStr.endsWith('Z') &&
+    !dateStr.includes('+') &&
+    !/T\d{2}:\d{2}:\d{2}\.\d+[+-]/.test(dateStr)
+  ) {
+    dateStr = dateStr.replace(' ', 'T') + 'Z';
+  }
+  const diffMs = Date.now() - new Date(dateStr).getTime();
   const minutes = Math.floor(diffMs / 60000);
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes}m ago`;
