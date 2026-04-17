@@ -252,13 +252,13 @@
     "filterAll": "全部",
     "filterSmart": "精选",
     "filterChat": "对话",
-    "harness": "工作台"
+    "harness": "任务"
   },
   "harness": {
     "features": "功能列表",
     "reports": "报告",
     "timeline": "时间线",
-    "noData": "此会话无工作台数据",
+    "noData": "此会话无任务数据",
     "minimized": "已最小化",
     "completed": "已完成",
     "inProgress": "进行中",
