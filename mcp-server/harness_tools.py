@@ -272,6 +272,21 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_list_id: Optional associated feature list ID
         """
         try:
+            # Auto-resolve feature_list_id from session if not provided
+            if not feature_list_id:
+                try:
+                    async with httpx.AsyncClient() as client:
+                        session_resp = await client.get(
+                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                            headers=get_headers(),
+                            timeout=30.0,
+                        )
+                        if session_resp.status_code == 200:
+                            session_data = session_resp.json().get("data", {})
+                            feature_list_id = session_data.get("featureListId")
+                except Exception:
+                    pass  # Best-effort; validation below handles the None case
+
             feature_verification = None
             if feature_list_id:
                 try:
@@ -354,6 +369,21 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_list_id: Optional feature list ID verified
         """
         try:
+            # Auto-resolve feature_list_id from session if not provided
+            if not feature_list_id:
+                try:
+                    async with httpx.AsyncClient() as client:
+                        session_resp = await client.get(
+                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                            headers=get_headers(),
+                            timeout=30.0,
+                        )
+                        if session_resp.status_code == 200:
+                            session_data = session_resp.json().get("data", {})
+                            feature_list_id = session_data.get("featureListId")
+                except Exception:
+                    pass  # Best-effort
+
             report_id = f"rpt-{uuid.uuid4().hex[:12]}"
             async with httpx.AsyncClient() as client:
                 response = await client.post(
