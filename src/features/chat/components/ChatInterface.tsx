@@ -1665,7 +1665,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         />
                       ),
                       Footer: () => (
-                        <div className="pb-8">
+                        <div>
                           {isCompacting && (
                             <CompactingIndicator onTimeout={() => setIsCompacting(false)} />
                           )}
