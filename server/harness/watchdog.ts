@@ -86,8 +86,13 @@ export class HarnessWatchdog {
    */
   check(): number {
     const now = Date.now();
-    const generatorCutoff = new Date(now - this.generatorTimeoutMs).toISOString();
-    const evaluatorCutoff = new Date(now - this.evaluatorTimeoutMs).toISOString();
+    // SQLite CURRENT_TIMESTAMP stores "YYYY-MM-DD HH:MM:SS" (no T, no Z).
+    // toISOString() returns "YYYY-MM-DDTHH:MM:SS.sssZ" — the 'T' vs space
+    // mismatch makes string comparison always true (space < 'T'), instantly
+    // timing out every active session. Format cutoffs to match SQLite.
+    const toSqliteUtc = (ms: number) => new Date(ms).toISOString().replace('T', ' ').slice(0, 19);
+    const generatorCutoff = toSqliteUtc(now - this.generatorTimeoutMs);
+    const evaluatorCutoff = toSqliteUtc(now - this.evaluatorTimeoutMs);
 
     try {
       // Find active sessions that have exceeded their role-specific timeout
