@@ -645,6 +645,29 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: failed to validate feature list ({e})."
 
+    async def _poll_session_id(
+        client: httpx.AsyncClient, request_id: str, max_wait: int = 90, interval: int = 2
+    ) -> str | None:
+        """Poll for sessionId after session creation. Returns session_id or None."""
+        waited = 0
+        while waited < max_wait:
+            await asyncio.sleep(interval)
+            waited += interval
+            try:
+                status_response = await client.get(
+                    f"{claude_code_ui_url}/api/internal/sessions/request/{request_id}",
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if status_response.status_code == 200:
+                    status_data = status_response.json()
+                    session_id = status_data.get("sessionId")
+                    if session_id:
+                        return session_id
+            except Exception:
+                pass  # Keep polling
+        return None
+
     @mcp.tool()
     async def create_generator(
         feature_list_id: str,
@@ -714,6 +737,10 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 data = response.json()
                 request_id = data.get("requestId")
                 session_id = data.get("sessionId")
+
+                # Poll for session ID if not immediately available
+                if not session_id and request_id:
+                    session_id = await _poll_session_id(client, request_id)
 
                 return (
                     f"Generator session created!\n\n"
@@ -799,6 +826,10 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 data = response.json()
                 request_id = data.get("requestId")
                 session_id = data.get("sessionId")
+
+                # Poll for session ID if not immediately available
+                if not session_id and request_id:
+                    session_id = await _poll_session_id(client, request_id)
 
                 return (
                     f"Evaluator session created!\n\n"

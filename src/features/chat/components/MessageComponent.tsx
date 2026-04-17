@@ -364,8 +364,12 @@ function extractJumpSessionId(
   toolResult: unknown,
   toolInput: unknown
 ): string | null {
-  // Handle create_session: extract session ID from result
-  if (toolName === 'mcp__claude-code-ui__create_session') {
+  // Handle create_session / create_generator / create_evaluator: extract session ID from result
+  if (
+    toolName === 'mcp__claude-code-ui__create_session' ||
+    toolName === 'mcp__claude-code-ui__create_generator' ||
+    toolName === 'mcp__claude-code-ui__create_evaluator'
+  ) {
     const result = toolResult as { isError?: boolean; content?: string } | undefined;
     if (!result || result.isError === true || !result.content) return null;
 
