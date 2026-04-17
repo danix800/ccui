@@ -317,6 +317,9 @@ CREATE TABLE IF NOT EXISTS feature_lists (
     id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL,
     project_path TEXT,
+    name TEXT NOT NULL DEFAULT '',
+    description TEXT,
+    deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -329,7 +332,9 @@ CREATE TABLE IF NOT EXISTS feature_items (
     status TEXT DEFAULT 'pending',
     acceptance_criteria TEXT,
     notes TEXT,
-    completed_at DATETIME
+    completed_at DATETIME,
+    deleted_at DATETIME DEFAULT NULL,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_feature_items_list ON feature_items(feature_list_id);
@@ -343,6 +348,7 @@ CREATE TABLE IF NOT EXISTS harness_reports (
     feature_list_id TEXT REFERENCES feature_lists(id),
     payload TEXT NOT NULL,
     recommendation TEXT,
+    deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
