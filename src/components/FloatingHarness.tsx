@@ -624,7 +624,13 @@ function roleBadgeColor(role: string): string {
     : 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300';
 }
 
-export function SessionsTab({ sessions }: { sessions: HarnessSession[] }) {
+export function SessionsTab({
+  sessions,
+  onNavigateToSession,
+}: {
+  sessions: HarnessSession[];
+  onNavigateToSession?: (sessionId: string) => void;
+}) {
   if (sessions.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">
@@ -655,8 +661,19 @@ export function SessionsTab({ sessions }: { sessions: HarnessSession[] }) {
               #{session.iteration}
             </span>
           </div>
-          <div className="text-[10px] text-gray-400 dark:text-gray-500 font-mono truncate">
-            {session.sessionId}
+          <div className="flex items-center justify-between gap-1">
+            <div className="text-[10px] text-gray-400 dark:text-gray-500 font-mono truncate">
+              {session.sessionId}
+            </div>
+            {onNavigateToSession && (
+              <button
+                onClick={() => onNavigateToSession(session.sessionId)}
+                className="p-0.5 rounded text-gray-400 hover:text-blue-500 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors shrink-0"
+                title="Jump to session"
+              >
+                <ExternalLink size={10} />
+              </button>
+            )}
           </div>
           <div className="text-[10px] text-gray-400 dark:text-gray-500">
             {new Date(session.createdAt).toLocaleString()}
@@ -989,7 +1006,9 @@ function DetailPanel({
               <ReportsTab reports={reports} cycleSummary={cycleSummary} sessions={sessions} />
             )}
             {activeTab === 'timeline' && <TimelineTab events={events} />}
-            {activeTab === 'sessions' && <SessionsTab sessions={sessions} />}
+            {activeTab === 'sessions' && (
+              <SessionsTab sessions={sessions} onNavigateToSession={onNavigateToSession} />
+            )}
           </>
         )}
       </div>

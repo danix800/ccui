@@ -70,6 +70,7 @@ interface SessionOutlinePanelProps {
   }) => void;
   onLoadMoreRaw?: () => void;
   onClose?: () => void;
+  onNavigateToSession?: (sessionId: string) => void;
 }
 
 const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
@@ -246,6 +247,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   onFetchRaw,
   onLoadMoreRaw,
   onClose,
+  onNavigateToSession,
 }) => {
   const { t } = useTranslation('chat');
   const [viewMode, setViewMode] = useState<OutlineViewMode>('linear');
@@ -1046,7 +1048,12 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                       />
                     )}
                     {harnessTab === 'timeline' && <TimelineTab events={events} />}
-                    {harnessTab === 'sessions' && <SessionsTab sessions={harnessSessions} />}
+                    {harnessTab === 'sessions' && (
+                      <SessionsTab
+                        sessions={harnessSessions}
+                        onNavigateToSession={onNavigateToSession}
+                      />
+                    )}
                   </>
                 )}
               </div>

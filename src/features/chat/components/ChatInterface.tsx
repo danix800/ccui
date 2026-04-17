@@ -2300,6 +2300,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           onFetchRaw={outlineFetchRawEntries}
           onLoadMoreRaw={outlineLoadMoreRawEntries}
           onClose={() => setShowOutline(false)}
+          onNavigateToSession={(sid) => onNavigateToSession('', sid)}
         />
 
         {/* Editor resize handle */}
