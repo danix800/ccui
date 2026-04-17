@@ -176,6 +176,36 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_list_id: Optional associated feature list ID
         """
         try:
+            feature_verification = None
+            if feature_list_id:
+                try:
+                    async with httpx.AsyncClient() as client:
+                        stats_resp = await client.get(
+                            f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/stats",
+                            headers=get_headers(),
+                            timeout=30.0,
+                        )
+                        if stats_resp.status_code == 200:
+                            s = stats_resp.json().get("data", {})
+                            pending = s.get("pending", 0)
+                            in_progress = s.get("inProgress", 0)
+                            if pending > 0 or in_progress > 0:
+                                return (
+                                    f"Cannot submit completion: {pending} feature(s) still pending, "
+                                    f"{in_progress} still in progress.\n"
+                                    f"Use update_feature() to mark each item as completed/blocked/skipped "
+                                    f"before calling submit_completion."
+                                )
+                            feature_verification = "passed"
+                        else:
+                            feature_verification = f"failed:http_{stats_resp.status_code}"
+                except Exception as verify_err:
+                    feature_verification = f"failed:{type(verify_err).__name__}"
+
+            submission_payload = dict(payload)
+            if feature_verification and feature_verification != "passed":
+                submission_payload["_featureVerification"] = feature_verification
+
             report_id = f"rpt-{uuid.uuid4().hex[:12]}"
             async with httpx.AsyncClient() as client:
                 response = await client.post(
@@ -184,7 +214,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                         "id": report_id,
                         "sessionId": session_id,
                         "type": "completion",
-                        "payload": payload,
+                        "payload": submission_payload,
                         "featureListId": feature_list_id,
                     },
                     headers=get_headers(),
