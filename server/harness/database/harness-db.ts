@@ -21,10 +21,11 @@ import type {
 const log = createLogger(import.meta.url);
 
 // Runtime migration: add updated_at column to feature_items if missing
+// Note: SQLite ALTER TABLE ADD COLUMN does not support DEFAULT CURRENT_TIMESTAMP
+// (non-constant default). Use a plain DATETIME column; the UPDATE statement
+// in updateFeature() sets it explicitly via CURRENT_TIMESTAMP.
 try {
-  db.prepare(
-    'ALTER TABLE feature_items ADD COLUMN updated_at DATETIME DEFAULT CURRENT_TIMESTAMP'
-  ).run();
+  db.prepare('ALTER TABLE feature_items ADD COLUMN updated_at DATETIME').run();
   log.info('migration: added updated_at column to feature_items');
 } catch {
   // Column already exists — expected on subsequent startups
