@@ -196,22 +196,33 @@ function CompletionReportSection({ report }: { report: HarnessReport }) {
         <p className="text-xs text-gray-500 dark:text-gray-400">{payload.taskDescription}</p>
       )}
       {/* Self-evaluation */}
-      <div className="space-y-1">
-        <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
-          Self-Evaluation
-        </span>
-        <div className="flex gap-3 text-xs">
-          <span className="flex items-center gap-1">
-            <PassFailIcon pass={payload.selfEvaluation?.eslint === 'pass'} /> ESLint
+      {payload.selfEvaluation && (
+        <div className="space-y-1">
+          <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+            Self-Evaluation
           </span>
-          <span className="flex items-center gap-1">
-            <PassFailIcon pass={payload.selfEvaluation?.typecheck === 'pass'} /> Typecheck
-          </span>
-          <span className="flex items-center gap-1">
-            <PassFailIcon pass={payload.selfEvaluation?.test === 'pass'} /> Tests
-          </span>
+          <div className="flex gap-3 text-xs">
+            <span className="flex items-center gap-1">
+              <PassFailIcon pass={payload.selfEvaluation?.eslint === 'pass'} /> ESLint
+            </span>
+            <span className="flex items-center gap-1">
+              <PassFailIcon pass={payload.selfEvaluation?.typecheck === 'pass'} /> Typecheck
+            </span>
+            <span className="flex items-center gap-1">
+              <PassFailIcon pass={payload.selfEvaluation?.test === 'pass'} /> Tests
+            </span>
+          </div>
         </div>
-      </div>
+      )}
+      {/* Test results (string form) */}
+      {typeof (payload as unknown as Record<string, unknown>).testResults === 'string' && (
+        <div className="space-y-1">
+          <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Test Results</span>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {(payload as unknown as Record<string, unknown>).testResults as string}
+          </p>
+        </div>
+      )}
       {/* Outputs */}
       {Array.isArray(payload.outputs) && payload.outputs.length > 0 && (
         <div className="space-y-1">
@@ -223,6 +234,22 @@ function CompletionReportSection({ report }: { report: HarnessReport }) {
           </ul>
         </div>
       )}
+      {/* Changed files (fallback when outputs is absent) */}
+      {!Array.isArray(payload.outputs) &&
+        Array.isArray((payload as unknown as Record<string, unknown>).changedFiles) && (
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-gray-600 dark:text-gray-300">
+              Changed Files
+            </span>
+            <ul className="text-xs text-gray-500 dark:text-gray-400 list-disc list-inside">
+              {((payload as unknown as Record<string, unknown>).changedFiles as string[]).map(
+                (f, i) => (
+                  <li key={i}>{f}</li>
+                )
+              )}
+            </ul>
+          </div>
+        )}
       {/* Known issues */}
       {Array.isArray(payload.knownIssues) && payload.knownIssues.length > 0 && (
         <div className="space-y-1">
