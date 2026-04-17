@@ -353,6 +353,141 @@ export const harnessDb = {
     return this.getFeatureList(listRow.id);
   },
 
+  getFeatureLists(options?: {
+    status?: 'active' | 'completed';
+    sort?: string;
+    order?: 'asc' | 'desc';
+    limit?: number;
+    offset?: number;
+  }): {
+    data: Array<{
+      id: string;
+      sessionId: string;
+      projectPath: string | null;
+      createdAt: string;
+      stats: FeatureStats;
+      sessionCount: { generator: number; evaluator: number };
+      latestEvent: { eventType: string; createdAt: string } | null;
+      hasApprovedEvaluation: boolean;
+    }>;
+    total: number;
+  } {
+    const sort = options?.sort ?? 'created_at';
+    const order = options?.order ?? 'desc';
+    const limit = options?.limit ?? 20;
+    const offset = options?.offset ?? 0;
+    const statusFilter = options?.status;
+
+    // Validate sort column to prevent SQL injection
+    const allowedSorts = ['created_at', 'id', 'session_id'];
+    const safeSort = allowedSorts.includes(sort) ? sort : 'created_at';
+    const safeOrder = order === 'asc' ? 'ASC' : 'DESC';
+
+    // Build the query based on status filter
+    let listRows: FeatureListRow[];
+    let totalRow: { count: number };
+
+    if (statusFilter === 'completed') {
+      // completed: has an 'approved' event
+      listRows = db
+        .prepare(
+          `SELECT fl.* FROM feature_lists fl
+           WHERE fl.deleted_at IS NULL
+             AND EXISTS (SELECT 1 FROM harness_events he WHERE he.feature_list_id = fl.id AND he.event_type = 'approved' AND he.deleted_at IS NULL)
+           ORDER BY fl.${safeSort} ${safeOrder}
+           LIMIT ? OFFSET ?`
+        )
+        .all(limit, offset) as FeatureListRow[];
+      totalRow = db
+        .prepare(
+          `SELECT COUNT(*) as count FROM feature_lists fl
+           WHERE fl.deleted_at IS NULL
+             AND EXISTS (SELECT 1 FROM harness_events he WHERE he.feature_list_id = fl.id AND he.event_type = 'approved' AND he.deleted_at IS NULL)`
+        )
+        .get() as { count: number };
+    } else if (statusFilter === 'active') {
+      // active: no 'approved' event
+      listRows = db
+        .prepare(
+          `SELECT fl.* FROM feature_lists fl
+           WHERE fl.deleted_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM harness_events he WHERE he.feature_list_id = fl.id AND he.event_type = 'approved' AND he.deleted_at IS NULL)
+           ORDER BY fl.${safeSort} ${safeOrder}
+           LIMIT ? OFFSET ?`
+        )
+        .all(limit, offset) as FeatureListRow[];
+      totalRow = db
+        .prepare(
+          `SELECT COUNT(*) as count FROM feature_lists fl
+           WHERE fl.deleted_at IS NULL
+             AND NOT EXISTS (SELECT 1 FROM harness_events he WHERE he.feature_list_id = fl.id AND he.event_type = 'approved' AND he.deleted_at IS NULL)`
+        )
+        .get() as { count: number };
+    } else {
+      // no filter
+      listRows = db
+        .prepare(
+          `SELECT * FROM feature_lists WHERE deleted_at IS NULL ORDER BY ${safeSort} ${safeOrder} LIMIT ? OFFSET ?`
+        )
+        .all(limit, offset) as FeatureListRow[];
+      totalRow = db
+        .prepare('SELECT COUNT(*) as count FROM feature_lists WHERE deleted_at IS NULL')
+        .get() as { count: number };
+    }
+
+    // Prepare reusable statements for per-item queries
+    const sessionCountStmt = db.prepare(
+      'SELECT role, COUNT(*) as count FROM harness_sessions WHERE feature_list_id = ? AND deleted_at IS NULL GROUP BY role'
+    );
+    const latestEventStmt = db.prepare(
+      'SELECT event_type, created_at FROM harness_events WHERE feature_list_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1'
+    );
+    const hasApprovedStmt = db.prepare(
+      "SELECT EXISTS(SELECT 1 FROM harness_events WHERE feature_list_id = ? AND event_type = 'approved' AND deleted_at IS NULL) as has_approved"
+    );
+
+    const data = listRows.map((row) => {
+      // stats
+      const stats = this.getFeatureStats(row.id);
+
+      // sessionCount
+      const roleCounts = sessionCountStmt.all(row.id) as Array<{
+        role: string;
+        count: number;
+      }>;
+      const sessionCount = { generator: 0, evaluator: 0 };
+      for (const rc of roleCounts) {
+        if (rc.role === 'generator') sessionCount.generator = rc.count;
+        else if (rc.role === 'evaluator') sessionCount.evaluator = rc.count;
+      }
+
+      // latestEvent
+      const eventRow = latestEventStmt.get(row.id) as
+        | { event_type: string; created_at: string }
+        | undefined;
+      const latestEvent = eventRow
+        ? { eventType: eventRow.event_type, createdAt: eventRow.created_at }
+        : null;
+
+      // hasApprovedEvaluation
+      const approvedRow = hasApprovedStmt.get(row.id) as { has_approved: number };
+      const hasApprovedEvaluation = approvedRow.has_approved === 1;
+
+      return {
+        id: row.id,
+        sessionId: row.session_id,
+        projectPath: row.project_path,
+        createdAt: row.created_at,
+        stats,
+        sessionCount,
+        latestEvent,
+        hasApprovedEvaluation,
+      };
+    });
+
+    return { data, total: totalRow.count };
+  },
+
   updateFeature(featureId: string, input: UpdateFeatureInput): boolean {
     const completedAt = input.status === 'completed' ? new Date().toISOString() : null;
     const stmt = db.prepare(
@@ -401,6 +536,95 @@ export const harnessDb = {
       }
     }
     return stats;
+  },
+
+  getFeatureListSummary(listId: string):
+    | {
+        featureListId: string;
+        cycleStartedAt: string | null;
+        cycleEndedAt: string | null;
+        cycleDurationMs: number | null;
+        iterationCount: number;
+        outcome: string | null;
+        featureStats: FeatureStats;
+        evaluatorIssues: { high: number; medium: number; low: number };
+      }
+    | undefined {
+    // Verify FL exists
+    const listRow = db
+      .prepare('SELECT * FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
+      .get(listId) as FeatureListRow | undefined;
+    if (!listRow) return undefined;
+
+    // Get all events for this FL
+    const events = db
+      .prepare(
+        'SELECT * FROM harness_events WHERE feature_list_id = ? AND deleted_at IS NULL ORDER BY created_at'
+      )
+      .all(listId) as HarnessEventRow[];
+
+    // Extract cycle timing from events
+    const createdEvent = events.find((e) => e.event_type === 'feature_list_created');
+    const cycleStartedAt = createdEvent?.created_at ?? null;
+
+    // cycleEndedAt: last approved or evaluation_submitted event
+    const endEvents = events.filter(
+      (e) => e.event_type === 'approved' || e.event_type === 'evaluation_submitted'
+    );
+    const lastEndEvent = endEvents.length > 0 ? endEvents[endEvents.length - 1] : null;
+    const cycleEndedAt = lastEndEvent?.created_at ?? null;
+
+    // cycleDurationMs
+    let cycleDurationMs: number | null = null;
+    if (cycleStartedAt && cycleEndedAt) {
+      cycleDurationMs = new Date(cycleEndedAt).getTime() - new Date(cycleStartedAt).getTime();
+    }
+
+    // iterationCount: count of evaluation_submitted events
+    const iterationCount = events.filter((e) => e.event_type === 'evaluation_submitted').length;
+
+    // outcome: latest evaluation report's recommendation
+    const latestEvalReport = db
+      .prepare(
+        'SELECT * FROM harness_reports WHERE feature_list_id = ? AND type = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1'
+      )
+      .get(listId, 'evaluation') as ReportRow | undefined;
+    const outcome = latestEvalReport?.recommendation ?? null;
+
+    // featureStats
+    const featureStats = this.getFeatureStats(listId);
+
+    // evaluatorIssues: from latest evaluation report payload.issues (phase2 + phase3)
+    const evaluatorIssues = { high: 0, medium: 0, low: 0 };
+    if (latestEvalReport) {
+      try {
+        const payload = JSON.parse(latestEvalReport.payload);
+        const allIssues: Array<{ severity?: string }> = [
+          ...((payload.phase2?.issues as Array<{ severity?: string }>) ?? []),
+          ...((payload.phase3?.findings as Array<{ severity?: string }>) ?? []),
+        ];
+        for (const issue of allIssues) {
+          if (issue.severity === 'high') evaluatorIssues.high++;
+          else if (issue.severity === 'medium') evaluatorIssues.medium++;
+          else if (issue.severity === 'low') evaluatorIssues.low++;
+        }
+      } catch {
+        log.warn('failed to parse evaluation report payload for issues', {
+          reportId: latestEvalReport.id,
+        });
+      }
+    }
+
+    return {
+      featureListId: listId,
+      cycleStartedAt,
+      cycleEndedAt,
+      cycleDurationMs,
+      iterationCount,
+      outcome,
+      featureStats,
+      evaluatorIssues,
+    };
   },
 
   // ── Harness Reports ──

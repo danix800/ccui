@@ -54,6 +54,24 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   );
 
+  // GET /harness/feature-lists (list all — must be before :id route)
+  router.get('/harness/feature-lists', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const { status, sort, order, limit, offset } = req.query;
+      const result = harnessDb.getFeatureLists({
+        status: status as 'active' | 'completed' | undefined,
+        sort: sort as string | undefined,
+        order: order as 'asc' | 'desc' | undefined,
+        limit: limit ? parseInt(limit as string, 10) : undefined,
+        offset: offset ? parseInt(offset as string, 10) : undefined,
+      });
+      res.json({ success: true, ...result });
+    } catch (error) {
+      log.error('get feature lists error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
   // GET /harness/feature-lists/:id
   router.get('/harness/feature-lists/:id', localhostOnly, (req: Request, res: Response) => {
     try {
@@ -116,6 +134,18 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       res.json({ success: true, data: stats });
     } catch (error) {
       log.error('get feature stats error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // GET /harness/feature-lists/:id/summary
+  router.get('/harness/feature-lists/:id/summary', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const summary = harnessDb.getFeatureListSummary(req.params.id);
+      if (!summary) return res.status(404).json({ error: 'Feature list not found' });
+      res.json({ success: true, data: summary });
+    } catch (error) {
+      log.error('get feature list summary error', { err: error });
       res.status(500).json({ error: (error as Error).message });
     }
   });
