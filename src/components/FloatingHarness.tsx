@@ -882,21 +882,30 @@ function DetailPanel({ featureListId }: { featureListId: string }) {
 
   return (
     <div className="flex flex-col h-full flex-1 min-w-0">
-      {/* Header: FL name + time + tabs */}
-      <div className="flex flex-col gap-1 px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+      {/* Header: two rows — name+time / description, tabs on right of first row */}
+      <div className="flex flex-col px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-gray-700 dark:text-gray-200 truncate">
-            {featureList?.name || featureListId}
-          </span>
-          <span className="text-[10px] font-mono text-gray-400 dark:text-gray-500 shrink-0">
-            {featureListId.slice(0, 14)}
-          </span>
-          {featureList && (
-            <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
-              {timeAgo(featureList.createdAt)}
-            </span>
-          )}
-          <div className="flex items-center gap-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-auto">
+          <div className="flex flex-col gap-0.5 min-w-0">
+            <div className="flex items-baseline gap-2">
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-200 truncate">
+                {featureList?.name || featureListId}
+              </span>
+              {featureList && (
+                <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+                  {timeAgo(featureList.createdAt)}
+                </span>
+              )}
+            </div>
+            {featureList?.description && (
+              <p
+                className="text-[11px] text-gray-500 dark:text-gray-400 truncate"
+                title={featureList.description}
+              >
+                {featureList.description}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-auto shrink-0">
             {tabs.map((tab) => (
               <button
                 key={tab.key}
@@ -912,11 +921,6 @@ function DetailPanel({ featureListId }: { featureListId: string }) {
             ))}
           </div>
         </div>
-        {featureList?.description && (
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
-            {featureList.description}
-          </p>
-        )}
       </div>
 
       {/* Tab content */}
