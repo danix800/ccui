@@ -594,7 +594,7 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
           </div>
 
           {/* Tabs */}
-          <div className="flex items-center space-x-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-2">
+          <div className="flex items-center space-x-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-2 window-controls">
             {tabs.map((tab) => (
               <button
                 key={tab.key}
