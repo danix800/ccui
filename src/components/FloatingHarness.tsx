@@ -947,15 +947,6 @@ function DetailPanel({
                   {timeAgo(featureList.createdAt)}
                 </span>
               )}
-              {onNavigateToSession && featureList?.sessionId && (
-                <button
-                  onClick={() => onNavigateToSession(featureList.sessionId)}
-                  className="p-0.5 rounded text-gray-400 hover:text-blue-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors shrink-0"
-                  title="Go to session"
-                >
-                  <ExternalLink size={12} />
-                </button>
-              )}
             </div>
             {featureList?.description && (
               <p
