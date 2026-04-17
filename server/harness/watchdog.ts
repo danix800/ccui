@@ -95,10 +95,12 @@ export class HarnessWatchdog {
     const evaluatorCutoff = toSqliteUtc(now - this.evaluatorTimeoutMs);
 
     try {
+      log.debug('watchdog check', { generatorCutoff, evaluatorCutoff });
+
       // Find active sessions that have exceeded their role-specific timeout
       const timedOutRows = db
         .prepare(
-          `SELECT session_id, feature_list_id, role FROM harness_sessions
+          `SELECT session_id, feature_list_id, role, created_at FROM harness_sessions
            WHERE status = 'active' AND deleted_at IS NULL
              AND (
                (role = 'generator' AND created_at < ?)
@@ -110,7 +112,19 @@ export class HarnessWatchdog {
         session_id: string;
         feature_list_id: string | null;
         role: string;
+        created_at: string;
       }>;
+
+      if (timedOutRows.length > 0) {
+        log.info('watchdog matched sessions for timeout', {
+          rows: timedOutRows.map((r) => ({
+            id: r.session_id.slice(0, 12),
+            role: r.role,
+            createdAt: r.created_at,
+            cutoff: r.role === 'evaluator' ? evaluatorCutoff : generatorCutoff,
+          })),
+        });
+      }
 
       if (timedOutRows.length === 0) return 0;
 
