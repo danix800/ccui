@@ -1,5 +1,4 @@
 import {
-  ArrowLeft,
   CheckCircle,
   ClipboardList,
   Clock,
@@ -654,83 +653,72 @@ function SessionsTab({ sessions }: { sessions: HarnessSession[] }) {
   );
 }
 
-// ── Feature List Card (for list view) ──
+// ── Tree helpers ──
 
-function FeatureListCard({ fl, onClick }: { fl: FeatureListSummary; onClick: () => void }) {
-  const { stats, sessionCount, latestEvent } = fl;
-  const total = stats.total || 1;
-  const pct = (n: number) => `${((n / total) * 100).toFixed(1)}%`;
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="w-full text-left border border-gray-200 dark:border-gray-700 rounded-lg p-3 space-y-2 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
-    >
-      {/* Header: ID + time */}
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-mono text-gray-500 dark:text-gray-400 truncate max-w-[60%]">
-          {fl.id}
-        </span>
-        <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
-          {timeAgo(fl.createdAt)}
-        </span>
-      </div>
-
-      {/* Progress summary text */}
-      <div className="text-xs text-gray-500 dark:text-gray-400 flex flex-wrap gap-x-2 gap-y-0.5">
-        <span>
-          {stats.completed}/{stats.total} completed
-        </span>
-        {stats.inProgress > 0 && <span>{stats.inProgress} in progress</span>}
-        {stats.pending > 0 && <span>{stats.pending} pending</span>}
-        {stats.blocked > 0 && <span className="text-red-400">{stats.blocked} blocked</span>}
-      </div>
-
-      {/* Segmented progress bar */}
-      <div className="w-full h-1.5 rounded-full bg-gray-200 dark:bg-gray-700 overflow-hidden flex">
-        {stats.completed > 0 && (
-          <div className="bg-green-500 h-full" style={{ width: pct(stats.completed) }} />
-        )}
-        {stats.inProgress > 0 && (
-          <div className="bg-blue-500 h-full" style={{ width: pct(stats.inProgress) }} />
-        )}
-        {stats.pending > 0 && (
-          <div className="bg-gray-400 h-full" style={{ width: pct(stats.pending) }} />
-        )}
-        {stats.blocked > 0 && (
-          <div className="bg-red-500 h-full" style={{ width: pct(stats.blocked) }} />
-        )}
-        {stats.skipped > 0 && (
-          <div className="bg-yellow-400 h-full" style={{ width: pct(stats.skipped) }} />
-        )}
-      </div>
-
-      {/* Session count + latest event */}
-      <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-gray-500">
-        <span>
-          {sessionCount.generator} generator{sessionCount.generator !== 1 ? 's' : ''}
-          {' \u00B7 '}
-          {sessionCount.evaluator} evaluator{sessionCount.evaluator !== 1 ? 's' : ''}
-        </span>
-        {latestEvent && (
-          <span className="truncate ml-2">
-            {latestEvent.eventType} {timeAgo(latestEvent.createdAt)}
-          </span>
-        )}
-      </div>
-    </button>
-  );
+interface ProjectGroup {
+  projectPath: string;
+  displayName: string;
+  sessions: SessionGroup[];
 }
 
-// ── List View ──
+interface SessionGroup {
+  sessionId: string;
+  featureLists: FeatureListSummary[];
+}
 
-function ListView({ onSelectFL }: { onSelectFL: (id: string) => void }) {
+function buildTree(featureLists: FeatureListSummary[]): ProjectGroup[] {
+  const projectMap = new Map<string, Map<string, FeatureListSummary[]>>();
+
+  for (const fl of featureLists) {
+    const proj = fl.projectPath ?? 'Unknown';
+    if (!projectMap.has(proj)) projectMap.set(proj, new Map());
+    const sessionMap = projectMap.get(proj)!;
+    if (!sessionMap.has(fl.sessionId)) sessionMap.set(fl.sessionId, []);
+    sessionMap.get(fl.sessionId)!.push(fl);
+  }
+
+  const result: ProjectGroup[] = [];
+  for (const [projectPath, sessionMap] of projectMap) {
+    const lastSegment = projectPath.split('/').filter(Boolean).pop() ?? projectPath;
+    const sessions: SessionGroup[] = [];
+    for (const [sessionId, fls] of sessionMap) {
+      sessions.push({ sessionId, featureLists: fls });
+    }
+    result.push({ projectPath, displayName: lastSegment, sessions });
+  }
+  return result;
+}
+
+function flStatusIcon(stats: FeatureStats): string {
+  if (stats.total === 0) return '\u2014';
+  if (stats.completed === stats.total) return '\u2713';
+  if (stats.blocked > 0) return '\u2717';
+  if (stats.inProgress > 0) return '\u25CB';
+  return '\u23F3';
+}
+
+// ── Tree Navigation (left panel) ──
+
+function TreeNavigation({
+  selectedFL,
+  onSelectFL,
+}: {
+  selectedFL: string | null;
+  onSelectFL: (id: string) => void;
+}) {
   const [filter, setFilter] = useState<ListFilter>('all');
   const statusOption = filter === 'all' ? undefined : filter;
   const { featureLists, loading, error } = useFeatureLists({
     status: statusOption as 'active' | 'completed' | undefined,
   });
+
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+
+  const toggleCollapse = useCallback((key: string) => {
+    setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
+  const tree = buildTree(featureLists);
 
   const filters: { key: ListFilter; label: string }[] = [
     { key: 'all', label: 'All' },
@@ -739,7 +727,7 @@ function ListView({ onSelectFL }: { onSelectFL: (id: string) => void }) {
   ];
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full w-[280px] min-w-[280px] border-r border-gray-200 dark:border-gray-700">
       {/* Filter bar */}
       <div className="flex items-center gap-1 px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
         {filters.map((f) => (
@@ -757,32 +745,100 @@ function ListView({ onSelectFL }: { onSelectFL: (id: string) => void }) {
         ))}
       </div>
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-2">
+      {/* Tree content */}
+      <div className="flex-1 overflow-y-auto py-1">
         {loading && featureLists.length === 0 ? (
           <div className="flex items-center justify-center h-full">
-            <Loader2 size={24} className="animate-spin text-gray-400" />
+            <Loader2 size={20} className="animate-spin text-gray-400" />
           </div>
         ) : error ? (
           <div className="text-center text-xs text-red-400 py-8">{error}</div>
-        ) : featureLists.length === 0 ? (
+        ) : tree.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">
-            <ClipboardList size={48} className="mb-3 opacity-30" />
-            <p className="text-sm">No PGE workflows yet</p>
+            <ClipboardList size={32} className="mb-2 opacity-30" />
+            <p className="text-xs">No PGE workflows yet</p>
           </div>
         ) : (
-          featureLists.map((fl) => (
-            <FeatureListCard key={fl.id} fl={fl} onClick={() => onSelectFL(fl.id)} />
-          ))
+          tree.map((project) => {
+            const projKey = `proj:${project.projectPath}`;
+            const projCollapsed = collapsed[projKey] ?? false;
+            return (
+              <div key={project.projectPath}>
+                {/* Project node */}
+                <button
+                  type="button"
+                  onClick={() => toggleCollapse(projKey)}
+                  className="flex items-center gap-1 w-full px-2 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                  title={project.projectPath}
+                >
+                  <span className="text-[10px] text-gray-400 w-3 shrink-0">
+                    {projCollapsed ? '\u25B6' : '\u25BC'}
+                  </span>
+                  <span className="text-xs font-medium text-gray-600 dark:text-gray-300 truncate">
+                    {project.displayName}
+                  </span>
+                </button>
+
+                {!projCollapsed &&
+                  project.sessions.map((session) => {
+                    const sessKey = `sess:${session.sessionId}`;
+                    const sessCollapsed = collapsed[sessKey] ?? false;
+                    return (
+                      <div key={session.sessionId}>
+                        {/* Session node */}
+                        <button
+                          type="button"
+                          onClick={() => toggleCollapse(sessKey)}
+                          className="flex items-center gap-1 w-full pl-4 pr-2 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                          title={session.sessionId}
+                        >
+                          <span className="text-[10px] text-gray-400 w-3 shrink-0">
+                            {sessCollapsed ? '\u25B6' : '\u25BC'}
+                          </span>
+                          <span className="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">
+                            {session.sessionId.slice(0, 12)}
+                          </span>
+                        </button>
+
+                        {!sessCollapsed &&
+                          session.featureLists.map((fl) => {
+                            const isSelected = selectedFL === fl.id;
+                            return (
+                              <button
+                                key={fl.id}
+                                type="button"
+                                onClick={() => onSelectFL(fl.id)}
+                                className={`flex items-center gap-1.5 w-full pl-8 pr-2 py-1 text-left transition-colors ${
+                                  isSelected
+                                    ? 'bg-blue-600/20 border-l-2 border-blue-500'
+                                    : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-l-2 border-transparent'
+                                }`}
+                                title={fl.id}
+                              >
+                                <span className="text-xs font-mono text-gray-500 dark:text-gray-400 truncate">
+                                  {fl.id.slice(0, 14)}
+                                </span>
+                                <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0 ml-auto">
+                                  {fl.stats.completed}/{fl.stats.total} {flStatusIcon(fl.stats)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                      </div>
+                    );
+                  })}
+              </div>
+            );
+          })
         )}
       </div>
     </div>
   );
 }
 
-// ── Detail View ──
+// ── Detail Panel (right panel) ──
 
-function DetailView({ featureListId, onBack }: { featureListId: string; onBack: () => void }) {
+function DetailPanel({ featureListId }: { featureListId: string }) {
   const { t } = useTranslation('chat');
   const [activeTab, setActiveTab] = useState<HarnessTab>('features');
   const {
@@ -815,21 +871,17 @@ function DetailView({ featureListId, onBack }: { featureListId: string; onBack: 
   ];
 
   return (
-    <div className="flex flex-col h-full">
-      {/* Breadcrumb + tabs */}
+    <div className="flex flex-col h-full flex-1 min-w-0">
+      {/* Header: FL ID + time + tabs */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
-        <button
-          onClick={onBack}
-          className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 transition-colors"
-          title="Back to list"
-        >
-          <ArrowLeft size={14} />
-        </button>
-        <span className="text-xs text-gray-400 dark:text-gray-500">PGE Workbench</span>
-        <span className="text-xs text-gray-400 dark:text-gray-500">&gt;</span>
         <span className="text-xs font-mono text-gray-600 dark:text-gray-300 truncate">
           {featureListId}
         </span>
+        {featureList && (
+          <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+            {timeAgo(featureList.createdAt)}
+          </span>
+        )}
         <div className="flex items-center gap-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-auto">
           {tabs.map((tab) => (
             <button
@@ -873,6 +925,17 @@ function DetailView({ featureListId, onBack }: { featureListId: string; onBack: 
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+// ── Empty State (right panel when nothing selected) ──
+
+function EmptyDetailPanel() {
+  return (
+    <div className="flex flex-col items-center justify-center h-full flex-1 min-w-0 text-gray-400 dark:text-gray-500">
+      <ClipboardList size={48} className="mb-3 opacity-30" />
+      <p className="text-sm">Select a Feature List to view details</p>
     </div>
   );
 }
@@ -1061,14 +1124,11 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({ onClose, visible = tr
         </div>
       </div>
 
-      {/* Content */}
+      {/* Content: two-panel layout */}
       {!isMinimized && (
-        <div className="flex-1 min-h-0 overflow-hidden">
-          {selectedFL ? (
-            <DetailView featureListId={selectedFL} onBack={() => setSelectedFL(null)} />
-          ) : (
-            <ListView onSelectFL={setSelectedFL} />
-          )}
+        <div className="flex-1 min-h-0 overflow-hidden flex">
+          <TreeNavigation selectedFL={selectedFL} onSelectFL={setSelectedFL} />
+          {selectedFL ? <DetailPanel featureListId={selectedFL} /> : <EmptyDetailPanel />}
         </div>
       )}
 
