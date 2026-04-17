@@ -2,6 +2,7 @@ import { db } from '@server/database/connection';
 import { createLogger } from '@server/utils/logger';
 
 import type {
+  CompletionPayload,
   FeatureItem,
   FeatureList,
   FeatureStats,
@@ -176,6 +177,58 @@ function toHarnessEvent(row: HarnessEventRow): HarnessEvent {
     payload: row.payload ? JSON.parse(row.payload) : null,
     createdAt: row.created_at,
   };
+}
+
+// ── Payload Normalizers ──
+
+export function normalizeCompletionPayload(raw: Record<string, unknown>): CompletionPayload {
+  const selfEvalDefault: CompletionPayload['selfEvaluation'] = {
+    eslint: 'skip',
+    typecheck: 'skip',
+    test: 'skip',
+  };
+
+  const normalized: CompletionPayload = {
+    taskDescription: String(raw.taskDescription ?? ''),
+    acceptanceCriteria: Array.isArray(raw.acceptanceCriteria)
+      ? (raw.acceptanceCriteria as string[])
+      : typeof raw.acceptanceCriteria === 'string'
+        ? [raw.acceptanceCriteria]
+        : [],
+    status: raw.status === 'failed' ? 'failed' : 'completed',
+    selfEvaluation:
+      raw.selfEvaluation && typeof raw.selfEvaluation === 'object'
+        ? (raw.selfEvaluation as CompletionPayload['selfEvaluation'])
+        : selfEvalDefault,
+    outputs: Array.isArray(raw.outputs)
+      ? (raw.outputs as string[])
+      : Array.isArray(raw.changedFiles)
+        ? (raw.changedFiles as string[])
+        : [],
+    knownIssues: Array.isArray(raw.knownIssues)
+      ? (raw.knownIssues as string[])
+      : typeof raw.knownIssues === 'string'
+        ? [raw.knownIssues]
+        : [],
+  };
+
+  // Log at debug level when normalization changed the shape
+  const changed =
+    normalized.outputs !== raw.outputs ||
+    !Array.isArray(raw.acceptanceCriteria) ||
+    !Array.isArray(raw.knownIssues) ||
+    !raw.selfEvaluation;
+  if (changed) {
+    log.debug('normalizeCompletionPayload: payload shape adjusted', {
+      hadOutputs: Array.isArray(raw.outputs),
+      hadChangedFiles: Array.isArray(raw.changedFiles),
+      hadSelfEvaluation: Boolean(raw.selfEvaluation),
+      acceptanceCriteriaWasArray: Array.isArray(raw.acceptanceCriteria),
+      knownIssuesWasArray: Array.isArray(raw.knownIssues),
+    });
+  }
+
+  return normalized;
 }
 
 // ── Feature List operations ──

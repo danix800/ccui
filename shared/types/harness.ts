@@ -56,9 +56,9 @@ export interface CompletionPayload {
   acceptanceCriteria: string[];
   status: 'completed' | 'failed';
   selfEvaluation: {
-    eslint: 'pass' | 'fail';
-    typecheck: 'pass' | 'fail';
-    test: 'pass' | 'fail';
+    eslint: 'pass' | 'fail' | 'skip';
+    typecheck: 'pass' | 'fail' | 'skip';
+    test: 'pass' | 'fail' | 'skip';
   };
   outputs: string[];
   knownIssues: string[];

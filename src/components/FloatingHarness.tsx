@@ -5,7 +5,7 @@ import {
   Loader2,
   Maximize2,
   Minimize2,
-  RefreshCw,
+  Minus,
   X,
   XCircle,
 } from 'lucide-react';
@@ -172,8 +172,10 @@ function FeaturesTab({
 
 // ── Reports Tab ──
 
-function PassFailIcon({ pass }: { pass: boolean }) {
-  return pass ? (
+function PassFailIcon({ status }: { status: 'pass' | 'fail' | 'skip' | boolean }) {
+  const resolved = status === true ? 'pass' : status === false ? 'fail' : status;
+  if (resolved === 'skip') return <Minus size={14} className="text-gray-400 shrink-0" />;
+  return resolved === 'pass' ? (
     <CheckCircle size={14} className="text-green-500 shrink-0" />
   ) : (
     <XCircle size={14} className="text-red-500 shrink-0" />
@@ -203,13 +205,13 @@ function CompletionReportSection({ report }: { report: HarnessReport }) {
           </span>
           <div className="flex gap-3 text-xs">
             <span className="flex items-center gap-1">
-              <PassFailIcon pass={payload.selfEvaluation?.eslint === 'pass'} /> ESLint
+              <PassFailIcon status={payload.selfEvaluation?.eslint ?? 'skip'} /> ESLint
             </span>
             <span className="flex items-center gap-1">
-              <PassFailIcon pass={payload.selfEvaluation?.typecheck === 'pass'} /> Typecheck
+              <PassFailIcon status={payload.selfEvaluation?.typecheck ?? 'skip'} /> Typecheck
             </span>
             <span className="flex items-center gap-1">
-              <PassFailIcon pass={payload.selfEvaluation?.test === 'pass'} /> Tests
+              <PassFailIcon status={payload.selfEvaluation?.test ?? 'skip'} /> Tests
             </span>
           </div>
         </div>
@@ -318,18 +320,19 @@ function EvaluationReportSection({ report }: { report: HarnessReport }) {
       <div className="space-y-1">
         <div className="flex items-center gap-1">
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Phase 1</span>
-          <PassFailIcon pass={payload.phase1?.status === 'pass'} />
+          <PassFailIcon status={payload.phase1?.status === 'pass'} />
         </div>
         {payload.phase1?.details && (
           <div className="flex gap-3 text-xs">
             <span className="flex items-center gap-1">
-              <PassFailIcon pass={payload.phase1.details.eslint?.status === 'pass'} /> ESLint
+              <PassFailIcon status={payload.phase1.details.eslint?.status === 'pass'} /> ESLint
             </span>
             <span className="flex items-center gap-1">
-              <PassFailIcon pass={payload.phase1.details.typecheck?.status === 'pass'} /> Typecheck
+              <PassFailIcon status={payload.phase1.details.typecheck?.status === 'pass'} />{' '}
+              Typecheck
             </span>
             <span className="flex items-center gap-1">
-              <PassFailIcon pass={payload.phase1.details.test?.status === 'pass'} /> Tests
+              <PassFailIcon status={payload.phase1.details.test?.status === 'pass'} /> Tests
               {payload.phase1.details.test && (
                 <span className="text-gray-400">
                   ({payload.phase1.details.test.passed}/{payload.phase1.details.test.total})
@@ -345,7 +348,7 @@ function EvaluationReportSection({ report }: { report: HarnessReport }) {
         <div className="space-y-1">
           <div className="flex items-center gap-1">
             <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Phase 2</span>
-            <PassFailIcon pass={payload.phase2.status === 'pass'} />
+            <PassFailIcon status={payload.phase2.status === 'pass'} />
           </div>
           {payload.phase2.issues?.length > 0 && (
             <div className="ml-2">
@@ -464,7 +467,6 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
     size: Size;
   } | null>(null);
   const [zIndex, setZIndex] = useState(() => bringToFront());
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
   useEffect(() => {
     localStorage.setItem('floatingHarnessMinimized', String(isMinimized));
@@ -481,11 +483,16 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
     setZIndex(bringToFront());
   }, []);
 
-  const handleRefresh = useCallback(async () => {
-    setIsRefreshing(true);
-    await refresh();
-    setIsRefreshing(false);
-  }, [refresh]);
+  // Auto-poll every 10 s when visible and not minimized
+  useEffect(() => {
+    if (!visible || isMinimized) return;
+    const id = setInterval(() => {
+      if (!isLoading) {
+        refresh();
+      }
+    }, 10_000);
+    return () => clearInterval(id);
+  }, [visible, isMinimized, isLoading, refresh]);
 
   const defaultPosition: Position = {
     x: Math.max(50, (window.innerWidth - 700) / 2),
@@ -640,13 +647,6 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
 
         {/* Right controls */}
         <div className="flex items-center space-x-1 window-controls">
-          <button
-            onClick={handleRefresh}
-            className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-            title="Refresh"
-          >
-            <RefreshCw size={14} className={isRefreshing ? 'animate-spin' : ''} />
-          </button>
           <button
             onClick={toggleMinimize}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"

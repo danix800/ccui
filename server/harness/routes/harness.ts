@@ -1,6 +1,6 @@
 import express from 'express';
 
-import { harnessDb } from '@server/harness/database/harness-db';
+import { harnessDb, normalizeCompletionPayload } from '@server/harness/database/harness-db';
 import { queryObservability } from '@server/harness/observability/query-router';
 import { createLogger } from '@server/utils/logger';
 
@@ -115,7 +115,11 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       if (!id || !sessionId || !type || !payload) {
         return res.status(400).json({ error: 'id, sessionId, type, and payload are required' });
       }
-      const report = harnessDb.createReport(id, sessionId, type, payload, {
+      const normalizedPayload =
+        type === 'completion'
+          ? normalizeCompletionPayload(payload as Record<string, unknown>)
+          : payload;
+      const report = harnessDb.createReport(id, sessionId, type, normalizedPayload, {
         relatedSessionId,
         featureListId,
         recommendation,
@@ -138,7 +142,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
               payload: {
                 reportId: report.id,
                 ...(type === 'completion'
-                  ? { status: (payload as { status?: string })?.status }
+                  ? { status: (normalizedPayload as { status?: string })?.status }
                   : {}),
                 ...(type === 'evaluation'
                   ? { recommendation: recommendation as Recommendation }
