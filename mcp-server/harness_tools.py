@@ -1,6 +1,8 @@
 """Harness Engineering MCP tools — feature list management and report storage."""
 
+import asyncio
 import json
+import os
 import uuid
 from typing import Optional
 
@@ -11,6 +13,87 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
     """Register all harness MCP tools on the given MCP server instance."""
 
     log("Registering harness tools...")
+
+    async def _send_with_retry(
+        client: httpx.AsyncClient,
+        url: str,
+        json_body: dict,
+        headers: dict,
+        max_attempts: int = 3,
+        base_delay: float = 2.0,
+    ) -> tuple[bool, str | None]:
+        """
+        POST with exponential backoff retry.
+        Returns (success: bool, error_message: str | None).
+        Retries only on 5xx and network errors (TimeoutException, ConnectError).
+        2xx/3xx/4xx are not retried.
+        """
+        last_error: str | None = None
+        for attempt in range(max_attempts):
+            try:
+                resp = await client.post(url, json=json_body, headers=headers, timeout=30.0)
+                if resp.status_code < 500:  # 2xx/3xx/4xx — don't retry
+                    return True, None
+                last_error = f"HTTP {resp.status_code}"
+            except (httpx.TimeoutException, httpx.ConnectError) as e:
+                last_error = f"{type(e).__name__}: {e}"
+            if attempt < max_attempts - 1:
+                delay = base_delay * (2**attempt)
+                log(f"Callback attempt {attempt + 1} failed ({last_error}), retrying in {delay}s...")
+                await asyncio.sleep(delay)
+        return False, f"failed after {max_attempts} attempts (last: {last_error})"
+
+    async def _callback_planner(
+        client: httpx.AsyncClient,
+        feature_list_id: str,
+        message: str,
+    ) -> str:
+        """Attempt to callback Planner via send_message. Returns a status note string."""
+        try:
+            fl_resp = await client.get(
+                f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                headers=get_headers(),
+                timeout=10.0,
+            )
+            if fl_resp.status_code != 200:
+                return (
+                    f"\nWarning: could not look up Planner info (HTTP {fl_resp.status_code}). "
+                    "Planner can use get_report() to check status."
+                )
+
+            fl_data = fl_resp.json().get("data", {})
+            planner_session_id = fl_data.get("sessionId")
+            planner_project_path = fl_data.get("projectPath")
+
+            if not planner_session_id or not planner_project_path:
+                return (
+                    "\nWarning: Planner session info not found in feature list. "
+                    "Planner can use get_report() to check status."
+                )
+
+            success, err = await _send_with_retry(
+                client,
+                f"{claude_code_ui_url}/api/internal/sessions/{planner_session_id}/message",
+                {
+                    "projectPath": planner_project_path,
+                    "message": message,
+                    "fromProjectPath": os.getcwd(),
+                    "fromSessionId": os.environ.get("APP_SESSION_ID", ""),
+                },
+                get_headers(),
+            )
+            if success:
+                return "\nCallback sent to Planner."
+            else:
+                return (
+                    f"\nWarning: callback to Planner failed ({err}). "
+                    "Planner can use get_report() to check status."
+                )
+        except Exception as e:
+            return (
+                f"\nWarning: callback to Planner failed ({e}). "
+                "Planner can use get_report() to check status."
+            )
 
     @mcp.tool()
     async def create_feature_list(
@@ -234,7 +317,19 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     timeout=30.0,
                 )
                 if response.status_code == 201:
-                    return f"Completion submitted!\n\nReport ID: {report_id}\nSession: {session_id}"
+                    result_msg = f"Completion submitted!\n\nReport ID: {report_id}\nSession: {session_id}"
+
+                    # Callback to Planner with retry
+                    callback_note = ""
+                    if feature_list_id:
+                        callback_note = await _callback_planner(
+                            client,
+                            feature_list_id,
+                            f"Generator completed work. Report ID: {report_id}. "
+                            f"Use get_report(session_id='{session_id}', type='completion') to review.",
+                        )
+
+                    return result_msg + callback_note
                 else:
                     return f"Error: HTTP {response.status_code} - {response.text}"
         except Exception as e:
@@ -276,7 +371,24 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     timeout=30.0,
                 )
                 if response.status_code == 201:
-                    return f"Evaluation submitted!\n\nReport ID: {report_id}\nRecommendation: {recommendation}\nGenerator Session: {related_session_id}"
+                    result_msg = (
+                        f"Evaluation submitted!\n\nReport ID: {report_id}\n"
+                        f"Recommendation: {recommendation}\n"
+                        f"Generator Session: {related_session_id}"
+                    )
+
+                    # Callback to Planner with retry
+                    callback_note = ""
+                    if feature_list_id:
+                        callback_note = await _callback_planner(
+                            client,
+                            feature_list_id,
+                            f"Evaluator completed review. Report ID: {report_id}. "
+                            f"Recommendation: {recommendation}. "
+                            f"Use get_report(session_id='{session_id}', type='evaluation') to review.",
+                        )
+
+                    return result_msg + callback_note
                 else:
                     return f"Error: HTTP {response.status_code} - {response.text}"
         except Exception as e:
@@ -477,6 +589,190 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     return f"Error: HTTP {response.status_code} - {response.text}"
 
                 return f"Harness session {session_id} soft-deleted."
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    async def _validate_feature_list(feature_list_id: str) -> str | None:
+        """Validate that a feature list exists. Returns error message or None."""
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if resp.status_code == 404:
+                    return f"Error: feature list '{feature_list_id}' not found."
+                if resp.status_code != 200:
+                    return f"Error: failed to validate feature list (HTTP {resp.status_code})."
+                return None
+        except Exception as e:
+            return f"Error: failed to validate feature list ({e})."
+
+    @mcp.tool()
+    async def create_generator(
+        feature_list_id: str,
+        task: str,
+        project_path: Optional[str] = None,
+        model: str = "claude-sonnet-4-6",
+        permission_mode: str = "bypass_all",
+        parent_session_id: Optional[str] = None,
+        parent_project_path: Optional[str] = None,
+    ) -> str:
+        """
+        Create a Generator session with automatic role and feature-list injection.
+        Wraps create_session — the Generator receives the full role template automatically.
+
+        Args:
+            feature_list_id: Required. The feature list ID to bind (e.g. 'fl-abc123').
+            task: Required. Plain-text task description for the Generator.
+            project_path: Project path. Defaults to current working directory.
+            model: Model to use. Default: claude-sonnet-4-6.
+            permission_mode: Permission mode. Default: bypass_all.
+            parent_session_id: Caller's session ID (for callback). From <session-context>.
+            parent_project_path: Caller's project path (for callback). From <session-context>.
+        """
+        # Validate feature_list_id exists
+        validation_err = await _validate_feature_list(feature_list_id)
+        if validation_err:
+            return validation_err
+
+        resolved_project_path = project_path or os.getcwd()
+
+        # Construct initial_message with role tags
+        initial_message = (
+            f"<role>generator</role>\n"
+            f"<feature-list>{feature_list_id}</feature-list>\n\n"
+            f"{task}"
+        )
+
+        # Append parent context if provided
+        if parent_session_id and parent_project_path:
+            initial_message += (
+                "\n<system-reminder>\n"
+                f"<!-- session-identity:parent session={parent_session_id} project={parent_project_path} -->\n"
+                f"When done, reply via send_message(project_path=\"{parent_project_path}\", "
+                f"session_id=\"{parent_session_id}\", message=<summary>).\n"
+                "<!-- sender-type:session -->\n"
+                "</system-reminder>"
+            )
+
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{claude_code_ui_url}/api/internal/sessions/create",
+                    headers=get_headers(),
+                    json={
+                        "projectPath": resolved_project_path,
+                        "message": initial_message,
+                        "model": model,
+                        "permissionPolicy": {"mode": permission_mode},
+                        "fromProjectPath": os.getcwd(),
+                    },
+                    timeout=30.0,
+                )
+
+                if response.status_code != 200:
+                    return f"Error creating Generator session: HTTP {response.status_code} - {response.text}"
+
+                data = response.json()
+                request_id = data.get("requestId")
+                session_id = data.get("sessionId")
+
+                return (
+                    f"Generator session created!\n\n"
+                    f"Request ID: {request_id}\n"
+                    f"Session ID: {session_id or 'pending'}\n"
+                    f"Feature List: {feature_list_id}\n"
+                    f"Project: {resolved_project_path}\n"
+                    f"Model: {model}"
+                )
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    @mcp.tool()
+    async def create_evaluator(
+        feature_list_id: str,
+        generator_session_id: str,
+        task: Optional[str] = None,
+        project_path: Optional[str] = None,
+        model: str = "claude-sonnet-4-6",
+        permission_mode: str = "auto_safe",
+        parent_session_id: Optional[str] = None,
+        parent_project_path: Optional[str] = None,
+    ) -> str:
+        """
+        Create an Evaluator session with automatic role, feature-list, and generator-session injection.
+        Wraps create_session — the Evaluator receives the full role template automatically.
+
+        Args:
+            feature_list_id: Required. The feature list ID to bind (e.g. 'fl-abc123').
+            generator_session_id: Required. The Generator session ID to review.
+            task: Optional extra review instructions. Defaults to standard review prompt.
+            project_path: Project path. Defaults to current working directory.
+            model: Model to use. Default: claude-sonnet-4-6.
+            permission_mode: Permission mode. Default: auto_safe (Evaluator is read-only).
+            parent_session_id: Caller's session ID (for callback). From <session-context>.
+            parent_project_path: Caller's project path (for callback). From <session-context>.
+        """
+        # Validate feature_list_id exists
+        validation_err = await _validate_feature_list(feature_list_id)
+        if validation_err:
+            return validation_err
+
+        resolved_project_path = project_path or os.getcwd()
+        resolved_task = task or "请评审 Generator 的实现。"
+
+        # Construct initial_message with role tags
+        initial_message = (
+            f"<role>evaluator</role>\n"
+            f"<feature-list>{feature_list_id}</feature-list>\n"
+            f"<generator-session>{generator_session_id}</generator-session>\n\n"
+            f"{resolved_task}"
+        )
+
+        # Append parent context if provided
+        if parent_session_id and parent_project_path:
+            initial_message += (
+                "\n<system-reminder>\n"
+                f"<!-- session-identity:parent session={parent_session_id} project={parent_project_path} -->\n"
+                f"When done, reply via send_message(project_path=\"{parent_project_path}\", "
+                f"session_id=\"{parent_session_id}\", message=<summary>).\n"
+                "<!-- sender-type:session -->\n"
+                "</system-reminder>"
+            )
+
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{claude_code_ui_url}/api/internal/sessions/create",
+                    headers=get_headers(),
+                    json={
+                        "projectPath": resolved_project_path,
+                        "message": initial_message,
+                        "model": model,
+                        "permissionPolicy": {"mode": permission_mode},
+                        "fromProjectPath": os.getcwd(),
+                    },
+                    timeout=30.0,
+                )
+
+                if response.status_code != 200:
+                    return f"Error creating Evaluator session: HTTP {response.status_code} - {response.text}"
+
+                data = response.json()
+                request_id = data.get("requestId")
+                session_id = data.get("sessionId")
+
+                return (
+                    f"Evaluator session created!\n\n"
+                    f"Request ID: {request_id}\n"
+                    f"Session ID: {session_id or 'pending'}\n"
+                    f"Feature List: {feature_list_id}\n"
+                    f"Generator: {generator_session_id}\n"
+                    f"Project: {resolved_project_path}\n"
+                    f"Model: {model}"
+                )
         except Exception as e:
             return f"Error: {str(e)}"
 

@@ -92,17 +92,19 @@ Run: pnpm test  // Correct command from CLAUDE.md
 
 ### Project & Session Management
 
-| Tool                  | Description                                               |
-| --------------------- | --------------------------------------------------------- |
-| `list_projects`       | List all projects with paths and session counts           |
-| `add_project`         | Add a new project by path                                 |
-| `delete_project`      | Delete a project (force=true to include sessions)         |
-| `list_sessions`       | List sessions for a project                               |
-| `get_active_sessions` | Get all running sessions                                  |
-| `create_session`      | Create session with chosen provider and send initial task |
-| `send_message`        | Send message to existing session                          |
-| `abort_session`       | Stop a running session                                    |
-| `delete_session`      | Delete a session                                          |
+| Tool                  | Description                                                              |
+| --------------------- | ------------------------------------------------------------------------ |
+| `list_projects`       | List all projects with paths and session counts                          |
+| `add_project`         | Add a new project by path                                                |
+| `delete_project`      | Delete a project (force=true to include sessions)                        |
+| `list_sessions`       | List sessions for a project                                              |
+| `get_active_sessions` | Get all running sessions                                                 |
+| `create_session`      | Create session with chosen provider and send initial task                |
+| `create_generator`    | Create Generator session with auto role/feature-list injection           |
+| `create_evaluator`    | Create Evaluator session with auto role/feature-list/generator injection |
+| `send_message`        | Send message to existing session                                         |
+| `abort_session`       | Stop a running session                                                   |
+| `delete_session`      | Delete a session                                                         |
 
 ### Cross-Session Coordination
 
@@ -531,9 +533,26 @@ create_feature_list({
 // Returns: list_id like "fl-abc123"
 ```
 
-### Step 2: Dispatch Generator
+### Step 2: Dispatch Generator (Recommended: `create_generator`)
 
-Include `<role>generator</role>`, `<feature-list>fl-xxx</feature-list>`, and the `feature_list_id` **explicitly** in the message body:
+Use `create_generator` to automatically inject role tags, feature-list binding, and parent identity:
+
+```javascript
+create_generator({
+  feature_list_id: 'fl-abc123',
+  task: '## Task\n[Task description, acceptance criteria, verification plan]',
+  project_path: PROJECT_PATH, // optional, defaults to current project
+  model: 'claude-opus-4-6', // optional, defaults to claude-sonnet-4-6
+  permission_mode: 'bypass_all', // optional, defaults to bypass_all
+  parent_session_id: 'YOUR_APP_SESSION_ID',
+  parent_project_path: 'YOUR_PROJECT_PATH',
+});
+```
+
+This automatically prepends `<role>generator</role>` and `<feature-list>fl-abc123</feature-list>` — the Generator receives the full role template without manual tag injection.
+
+<details>
+<summary>Alternative: manual create_session (still supported)</summary>
 
 ```javascript
 create_session({
@@ -556,6 +575,8 @@ create_session({
 });
 ```
 
+</details>
+
 ### Step 3: Wait for Generator Completion
 
 ```javascript
@@ -563,9 +584,27 @@ get_report((session_id = GENERATOR_SESSION_ID), (type = 'completion'));
 // Poll until report exists
 ```
 
-### Step 4: Dispatch Evaluator
+### Step 4: Dispatch Evaluator (Recommended: `create_evaluator`)
 
-Include `<role>evaluator</role>`, `<feature-list>fl-xxx</feature-list>`, and the `feature_list_id` **explicitly** — same as Generator:
+Use `create_evaluator` to automatically inject role tags, feature-list, and generator-session binding:
+
+```javascript
+create_evaluator({
+  feature_list_id: 'fl-abc123',
+  generator_session_id: GENERATOR_SESSION_ID,
+  task: '[Optional: extra review instructions and verification plan]',
+  project_path: PROJECT_PATH, // optional, defaults to current project
+  model: 'claude-opus-4-6', // optional, defaults to claude-sonnet-4-6
+  permission_mode: 'auto_safe', // optional, defaults to auto_safe (read-only)
+  parent_session_id: 'YOUR_APP_SESSION_ID',
+  parent_project_path: 'YOUR_PROJECT_PATH',
+});
+```
+
+This automatically prepends `<role>evaluator</role>`, `<feature-list>fl-abc123</feature-list>`, and `<generator-session>GENERATOR_SESSION_ID</generator-session>`.
+
+<details>
+<summary>Alternative: manual create_session (still supported)</summary>
 
 ```javascript
 create_session({
@@ -588,6 +627,8 @@ create_session({
 });
 ```
 
+</details>
+
 ### Step 5: Collect Evaluation
 
 ```javascript
@@ -597,6 +638,7 @@ get_report((session_id = EVALUATOR_SESSION_ID), (type = 'evaluation'));
 ### Key Rules
 
 - **Always pass `feature_list_id` to BOTH Generator and Evaluator** — both need it for `get_feature_list` and their respective `submit_*` calls
+- **Prefer `create_generator` / `create_evaluator`** over raw `create_session` — they prevent role tag omission, the most common PGE failure mode
 - Generator uses `permission_mode: "bypass_all"` (needs to write code)
 - Evaluator uses `permission_mode: "auto_safe"` (read + test only, no code edits)
 
