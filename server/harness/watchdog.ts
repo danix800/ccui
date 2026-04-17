@@ -6,14 +6,14 @@ import type { HarnessSessionStatus } from '@shared/types/harness';
 
 const log = createLogger(import.meta.url);
 
-// Default timeout: 2 hours for active harness sessions
-const DEFAULT_TIMEOUT_MS = 2 * 60 * 60 * 1000;
-
-// Default check interval: every 5 minutes
-const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
+// Default timeouts (ms) — overridable via env vars
+const DEFAULT_GENERATOR_TIMEOUT_MS = 1_800_000; // 30 minutes
+const DEFAULT_EVALUATOR_TIMEOUT_MS = 900_000; // 15 minutes
+const DEFAULT_INTERVAL_MS = 120_000; // 2 minutes
 
 interface WatchdogOptions {
-  timeoutMs?: number;
+  generatorTimeoutMs?: number;
+  evaluatorTimeoutMs?: number;
   intervalMs?: number;
 }
 
@@ -21,20 +21,37 @@ interface RunResult {
   changes: number;
 }
 
+function envInt(name: string, fallback: number): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = parseInt(raw, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+}
+
 /**
  * Harness Session Watchdog
  *
  * Periodically checks for active harness sessions that have exceeded the timeout
- * threshold and marks them as timed_out. Records a session_timeout event.
+ * threshold and marks them as timed_out. Supports role-specific timeouts:
+ *   - HARNESS_GENERATOR_TIMEOUT_MS (default 1800000 = 30 min)
+ *   - HARNESS_EVALUATOR_TIMEOUT_MS (default 900000 = 15 min)
+ *   - HARNESS_WATCHDOG_INTERVAL_MS (default 120000 = 2 min)
  */
 export class HarnessWatchdog {
   private timer: ReturnType<typeof setInterval> | null = null;
-  private readonly timeoutMs: number;
+  private readonly generatorTimeoutMs: number;
+  private readonly evaluatorTimeoutMs: number;
   private readonly intervalMs: number;
 
   constructor(options: WatchdogOptions = {}) {
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-    this.intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
+    this.generatorTimeoutMs =
+      options.generatorTimeoutMs ??
+      envInt('HARNESS_GENERATOR_TIMEOUT_MS', DEFAULT_GENERATOR_TIMEOUT_MS);
+    this.evaluatorTimeoutMs =
+      options.evaluatorTimeoutMs ??
+      envInt('HARNESS_EVALUATOR_TIMEOUT_MS', DEFAULT_EVALUATOR_TIMEOUT_MS);
+    this.intervalMs =
+      options.intervalMs ?? envInt('HARNESS_WATCHDOG_INTERVAL_MS', DEFAULT_INTERVAL_MS);
   }
 
   start(): void {
@@ -44,7 +61,8 @@ export class HarnessWatchdog {
     }
 
     log.info('harness watchdog started', {
-      timeoutMs: this.timeoutMs,
+      generatorTimeoutMs: this.generatorTimeoutMs,
+      evaluatorTimeoutMs: this.evaluatorTimeoutMs,
       intervalMs: this.intervalMs,
     });
 
@@ -63,21 +81,30 @@ export class HarnessWatchdog {
 
   /**
    * Check for timed-out active sessions and transition them to timed_out status.
+   * Uses role-specific timeouts: generators get more time than evaluators.
    * Returns the number of sessions that were timed out.
    */
   check(): number {
-    const cutoff = new Date(Date.now() - this.timeoutMs).toISOString();
+    const now = Date.now();
+    const generatorCutoff = new Date(now - this.generatorTimeoutMs).toISOString();
+    const evaluatorCutoff = new Date(now - this.evaluatorTimeoutMs).toISOString();
 
     try {
-      // Find active sessions older than the timeout threshold
+      // Find active sessions that have exceeded their role-specific timeout
       const timedOutRows = db
         .prepare(
-          `SELECT session_id, feature_list_id FROM harness_sessions
-           WHERE status = 'active' AND deleted_at IS NULL AND created_at < ?`
+          `SELECT session_id, feature_list_id, role FROM harness_sessions
+           WHERE status = 'active' AND deleted_at IS NULL
+             AND (
+               (role = 'generator' AND created_at < ?)
+               OR (role = 'evaluator' AND created_at < ?)
+               OR (role NOT IN ('generator', 'evaluator') AND created_at < ?)
+             )`
         )
-        .all(cutoff) as Array<{
+        .all(generatorCutoff, evaluatorCutoff, generatorCutoff) as Array<{
         session_id: string;
         feature_list_id: string | null;
+        role: string;
       }>;
 
       if (timedOutRows.length === 0) return 0;
@@ -95,7 +122,7 @@ export class HarnessWatchdog {
 
         if (result.changes > 0) {
           transitioned++;
-          log.info('session timed out', { sessionId: row.session_id });
+          log.info('session timed out', { sessionId: row.session_id, role: row.role });
 
           // Record session_timeout event
           if (row.feature_list_id) {
@@ -104,7 +131,7 @@ export class HarnessWatchdog {
                 featureListId: row.feature_list_id,
                 eventType: 'session_timeout',
                 sessionId: row.session_id,
-                payload: { timedOutAt: new Date().toISOString() },
+                payload: { timedOutAt: new Date().toISOString(), role: row.role },
               });
             } catch (err) {
               log.warn('failed to record session_timeout event', {

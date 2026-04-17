@@ -20,6 +20,7 @@
 
 import { archiveDb } from '@server/database/archive';
 import { userDb } from '@server/database/users';
+import { HarnessWatchdog } from '@server/harness/watchdog';
 import {
   ensureAIMasterWorkspace,
   removePermissionHook,
@@ -42,7 +43,13 @@ import {
   setupProjectsWatcher,
 } from '@server/index/projects-watcher';
 import { setupShutdownHandlers, startServer } from '@server/index/server-lifecycle';
-import { getApp, getPtySessionsMap, getServer, getWss } from '@server/index/shared-state';
+import {
+  getApp,
+  getPtySessionsMap,
+  getServer,
+  getWss,
+  setHarnessWatchdog,
+} from '@server/index/shared-state';
 import {
   WebSocketWriter,
   broadcastSessionStatus,
@@ -107,6 +114,11 @@ startServer(PORT);
 // Start archive cleanup scheduler and backfill any null titles
 startArchiveCleanup();
 startIpMonitor(PORT);
+
+// Start harness session watchdog (role-specific timeouts via env vars)
+const harnessWatchdog = new HarnessWatchdog();
+harnessWatchdog.start();
+setHarnessWatchdog(harnessWatchdog);
 
 // Start DingTalk Stream if configured
 {

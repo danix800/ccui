@@ -23,6 +23,7 @@ import {
   getWss,
   getProjectsWatcher,
   getPtySessionsMap,
+  getHarnessWatchdog,
 } from '@server/index/shared-state';
 import { stopStream } from '@server/notifications/stream-client';
 import {
@@ -123,6 +124,12 @@ async function gracefulCleanup(): Promise<void> {
 
   // 2.6. Stop database backup service
   stopBackupService();
+
+  // 2.7. Stop harness session watchdog
+  const watchdog = getHarnessWatchdog();
+  if (watchdog) {
+    watchdog.stop();
+  }
 
   // 3. Stop all openvscode-server editor instances
   stopAllEditors();

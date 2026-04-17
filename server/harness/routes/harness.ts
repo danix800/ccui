@@ -150,6 +150,14 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       } catch (eventErr) {
         log.warn('failed to record harness event for report', { eventErr });
       }
+      // Auto-update harness session status to 'completed' when a report is submitted
+      try {
+        if (type === 'completion' || type === 'evaluation') {
+          harnessDb.updateHarnessSessionStatus(sessionId, 'completed');
+        }
+      } catch (statusErr) {
+        log.warn('failed to auto-update session status on report submission', { statusErr });
+      }
       res.status(201).json({ success: true, data: report });
     } catch (error) {
       log.error('create report error', { err: error });

@@ -9,6 +9,7 @@ import { WebSocket } from 'ws';
 
 import { transformToContractEvents } from '@server/ws/adapters/index';
 
+import type { HarnessWatchdog } from '@server/harness/watchdog';
 import type { FSWatcher } from 'chokidar';
 import type { Express } from 'express';
 import type { Server as HttpServer } from 'http';
@@ -57,6 +58,9 @@ let app: Express | null = null;
 
 // HTTP server reference (set after creation)
 let server: HttpServer | null = null;
+
+// Harness watchdog reference (set after creation)
+let harnessWatchdog: HarnessWatchdog | null = null;
 
 // Getters and setters for mutable state
 
@@ -126,6 +130,14 @@ export function getServer(): HttpServer | null {
 
 export function setServer(httpServer: HttpServer): void {
   server = httpServer;
+}
+
+export function getHarnessWatchdog(): HarnessWatchdog | null {
+  return harnessWatchdog;
+}
+
+export function setHarnessWatchdog(watchdog: HarnessWatchdog | null): void {
+  harnessWatchdog = watchdog;
 }
 
 // Helper to generate unique load ID

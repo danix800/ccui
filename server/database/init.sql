@@ -382,3 +382,11 @@ CREATE INDEX IF NOT EXISTS idx_harness_events_type ON harness_events(event_type)
 -- Missing indexes on harness_reports
 CREATE INDEX IF NOT EXISTS idx_harness_reports_related ON harness_reports(related_session_id);
 CREATE INDEX IF NOT EXISTS idx_harness_reports_feature_list ON harness_reports(feature_list_id);
+
+-- Soft-delete and status indexes for query performance
+CREATE INDEX IF NOT EXISTS idx_feature_lists_deleted ON feature_lists(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_feature_items_deleted ON feature_items(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_harness_reports_deleted ON harness_reports(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_harness_sessions_deleted ON harness_sessions(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_harness_sessions_status ON harness_sessions(status);
+CREATE INDEX IF NOT EXISTS idx_harness_events_deleted ON harness_events(deleted_at);

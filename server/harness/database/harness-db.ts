@@ -45,6 +45,24 @@ for (const { table, column, type } of softDeleteMigrations) {
   }
 }
 
+// Runtime migration: ensure indexes exist for deleted_at and status columns
+const indexMigrations = [
+  'CREATE INDEX IF NOT EXISTS idx_feature_lists_deleted ON feature_lists(deleted_at)',
+  'CREATE INDEX IF NOT EXISTS idx_feature_items_deleted ON feature_items(deleted_at)',
+  'CREATE INDEX IF NOT EXISTS idx_harness_reports_deleted ON harness_reports(deleted_at)',
+  'CREATE INDEX IF NOT EXISTS idx_harness_sessions_deleted ON harness_sessions(deleted_at)',
+  'CREATE INDEX IF NOT EXISTS idx_harness_sessions_status ON harness_sessions(status)',
+  'CREATE INDEX IF NOT EXISTS idx_harness_events_deleted ON harness_events(deleted_at)',
+];
+
+for (const sql of indexMigrations) {
+  try {
+    db.prepare(sql).run();
+  } catch {
+    // Index may already exist or table not yet created — safe to ignore
+  }
+}
+
 // ── Database row interfaces ──
 
 interface FeatureListRow {
