@@ -369,6 +369,19 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   });
 
+  // ── Existence Check ──
+
+  // GET /harness/has-data/:sessionId
+  router.get('/harness/has-data/:sessionId', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const result = harnessDb.checkSessionHasData(req.params.sessionId);
+      res.json({ success: true, data: result });
+    } catch (error) {
+      log.error('check session has data error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
   // ── Status Updates ──
 
   // PATCH /harness/sessions/:sessionId/status

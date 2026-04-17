@@ -653,6 +653,52 @@ export const harnessDb = {
     return { deleted, errors };
   },
 
+  // ── Existence Check ──
+
+  checkSessionHasData(sessionId: string): {
+    hasFeatureList: boolean;
+    hasReports: boolean;
+    hasLinkedReports: boolean;
+    hasData: boolean;
+  } {
+    const featureListRow = db
+      .prepare(
+        'SELECT EXISTS(SELECT 1 FROM feature_lists WHERE session_id = ? AND deleted_at IS NULL) as hasFeatureList'
+      )
+      .get(sessionId) as { hasFeatureList: number };
+
+    const reportsRow = db
+      .prepare(
+        'SELECT EXISTS(SELECT 1 FROM harness_reports WHERE session_id = ? AND deleted_at IS NULL) as hasReports'
+      )
+      .get(sessionId) as { hasReports: number };
+
+    const linkedReportsRow = db
+      .prepare(
+        `SELECT EXISTS(
+          SELECT 1 FROM harness_reports hr
+          JOIN feature_lists fl ON hr.feature_list_id = fl.id
+          WHERE fl.session_id = ? AND hr.deleted_at IS NULL AND fl.deleted_at IS NULL
+        ) as hasLinkedReports`
+      )
+      .get(sessionId) as { hasLinkedReports: number };
+
+    const hasFeatureList = featureListRow.hasFeatureList === 1;
+    const hasReports = reportsRow.hasReports === 1;
+    const hasLinkedReports = linkedReportsRow.hasLinkedReports === 1;
+    const hasData = hasFeatureList || hasReports || hasLinkedReports;
+
+    log.debug('checkSessionHasData', {
+      sessionId,
+      hasFeatureList,
+      hasReports,
+      hasLinkedReports,
+      hasData,
+    });
+
+    return { hasFeatureList, hasReports, hasLinkedReports, hasData };
+  },
+
   // ── Status Update Operations ──
 
   updateHarnessSessionStatus(sessionId: string, status: HarnessSessionStatus): boolean {
