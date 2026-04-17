@@ -739,7 +739,7 @@ export const harnessDb = {
     const hasFeatureList = featureListRow.hasFeatureList === 1;
     const hasReports = reportsRow.hasReports === 1;
     const hasLinkedReports = linkedReportsRow.hasLinkedReports === 1;
-    const hasData = hasFeatureList || hasReports || hasLinkedReports;
+    const hasData = hasFeatureList; // Only Planner sessions (FL owners) should show the panel
 
     log.debug('checkSessionHasData', {
       sessionId,

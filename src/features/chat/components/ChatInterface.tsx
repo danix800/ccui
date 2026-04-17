@@ -435,17 +435,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   useEffect(() => {
     localStorage.setItem('showHarness', String(showHarness));
   }, [showHarness]);
+  const { hasData: harnessHasData } = useHarnessExists(
+    currentSessionId ?? selectedSession?.id ?? null
+  );
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Cmd+Ctrl+Shift+W (Mac: metaKey+ctrlKey+shiftKey+w)
       if (e.metaKey && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'w') {
         e.preventDefault();
-        setShowHarness((v) => !v);
+        if (harnessHasData) {
+          setShowHarness((v) => !v);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [harnessHasData]);
 
   // Editor panel state
   const [showEditor, setShowEditor] = useState(() => localStorage.getItem('showEditor') === 'true');
@@ -741,10 +746,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     setCodexModel,
     setOpencodeModel,
   } = useProviderState(selectedSession, setPendingPermissionRequests);
-
-  const { hasData: harnessHasData } = useHarnessExists(
-    currentSessionId ?? selectedSession?.id ?? null
-  );
 
   const setChatMessagesForCommands: UseCommandHandlingArgs[8] = (value) => {
     setChatMessages((prev) => {
