@@ -823,10 +823,10 @@ function TreeNavigation({
                                     ? 'bg-blue-600/20 border-l-2 border-blue-500'
                                     : 'hover:bg-gray-100 dark:hover:bg-gray-800 border-l-2 border-transparent'
                                 }`}
-                                title={fl.id}
+                                title={fl.description || fl.id}
                               >
-                                <span className="text-xs font-mono text-gray-500 dark:text-gray-400 truncate">
-                                  {fl.id.slice(0, 14)}
+                                <span className="text-xs text-gray-600 dark:text-gray-300 truncate">
+                                  {fl.name || fl.id.slice(0, 14)}
                                 </span>
                                 <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0 ml-auto">
                                   {fl.stats.completed}/{fl.stats.total} {flStatusIcon(fl.stats)}
@@ -882,31 +882,41 @@ function DetailPanel({ featureListId }: { featureListId: string }) {
 
   return (
     <div className="flex flex-col h-full flex-1 min-w-0">
-      {/* Header: FL ID + time + tabs */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
-        <span className="text-xs font-mono text-gray-600 dark:text-gray-300 truncate">
-          {featureListId}
-        </span>
-        {featureList && (
-          <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
-            {timeAgo(featureList.createdAt)}
+      {/* Header: FL name + time + tabs */}
+      <div className="flex flex-col gap-1 px-3 py-2 border-b border-gray-200 dark:border-gray-700 flex-shrink-0">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-gray-700 dark:text-gray-200 truncate">
+            {featureList?.name || featureListId}
           </span>
-        )}
-        <div className="flex items-center gap-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-auto">
-          {tabs.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveTab(tab.key)}
-              className={`px-2 py-0.5 rounded text-xs transition-colors ${
-                activeTab === tab.key
-                  ? 'bg-white dark:bg-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
-                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          <span className="text-[10px] font-mono text-gray-400 dark:text-gray-500 shrink-0">
+            {featureListId.slice(0, 14)}
+          </span>
+          {featureList && (
+            <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+              {timeAgo(featureList.createdAt)}
+            </span>
+          )}
+          <div className="flex items-center gap-0.5 bg-gray-200 dark:bg-gray-700 rounded p-0.5 ml-auto">
+            {tabs.map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-2 py-0.5 rounded text-xs transition-colors ${
+                  activeTab === tab.key
+                    ? 'bg-white dark:bg-gray-600 text-gray-700 dark:text-gray-200 shadow-sm'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
+        {featureList?.description && (
+          <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">
+            {featureList.description}
+          </p>
+        )}
       </div>
 
       {/* Tab content */}

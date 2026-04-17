@@ -30,6 +30,19 @@ try {
   // Column already exists — expected on subsequent startups
 }
 
+// Runtime migration: add name/description columns to feature_lists
+for (const { column, type } of [
+  { column: 'name', type: "TEXT DEFAULT ''" },
+  { column: 'description', type: 'TEXT DEFAULT NULL' },
+]) {
+  try {
+    db.prepare(`ALTER TABLE feature_lists ADD COLUMN ${column} ${type}`).run();
+    log.info(`migration: added ${column} column to feature_lists`);
+  } catch {
+    // Column already exists — expected on subsequent startups
+  }
+}
+
 // Runtime migration: add deleted_at column to existing harness tables
 const softDeleteMigrations = [
   { table: 'feature_lists', column: 'deleted_at', type: 'DATETIME DEFAULT NULL' },
@@ -70,6 +83,8 @@ interface FeatureListRow {
   id: string;
   session_id: string;
   project_path: string | null;
+  name: string;
+  description: string | null;
   created_at: string;
 }
 
@@ -237,6 +252,8 @@ export interface CreateFeatureListInput {
   id: string;
   sessionId: string;
   projectPath?: string | null;
+  name: string;
+  description?: string | null;
   features: Array<{
     name: string;
     description?: string;
@@ -253,17 +270,17 @@ export const harnessDb = {
   // ── Feature Lists ──
 
   createFeatureList(input: CreateFeatureListInput): FeatureList {
-    const { id, sessionId, projectPath = null, features } = input;
+    const { id, sessionId, projectPath = null, name = '', description = null, features } = input;
 
     const insertList = db.prepare(
-      'INSERT INTO feature_lists (id, session_id, project_path) VALUES (?, ?, ?)'
+      'INSERT INTO feature_lists (id, session_id, project_path, name, description) VALUES (?, ?, ?, ?, ?)'
     );
     const insertItem = db.prepare(
       'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria) VALUES (?, ?, ?, ?, ?, ?)'
     );
 
     const transaction = db.transaction(() => {
-      insertList.run(id, sessionId, projectPath);
+      insertList.run(id, sessionId, projectPath, name, description);
       const items: FeatureItem[] = [];
       for (let i = 0; i < features.length; i++) {
         const f = features[i];
@@ -310,6 +327,8 @@ export const harnessDb = {
       id,
       sessionId,
       projectPath,
+      name,
+      description,
       createdAt: new Date().toISOString(),
       items,
     };
@@ -340,6 +359,8 @@ export const harnessDb = {
       id: listRow.id,
       sessionId: listRow.session_id,
       projectPath: listRow.project_path,
+      name: listRow.name || '',
+      description: listRow.description || null,
       createdAt: listRow.created_at,
       items: itemRows.map(toFeatureItem),
     };
@@ -364,6 +385,8 @@ export const harnessDb = {
       id: string;
       sessionId: string;
       projectPath: string | null;
+      name: string;
+      description: string | null;
       createdAt: string;
       stats: FeatureStats;
       sessionCount: { generator: number; evaluator: number };
@@ -477,6 +500,8 @@ export const harnessDb = {
         id: row.id,
         sessionId: row.session_id,
         projectPath: row.project_path,
+        name: row.name || '',
+        description: row.description || null,
         createdAt: row.created_at,
         stats,
         sessionCount,

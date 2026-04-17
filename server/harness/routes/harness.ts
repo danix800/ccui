@@ -41,11 +41,20 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     express.json(),
     (req: Request, res: Response) => {
       try {
-        const { id, sessionId, projectPath, features } = req.body;
-        if (!id || !sessionId || !features || !Array.isArray(features)) {
-          return res.status(400).json({ error: 'id, sessionId, and features[] are required' });
+        const { id, sessionId, projectPath, name, description, features } = req.body;
+        if (!id || !sessionId || !name || !features || !Array.isArray(features)) {
+          return res
+            .status(400)
+            .json({ error: 'id, sessionId, name, and features[] are required' });
         }
-        const list = harnessDb.createFeatureList({ id, sessionId, projectPath, features });
+        const list = harnessDb.createFeatureList({
+          id,
+          sessionId,
+          projectPath,
+          name,
+          description,
+          features,
+        });
         res.status(201).json({ success: true, data: list });
       } catch (error) {
         log.error('create feature list error', { err: error });

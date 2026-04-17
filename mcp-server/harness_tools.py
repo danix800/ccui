@@ -98,7 +98,9 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
     @mcp.tool()
     async def create_feature_list(
         session_id: str,
+        name: str,
         features: list[dict],
+        description: Optional[str] = None,
         project_path: Optional[str] = None,
     ) -> str:
         """
@@ -107,7 +109,9 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
 
         Args:
             session_id: YOUR (Planner's) session ID, not the Generator's.
+            name: A short name for this feature list (required).
             features: List of dicts with 'name' (required), 'description', 'acceptance_criteria'
+            description: Optional longer description of the feature list's purpose.
             project_path: Optional project path for context
         """
         try:
@@ -118,6 +122,8 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     json={
                         "id": list_id,
                         "sessionId": session_id,
+                        "name": name,
+                        "description": description,
                         "projectPath": project_path,
                         "features": features,
                     },
@@ -127,7 +133,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 if response.status_code == 201:
                     data = response.json().get("data", {})
                     item_count = len(data.get("items", []))
-                    return f"Feature list created!\n\nList ID: {list_id}\nSession: {session_id}\nFeatures: {item_count} items\n\nUse get_feature_list or get_feature_stats to check progress."
+                    return f"Feature list created!\n\nList ID: {list_id}\nName: {name}\nSession: {session_id}\nFeatures: {item_count} items\n\nUse get_feature_list or get_feature_stats to check progress."
                 else:
                     return f"Error creating feature list: HTTP {response.status_code} - {response.text}"
         except Exception as e:

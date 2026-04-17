@@ -20,6 +20,8 @@ export interface FeatureList {
   id: string;
   sessionId: string;
   projectPath: string | null;
+  name: string;
+  description: string | null;
   createdAt: string;
   items: FeatureItem[];
 }
@@ -154,6 +156,8 @@ export interface FeatureListSummary {
   id: string;
   sessionId: string;
   projectPath: string | null;
+  name: string;
+  description: string | null;
   createdAt: string;
   stats: FeatureStats;
   sessionCount: { generator: number; evaluator: number };
