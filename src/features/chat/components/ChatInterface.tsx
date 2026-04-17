@@ -1665,13 +1665,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         />
                       ),
                       Footer: () => (
-                        <>
+                        <div className="pb-8">
                           {isCompacting && (
                             <CompactingIndicator onTimeout={() => setIsCompacting(false)} />
                           )}
                           {isLoading && !isCompacting && <ThinkingIndicator />}
                           <div ref={messagesEndRef} />
-                        </>
+                        </div>
                       ),
                     }}
                   />
