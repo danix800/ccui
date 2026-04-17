@@ -2,6 +2,8 @@ import {
   CheckCircle,
   ClipboardList,
   Clock,
+  ExternalLink,
+  Link2,
   Loader2,
   Maximize2,
   Minimize2,
@@ -49,6 +51,8 @@ interface Size {
 interface FloatingHarnessProps {
   onClose?: () => void;
   visible?: boolean;
+  currentMainSessionId?: string | null;
+  onNavigateToSession?: (sessionId: string) => void;
 }
 
 // ── Status Badge helpers ──
@@ -712,9 +716,13 @@ function flStatusIcon(stats: FeatureStats): string {
 function TreeNavigation({
   selectedFL,
   onSelectFL,
+  linkedSessionId,
+  onNavigateToSession,
 }: {
   selectedFL: string | null;
   onSelectFL: (id: string) => void;
+  linkedSessionId?: string | null;
+  onNavigateToSession?: (sessionId: string) => void;
 }) {
   const [filter, setFilter] = useState<ListFilter>('all');
   const statusOption = filter === 'all' ? undefined : filter;
@@ -728,7 +736,11 @@ function TreeNavigation({
     setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
-  const tree = buildTree(featureLists);
+  // Filter by linked session when active
+  const filtered = linkedSessionId
+    ? featureLists.filter((fl) => fl.sessionId === linkedSessionId)
+    : featureLists;
+  const tree = buildTree(filtered);
 
   const filters: { key: ListFilter; label: string }[] = [
     { key: 'all', label: 'All' },
@@ -763,6 +775,12 @@ function TreeNavigation({
           </div>
         ) : error ? (
           <div className="text-center text-xs text-red-400 py-8">{error}</div>
+        ) : tree.length === 0 && linkedSessionId ? (
+          <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">
+            <Link2 size={32} className="mb-2 opacity-30" />
+            <p className="text-xs">No PGE workflows for this session</p>
+            <p className="text-[10px] mt-1 opacity-70">Unlink to see all workflows</p>
+          </div>
         ) : tree.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">
             <ClipboardList size={32} className="mb-2 opacity-30" />
@@ -796,19 +814,30 @@ function TreeNavigation({
                     return (
                       <div key={session.sessionId}>
                         {/* Session node */}
-                        <button
-                          type="button"
-                          onClick={() => toggleCollapse(sessKey)}
-                          className="flex items-center gap-1 w-full pl-4 pr-2 py-1 text-left hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                          title={session.sessionId}
-                        >
-                          <span className="text-[10px] text-gray-400 w-3 shrink-0">
-                            {sessCollapsed ? '\u25B6' : '\u25BC'}
-                          </span>
-                          <span className="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">
-                            {session.sessionId.slice(0, 12)}
-                          </span>
-                        </button>
+                        <div className="group flex items-center w-full pl-4 pr-2 py-1">
+                          <button
+                            type="button"
+                            onClick={() => toggleCollapse(sessKey)}
+                            className="flex items-center gap-1 flex-1 min-w-0 text-left hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
+                            title={session.sessionId}
+                          >
+                            <span className="text-[10px] text-gray-400 w-3 shrink-0">
+                              {sessCollapsed ? '\u25B6' : '\u25BC'}
+                            </span>
+                            <span className="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">
+                              {session.sessionId.slice(0, 12)}
+                            </span>
+                          </button>
+                          {onNavigateToSession && (
+                            <button
+                              onClick={() => onNavigateToSession(session.sessionId)}
+                              className="p-0.5 rounded text-gray-400 hover:text-blue-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors opacity-0 group-hover:opacity-100 shrink-0"
+                              title="Go to session"
+                            >
+                              <ExternalLink size={10} />
+                            </button>
+                          )}
+                        </div>
 
                         {!sessCollapsed &&
                           session.featureLists.map((fl) => {
@@ -848,7 +877,13 @@ function TreeNavigation({
 
 // ── Detail Panel (right panel) ──
 
-function DetailPanel({ featureListId }: { featureListId: string }) {
+function DetailPanel({
+  featureListId,
+  onNavigateToSession,
+}: {
+  featureListId: string;
+  onNavigateToSession?: (sessionId: string) => void;
+}) {
   const { t } = useTranslation('chat');
   const [activeTab, setActiveTab] = useState<HarnessTab>('features');
   const {
@@ -894,6 +929,15 @@ function DetailPanel({ featureListId }: { featureListId: string }) {
                 <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
                   {timeAgo(featureList.createdAt)}
                 </span>
+              )}
+              {onNavigateToSession && featureList?.sessionId && (
+                <button
+                  onClick={() => onNavigateToSession(featureList.sessionId)}
+                  className="p-0.5 rounded text-gray-400 hover:text-blue-500 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors shrink-0"
+                  title="Go to session"
+                >
+                  <ExternalLink size={12} />
+                </button>
               )}
             </div>
             {featureList?.description && (
@@ -966,9 +1010,17 @@ function EmptyDetailPanel() {
 
 // ── Main Component ──
 
-const FloatingHarness: React.FC<FloatingHarnessProps> = ({ onClose, visible = true }) => {
+const FloatingHarness: React.FC<FloatingHarnessProps> = ({
+  onClose,
+  visible = true,
+  currentMainSessionId,
+  onNavigateToSession,
+}) => {
   const { t } = useTranslation('chat');
   const [selectedFL, setSelectedFL] = useState<string | null>(null);
+  const [isLinkedToSession, setIsLinkedToSession] = useState(
+    () => localStorage.getItem('harnessLinkToSession') === 'true'
+  );
   const [isMinimized, setIsMinimized] = useState(
     () => localStorage.getItem('floatingHarnessMinimized') === 'true'
   );
@@ -987,6 +1039,16 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({ onClose, visible = tr
   useEffect(() => {
     localStorage.setItem('floatingHarnessMaximized', String(isMaximized));
   }, [isMaximized]);
+  useEffect(() => {
+    localStorage.setItem('harnessLinkToSession', String(isLinkedToSession));
+  }, [isLinkedToSession]);
+
+  // Reset selected FL when linked session changes
+  useEffect(() => {
+    if (isLinkedToSession) {
+      setSelectedFL(null);
+    }
+  }, [isLinkedToSession, currentMainSessionId]);
 
   const windowRef = useRef<HTMLDivElement>(null);
 
@@ -1125,6 +1187,21 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({ onClose, visible = tr
         {/* Right controls */}
         <div className="flex items-center space-x-1 window-controls">
           <button
+            onClick={() => setIsLinkedToSession((v) => !v)}
+            className={`p-1.5 rounded transition-colors ${
+              isLinkedToSession
+                ? 'bg-blue-500/20 text-blue-500 hover:bg-blue-500/30'
+                : 'hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white'
+            }`}
+            title={
+              isLinkedToSession
+                ? t('harness.unlinkSession', 'Unlink from current session')
+                : t('harness.linkSession', 'Link to current session')
+            }
+          >
+            <Link2 size={14} />
+          </button>
+          <button
             onClick={toggleMinimize}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
             title={isMinimized ? 'Expand' : 'Minimize'}
@@ -1151,8 +1228,17 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({ onClose, visible = tr
       {/* Content: two-panel layout */}
       {!isMinimized && (
         <div className="flex-1 min-h-0 overflow-hidden flex">
-          <TreeNavigation selectedFL={selectedFL} onSelectFL={setSelectedFL} />
-          {selectedFL ? <DetailPanel featureListId={selectedFL} /> : <EmptyDetailPanel />}
+          <TreeNavigation
+            selectedFL={selectedFL}
+            onSelectFL={setSelectedFL}
+            linkedSessionId={isLinkedToSession ? (currentMainSessionId ?? null) : null}
+            onNavigateToSession={onNavigateToSession}
+          />
+          {selectedFL ? (
+            <DetailPanel featureListId={selectedFL} onNavigateToSession={onNavigateToSession} />
+          ) : (
+            <EmptyDetailPanel />
+          )}
         </div>
       )}
 

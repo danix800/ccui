@@ -2063,7 +2063,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
           {/* Floating Harness */}
           {showHarness && (
-            <FloatingHarness visible={showHarness} onClose={() => setShowHarness(false)} />
+            <FloatingHarness
+              visible={showHarness}
+              onClose={() => setShowHarness(false)}
+              currentMainSessionId={currentSessionId}
+              onNavigateToSession={(sid) => onNavigateToSession('', sid)}
+            />
           )}
 
           {/* Input Area - Fixed Bottom */}
