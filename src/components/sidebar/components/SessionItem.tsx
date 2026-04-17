@@ -358,7 +358,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
                     variant="outline"
                     className="text-[10px] px-1.5 py-0 h-4 border-blue-400 text-blue-400 dark:border-blue-500 dark:text-blue-500"
                   >
-                    PGE
+                    T
                   </Badge>
                 )}
                 {messageCount > 0 && (
@@ -432,7 +432,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
                     variant="outline"
                     className="text-[10px] px-1.5 py-0 h-4 border-blue-400 text-blue-400 dark:border-blue-500 dark:text-blue-500"
                   >
-                    PGE
+                    T
                   </Badge>
                 )}
                 {messageCount > 0 && (
