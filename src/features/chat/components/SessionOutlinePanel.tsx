@@ -193,7 +193,7 @@ const FlSelector: React.FC<{
       </button>
 
       {isOpen && (
-        <div className="absolute bottom-full right-0 mb-1 z-20 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow-lg min-w-[12rem] max-h-[16rem] overflow-y-auto">
+        <div className="absolute bottom-full left-0 mb-1 z-20 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded shadow-lg min-w-[12rem] max-h-[16rem] overflow-y-auto">
           {summaries.map((fl) => {
             const isSel = fl.id === selected;
             return (
