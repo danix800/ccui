@@ -3,13 +3,20 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 
-import type { FeatureList, FeatureStats, HarnessEvent, HarnessReport } from '@shared/types/harness';
+import type {
+  CycleSummary,
+  FeatureList,
+  FeatureStats,
+  HarnessEvent,
+  HarnessReport,
+} from '@shared/types/harness';
 
 const log = createLogger('useHarnessData');
 
 interface UseHarnessDataReturn {
   featureList: FeatureList | null;
   featureStats: FeatureStats | null;
+  cycleSummary: CycleSummary | null;
   reports: HarnessReport[];
   events: HarnessEvent[];
   isLoading: boolean;
@@ -21,6 +28,7 @@ interface UseHarnessDataReturn {
 export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
   const [featureList, setFeatureList] = useState<FeatureList | null>(null);
   const [featureStats, setFeatureStats] = useState<FeatureStats | null>(null);
+  const [cycleSummary, setCycleSummary] = useState<CycleSummary | null>(null);
   const [reports, setReports] = useState<HarnessReport[]>([]);
   const [events, setEvents] = useState<HarnessEvent[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -44,12 +52,13 @@ export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
         const list = listData.data;
         setFeatureList(list);
 
-        // Fetch stats, events, and feature-list-scoped reports in parallel
-        // Events endpoint may not exist yet (P1-P3 dependency), so catch individually
-        const [statsRes, eventsRes, flReportsRes] = await Promise.all([
+        // Fetch stats, events, summary, and feature-list-scoped reports in parallel
+        // Events/summary endpoints may not exist yet, so catch individually
+        const [statsRes, eventsRes, flReportsRes, summaryRes] = await Promise.all([
           api.harness.featureStats(list.id),
           api.harness.eventsByFeatureList(list.id).catch(() => null),
           api.harness.reportsByFeatureList(list.id).catch(() => null),
+          api.harness.featureListSummary(list.id).catch(() => null),
         ]);
 
         if (statsRes.ok) {
@@ -62,6 +71,13 @@ export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
           setEvents(eventsData.data);
         } else {
           setEvents([]);
+        }
+
+        if (summaryRes?.ok) {
+          const summaryData = (await summaryRes.json()) as { data: CycleSummary };
+          setCycleSummary(summaryData.data);
+        } else {
+          setCycleSummary(null);
         }
 
         // Merge session reports with feature-list reports (dedup by id)
@@ -78,6 +94,7 @@ export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
       } else if (listRes.status === 404) {
         setFeatureList(null);
         setFeatureStats(null);
+        setCycleSummary(null);
         setEvents([]);
 
         // No feature list — use session reports only
@@ -116,6 +133,7 @@ export function useHarnessData(sessionId: string | null): UseHarnessDataReturn {
   return {
     featureList,
     featureStats,
+    cycleSummary,
     reports,
     events,
     isLoading,

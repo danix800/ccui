@@ -776,4 +776,67 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp.tool()
+    async def get_pge_summary(
+        feature_list_id: str,
+    ) -> str:
+        """
+        Get PGE cycle summary: duration, iteration count, outcome, issue distribution.
+        Call after evaluation is complete to get a full picture of the PGE cycle.
+
+        Args:
+            feature_list_id: The feature list ID (e.g. fl-abc123)
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/summary",
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code == 404:
+                    return f"Feature list {feature_list_id} not found."
+                if response.status_code != 200:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
+
+                data = response.json().get("data", {})
+
+                # Check if cycle is still in progress
+                if not data.get("cycleEndedAt"):
+                    return "PGE cycle is still in progress."
+
+                # Format duration
+                duration_ms = data.get("cycleDurationMs")
+                if duration_ms is not None:
+                    total_secs = int(duration_ms / 1000)
+                    hours, remainder = divmod(total_secs, 3600)
+                    minutes, seconds = divmod(remainder, 60)
+                    if hours > 0:
+                        duration_str = f"{hours}h {minutes}m"
+                    elif minutes > 0:
+                        duration_str = f"{minutes}m {seconds}s"
+                    else:
+                        duration_str = f"{seconds}s"
+                else:
+                    duration_str = "unknown"
+
+                iteration_count = data.get("iterationCount", 0)
+                outcome = data.get("outcome", "unknown")
+                fs = data.get("featureStats", {})
+                ei = data.get("evaluatorIssues", {})
+
+                outcome_icon = {"approve": "✅", "require_fix": "⚠️", "human_review": "👁"}.get(
+                    outcome, "—"
+                )
+
+                return (
+                    f"PGE Cycle Summary ({feature_list_id})\n"
+                    f"Duration: {duration_str} ({iteration_count} iteration{'s' if iteration_count != 1 else ''})\n"
+                    f"Outcome: {outcome} {outcome_icon}\n"
+                    f"Features: {fs.get('completed', 0)}/{fs.get('total', 0)} completed\n"
+                    f"Evaluator Issues: {ei.get('high', 0)} high, {ei.get('medium', 0)} medium, {ei.get('low', 0)} low"
+                )
+        except Exception as e:
+            return f"Error: {str(e)}"
+
     log("Harness tools registered successfully")

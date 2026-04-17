@@ -135,6 +135,19 @@ export interface HarnessEvent {
 
 export type HarnessRole = 'generator' | 'evaluator';
 
+// ── Cycle Summary ──
+
+export interface CycleSummary {
+  featureListId: string;
+  cycleStartedAt: string | null;
+  cycleEndedAt: string | null;
+  cycleDurationMs: number | null;
+  iterationCount: number;
+  outcome: string | null;
+  featureStats: FeatureStats;
+  evaluatorIssues: { high: number; medium: number; low: number };
+}
+
 // ── Soft Delete ──
 
 export interface SoftDeleteResult {

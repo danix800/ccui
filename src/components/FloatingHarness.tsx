@@ -19,6 +19,7 @@ import { bringToFront } from '@/utils/windowZIndex';
 
 import type {
   CompletionPayload,
+  CycleSummary,
   EvaluationPayload,
   EvaluatorIssue,
   FeatureItem,
@@ -165,6 +166,83 @@ function FeaturesTab({
         {items.map((item) => (
           <FeatureItemRow key={item.id} item={item} t={t} />
         ))}
+      </div>
+    </div>
+  );
+}
+
+// ── PGE Cycle Summary Card ──
+
+function formatDuration(ms: number): string {
+  const totalSeconds = Math.floor(ms / 1000);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+}
+
+function outcomeColor(outcome: string | null): string {
+  switch (outcome) {
+    case 'approve':
+      return 'text-green-400';
+    case 'require_fix':
+      return 'text-yellow-400';
+    case 'human_review':
+      return 'text-orange-400';
+    default:
+      return 'text-gray-400';
+  }
+}
+
+function outcomeIcon(outcome: string | null): string {
+  switch (outcome) {
+    case 'approve':
+      return '\u2705';
+    case 'require_fix':
+      return '\u26A0\uFE0F';
+    case 'human_review':
+      return '\uD83D\uDC41';
+    default:
+      return '\u2014';
+  }
+}
+
+export function PGECycleSummaryCard({ summary }: { summary: CycleSummary }) {
+  const { featureStats, evaluatorIssues } = summary;
+  return (
+    <div className="bg-gray-800 rounded-lg border border-gray-700 p-3 space-y-2">
+      <div className="text-xs font-medium text-gray-300">PGE Cycle Summary</div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
+        <div className="text-gray-400">
+          Duration:{' '}
+          <span className="text-gray-200">
+            {summary.cycleDurationMs != null ? formatDuration(summary.cycleDurationMs) : '\u2014'}
+          </span>
+        </div>
+        <div className="text-gray-400">
+          Iterations: <span className="text-gray-200">{summary.iterationCount}</span>
+        </div>
+        <div className="text-gray-400">
+          Outcome:{' '}
+          <span className={outcomeColor(summary.outcome)}>
+            {outcomeIcon(summary.outcome)} {summary.outcome ?? 'unknown'}
+          </span>
+        </div>
+        <div className="text-gray-400">
+          Features:{' '}
+          <span className="text-gray-200">
+            {featureStats.completed}/{featureStats.total} completed
+          </span>
+        </div>
+        <div className="col-span-2 text-gray-400">
+          Issues: <span className="text-red-400">{evaluatorIssues.high} high</span>
+          {' / '}
+          <span className="text-yellow-400">{evaluatorIssues.medium} med</span>
+          {' / '}
+          <span className="text-gray-300">{evaluatorIssues.low} low</span>
+        </div>
       </div>
     </div>
   );
@@ -384,11 +462,18 @@ function EvaluationReportSection({ report }: { report: HarnessReport }) {
   );
 }
 
-function ReportsTab({ reports }: { reports: HarnessReport[] }) {
+function ReportsTab({
+  reports,
+  cycleSummary,
+}: {
+  reports: HarnessReport[];
+  cycleSummary: CycleSummary | null;
+}) {
   const completions = reports.filter((r) => r.type === 'completion');
   const evaluations = reports.filter((r) => r.type === 'evaluation');
   return (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto h-full">
+      {cycleSummary?.cycleEndedAt && <PGECycleSummaryCard summary={cycleSummary} />}
       {completions.map((r) => (
         <CompletionReportSection key={r.id} report={r} />
       ))}
@@ -482,7 +567,7 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
   }, [isMaximized]);
 
   const windowRef = useRef<HTMLDivElement>(null);
-  const { featureList, featureStats, reports, events, isLoading, hasData, refresh } =
+  const { featureList, featureStats, cycleSummary, reports, events, isLoading, hasData, refresh } =
     useHarnessData(sessionId);
 
   const handleFocus = useCallback(() => {
@@ -696,7 +781,9 @@ const FloatingHarness: React.FC<FloatingHarnessProps> = ({
               {activeTab === 'features' && (
                 <FeaturesTab items={featureList?.items ?? []} stats={featureStats} t={t} />
               )}
-              {activeTab === 'reports' && <ReportsTab reports={reports} />}
+              {activeTab === 'reports' && (
+                <ReportsTab reports={reports} cycleSummary={cycleSummary} />
+              )}
               {activeTab === 'timeline' && <TimelineTab events={events} />}
             </>
           )}
