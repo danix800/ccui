@@ -62,9 +62,9 @@ interface UseSettingsReturn {
   setIsResizing: (resizing: boolean) => void;
 
   // Sidebar resize
-  handleResizeStart: (e: React.MouseEvent) => void;
-  handleResizeMove: (e: MouseEvent) => void;
-  handleResizeEnd: () => void;
+  handleResizeStart: (e: React.PointerEvent<HTMLDivElement>) => void;
+  handleResizeMove: (e: React.PointerEvent<HTMLDivElement>) => void;
+  handleResizeEnd: (e: React.PointerEvent<HTMLDivElement>) => void;
   handleResizeDoubleClick: () => void;
   SIDEBAR_MIN_WIDTH: number;
   SIDEBAR_MAX_WIDTH: number;
@@ -123,15 +123,17 @@ export const useSettings = (): UseSettingsReturn => {
   const SIDEBAR_MAX_WIDTH = 600;
   const SIDEBAR_DEFAULT_WIDTH = 320;
 
-  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+  const handleResizeStart = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
     setIsResizing(true);
     document.body.style.cursor = 'col-resize';
     document.body.style.userSelect = 'none';
   }, []);
 
   const handleResizeMove = useCallback(
-    (e: MouseEvent) => {
+    (e: React.PointerEvent<HTMLDivElement>) => {
       if (!isResizing) return;
       const newWidth = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, e.clientX));
       setSidebarWidth(newWidth);
@@ -139,27 +141,20 @@ export const useSettings = (): UseSettingsReturn => {
     [isResizing, setSidebarWidth]
   );
 
-  const handleResizeEnd = useCallback(() => {
-    setIsResizing(false);
-    document.body.style.cursor = '';
-    document.body.style.userSelect = '';
-  }, []);
+  const handleResizeEnd = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isResizing) return;
+      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      setIsResizing(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    },
+    [isResizing]
+  );
 
   const handleResizeDoubleClick = useCallback(() => {
     setSidebarWidth(SIDEBAR_DEFAULT_WIDTH);
   }, [setSidebarWidth]);
-
-  // Add/remove mouse event listeners for resize
-  useEffect(() => {
-    if (isResizing) {
-      window.addEventListener('mousemove', handleResizeMove);
-      window.addEventListener('mouseup', handleResizeEnd);
-      return () => {
-        window.removeEventListener('mousemove', handleResizeMove);
-        window.removeEventListener('mouseup', handleResizeEnd);
-      };
-    }
-  }, [isResizing, handleResizeMove, handleResizeEnd]);
 
   return {
     // Settings UI state

@@ -123,6 +123,8 @@ function AppContent(): JSX.Element {
     setShowGlobalSearch,
     isResizing,
     handleResizeStart,
+    handleResizeMove,
+    handleResizeEnd,
     handleResizeDoubleClick,
   } = useSettings();
 
@@ -334,10 +336,12 @@ function AppContent(): JSX.Element {
           {/* Sidebar Resize Handle */}
           {sidebarVisible && (
             <div
-              className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+              className={`h-full w-1 cursor-col-resize flex-shrink-0 group touch-none ${
                 isResizing ? 'bg-primary' : 'hover:bg-primary/50'
               }`}
-              onMouseDown={handleResizeStart}
+              onPointerDown={handleResizeStart}
+              onPointerMove={handleResizeMove}
+              onPointerUp={handleResizeEnd}
               onDoubleClick={handleResizeDoubleClick}
               title="拖动调整宽度，双击重置"
             >

@@ -372,11 +372,11 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
       {!isMaximized && !isMinimized && (
         <>
           <div
-            className="absolute top-8 right-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
+            className="absolute top-8 right-0 bottom-0 w-3 cursor-ew-resize resize-handle hover:bg-blue-500/30"
             onPointerDown={(e) => handleResizePointerDown(e, 'right', position)}
           />
           <div
-            className="absolute left-0 right-0 bottom-0 h-2 cursor-ns-resize resize-handle hover:bg-blue-500/30"
+            className="absolute left-0 right-0 bottom-0 h-3 cursor-ns-resize resize-handle hover:bg-blue-500/30"
             onPointerDown={(e) => handleResizePointerDown(e, 'bottom', position)}
           />
           <div
@@ -384,11 +384,11 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
             onPointerDown={(e) => handleResizePointerDown(e, 'bottom-right', position)}
           />
           <div
-            className="absolute top-8 left-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
+            className="absolute top-8 left-0 bottom-0 w-3 cursor-ew-resize resize-handle hover:bg-blue-500/30"
             onPointerDown={(e) => handleResizePointerDown(e, 'left', position)}
           />
           <div
-            className="absolute left-0 right-0 top-8 h-1 cursor-ns-resize resize-handle hover:bg-blue-500/30"
+            className="absolute left-0 right-0 top-8 h-2 cursor-ns-resize resize-handle hover:bg-blue-500/30"
             style={{ top: '32px' }}
             onPointerDown={(e) => handleResizePointerDown(e, 'top', position)}
           />

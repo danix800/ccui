@@ -366,8 +366,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   }, [outlineWidth]);
 
   const handleOutlineResizeStart = useCallback(
-    (e: React.MouseEvent) => {
+    (e: React.PointerEvent<HTMLDivElement>) => {
       e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
       outlineResizeStartRef.current = { x: e.clientX, width: outlineWidth };
       setIsResizingOutline(true);
       document.body.style.cursor = 'col-resize';
@@ -377,7 +379,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
 
   const handleOutlineResizeMove = useCallback(
-    (e: MouseEvent) => {
+    (e: React.PointerEvent<HTMLDivElement>) => {
       if (!isResizingOutline) return;
       const { x: startX, width: startWidth } = outlineResizeStartRef.current;
       const newWidth = Math.min(
@@ -389,26 +391,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [isResizingOutline]
   );
 
-  const handleOutlineResizeEnd = useCallback(() => {
-    setIsResizingOutline(false);
-    document.body.style.cursor = '';
-    document.body.style.userSelect = '';
-  }, []);
+  const handleOutlineResizeEnd = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isResizingOutline) return;
+      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      setIsResizingOutline(false);
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    },
+    [isResizingOutline]
+  );
 
   const handleOutlineResizeDoubleClick = useCallback(() => {
     setOutlineWidth(OUTLINE_DEFAULT_WIDTH);
   }, []);
 
-  useEffect(() => {
-    if (isResizingOutline) {
-      window.addEventListener('mousemove', handleOutlineResizeMove);
-      window.addEventListener('mouseup', handleOutlineResizeEnd);
-      return () => {
-        window.removeEventListener('mousemove', handleOutlineResizeMove);
-        window.removeEventListener('mouseup', handleOutlineResizeEnd);
-      };
-    }
-  }, [isResizingOutline, handleOutlineResizeMove, handleOutlineResizeEnd]);
   const presentation = usePresentationMode();
 
   const debugAvailable = useMemoryDebugAvailable();
@@ -469,32 +466,34 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // Editor resize handlers
   const handleEditorResizeStart = useCallback(
-    (e: React.MouseEvent) => {
+    (e: React.PointerEvent<HTMLDivElement>) => {
       e.preventDefault();
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture(e.pointerId);
       editorResizeStartRef.current = { x: e.clientX, width: editorWidth };
       setIsResizingEditor(true);
     },
     [editorWidth]
   );
 
-  useEffect(() => {
-    if (!isResizingEditor) return;
-
-    const handleMove = (e: MouseEvent) => {
+  const handleEditorResizeMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isResizingEditor) return;
       const { x: startX, width: startWidth } = editorResizeStartRef.current;
       const newWidth = startWidth + (startX - e.clientX);
       setEditorWidth(Math.max(300, Math.min(newWidth, window.innerWidth * 0.7)));
-    };
+    },
+    [isResizingEditor]
+  );
 
-    const handleEnd = () => setIsResizingEditor(false);
-
-    document.addEventListener('mousemove', handleMove);
-    document.addEventListener('mouseup', handleEnd);
-    return () => {
-      document.removeEventListener('mousemove', handleMove);
-      document.removeEventListener('mouseup', handleEnd);
-    };
-  }, [isResizingEditor]);
+  const handleEditorResizeEnd = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!isResizingEditor) return;
+      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+      setIsResizingEditor(false);
+    },
+    [isResizingEditor]
+  );
 
   // Canvas state
   const {
@@ -1725,6 +1724,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }}
             >
               <div className="flex items-center gap-1 p-1 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg border border-gray-200/60 dark:border-gray-700/60 hover:shadow-xl hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200">
+                {/* Drag grip — dedicated touch target for mobile drag */}
+                <div
+                  className="w-8 h-8 rounded-full text-gray-300 dark:text-gray-600 flex items-center justify-center flex-shrink-0 cursor-grab active:cursor-grabbing"
+                  aria-label="Drag to move"
+                  title="Drag to move"
+                >
+                  <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                    <circle cx={8} cy={5} r={2} />
+                    <circle cx={16} cy={5} r={2} />
+                    <circle cx={8} cy={12} r={2} />
+                    <circle cx={16} cy={12} r={2} />
+                    <circle cx={8} cy={19} r={2} />
+                    <circle cx={16} cy={19} r={2} />
+                  </svg>
+                </div>
                 {/* Scroll up — shown when not at top */}
                 {!isAtTop && (
                   <button
@@ -2263,10 +2277,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         {/* Outline resize handle */}
         {showOutline && !(isEditorMaximized && showEditor) && (
           <div
-            className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+            className={`h-full w-1 cursor-col-resize flex-shrink-0 group touch-none ${
               isResizingOutline ? 'bg-primary' : 'hover:bg-primary/50'
             }`}
-            onMouseDown={handleOutlineResizeStart}
+            onPointerDown={handleOutlineResizeStart}
+            onPointerMove={handleOutlineResizeMove}
+            onPointerUp={handleOutlineResizeEnd}
             onDoubleClick={handleOutlineResizeDoubleClick}
             title="拖动调整宽度，双击重置"
           >
@@ -2306,10 +2322,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         {/* Editor resize handle */}
         {showEditor && !isEditorMaximized && (
           <div
-            className={`h-full w-1 cursor-col-resize flex-shrink-0 group ${
+            className={`h-full w-1 cursor-col-resize flex-shrink-0 group touch-none ${
               isResizingEditor ? 'bg-primary' : 'hover:bg-primary/50'
             }`}
-            onMouseDown={handleEditorResizeStart}
+            onPointerDown={handleEditorResizeStart}
+            onPointerMove={handleEditorResizeMove}
+            onPointerUp={handleEditorResizeEnd}
             title="Drag to resize editor"
           >
             <div

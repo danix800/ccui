@@ -264,12 +264,12 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
         <>
           {/* 右边调整 */}
           <div
-            className="absolute top-8 right-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
+            className="absolute top-8 right-0 bottom-0 w-3 cursor-ew-resize resize-handle hover:bg-blue-500/30"
             onPointerDown={(e) => handleResizePointerDown(e, 'right', position)}
           />
           {/* 底边调整 */}
           <div
-            className="absolute left-0 right-0 bottom-0 h-2 cursor-ns-resize resize-handle hover:bg-blue-500/30"
+            className="absolute left-0 right-0 bottom-0 h-3 cursor-ns-resize resize-handle hover:bg-blue-500/30"
             onPointerDown={(e) => handleResizePointerDown(e, 'bottom', position)}
           />
           {/* 右下角调整 */}
@@ -279,12 +279,12 @@ const FloatingTerminal: React.FC<FloatingTerminalProps> = ({
           />
           {/* 左边调整 */}
           <div
-            className="absolute top-8 left-0 bottom-0 w-2 cursor-ew-resize resize-handle hover:bg-blue-500/30"
+            className="absolute top-8 left-0 bottom-0 w-3 cursor-ew-resize resize-handle hover:bg-blue-500/30"
             onPointerDown={(e) => handleResizePointerDown(e, 'left', position)}
           />
           {/* 顶边调整（标题栏下方） */}
           <div
-            className="absolute left-0 right-0 top-8 h-1 cursor-ns-resize resize-handle hover:bg-blue-500/30"
+            className="absolute left-0 right-0 top-8 h-2 cursor-ns-resize resize-handle hover:bg-blue-500/30"
             style={{ top: '32px' }}
             onPointerDown={(e) => handleResizePointerDown(e, 'top', position)}
           />
