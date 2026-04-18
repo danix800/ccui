@@ -123,9 +123,9 @@
       "label": "Auto Extract",
       "description": "Extract knowledge from session completions"
     },
-    "injection.llm_threshold": {
-      "label": "LLM Threshold",
-      "description": "Min candidates before LLM selection activates (1-20)"
+    "injection.llm_timeout": {
+      "label": "LLM Timeout",
+      "description": "Timeout for LLM selection API call in seconds (3-30)"
     },
     "injection.min_confidence": {
       "label": "Min Confidence",

@@ -25,7 +25,8 @@ const log = createLogger(import.meta.url);
 export async function llmSelectRelevant(
   taskContext: string,
   candidates: KnowledgeEntry[],
-  maxSelect: number = 10
+  maxSelect: number = 10,
+  timeoutMs: number = 10000
 ): Promise<string[]> {
   if (candidates.length <= maxSelect) {
     return candidates.map((c) => c.id);
@@ -58,7 +59,7 @@ Ordered by relevance (most relevant first). No explanation.`;
   const baseUrl = process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000); // 5s timeout
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(`${baseUrl}/v1/messages`, {

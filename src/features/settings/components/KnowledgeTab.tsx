@@ -101,7 +101,7 @@ const CONFIG_KEYS = [
   'injection.catalog_size',
   'injection.min_confidence',
   'injection.llm_selection',
-  'injection.llm_threshold',
+  'injection.llm_timeout',
 ];
 
 export default function KnowledgeTab() {
@@ -126,9 +126,9 @@ export default function KnowledgeTab() {
     if (!config) return null;
 
     // injection.enabled OFF → disable everything except the toggle itself
-    // injection.llm_selection OFF → additionally disable llm_threshold
+    // injection.llm_selection OFF → additionally disable llm_timeout
     let disabled = key !== 'injection.enabled' && isDisabled;
-    if (key === 'injection.llm_threshold' && llmSelectionOff) disabled = true;
+    if (key === 'injection.llm_timeout' && llmSelectionOff) disabled = true;
     const label = t(`knowledge.${key}.label`, key);
     const description = t(`knowledge.${key}.description`, '');
 

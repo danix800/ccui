@@ -429,12 +429,28 @@ export async function buildKnowledgeBlock(
     return b.updatedAt.localeCompare(a.updatedAt);
   });
 
+  // Pre-filter by confidence before LLM selection so LLM only sees entries that will survive
+  const beforeConfFilter = allEntries.length;
+  allEntries = allEntries.filter((e) => e.confidence >= injectionConfig.minConfidence);
+  if (allEntries.length < beforeConfFilter) {
+    log.debug('Knowledge injection: confidence pre-filter', {
+      before: beforeConfFilter,
+      after: allEntries.length,
+      minConfidence: injectionConfig.minConfidence,
+    });
+  }
+
   // Layer B: LLM-assisted selection (optional)
   let selected = allEntries;
-  const llmThreshold = injectionConfig.llmThreshold;
-  if (options?.useLLMSelection && cleanedTaskContext && allEntries.length > llmThreshold) {
+  const catalogSize = injectionConfig.catalogSize;
+  if (allEntries.length > catalogSize && options?.useLLMSelection && cleanedTaskContext) {
     try {
-      const selectedIds = await llmSelectRelevant(cleanedTaskContext, allEntries, 10);
+      const selectedIds = await llmSelectRelevant(
+        cleanedTaskContext,
+        allEntries,
+        catalogSize,
+        injectionConfig.llmTimeout * 1000
+      );
       const idOrder = new Map(selectedIds.map((id, i) => [id, i]));
       selected = allEntries
         .filter((e) => idOrder.has(e.id))
@@ -448,22 +464,8 @@ export async function buildKnowledgeBlock(
     }
   }
 
-  // Limit to KNOWLEDGE_CATALOG_SIZE entries (default 10)
-  const KNOWLEDGE_CATALOG_SIZE = injectionConfig.catalogSize;
-  let limited = selected.slice(0, KNOWLEDGE_CATALOG_SIZE);
-
-  // Post-filter by confidence AFTER catalog_size limit.
-  // This guarantees subset property: raising min_confidence can only remove
-  // entries from the result, never reveal different ones.
-  const beforeConfFilter = limited.length;
-  limited = limited.filter((e) => e.confidence >= injectionConfig.minConfidence);
-  if (limited.length < beforeConfFilter) {
-    log.debug('Knowledge injection: confidence post-filter', {
-      before: beforeConfFilter,
-      after: limited.length,
-      minConfidence: injectionConfig.minConfidence,
-    });
-  }
+  // Limit to catalogSize entries
+  const limited = selected.slice(0, catalogSize);
 
   if (limited.length === 0) {
     try {

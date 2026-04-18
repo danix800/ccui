@@ -8,7 +8,7 @@ export interface InjectionConfig {
   enabled: boolean;
   catalogSize: number;
   llmSelection: boolean;
-  llmThreshold: number;
+  llmTimeout: number;
   minConfidence: number;
   autoExtract: boolean;
 }
@@ -52,11 +52,11 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
     isBoolean: true,
   },
   {
-    key: 'injection.llm_threshold',
-    envVar: 'KNOWLEDGE_LLM_THRESHOLD',
-    defaultValue: 3,
-    minBound: 1,
-    maxBound: 20,
+    key: 'injection.llm_timeout',
+    envVar: 'KNOWLEDGE_LLM_TIMEOUT',
+    defaultValue: 10,
+    minBound: 3,
+    maxBound: 30,
     step: 1,
     isBoolean: false,
   },
@@ -125,7 +125,7 @@ export function getInjectionConfig(): InjectionConfig {
     enabled: readValue(CONFIG_MAP.get('injection.enabled')!) === 1,
     catalogSize: readValue(CONFIG_MAP.get('injection.catalog_size')!),
     llmSelection: readValue(CONFIG_MAP.get('injection.llm_selection')!) === 1,
-    llmThreshold: readValue(CONFIG_MAP.get('injection.llm_threshold')!),
+    llmTimeout: readValue(CONFIG_MAP.get('injection.llm_timeout')!),
     minConfidence: readValue(CONFIG_MAP.get('injection.min_confidence')!),
     autoExtract: readValue(CONFIG_MAP.get('extraction.auto_extract')!) === 1,
   };

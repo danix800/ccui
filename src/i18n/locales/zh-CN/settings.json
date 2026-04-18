@@ -123,9 +123,9 @@
       "label": "自动提取",
       "description": "从会话完成中提取知识"
     },
-    "injection.llm_threshold": {
-      "label": "LLM 阈值",
-      "description": "触发 LLM 筛选的最小候选数 (1-20)"
+    "injection.llm_timeout": {
+      "label": "LLM 超时",
+      "description": "LLM 筛选 API 调用超时时间（秒）(3-30)"
     },
     "injection.min_confidence": {
       "label": "最低置信度",
