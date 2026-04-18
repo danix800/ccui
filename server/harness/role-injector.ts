@@ -23,7 +23,7 @@ export interface HarnessInjectionResult {
 /**
  * Detect harness tags in initial_message:
  * - <role>generator|evaluator</role> → inject full role prompt
- * - <feature-list>fl-xxx</feature-list> → extract and remove
+ * - <feature-list>fl-xxx</feature-list> → extract ID + replace tag with plain text
  * - <!-- session-identity:parent session=XXX project=YYY --> → extract parent session ID
  *
  * Returns the transformed message and extracted metadata.
@@ -50,11 +50,11 @@ export function injectRolePrompt(initialMessage: string): HarnessInjectionResult
     }
   }
 
-  // Extract feature list ID
+  // Extract feature list ID — keep it visible in the message as plain text
   const featureListMatch = message.match(FEATURE_LIST_PATTERN);
   if (featureListMatch) {
     featureListId = featureListMatch[1];
-    message = message.replace(FEATURE_LIST_PATTERN, '').trim();
+    message = message.replace(FEATURE_LIST_PATTERN, `**feature_list_id: \`${featureListId}\`**`);
     log.debug('feature list ID extracted', { featureListId });
   }
 
