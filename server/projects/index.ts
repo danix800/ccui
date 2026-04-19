@@ -62,6 +62,9 @@ export type {
   ClaudeParseJsonlSessionsResult,
 } from '@server/projects/claude-sessions';
 
+// Changed files
+export { getSessionChangedFiles } from '@server/projects/changed-files';
+
 // Cursor sessions functions
 export { getCursorSessions } from '@server/projects/cursor-sessions';
 

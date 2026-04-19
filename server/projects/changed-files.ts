@@ -1,0 +1,112 @@
+import os from 'os';
+import path from 'path';
+
+import { extractProjectDirectory } from '@server/projects/discovery';
+import { sessionEntryCache } from '@server/services/session-entry-cache';
+import { createLogger } from '@server/utils/logger';
+
+import type { ChangedFileEntry, ChangedFilesResponse } from '@shared/models/api/changed-files';
+
+const log = createLogger(import.meta.url);
+
+interface TrackedFileBackup {
+  backupFileName: string | null;
+  version: number;
+  backupTime: string;
+}
+
+interface FileHistorySnapshot {
+  messageId: string;
+  trackedFileBackups: Record<string, TrackedFileBackup>;
+  timestamp: string;
+}
+
+interface FileHistoryEntry {
+  type: 'file-history-snapshot';
+  messageId: string;
+  snapshot: FileHistorySnapshot;
+  isSnapshotUpdate: boolean;
+}
+
+/**
+ * Extract changed files from a session's JSONL file-history-snapshot entries.
+ * Aggregates all trackedFileBackups across all snapshots into a deduplicated file list.
+ */
+export async function getSessionChangedFiles(
+  projectName: string,
+  sessionId: string
+): Promise<ChangedFilesResponse> {
+  const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+
+  let rawEntries;
+  try {
+    rawEntries = await sessionEntryCache.getEntries(projectDir, projectName, sessionId);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { files: [], totalFiles: 0 };
+    }
+    throw error;
+  }
+
+  // Filter file-history-snapshot entries
+  const snapshotEntries = rawEntries.filter(
+    (e) => e.type === 'file-history-snapshot'
+  ) as unknown as FileHistoryEntry[];
+
+  if (snapshotEntries.length === 0) {
+    return { files: [], totalFiles: 0 };
+  }
+
+  // Aggregate: deduplicate by file path, track first seen time and max version
+  const fileMap = new Map<
+    string,
+    { status: 'added' | 'modified'; firstSeenAt: string; latestVersion: number }
+  >();
+
+  for (const entry of snapshotEntries) {
+    const backups = entry.snapshot?.trackedFileBackups;
+    if (!backups) continue;
+
+    for (const [filePath, backup] of Object.entries(backups)) {
+      const existing = fileMap.get(filePath);
+      if (!existing) {
+        fileMap.set(filePath, {
+          status: backup.backupFileName === null ? 'added' : 'modified',
+          firstSeenAt: backup.backupTime || entry.snapshot.timestamp,
+          latestVersion: backup.version,
+        });
+      } else {
+        // Update latestVersion if higher
+        if (backup.version > existing.latestVersion) {
+          existing.latestVersion = backup.version;
+        }
+      }
+    }
+  }
+
+  // Resolve project directory for relative paths
+  let projectRoot: string;
+  try {
+    projectRoot = await extractProjectDirectory(projectName);
+  } catch {
+    projectRoot = '';
+  }
+
+  // Build response, sorted alphabetically by relativePath
+  const files: ChangedFileEntry[] = Array.from(fileMap.entries())
+    .map(([filePath, info]) => ({
+      path: filePath,
+      relativePath:
+        projectRoot && filePath.startsWith(projectRoot)
+          ? filePath.slice(projectRoot.length + 1) // +1 for trailing /
+          : filePath,
+      status: info.status,
+      firstSeenAt: info.firstSeenAt,
+      latestVersion: info.latestVersion,
+    }))
+    .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
+
+  log.debug('getSessionChangedFiles', { sessionId, totalFiles: files.length });
+
+  return { files, totalFiles: files.length };
+}
