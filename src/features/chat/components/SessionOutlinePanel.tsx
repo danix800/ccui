@@ -8,6 +8,7 @@ import {
   TimelineTab,
   type HarnessTab,
 } from '@/components/FloatingHarness';
+import { ChangedFilesList } from '@/features/chat/components/OutlineFiles';
 import { RawFileSelector, RawJsonlView } from '@/features/chat/components/OutlineRaw';
 import { OutlineTreeNode } from '@/features/chat/components/OutlineTree';
 import { BranchSelector } from '@/features/chat/components/OutlineTree/BranchSelector';
@@ -21,6 +22,7 @@ import { api } from '@/utils/api';
 
 import type { RawJsonlViewHandle } from '@/features/chat/components/OutlineRaw';
 import type { ViewingBranch } from '@/features/chat/hooks/useSessionOutline';
+import type { ChangedFilesResponse } from '@shared/models/api/changed-files';
 import type {
   OutlineDetail,
   OutlineEntryDto,
@@ -29,7 +31,7 @@ import type {
 } from '@shared/models/api/messages';
 import type { FeatureStats } from '@shared/types/harness';
 
-type OutlineViewMode = 'linear' | 'tree' | 'raw';
+type OutlineViewMode = 'linear' | 'tree' | 'raw' | 'files';
 
 /** Lightweight summary returned by the "all FLs for session" endpoint */
 interface FlBriefSummary {
@@ -71,6 +73,10 @@ interface SessionOutlinePanelProps {
   onLoadMoreRaw?: () => void;
   onClose?: () => void;
   onNavigateToSession?: (sessionId: string) => void;
+  // Files mode props
+  changedFilesData?: ChangedFilesResponse | null;
+  isChangedFilesLoading?: boolean;
+  onFetchChangedFiles?: () => void;
 }
 
 const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
@@ -248,6 +254,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   onLoadMoreRaw,
   onClose,
   onNavigateToSession,
+  changedFilesData,
+  isChangedFilesLoading,
+  onFetchChangedFiles,
 }) => {
   const { t } = useTranslation('chat');
   const [viewMode, setViewMode] = useState<OutlineViewMode>('linear');
@@ -633,9 +642,19 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     }
   }, [viewMode, onFetchRaw]);
 
+  // Auto-fetch changed files on first switch to files mode
+  const changedFilesFetchedRef = useRef(false);
+  useEffect(() => {
+    if (viewMode === 'files' && !changedFilesFetchedRef.current && onFetchChangedFiles) {
+      changedFilesFetchedRef.current = true;
+      onFetchChangedFiles();
+    }
+  }, [viewMode, onFetchChangedFiles]);
+
   // Reset raw fetch flag when session changes
   useEffect(() => {
     rawFetchedRef.current = false;
+    changedFilesFetchedRef.current = false;
   }, [sessionId]);
 
   if (!visible) return null;
@@ -688,6 +707,17 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
               title="Raw"
             >
               R
+            </button>
+            <button
+              onClick={() => setViewMode('files')}
+              className={`text-[10px] px-1.5 py-0.5 ${
+                viewMode === 'files'
+                  ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
+                  : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+              }`}
+              title="Changed Files"
+            >
+              F
             </button>
           </div>
         </div>
@@ -891,6 +921,12 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
               isLoading={isRawLoading ?? false}
               onFetch={(opts) => onFetchRaw?.(opts)}
               onLoadMore={onLoadMoreRaw}
+            />
+          ) : viewMode === 'files' ? (
+            // Changed files view
+            <ChangedFilesList
+              data={changedFilesData ?? null}
+              isLoading={isChangedFilesLoading ?? false}
             />
           ) : viewMode === 'tree' ? (
             // Tree view

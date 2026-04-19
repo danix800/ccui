@@ -652,6 +652,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     isRawLoading: isOutlineRawLoading,
     fetchRawEntries: outlineFetchRawEntries,
     loadMoreRawEntries: outlineLoadMoreRawEntries,
+    changedFilesData: outlineChangedFilesData,
+    isChangedFilesLoading: isOutlineChangedFilesLoading,
+    fetchChangedFiles: outlineFetchChangedFiles,
   } = useSessionOutline({
     projectName: selectedProject?.path ?? '',
     sessionId: currentSessionId,
@@ -2332,6 +2335,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           onLoadMoreRaw={outlineLoadMoreRawEntries}
           onClose={() => setShowOutline(false)}
           onNavigateToSession={(sid) => onNavigateToSession('', sid)}
+          changedFilesData={outlineChangedFilesData}
+          isChangedFilesLoading={isOutlineChangedFilesLoading}
+          onFetchChangedFiles={outlineFetchChangedFiles}
         />
 
         {/* Editor resize handle */}
