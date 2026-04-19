@@ -5,6 +5,7 @@ import { extractProjectDirectory } from '@server/projects/discovery';
 import { sessionEntryCache } from '@server/services/session-entry-cache';
 import { createLogger } from '@server/utils/logger';
 
+import type { RawEntry } from '@server/services/session-entry-cache';
 import type { ChangedFileEntry, ChangedFilesResponse } from '@shared/models/api/changed-files';
 
 const log = createLogger(import.meta.url);
@@ -21,11 +22,8 @@ interface FileHistorySnapshot {
   timestamp: string;
 }
 
-interface FileHistoryEntry {
-  type: 'file-history-snapshot';
-  messageId: string;
-  snapshot: FileHistorySnapshot;
-  isSnapshotUpdate: boolean;
+function isFileHistoryEntry(e: RawEntry): e is RawEntry & { snapshot: FileHistorySnapshot } {
+  return e.type === 'file-history-snapshot' && e.snapshot != null;
 }
 
 /**
@@ -48,10 +46,8 @@ export async function getSessionChangedFiles(
     throw error;
   }
 
-  // Filter file-history-snapshot entries
-  const snapshotEntries = rawEntries.filter(
-    (e) => e.type === 'file-history-snapshot'
-  ) as unknown as FileHistoryEntry[];
+  // Filter file-history-snapshot entries using type guard
+  const snapshotEntries = rawEntries.filter(isFileHistoryEntry);
 
   if (snapshotEntries.length === 0) {
     return { files: [], totalFiles: 0 };

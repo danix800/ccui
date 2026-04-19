@@ -170,6 +170,10 @@ export function useSessionOutline({
   const rawFileRef = useRef('main');
   const rawActivatedRef = useRef(false);
 
+  // ======== Files mode refs (declared early for session reset) ========
+  const changedFilesActivatedRef = useRef(false);
+  const prevFilesMessageCountRef = useRef(0);
+
   // Reset viewingBranch and raw state when session changes
   useEffect(() => {
     if (sessionId !== prevSessionIdRef.current) {
@@ -180,6 +184,9 @@ export function useSessionOutline({
       rawOffsetRef.current = 0;
       rawFileRef.current = 'main';
       rawActivatedRef.current = false;
+      changedFilesActivatedRef.current = false;
+      prevFilesMessageCountRef.current = 0;
+      setChangedFilesData(null);
     }
   }, [sessionId]);
 
@@ -392,6 +399,30 @@ export function useSessionOutline({
     }
   }, [sessionId, projectName]);
 
+  // Re-fetch changed files when new messages arrive (convertedMessages.length changes)
+  // Only re-fetches if files tab has been activated (user opened it at least once)
+
+  useEffect(() => {
+    if (!projectName || !sessionId || !changedFilesActivatedRef.current) {
+      return;
+    }
+    if (convertedMessages.length === prevFilesMessageCountRef.current) return;
+    prevFilesMessageCountRef.current = convertedMessages.length;
+    if (convertedMessages.length === 0) return;
+
+    const timer = setTimeout(() => {
+      fetchChangedFiles();
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [convertedMessages.length, projectName, sessionId, fetchChangedFiles]);
+
+  // Wrapper that marks files as activated on first call
+  const fetchChangedFilesAndActivate = useCallback(() => {
+    changedFilesActivatedRef.current = true;
+    fetchChangedFiles();
+  }, [fetchChangedFiles]);
+
   return {
     // Linear mode
     entries,
@@ -414,7 +445,7 @@ export function useSessionOutline({
     // Files mode (changed files)
     changedFilesData,
     isChangedFilesLoading,
-    fetchChangedFiles,
+    fetchChangedFiles: fetchChangedFilesAndActivate,
   };
 }
 

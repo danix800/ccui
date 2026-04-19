@@ -39,6 +39,7 @@ import {
   addProjectManually,
   extractProjectDirectory,
 } from '@server/projects';
+import { getSessionChangedFiles } from '@server/projects/changed-files';
 import {
   getSessionOutline,
   getSessionOutlineTree,
@@ -973,6 +974,23 @@ export function mountRoutes(app: Application, _PORT: number): void {
         res.json(result);
       } catch (error: unknown) {
         log.error('Error fetching raw JSONL entries:', { err: error });
+        res.status(500).json({ error: getErrorMessage(error) });
+      }
+    }
+  );
+
+  // Get session changed files (from file-history-snapshot entries)
+  app.get(
+    '/api/projects/:projectName/sessions/:sessionId/outline/changed-files',
+    authenticateToken,
+    async (req: ProjectRequest, res: Response) => {
+      try {
+        const { projectName, sessionId } = req.params;
+        const { resolvedSessionId } = await resolveOutlineSession(sessionId!);
+        const result = await getSessionChangedFiles(projectName!, resolvedSessionId);
+        res.json(result);
+      } catch (error: unknown) {
+        log.error('Error fetching session changed files:', { err: error });
         res.status(500).json({ error: getErrorMessage(error) });
       }
     }
