@@ -126,8 +126,13 @@ export async function getSessionChangedFiles(
     turnLatestSnapshot.set(snap.messageId, snap);
   }
 
-  // Walk turns in order, tracking cumulative (filePath → version) state
-  const cumulative = new Map<string, number>(); // filePath → highest version seen so far
+  // Walk turns in order, tracking which files have already appeared in prior turns.
+  // A file belongs to the turn where it FIRST appears in the snapshots.
+  // NOTE: Claude Code creates proactive backups at the start of each turn for all
+  // previously-tracked files (incrementing their version), even if those files are
+  // not actually modified in that turn. We therefore cannot use version increments
+  // to detect modifications — we use first-appearance instead.
+  const seenFiles = new Set<string>(); // files that appeared in any previous turn
   const turns: TurnEntry[] = [];
 
   for (const messageId of turnOrder) {
@@ -138,9 +143,8 @@ export async function getSessionChangedFiles(
     const delta: TurnFileEntry[] = [];
 
     for (const [filePath, backup] of Object.entries(backups)) {
-      const prevVersion = cumulative.get(filePath);
-      // Include file in delta if: never seen before, or version increased
-      if (prevVersion === undefined || backup.version > prevVersion) {
+      if (!seenFiles.has(filePath)) {
+        // First time this file appears across all turns
         const globalInfo = fileMap.get(filePath);
         delta.push({
           path: filePath,
@@ -148,7 +152,7 @@ export async function getSessionChangedFiles(
           status: globalInfo?.status ?? (backup.backupFileName === null ? 'added' : 'modified'),
           version: backup.version,
         });
-        cumulative.set(filePath, backup.version);
+        seenFiles.add(filePath);
       }
     }
 
