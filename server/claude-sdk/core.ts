@@ -103,6 +103,7 @@ export interface SDKOptions {
   // We cast when passing to SDK
   canUseTool?: unknown;
   skipWebFetchPreflight?: boolean;
+  enableFileCheckpointing?: boolean;
 }
 
 /**
@@ -269,6 +270,10 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   if (userOptions.skipWebFetchPreflight !== undefined) {
     sdkOptions.skipWebFetchPreflight = userOptions.skipWebFetchPreflight;
   }
+
+  // Enable file checkpointing so SDK sessions generate file-history-snapshot
+  // entries in the JSONL, enabling the Files tab to show changed files.
+  sdkOptions.enableFileCheckpointing = true;
 
   return sdkOptions;
 }
