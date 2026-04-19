@@ -17,6 +17,8 @@ interface UseFabDraggableReturn {
   /** Whether the FAB is above the vertical center of the viewport (for sub-menu direction) */
   isAboveCenter: boolean;
   handlePointerDown: (e: React.PointerEvent) => void;
+  /** Reset FAB to the bottom-right corner (default position) */
+  resetToBottomRight: () => void;
 }
 
 /**
@@ -136,6 +138,12 @@ export function useFabDraggable(
     };
   }, [isDragging, clamp]);
 
+  const resetToBottomRight = useCallback(() => {
+    const reset = clamp({ right: 24, bottom: 24 });
+    setPosition(reset);
+    localStorage.setItem(localStorageKey, JSON.stringify(reset));
+  }, [clamp, localStorageKey]);
+
   const isAboveCenter = position.bottom > window.innerHeight / 2;
 
   return {
@@ -143,5 +151,6 @@ export function useFabDraggable(
     style: { right: position.right, bottom: position.bottom },
     isAboveCenter,
     handlePointerDown,
+    resetToBottomRight,
   };
 }

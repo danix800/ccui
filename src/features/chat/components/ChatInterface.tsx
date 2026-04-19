@@ -678,6 +678,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     style: fabStyle,
     isAboveCenter,
     handlePointerDown: handleFabPointerDown,
+    resetToBottomRight: resetFabPosition,
   } = useFabDraggable('chatFabPosition', { right: 24, bottom: 200 });
   // Track the number of processed WebSocket messages to handle batched updates.
   // Initialize from current backlog to avoid replaying historical events into
@@ -1724,11 +1725,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }}
             >
               <div className="flex items-center gap-1 p-1 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg border border-gray-200/60 dark:border-gray-700/60 hover:shadow-xl hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200">
-                {/* Drag grip — dedicated touch target for mobile drag */}
+                {/* Drag grip — dedicated touch target for mobile drag; double-click to reset to bottom-right */}
                 <div
                   className="w-8 h-8 rounded-full text-gray-300 dark:text-gray-600 flex items-center justify-center flex-shrink-0 cursor-grab active:cursor-grabbing"
-                  aria-label="Drag to move"
-                  title="Drag to move"
+                  aria-label="Drag to move; double-click to reset position"
+                  title="Drag to move · Double-click to reset to bottom-right"
+                  onDoubleClick={resetFabPosition}
                 >
                   <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
                     <circle cx={8} cy={5} r={2} />
