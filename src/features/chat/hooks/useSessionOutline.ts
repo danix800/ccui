@@ -12,9 +12,11 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 
 import { api } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
+import { ChangedFilesResponseSchema } from '@shared/models/api/changed-files';
 import { OutlineResponseDtoSchema } from '@shared/models/api/messages';
 
 import type { ConvertedMessage } from '@/utils/messageConverter';
+import type { ChangedFilesResponse } from '@shared/models/api/changed-files';
 import type {
   OutlineDetail,
   OutlineEntryDto,
@@ -360,6 +362,36 @@ export function useSessionOutline({
     fetchRawEntries({ offset: nextOffset, limit: 200 });
   }, [rawData?.hasMore, isRawLoading, fetchRawEntries]);
 
+  // ======== Files mode (changed files) ========
+  const [changedFilesData, setChangedFilesData] = useState<ChangedFilesResponse | null>(null);
+  const [isChangedFilesLoading, setIsChangedFilesLoading] = useState(false);
+
+  const fetchChangedFiles = useCallback(async () => {
+    if (!sessionId || !projectName) return;
+    setIsChangedFilesLoading(true);
+    try {
+      const res = await api.sessionChangedFiles(projectName, sessionId);
+      if (!res.ok) {
+        log.error('failed to fetch changed files', { status: res.status });
+        setChangedFilesData(null);
+        return;
+      }
+      const raw = await res.json();
+      const parsed = ChangedFilesResponseSchema.safeParse(raw);
+      if (!parsed.success) {
+        log.error('invalid changed files response', { err: parsed.error });
+        setChangedFilesData(null);
+        return;
+      }
+      setChangedFilesData(parsed.data);
+    } catch (err) {
+      log.error('failed to fetch changed files', { err });
+      setChangedFilesData(null);
+    } finally {
+      setIsChangedFilesLoading(false);
+    }
+  }, [sessionId, projectName]);
+
   return {
     // Linear mode
     entries,
@@ -379,6 +411,10 @@ export function useSessionOutline({
     isRawLoading,
     fetchRawEntries,
     loadMoreRawEntries,
+    // Files mode (changed files)
+    changedFilesData,
+    isChangedFilesLoading,
+    fetchChangedFiles,
   };
 }
 
