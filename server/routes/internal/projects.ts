@@ -10,6 +10,7 @@ import {
   deleteProject,
   addProjectManually,
 } from '@server/projects';
+import { getSessionChangedFiles } from '@server/projects/changed-files';
 import {
   getSessionOutline,
   getSessionOutlineTree,
@@ -214,6 +215,23 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         res.json(result);
       } catch (error) {
         log.error('Error fetching raw JSONL entries:', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // Get session changed files (from file-history-snapshot entries)
+  router.get(
+    '/projects/:projectName/sessions/:sessionId/outline/changed-files',
+    localhostOnly,
+    async (req: Request, res: Response) => {
+      try {
+        const { projectName, sessionId: rawSessionId } = req.params;
+        const sessionId = await resolveToProviderSessionId(rawSessionId);
+        const result = await getSessionChangedFiles(projectName, sessionId);
+        res.json(result);
+      } catch (error) {
+        log.error('Error fetching session changed files:', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
