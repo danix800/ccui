@@ -170,6 +170,11 @@ export const api = {
       `/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}/outline/raw?${params.toString()}`
     );
   },
+  sessionChangedFiles: (projectPath: string, sessionId: string): Promise<Response> => {
+    return authenticatedFetch(
+      `/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}/outline/changed-files`
+    );
+  },
   renameProject: (projectPath: string, displayName: string): Promise<Response> =>
     authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/rename`, {
       method: 'PUT',
