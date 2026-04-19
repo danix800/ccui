@@ -91,7 +91,7 @@ export function useSessionMessages(
   // sessionMessages retains ALL entries (for future tree/outline features).
   const convertedMessages = useMemo(() => {
     const activeBranch = filterActiveBranch(sessionMessages);
-    return convertSessionMessages(activeBranch);
+    return convertSessionMessages(activeBranch, sessionMessages);
   }, [sessionMessages]);
 
   return {

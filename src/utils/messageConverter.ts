@@ -195,14 +195,26 @@ function extractToolResultText(content: unknown): { text: string; rawJson?: stri
 }
 
 /**
- * Convert raw session messages to display format
+ * Convert raw session messages to display format.
+ *
+ * @param rawMessages - Active-branch messages to render (output of filterActiveBranch)
+ * @param allRawMessages - Full unfiltered message set used for tool_result collection.
+ *   Pass this when rawMessages is a filtered subset (e.g. active branch only) so that
+ *   tool_results on "sibling" branches (sequential multi-tool-call chains) are not lost.
+ *   Defaults to rawMessages for backward compatibility.
  */
-export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMessage[] {
+export function convertSessionMessages(
+  rawMessages: RawMessage[],
+  allRawMessages: RawMessage[] = rawMessages
+): ConvertedMessage[] {
   const converted: ConvertedMessage[] = [];
   const toolResults = new Map<string, ToolResult>(); // Map tool_use_id to tool result
 
-  // First pass: collect all tool results
-  for (const msg of rawMessages) {
+  // First pass: collect ALL tool results from the full unfiltered set.
+  // Using allRawMessages here is critical: filterActiveBranch can strip tool_result
+  // user-messages that share a parentUuid with a subsequent tool_use (the Claude SDK
+  // chains sequential tool calls this way), making them look like abandoned branches.
+  for (const msg of allRawMessages) {
     if (msg.message?.role === 'user' && Array.isArray(msg.message?.content)) {
       for (const part of msg.message.content) {
         if (part.type === 'tool_result' && part.tool_use_id) {
@@ -220,7 +232,7 @@ export function convertSessionMessages(rawMessages: RawMessage[]): ConvertedMess
     }
   }
 
-  // Second pass: process messages and attach tool results to tool uses
+  // Second pass: process active-branch messages and attach tool results to tool uses
   for (const msg of rawMessages) {
     // Handle compact_boundary entries — insert a visual divider
     if (msg.type === 'system' && msg.subtype === 'compact_boundary') {

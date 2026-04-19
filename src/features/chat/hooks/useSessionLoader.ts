@@ -159,7 +159,7 @@ interface UseSessionLoaderProps<TChatMessage> {
     loadMore?: boolean,
     provider?: string
   ) => Promise<RawMessage[]>;
-  convertSessionMessages: (messages: RawMessage[]) => TChatMessage[];
+  convertSessionMessages: (messages: RawMessage[], allMessages?: RawMessage[]) => TChatMessage[];
   resetStreamingState: () => void;
   hasInitialLoadRef: MutableRefObject<boolean>;
   loadingTargetSessionIdRef: MutableRefObject<string | null | undefined>;
@@ -430,7 +430,7 @@ export function useSessionLoader<TChatMessage>({
           // Directly convert and set chatMessages to ensure they display even when isLoading is true
           // This is necessary because the useEffect that updates chatMessages skips when isLoading=true
           // (to prevent duplicates during streaming), but during initial load we need the messages
-          const converted = convertSessionMessages(filterActiveBranch(messages));
+          const converted = convertSessionMessages(filterActiveBranch(messages), messages);
           setChatMessages(converted);
           // Scroll will be handled by the main scroll useEffect after messages are rendered
         } else {
@@ -550,7 +550,7 @@ interface UseExternalMessageUpdatesProps<TChatMessage> {
     loadMore?: boolean,
     provider?: string
   ) => Promise<RawMessage[]>;
-  convertSessionMessages: (messages: RawMessage[]) => TChatMessage[];
+  convertSessionMessages: (messages: RawMessage[], allMessages?: RawMessage[]) => TChatMessage[];
   loadingTargetSessionIdRef: MutableRefObject<string | null>;
   messagesOffsetRef: MutableRefObject<number>;
   autoScrollToBottom: boolean;
@@ -660,7 +660,7 @@ export function useExternalMessageUpdates<TChatMessage>({
                 // preserve their scroll position / loaded history.
               } else {
                 // User hasn't paginated — safe to update chatMessages too.
-                const converted = convertSessionMessages(filterActiveBranch(messages));
+                const converted = convertSessionMessages(filterActiveBranch(messages), messages);
                 setChatMessages((prev) =>
                   mergeWithPreviousMessages ? mergeWithPreviousMessages(converted, prev) : converted
                 );
