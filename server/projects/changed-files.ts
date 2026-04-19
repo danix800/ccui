@@ -31,9 +31,19 @@ function isFileHistoryEntry(e: RawEntry): e is RawEntry & { snapshot: FileHistor
   return e.type === 'file-history-snapshot' && e.snapshot != null;
 }
 
+/** Tool names whose tool_use blocks carry a file path that was modified. */
+const FILE_MODIFYING_TOOLS = new Set(['Write', 'Edit', 'NotebookEdit']);
+
 /**
- * Extract changed files from a session's JSONL file-history-snapshot entries.
- * Returns a deduplicated file list (for summary) and per-turn deltas (for timeline view).
+ * Extract changed files from a session's JSONL data.
+ *
+ * - **Summary list** (`files`): deduplicated from `file-history-snapshot` entries,
+ *   showing added vs modified status and latest version.
+ * - **Turn timeline** (`turns`): derived from assistant tool_use entries (Write/Edit/
+ *   NotebookEdit), which accurately reflect per-turn file modifications. Snapshot data
+ *   alone cannot detect edits to already-tracked files because Claude Code only emits
+ *   `isSnapshotUpdate=true` when a NEW file is first tracked, not when an existing file
+ *   is re-edited.
  */
 export async function getSessionChangedFiles(
   projectName: string,
@@ -41,7 +51,7 @@ export async function getSessionChangedFiles(
 ): Promise<ChangedFilesResponse> {
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
-  let rawEntries;
+  let rawEntries: RawEntry[];
   try {
     rawEntries = await sessionEntryCache.getEntries(projectDir, projectName, sessionId);
   } catch (error) {
@@ -51,14 +61,8 @@ export async function getSessionChangedFiles(
     throw error;
   }
 
-  // Filter file-history-snapshot entries using type guard
+  // ── Summary file list (from file-history-snapshot entries) ──────────────
   const snapshotEntries = rawEntries.filter(isFileHistoryEntry);
-
-  if (snapshotEntries.length === 0) {
-    return { files: [], totalFiles: 0, turns: [] };
-  }
-
-  // Aggregate: deduplicate by file path, track first seen time and max version
   const fileMap = new Map<
     string,
     { status: 'added' | 'modified'; firstSeenAt: string; latestVersion: number }
@@ -76,11 +80,8 @@ export async function getSessionChangedFiles(
           firstSeenAt: backup.backupTime || entry.snapshot.timestamp,
           latestVersion: backup.version,
         });
-      } else {
-        // Update latestVersion if higher
-        if (backup.version > existing.latestVersion) {
-          existing.latestVersion = backup.version;
-        }
+      } else if (backup.version > existing.latestVersion) {
+        existing.latestVersion = backup.version;
       }
     }
   }
@@ -95,11 +96,10 @@ export async function getSessionChangedFiles(
 
   function toRelativePath(filePath: string): string {
     return projectRoot && filePath.startsWith(projectRoot)
-      ? filePath.slice(projectRoot.length + 1) // +1 for trailing /
+      ? filePath.slice(projectRoot.length + 1)
       : filePath;
   }
 
-  // Build deduplicated file list sorted alphabetically
   const files: ChangedFileEntry[] = Array.from(fileMap.entries())
     .map(([filePath, info]) => ({
       path: filePath,
@@ -110,59 +110,91 @@ export async function getSessionChangedFiles(
     }))
     .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 
-  // Compute per-turn deltas
-  // Strategy: group snapshots by messageId (keep last seen per messageId, preserving
-  // chronological order of first appearance). Then walk turns, computing the delta
-  // vs cumulative state.
-  const turnOrder: string[] = []; // messageIds in order of first appearance
-  const turnLatestSnapshot = new Map<string, FileHistorySnapshot>(); // messageId → latest snapshot
+  // ── Turn timeline (from tool_use entries) ──────────────────────────────
+  // Build an ordered list of user messages (= turns), then collect file-modifying
+  // tool_use blocks from the assistant messages that belong to each turn.
 
-  for (const entry of snapshotEntries) {
-    const snap = entry.snapshot;
-    if (!snap?.messageId) continue;
-    if (!turnLatestSnapshot.has(snap.messageId)) {
-      turnOrder.push(snap.messageId);
+  // Step 1: identify user message UUIDs in chronological order
+  const userTurns: Array<{ uuid: string; timestamp: string }> = [];
+  for (const entry of rawEntries) {
+    if (entry.type === 'user' && entry.message?.role === 'user' && entry.uuid) {
+      // Skip tool_result entries (they also have type=user, role=user)
+      const content = entry.message.content;
+      if (Array.isArray(content) && content.some((b) => b.type === 'tool_result')) continue;
+      userTurns.push({ uuid: entry.uuid, timestamp: entry.timestamp ?? '' });
     }
-    turnLatestSnapshot.set(snap.messageId, snap);
   }
 
-  // Walk turns in order, tracking which files have already appeared in prior turns.
-  // A file belongs to the turn where it FIRST appears in the snapshots.
-  // NOTE: Claude Code creates proactive backups at the start of each turn for all
-  // previously-tracked files (incrementing their version), even if those files are
-  // not actually modified in that turn. We therefore cannot use version increments
-  // to detect modifications — we use first-appearance instead.
-  const seenFiles = new Set<string>(); // files that appeared in any previous turn
+  // Step 2: for each assistant entry, extract file-modifying tool_use blocks
+  // and map them to the preceding user turn via parentUuid chain.
+  // Assistant messages have parentUuid pointing to the user message that started the turn.
+  const turnFiles = new Map<string, Set<string>>(); // userUuid → Set<filePath>
+
+  for (const entry of rawEntries) {
+    if (entry.type !== 'assistant') continue;
+    const content = entry.message?.content;
+    if (!Array.isArray(content)) continue;
+
+    for (const block of content) {
+      if (block.type !== 'tool_use') continue;
+      const toolName = block.name as string | undefined;
+      if (!toolName || !FILE_MODIFYING_TOOLS.has(toolName)) continue;
+
+      const input = block.input as Record<string, unknown> | undefined;
+      const filePath = (input?.file_path as string) || (input?.notebook_path as string) || '';
+      if (!filePath) continue;
+
+      // Walk up to find the user turn this assistant message belongs to.
+      // Assistant entries usually have parentUuid → user message uuid.
+      const parentId = entry.parentUuid;
+      if (!parentId) continue;
+
+      // The parentUuid might point directly to a user turn, or to another
+      // assistant message in the same turn chain. Find the matching user turn.
+      let turnUuid = parentId;
+      // Check if parentId is itself a user turn
+      if (!userTurns.some((t) => t.uuid === turnUuid)) {
+        // Look for the assistant's parent chain — find a user turn that precedes
+        // this entry. We use a simpler heuristic: the most recent user turn
+        // whose timestamp <= this entry's timestamp.
+        const entryTs = entry.timestamp ?? '';
+        for (let i = userTurns.length - 1; i >= 0; i--) {
+          if (userTurns[i].timestamp <= entryTs) {
+            turnUuid = userTurns[i].uuid;
+            break;
+          }
+        }
+      }
+
+      if (!turnFiles.has(turnUuid)) {
+        turnFiles.set(turnUuid, new Set());
+      }
+      turnFiles.get(turnUuid)!.add(filePath);
+    }
+  }
+
+  // Step 3: build TurnEntry[] from the collected data
   const turns: TurnEntry[] = [];
-
-  for (const messageId of turnOrder) {
-    const snap = turnLatestSnapshot.get(messageId);
-    if (!snap) continue;
-
-    const backups = snap.trackedFileBackups;
-    const delta: TurnFileEntry[] = [];
-
-    for (const [filePath, backup] of Object.entries(backups)) {
-      if (!seenFiles.has(filePath)) {
-        // First time this file appears across all turns
+  for (const userTurn of userTurns) {
+    const modifiedPaths = turnFiles.get(userTurn.uuid);
+    if (!modifiedPaths || modifiedPaths.size === 0) continue;
+    const turnFileEntries: TurnFileEntry[] = Array.from(modifiedPaths)
+      .map((filePath) => {
         const globalInfo = fileMap.get(filePath);
-        delta.push({
+        return {
           path: filePath,
           relativePath: toRelativePath(filePath),
-          status: globalInfo?.status ?? (backup.backupFileName === null ? 'added' : 'modified'),
-          version: backup.version,
-        });
-        seenFiles.add(filePath);
-      }
-    }
+          status: globalInfo?.status ?? ('modified' as const),
+          version: globalInfo?.latestVersion ?? 1,
+        };
+      })
+      .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 
-    if (delta.length > 0) {
-      turns.push({
-        messageId,
-        timestamp: snap.timestamp,
-        files: delta.sort((a, b) => a.relativePath.localeCompare(b.relativePath)),
-      });
-    }
+    turns.push({
+      messageId: userTurn.uuid,
+      timestamp: userTurn.timestamp,
+      files: turnFileEntries,
+    });
   }
 
   log.debug('getSessionChangedFiles', {
