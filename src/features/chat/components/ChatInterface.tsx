@@ -673,6 +673,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   >([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // Draggable FAB — anchored from right/bottom so it stays visible on viewport resize
+  // Ref for detecting double-tap/double-click on the drag grip
+  const fabGripLastPointerDownRef = useRef<number>(0);
   const {
     isDragging: isFabDragging,
     style: fabStyle,
@@ -1725,12 +1727,23 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               }}
             >
               <div className="flex items-center gap-1 p-1 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg border border-gray-200/60 dark:border-gray-700/60 hover:shadow-xl hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200">
-                {/* Drag grip — dedicated touch target for mobile drag; double-click to reset to bottom-right */}
+                {/* Drag grip — dedicated touch target for mobile drag; double-tap to reset to bottom-right */}
                 <div
                   className="w-8 h-8 rounded-full text-gray-300 dark:text-gray-600 flex items-center justify-center flex-shrink-0 cursor-grab active:cursor-grabbing"
-                  aria-label="Drag to move; double-click to reset position"
+                  aria-label="Drag to move; double-tap to reset position"
                   title="Drag to move · Double-click to reset to bottom-right"
-                  onDoubleClick={resetFabPosition}
+                  onPointerDown={(e) => {
+                    const now = Date.now();
+                    if (now - fabGripLastPointerDownRef.current < 300) {
+                      // Double-tap detected — reset FAB position, block drag
+                      e.stopPropagation();
+                      fabGripLastPointerDownRef.current = 0;
+                      resetFabPosition();
+                    } else {
+                      fabGripLastPointerDownRef.current = now;
+                      // Let event bubble to container to start drag
+                    }
+                  }}
                 >
                   <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
                     <circle cx={8} cy={5} r={2} />
