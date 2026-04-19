@@ -6,7 +6,12 @@ import { sessionEntryCache } from '@server/services/session-entry-cache';
 import { createLogger } from '@server/utils/logger';
 
 import type { RawEntry } from '@server/services/session-entry-cache';
-import type { ChangedFileEntry, ChangedFilesResponse } from '@shared/models/api/changed-files';
+import type {
+  ChangedFileEntry,
+  ChangedFilesResponse,
+  TurnEntry,
+  TurnFileEntry,
+} from '@shared/models/api/changed-files';
 
 const log = createLogger(import.meta.url);
 
@@ -28,7 +33,7 @@ function isFileHistoryEntry(e: RawEntry): e is RawEntry & { snapshot: FileHistor
 
 /**
  * Extract changed files from a session's JSONL file-history-snapshot entries.
- * Aggregates all trackedFileBackups across all snapshots into a deduplicated file list.
+ * Returns a deduplicated file list (for summary) and per-turn deltas (for timeline view).
  */
 export async function getSessionChangedFiles(
   projectName: string,
@@ -41,7 +46,7 @@ export async function getSessionChangedFiles(
     rawEntries = await sessionEntryCache.getEntries(projectDir, projectName, sessionId);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { files: [], totalFiles: 0 };
+      return { files: [], totalFiles: 0, turns: [] };
     }
     throw error;
   }
@@ -50,7 +55,7 @@ export async function getSessionChangedFiles(
   const snapshotEntries = rawEntries.filter(isFileHistoryEntry);
 
   if (snapshotEntries.length === 0) {
-    return { files: [], totalFiles: 0 };
+    return { files: [], totalFiles: 0, turns: [] };
   }
 
   // Aggregate: deduplicate by file path, track first seen time and max version
@@ -88,21 +93,79 @@ export async function getSessionChangedFiles(
     projectRoot = '';
   }
 
-  // Build response, sorted alphabetically by relativePath
+  function toRelativePath(filePath: string): string {
+    return projectRoot && filePath.startsWith(projectRoot)
+      ? filePath.slice(projectRoot.length + 1) // +1 for trailing /
+      : filePath;
+  }
+
+  // Build deduplicated file list sorted alphabetically
   const files: ChangedFileEntry[] = Array.from(fileMap.entries())
     .map(([filePath, info]) => ({
       path: filePath,
-      relativePath:
-        projectRoot && filePath.startsWith(projectRoot)
-          ? filePath.slice(projectRoot.length + 1) // +1 for trailing /
-          : filePath,
+      relativePath: toRelativePath(filePath),
       status: info.status,
       firstSeenAt: info.firstSeenAt,
       latestVersion: info.latestVersion,
     }))
     .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 
-  log.debug('getSessionChangedFiles', { sessionId, totalFiles: files.length });
+  // Compute per-turn deltas
+  // Strategy: group snapshots by messageId (keep last seen per messageId, preserving
+  // chronological order of first appearance). Then walk turns, computing the delta
+  // vs cumulative state.
+  const turnOrder: string[] = []; // messageIds in order of first appearance
+  const turnLatestSnapshot = new Map<string, FileHistorySnapshot>(); // messageId → latest snapshot
 
-  return { files, totalFiles: files.length };
+  for (const entry of snapshotEntries) {
+    const snap = entry.snapshot;
+    if (!snap?.messageId) continue;
+    if (!turnLatestSnapshot.has(snap.messageId)) {
+      turnOrder.push(snap.messageId);
+    }
+    turnLatestSnapshot.set(snap.messageId, snap);
+  }
+
+  // Walk turns in order, tracking cumulative (filePath → version) state
+  const cumulative = new Map<string, number>(); // filePath → highest version seen so far
+  const turns: TurnEntry[] = [];
+
+  for (const messageId of turnOrder) {
+    const snap = turnLatestSnapshot.get(messageId);
+    if (!snap) continue;
+
+    const backups = snap.trackedFileBackups;
+    const delta: TurnFileEntry[] = [];
+
+    for (const [filePath, backup] of Object.entries(backups)) {
+      const prevVersion = cumulative.get(filePath);
+      // Include file in delta if: never seen before, or version increased
+      if (prevVersion === undefined || backup.version > prevVersion) {
+        const globalInfo = fileMap.get(filePath);
+        delta.push({
+          path: filePath,
+          relativePath: toRelativePath(filePath),
+          status: globalInfo?.status ?? (backup.backupFileName === null ? 'added' : 'modified'),
+          version: backup.version,
+        });
+        cumulative.set(filePath, backup.version);
+      }
+    }
+
+    if (delta.length > 0) {
+      turns.push({
+        messageId,
+        timestamp: snap.timestamp,
+        files: delta.sort((a, b) => a.relativePath.localeCompare(b.relativePath)),
+      });
+    }
+  }
+
+  log.debug('getSessionChangedFiles', {
+    sessionId,
+    totalFiles: files.length,
+    totalTurns: turns.length,
+  });
+
+  return { files, totalFiles: files.length, turns };
 }

@@ -1,15 +1,19 @@
 import React from 'react';
 
-import ChangedFileRow from '@/features/chat/components/OutlineFiles/ChangedFileRow';
+import FileHistoryList from '@/features/chat/components/OutlineFiles/FileHistoryList';
+import TurnTimeline from '@/features/chat/components/OutlineFiles/TurnTimeline';
 
 import type { ChangedFilesResponse } from '@shared/models/api/changed-files';
+
+export type FilesView = 'turns' | 'history';
 
 interface ChangedFilesListProps {
   data: ChangedFilesResponse | null;
   isLoading: boolean;
+  filesView: FilesView;
 }
 
-const ChangedFilesList: React.FC<ChangedFilesListProps> = ({ data, isLoading }) => {
+const ChangedFilesList: React.FC<ChangedFilesListProps> = ({ data, isLoading, filesView }) => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-8 text-xs text-gray-400 dark:text-gray-500">
@@ -36,7 +40,7 @@ const ChangedFilesList: React.FC<ChangedFilesListProps> = ({ data, isLoading }) 
 
   return (
     <div className="flex flex-col overflow-hidden h-full">
-      {/* Summary */}
+      {/* Summary — always visible */}
       <div className="px-3 py-1.5 text-[11px] text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
         {data.totalFiles} file{data.totalFiles !== 1 ? 's' : ''} changed
         <span className="ml-1">
@@ -52,11 +56,13 @@ const ChangedFilesList: React.FC<ChangedFilesListProps> = ({ data, isLoading }) 
         </span>
       </div>
 
-      {/* File list */}
+      {/* Content — switches based on filesView */}
       <div className="flex-1 overflow-y-auto">
-        {data.files.map((file) => (
-          <ChangedFileRow key={file.path} file={file} />
-        ))}
+        {filesView === 'turns' ? (
+          <TurnTimeline turns={data.turns} files={data.files} />
+        ) : (
+          <FileHistoryList turns={data.turns} files={data.files} />
+        )}
       </div>
     </div>
   );

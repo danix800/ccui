@@ -260,6 +260,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
 }) => {
   const { t } = useTranslation('chat');
   const [viewMode, setViewMode] = useState<OutlineViewMode>('linear');
+  const [filesView, setFilesView] = useState<'turns' | 'history'>('turns');
   const detailLabels: Record<OutlineDetail, string> = useMemo(
     () => ({
       user_only: t('outline.detail.userMessages'),
@@ -655,6 +656,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   useEffect(() => {
     rawFetchedRef.current = false;
     changedFilesFetchedRef.current = false;
+    setFilesView('turns');
   }, [sessionId]);
 
   if (!visible) return null;
@@ -860,6 +862,32 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                 </span>
               )}
             </>
+          ) : viewMode === 'files' ? (
+            /* Files sub-toggle: Turns / Files */
+            <div className="flex rounded border border-gray-300 dark:border-gray-600 overflow-hidden">
+              <button
+                onClick={() => setFilesView('turns')}
+                className={`text-[10px] px-1.5 py-0.5 ${
+                  filesView === 'turns'
+                    ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
+                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                } transition-colors`}
+                title="Group by turns"
+              >
+                Turns
+              </button>
+              <button
+                onClick={() => setFilesView('history')}
+                className={`text-[10px] px-1.5 py-0.5 border-l border-gray-300 dark:border-gray-600 ${
+                  filesView === 'history'
+                    ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
+                    : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+                } transition-colors`}
+                title="Group by file"
+              >
+                Files
+              </button>
+            </div>
           ) : (
             <>
               {/* Branch selector */}
@@ -927,6 +955,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
             <ChangedFilesList
               data={changedFilesData ?? null}
               isLoading={isChangedFilesLoading ?? false}
+              filesView={filesView}
             />
           ) : viewMode === 'tree' ? (
             // Tree view

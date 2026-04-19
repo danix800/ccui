@@ -32,7 +32,7 @@ const ChangedFileRow: React.FC<ChangedFileRowProps> = ({ file }) => {
       title={file.path}
     >
       {/* File icon area */}
-      <span className="text-gray-400 dark:text-gray-500 flex-shrink-0 w-4 text-center font-mono text-[10px]">
+      <span className="text-gray-400 dark:text-gray-500 flex-shrink-0 w-8 text-right font-mono text-[10px]">
         {ext ? `.${ext}` : ''}
       </span>
 
