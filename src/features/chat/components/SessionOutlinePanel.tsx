@@ -717,7 +717,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                   ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
                   : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
               }`}
-              title="Changed Files"
+              title={t('changedFiles.title')}
             >
               F
             </button>
@@ -872,9 +872,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                     ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
                     : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
                 } transition-colors`}
-                title="Group by turns"
+                title={t('changedFiles.toggle.turnsTitle')}
               >
-                Turns
+                {t('changedFiles.toggle.turns')}
               </button>
               <button
                 onClick={() => setFilesView('history')}
@@ -883,9 +883,9 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                     ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
                     : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
                 } transition-colors`}
-                title="Group by file"
+                title={t('changedFiles.toggle.filesTitle')}
               >
-                Files
+                {t('changedFiles.toggle.files')}
               </button>
             </div>
           ) : (

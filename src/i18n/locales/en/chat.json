@@ -266,6 +266,32 @@
     "blocked": "Blocked",
     "skipped": "Skipped"
   },
+  "changedFiles": {
+    "title": "Changed Files",
+    "loading": "Loading...",
+    "empty": "No file changes tracked for this session",
+    "emptyHint": "File tracking requires Claude Code CLI with checkpointing enabled",
+    "summary": {
+      "filesChanged": "{{count}} file changed",
+      "filesChanged_other": "{{count}} files changed",
+      "modified": "{{count}} modified",
+      "added": "{{count}} added"
+    },
+    "toggle": {
+      "turns": "Turns",
+      "turnsTitle": "Group by turns",
+      "files": "Files",
+      "filesTitle": "Group by file"
+    },
+    "turns": {
+      "label": "Turn {{index}}",
+      "noTurnChanges": "No per-turn file changes",
+      "noTurnChangesHint": "Files may have been modified via Bash or other tools not tracked here"
+    },
+    "history": {
+      "noTurnData": "no turn data"
+    }
+  },
   "outline": {
     "title": "Outline",
     "detail": {

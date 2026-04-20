@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { ChangedFileEntry, TurnEntry } from '@shared/models/api/changed-files';
 
@@ -19,13 +20,17 @@ interface TurnTimelineProps {
 }
 
 const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files }) => {
+  const { t } = useTranslation('chat');
+
   if (turns.length === 0) {
     if (files.length > 0) {
       return (
         <div className="px-3 py-4 text-center">
-          <p className="text-xs text-gray-500 dark:text-gray-400">No per-turn file changes</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">
+            {t('changedFiles.turns.noTurnChanges')}
+          </p>
           <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">
-            Files may have been modified via Bash or other tools not tracked here
+            {t('changedFiles.turns.noTurnChangesHint')}
           </p>
         </div>
       );
@@ -43,7 +48,7 @@ const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files }) => {
           {/* Turn header */}
           <div className="flex items-center gap-1.5 px-3 py-1 bg-gray-50/50 dark:bg-gray-800/30">
             <span className="text-[10px] font-medium text-gray-500 dark:text-gray-400">
-              Turn {i + 1}
+              {t('changedFiles.turns.label', { index: i + 1 })}
             </span>
             {turn.timestamp && (
               <>

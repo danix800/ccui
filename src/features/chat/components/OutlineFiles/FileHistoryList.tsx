@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { ChangedFileEntry, TurnEntry } from '@shared/models/api/changed-files';
 
@@ -19,6 +20,8 @@ interface FileHistoryListProps {
 }
 
 const FileHistoryList: React.FC<FileHistoryListProps> = ({ turns, files }) => {
+  const { t } = useTranslation('chat');
+
   // Derive per-file history: for each file, collect all turns where it appears
   const fileHistory = files.map((f) => ({
     ...f,
@@ -76,7 +79,9 @@ const FileHistoryList: React.FC<FileHistoryListProps> = ({ turns, files }) => {
                 key={`${ap.turnIndex}-${ap.version}`}
                 className="flex items-center gap-2 px-3 py-0.5 pl-12 text-[10px] text-gray-400 dark:text-gray-500"
               >
-                <span className="tabular-nums">Turn {ap.turnIndex}</span>
+                <span className="tabular-nums">
+                  {t('changedFiles.turns.label', { index: ap.turnIndex })}
+                </span>
                 {ap.timestamp && (
                   <>
                     <span className="text-gray-300 dark:text-gray-600">·</span>
@@ -91,7 +96,7 @@ const FileHistoryList: React.FC<FileHistoryListProps> = ({ turns, files }) => {
             {/* No turn data fallback */}
             {file.appearances.length === 0 && (
               <div className="px-3 py-0.5 pl-12 text-[10px] text-gray-300 dark:text-gray-600">
-                no turn data
+                {t('changedFiles.history.noTurnData')}
               </div>
             )}
           </div>

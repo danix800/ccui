@@ -266,6 +266,32 @@
     "blocked": "已阻塞",
     "skipped": "已跳过"
   },
+  "changedFiles": {
+    "title": "变更文件",
+    "loading": "加载中...",
+    "empty": "此会话无文件变更记录",
+    "emptyHint": "需要启用文件检查点的 Claude Code CLI 才能跟踪文件变更",
+    "summary": {
+      "filesChanged": "{{count}} 个文件变更",
+      "filesChanged_other": "{{count}} 个文件变更",
+      "modified": "{{count}} 个修改",
+      "added": "{{count}} 个新增"
+    },
+    "toggle": {
+      "turns": "轮次",
+      "turnsTitle": "按对话轮次分组",
+      "files": "文件",
+      "filesTitle": "按文件分组"
+    },
+    "turns": {
+      "label": "轮次 {{index}}",
+      "noTurnChanges": "无逐轮文件变更",
+      "noTurnChangesHint": "文件可能通过 Bash 或其他未跟踪的工具修改"
+    },
+    "history": {
+      "noTurnData": "无轮次数据"
+    }
+  },
   "outline": {
     "title": "目录",
     "detail": {
