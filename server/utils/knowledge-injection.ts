@@ -352,6 +352,9 @@ export async function buildKnowledgeBlock(
 
   candidatesBeforeFilter = allEntries.length;
 
+  // Track entry IDs dropped by filters (for per-entry drop_count observability)
+  const droppedIds: string[] = [];
+
   // Multi-keyword hit count filter: require entries to match multiple query keywords.
   // Matches against both content AND tags to handle multilingual entries
   // (e.g., Chinese content with English tags).
@@ -371,6 +374,7 @@ export async function buildKnowledgeBlock(
         hits: hitCount,
         kept,
       });
+      if (!kept) droppedIds.push(entry.id);
       return kept;
     });
 
@@ -431,7 +435,11 @@ export async function buildKnowledgeBlock(
 
   // Pre-filter by confidence before LLM selection so LLM only sees entries that will survive
   const beforeConfFilter = allEntries.length;
-  allEntries = allEntries.filter((e) => e.confidence >= injectionConfig.minConfidence);
+  allEntries = allEntries.filter((e) => {
+    const kept = e.confidence >= injectionConfig.minConfidence;
+    if (!kept) droppedIds.push(e.id);
+    return kept;
+  });
   if (allEntries.length < beforeConfFilter) {
     log.debug('Knowledge injection: confidence pre-filter', {
       before: beforeConfFilter,
@@ -466,6 +474,12 @@ export async function buildKnowledgeBlock(
 
   // Limit to catalogSize entries
   const limited = selected.slice(0, catalogSize);
+  // Entries beyond the top-N cut are also drops
+  if (selected.length > catalogSize) {
+    for (let i = catalogSize; i < selected.length; i++) {
+      droppedIds.push(selected[i].id);
+    }
+  }
 
   if (limited.length === 0) {
     try {
@@ -482,6 +496,14 @@ export async function buildKnowledgeBlock(
       });
     } catch (e) {
       log.warn('Failed to record injection event', { err: e });
+    }
+    // Still increment drop counts for entries that were candidates but didn't survive
+    try {
+      if (droppedIds.length > 0) {
+        knowledgeDb.incrementDropCounts(droppedIds);
+      }
+    } catch (e) {
+      log.warn('Failed to increment drop counters', { err: e });
     }
     return { block: '', injectedEntryIds: [] };
   }
@@ -523,6 +545,9 @@ export async function buildKnowledgeBlock(
   // Increment per-entry observability counters
   try {
     knowledgeDb.incrementInjectionCounts(limited.map((e) => e.id));
+    if (droppedIds.length > 0) {
+      knowledgeDb.incrementDropCounts(droppedIds);
+    }
   } catch (e) {
     log.warn('Failed to increment per-entry counters', { err: e });
   }
