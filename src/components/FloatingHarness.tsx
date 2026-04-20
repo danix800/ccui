@@ -98,7 +98,7 @@ export function statusLabel(status: string, t: TFn): string {
 
 // ── Time helpers ──
 
-function timeAgo(isoDate: string): string {
+function parseUTC(isoDate: string): Date {
   // Ensure UTC interpretation for timestamps without timezone info.
   // SQLite CURRENT_TIMESTAMP returns UTC without 'Z' suffix (e.g. "2026-04-17 11:29:53")
   let dateStr = isoDate;
@@ -109,7 +109,11 @@ function timeAgo(isoDate: string): string {
   ) {
     dateStr = dateStr.replace(' ', 'T') + 'Z';
   }
-  const diffMs = Date.now() - new Date(dateStr).getTime();
+  return new Date(dateStr);
+}
+
+function timeAgo(isoDate: string): string {
+  const diffMs = Date.now() - parseUTC(isoDate).getTime();
   const minutes = Math.floor(diffMs / 60000);
   if (minutes < 1) return 'just now';
   if (minutes < 60) return `${minutes}m ago`;
@@ -164,6 +168,13 @@ export function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
           <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{item.notes}</p>
         )}
       </div>
+      {(item.completedAt || item.createdAt) && (
+        <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+          {timeAgo(
+            item.status === 'completed' && item.completedAt ? item.completedAt : item.createdAt!
+          )}
+        </span>
+      )}
     </div>
   );
 }
@@ -307,6 +318,9 @@ function CompletionReportSection({
           <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
             Completion Report
           </span>
+          <span className="text-[10px] text-gray-400 dark:text-gray-500">
+            {timeAgo(report.createdAt)}
+          </span>
           {session && (
             <Badge variant="secondary" className="text-[10px]">
               {session.role}
@@ -426,6 +440,9 @@ function EvaluationReportSection({
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
             Evaluation Report
+          </span>
+          <span className="text-[10px] text-gray-400 dark:text-gray-500">
+            {timeAgo(report.createdAt)}
           </span>
           {session && (
             <Badge variant="secondary" className="text-[10px]">
@@ -586,7 +603,7 @@ export function TimelineTab({ events }: { events: HarnessEvent[] }) {
             <div className="text-xs">
               <span className="font-medium text-gray-700 dark:text-gray-200">{evt.eventType}</span>
               <span className="text-gray-400 dark:text-gray-500 ml-2">
-                {new Date(evt.createdAt).toLocaleTimeString()}
+                {parseUTC(evt.createdAt).toLocaleTimeString()}
               </span>
             </div>
             <div className="text-[10px] text-gray-400 dark:text-gray-500 font-mono truncate">
@@ -676,7 +693,7 @@ export function SessionsTab({
             )}
           </div>
           <div className="text-[10px] text-gray-400 dark:text-gray-500">
-            {new Date(session.createdAt).toLocaleString()}
+            {parseUTC(session.createdAt).toLocaleString()}
           </div>
         </div>
       ))}

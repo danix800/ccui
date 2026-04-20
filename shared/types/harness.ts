@@ -14,6 +14,7 @@ export interface FeatureItem {
   acceptanceCriteria: string | null;
   notes: string | null;
   completedAt: string | null;
+  createdAt: string | null;
 }
 
 export interface FeatureList {

@@ -31,6 +31,17 @@ try {
   // Column already exists — expected on subsequent startups
 }
 
+// Runtime migration: add created_at column to feature_items if missing
+try {
+  db.prepare('ALTER TABLE feature_items ADD COLUMN created_at DATETIME').run();
+  db.prepare(
+    'UPDATE feature_items SET created_at = COALESCE(updated_at, CURRENT_TIMESTAMP) WHERE created_at IS NULL'
+  ).run();
+  log.info('migration: added created_at column to feature_items');
+} catch {
+  // Column already exists — expected on subsequent startups
+}
+
 // Runtime migration: add name/description columns to feature_lists
 for (const { column, type } of [
   { column: 'name', type: "TEXT DEFAULT ''" },
@@ -99,6 +110,7 @@ interface FeatureItemRow {
   acceptance_criteria: string | null;
   notes: string | null;
   completed_at: string | null;
+  created_at: string | null;
 }
 
 interface ReportRow {
@@ -155,6 +167,7 @@ function toFeatureItem(row: FeatureItemRow): FeatureItem {
     acceptanceCriteria: row.acceptance_criteria,
     notes: row.notes,
     completedAt: row.completed_at,
+    createdAt: row.created_at,
   };
 }
 
@@ -277,7 +290,7 @@ export const harnessDb = {
       'INSERT INTO feature_lists (id, session_id, project_path, name, description) VALUES (?, ?, ?, ?, ?)'
     );
     const insertItem = db.prepare(
-      'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria) VALUES (?, ?, ?, ?, ?, ?)'
+      'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
     );
 
     const transaction = db.transaction(() => {
@@ -304,6 +317,7 @@ export const harnessDb = {
           acceptanceCriteria: f.acceptanceCriteria || null,
           notes: null,
           completedAt: null,
+          createdAt: new Date().toISOString(),
         });
       }
       return items;

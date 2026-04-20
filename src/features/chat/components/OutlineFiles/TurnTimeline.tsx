@@ -3,11 +3,6 @@ import { useTranslation } from 'react-i18next';
 
 import type { ChangedFileEntry, TurnEntry } from '@shared/models/api/changed-files';
 
-function fileExtension(filePath: string): string {
-  const dot = filePath.lastIndexOf('.');
-  return dot >= 0 ? filePath.slice(dot + 1) : '';
-}
-
 function formatTime(isoString: string): string {
   const date = new Date(isoString);
   if (isNaN(date.getTime())) return '';
@@ -64,7 +59,6 @@ const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files, onFileClick }
           {/* Files changed in this turn */}
           <div>
             {turn.files.map((file) => {
-              const ext = fileExtension(file.relativePath);
               const fileName = file.relativePath.split('/').pop() || file.relativePath;
               const dirPath = file.relativePath.includes('/')
                 ? file.relativePath.slice(0, file.relativePath.lastIndexOf('/'))
@@ -73,7 +67,7 @@ const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files, onFileClick }
               return (
                 <div
                   key={file.path}
-                  className={`flex items-center gap-2 px-3 py-1 text-xs${
+                  className={`flex items-center gap-2 pl-6 pr-3 py-1 text-xs${
                     onFileClick
                       ? ' cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800/50'
                       : ' hover:bg-gray-50 dark:hover:bg-gray-800/50'
@@ -81,9 +75,6 @@ const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files, onFileClick }
                   title={file.path}
                   onClick={onFileClick ? () => onFileClick(file.path) : undefined}
                 >
-                  <span className="text-gray-400 dark:text-gray-500 flex-shrink-0 w-8 text-right font-mono text-[10px]">
-                    {ext ? `.${ext}` : ''}
-                  </span>
                   <div className="flex-1 min-w-0 truncate">
                     <span className="text-gray-800 dark:text-gray-200">{fileName}</span>
                     {dirPath && (

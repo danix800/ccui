@@ -2,11 +2,6 @@ import React from 'react';
 
 import type { ChangedFileEntry } from '@shared/models/api/changed-files';
 
-function fileExtension(filePath: string): string {
-  const dot = filePath.lastIndexOf('.');
-  return dot >= 0 ? filePath.slice(dot + 1) : '';
-}
-
 function formatRelativeTime(isoString: string): string {
   const diff = Date.now() - new Date(isoString).getTime();
   if (diff < 60_000) return 'just now';
@@ -20,7 +15,6 @@ interface ChangedFileRowProps {
 }
 
 const ChangedFileRow: React.FC<ChangedFileRowProps> = ({ file }) => {
-  const ext = fileExtension(file.relativePath);
   const fileName = file.relativePath.split('/').pop() || file.relativePath;
   const dirPath = file.relativePath.includes('/')
     ? file.relativePath.slice(0, file.relativePath.lastIndexOf('/'))
@@ -28,14 +22,9 @@ const ChangedFileRow: React.FC<ChangedFileRowProps> = ({ file }) => {
 
   return (
     <div
-      className="flex items-center gap-2 px-3 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 group text-xs"
+      className="flex items-center gap-2 pl-5 pr-3 py-1.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 group text-xs"
       title={file.path}
     >
-      {/* File icon area */}
-      <span className="text-gray-400 dark:text-gray-500 flex-shrink-0 w-8 text-right font-mono text-[10px]">
-        {ext ? `.${ext}` : ''}
-      </span>
-
       {/* File path */}
       <div className="flex-1 min-w-0 truncate">
         <span className="text-gray-800 dark:text-gray-200">{fileName}</span>
