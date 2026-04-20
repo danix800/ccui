@@ -23,9 +23,9 @@ const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files }) => {
     if (files.length > 0) {
       return (
         <div className="px-3 py-4 text-center">
-          <p className="text-xs text-gray-500 dark:text-gray-400">No turn data available</p>
+          <p className="text-xs text-gray-500 dark:text-gray-400">No per-turn file changes</p>
           <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-1">
-            Turn timeline requires sessions with checkpointing enabled
+            Files may have been modified via Bash or other tools not tracked here
           </p>
         </div>
       );

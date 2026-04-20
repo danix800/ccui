@@ -24,7 +24,7 @@ const FileHistoryList: React.FC<FileHistoryListProps> = ({ turns, files }) => {
     ...f,
     appearances: turns.flatMap((turn, i) =>
       turn.files
-        .filter((tf) => tf.path === f.path)
+        .filter((tf) => tf.relativePath === f.relativePath)
         .map((tf) => ({ turnIndex: i + 1, timestamp: turn.timestamp, version: tf.version }))
     ),
   }));

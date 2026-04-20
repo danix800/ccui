@@ -110,6 +110,16 @@ export async function getSessionChangedFiles(
     }))
     .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 
+  // Build a lookup by relativePath for matching tool_use paths (absolute) to
+  // snapshot paths (which may be relative). Both go through toRelativePath().
+  const fileInfoByRelPath = new Map<
+    string,
+    { status: 'added' | 'modified'; latestVersion: number }
+  >();
+  for (const f of files) {
+    fileInfoByRelPath.set(f.relativePath, { status: f.status, latestVersion: f.latestVersion });
+  }
+
   // ── Turn timeline (from tool_use entries) ──────────────────────────────
   // Build an ordered list of user messages (= turns), then collect file-modifying
   // tool_use blocks from the assistant messages that belong to each turn.
@@ -180,12 +190,13 @@ export async function getSessionChangedFiles(
     if (!modifiedPaths || modifiedPaths.size === 0) continue;
     const turnFileEntries: TurnFileEntry[] = Array.from(modifiedPaths)
       .map((filePath) => {
-        const globalInfo = fileMap.get(filePath);
+        const relPath = toRelativePath(filePath);
+        const info = fileInfoByRelPath.get(relPath);
         return {
           path: filePath,
-          relativePath: toRelativePath(filePath),
-          status: globalInfo?.status ?? ('modified' as const),
-          version: globalInfo?.latestVersion ?? 1,
+          relativePath: relPath,
+          status: info?.status ?? ('modified' as const),
+          version: info?.latestVersion ?? 1,
         };
       })
       .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
