@@ -13,6 +13,26 @@ import type { KnowledgeEntry } from '@server/database/knowledge';
 
 const log = createLogger(import.meta.url);
 
+// ── IDF cache (TTL-based) ────────────────────────────────────────────
+// getDocFrequencies() queries FTS for each keyword individually.
+// Cache results for a short TTL to avoid redundant FTS queries within
+// the same injection window (multiple sessions starting concurrently).
+const IDF_CACHE_TTL_MS = 30_000; // 30 seconds
+let idfCache: { result: Map<string, number>; key: string; expiresAt: number } | null = null;
+
+function getCachedDocFrequencies(keywords: string[]): Map<string, number> {
+  const cacheKey = keywords.slice().sort().join('|');
+  const now = Date.now();
+  if (idfCache && idfCache.key === cacheKey && idfCache.expiresAt > now) {
+    log.debug('IDF cache hit', { keywords: keywords.length });
+    return idfCache.result;
+  }
+  const result = knowledgeDb.getDocFrequencies(keywords);
+  idfCache = { result, key: cacheKey, expiresAt: now + IDF_CACHE_TTL_MS };
+  log.debug('IDF cache miss, refreshed', { keywords: keywords.length, ttlMs: IDF_CACHE_TTL_MS });
+  return result;
+}
+
 export interface KnowledgeBlockResult {
   block: string;
   injectedEntryIds: string[];
@@ -260,6 +280,25 @@ export async function buildKnowledgeBlock(
   const branch = getCurrentBranch(projectPath);
   const sessionId = options?.sessionId;
 
+  // Auto-dedup: if sessionId is provided but excludeEntryIds is not,
+  // automatically query session_knowledge_refs for previously injected entries.
+  // This removes the burden from callers (core.ts already does this manually;
+  // other callers like buildKnowledgeInjectionForMessage get it for free).
+  let excludeEntryIds = options?.excludeEntryIds;
+  if (!excludeEntryIds && sessionId) {
+    try {
+      excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(sessionId);
+      if (excludeEntryIds.length > 0) {
+        log.debug('Knowledge injection: auto-dedup from session refs', {
+          sessionId: sessionId.slice(0, 12),
+          count: excludeEntryIds.length,
+        });
+      }
+    } catch (err) {
+      log.warn('Knowledge injection: auto-dedup query failed, skipping', { err });
+    }
+  }
+
   // Strip injected metadata from taskContext before keyword extraction
   const cleanedTaskContext = taskContext ? stripMessageMetadata(taskContext) : taskContext;
 
@@ -287,7 +326,7 @@ export async function buildKnowledgeBlock(
       let filteredKeywords = keywords;
       if (totalActive >= 4) {
         // Only apply when corpus is large enough for DF to be meaningful
-        const docFreqs = knowledgeDb.getDocFrequencies(keywords);
+        const docFreqs = getCachedDocFrequencies(keywords);
         const dfThreshold = totalActive * 0.5;
         filteredKeywords = keywords.filter((kw) => (docFreqs.get(kw) ?? 0) <= dfThreshold);
 
@@ -390,8 +429,8 @@ export async function buildKnowledgeBlock(
   }
 
   // Dedup filter: exclude entries already injected in previous turns
-  if (options?.excludeEntryIds && options.excludeEntryIds.length > 0) {
-    const excludeSet = new Set(options.excludeEntryIds);
+  if (excludeEntryIds && excludeEntryIds.length > 0) {
+    const excludeSet = new Set(excludeEntryIds);
     const beforeDedup = allEntries.length;
     allEntries = allEntries.filter((entry) => !excludeSet.has(entry.id));
     if (allEntries.length < beforeDedup) {
@@ -450,9 +489,11 @@ export async function buildKnowledgeBlock(
 
   // Layer B: LLM-assisted selection (optional)
   let selected = allEntries;
+  let llmSelectionRan = false;
   const catalogSize = injectionConfig.catalogSize;
   if (allEntries.length > catalogSize && options?.useLLMSelection && cleanedTaskContext) {
     try {
+      llmSelectionRan = true;
       const selectedIds = await llmSelectRelevant(
         cleanedTaskContext,
         allEntries,
@@ -490,9 +531,9 @@ export async function buildKnowledgeBlock(
         keywords: ftsKeywords.length > 0 ? ftsKeywords : undefined,
         ftsQuery: ftsQuery || undefined,
         candidatesCount: candidatesBeforeFilter,
-        filteredCount: 0,
+        filteredCount: allEntries.length,
         injectedCount: 0,
-        metadata: { agentType, totalCount: getTotalActiveCount(), perEntryScores },
+        metadata: { agentType, totalCount: getTotalActiveCount(), perEntryScores, llmSelectionRan },
       });
     } catch (e) {
       log.warn('Failed to record injection event', { err: e });
@@ -536,7 +577,7 @@ export async function buildKnowledgeBlock(
       filteredCount: allEntries.length,
       injectedCount: limited.length,
       injectedIds: limited.map((e) => e.id),
-      metadata: { agentType, totalCount, perEntryScores },
+      metadata: { agentType, totalCount, perEntryScores, llmSelectionRan },
     });
   } catch (e) {
     log.warn('Failed to record injection event', { err: e });

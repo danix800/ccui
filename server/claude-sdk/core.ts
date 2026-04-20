@@ -309,25 +309,10 @@ async function queryClaudeSDK(
           const useLLMSelection = injConfig.llmSelection;
           const effectiveSessionId = options.appSessionId || sessionId;
 
-          // Dedup: exclude entries already injected in prior turns of this session
-          let excludeEntryIds: string[] | undefined;
-          if (effectiveSessionId) {
-            try {
-              excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(effectiveSessionId);
-              if (excludeEntryIds.length > 0) {
-                log.debug('Knowledge dedup: excluding previously injected entries', {
-                  count: excludeEntryIds.length,
-                });
-              }
-            } catch (err) {
-              log.warn('Failed to query existing session refs for dedup', { err });
-            }
-          }
-
+          // Dedup is now automatic inside buildKnowledgeBlock when sessionId is provided
           const result = await buildKnowledgeBlock(options.cwd, 'claude', command, {
             useLLMSelection,
             sessionId: effectiveSessionId,
-            excludeEntryIds,
           });
           knowledgeBlock = result.block;
           injectedEntryIds = result.injectedEntryIds;
