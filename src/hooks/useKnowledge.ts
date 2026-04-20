@@ -59,12 +59,20 @@ export interface KnowledgeMetrics {
   };
 }
 
+export type KnowledgeSortBy =
+  | 'updated_at'
+  | 'confidence'
+  | 'use_count'
+  | 'injection_count'
+  | 'drop_count';
+
 export interface KnowledgeFilters {
   category: KnowledgeCategory | '';
   status: '' | 'active' | 'deprecated' | 'contested';
   sourceType: string;
   scope: string;
   q: string;
+  sortBy: KnowledgeSortBy;
 }
 
 interface UseKnowledgeReturn {
@@ -112,6 +120,7 @@ export function useKnowledge(): UseKnowledgeReturn {
     sourceType: '',
     scope: '',
     q: '',
+    sortBy: 'updated_at',
   });
 
   // ── Fetch metrics ────────────────────────────────────────────────────────
@@ -153,6 +162,9 @@ export function useKnowledge(): UseKnowledgeReturn {
         params.set('includeDeprecated', 'true');
       }
       if (filters.q) params.set('q', filters.q);
+      if (filters.sortBy && filters.sortBy !== 'updated_at') {
+        params.set('sortBy', filters.sortBy);
+      }
 
       const res = await authenticatedFetch(`${API_BASE}/knowledge?${params.toString()}`);
       const data = await res.json();
@@ -324,7 +336,14 @@ export function useKnowledge(): UseKnowledgeReturn {
   // Reset page on filter change
   useEffect(() => {
     setPage(1);
-  }, [filters.category, filters.status, filters.sourceType, filters.scope, filters.q]);
+  }, [
+    filters.category,
+    filters.status,
+    filters.sourceType,
+    filters.scope,
+    filters.q,
+    filters.sortBy,
+  ]);
 
   return {
     entries,

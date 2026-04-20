@@ -25,7 +25,12 @@ import { useKnowledge } from '@/hooks/useKnowledge';
 import { createLogger } from '@/utils/logger';
 import { bringToFront } from '@/utils/windowZIndex';
 
-import type { KnowledgeCategory, KnowledgeEntry, KnowledgeMetrics } from '@/hooks/useKnowledge';
+import type {
+  KnowledgeCategory,
+  KnowledgeEntry,
+  KnowledgeMetrics,
+  KnowledgeSortBy,
+} from '@/hooks/useKnowledge';
 import type { CSSProperties } from 'react';
 
 const log = createLogger('FloatingMemory');
@@ -214,6 +219,16 @@ const EntryCard: React.FC<EntryCardProps> = ({
                 {entry.sourceType}
               </span>
             )}
+            <span
+              className="text-blue-600 dark:text-blue-400"
+              title={
+                entry.lastUsedAt
+                  ? t('memory.entries.lastUsed', { date: formatDate(entry.lastUsedAt) })
+                  : undefined
+              }
+            >
+              {t('memory.entries.used', { count: entry.useCount })}
+            </span>
             <span
               className="text-green-600 dark:text-green-400"
               title={
@@ -848,6 +863,21 @@ const FloatingMemory: React.FC<FloatingMemoryProps> = ({ onClose, visible = true
                         {s === 'global' ? 'global' : s.replace('project:', '')}
                       </option>
                     ))}
+                </select>
+
+                {/* Sort */}
+                <select
+                  value={filters.sortBy}
+                  onChange={(e) =>
+                    setFilters({ ...filters, sortBy: e.target.value as KnowledgeSortBy })
+                  }
+                  className="text-xs border border-gray-300 dark:border-gray-600 rounded px-1.5 py-1 min-w-[5rem] max-w-[8rem] truncate bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-1 focus:ring-blue-400"
+                >
+                  <option value="updated_at">{t('memory.entries.sortUpdated')}</option>
+                  <option value="confidence">{t('memory.entries.sortConfidence')}</option>
+                  <option value="use_count">{t('memory.entries.sortUseCount')}</option>
+                  <option value="injection_count">{t('memory.entries.sortInjection')}</option>
+                  <option value="drop_count">{t('memory.entries.sortDrop')}</option>
                 </select>
 
                 {/* Search */}

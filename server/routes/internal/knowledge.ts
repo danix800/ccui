@@ -141,7 +141,13 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
           category: (category as KnowledgeCategory | undefined) ?? null,
           status: (status as 'active' | 'deprecated' | 'contested' | undefined) ?? null,
           sourceType: sourceType ?? null,
-          sortBy: (sortBy as 'updated_at' | 'confidence' | 'use_count') ?? 'updated_at',
+          sortBy:
+            (sortBy as
+              | 'updated_at'
+              | 'confidence'
+              | 'use_count'
+              | 'injection_count'
+              | 'drop_count') ?? 'updated_at',
           limit: limit ? parseInt(limit) : 20,
           offset: offset ? parseInt(offset) : 0,
           includeDeprecated: includeDeprecated === 'true',

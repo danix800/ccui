@@ -128,7 +128,7 @@ export interface ListKnowledgeOptions {
   category?: KnowledgeCategory | null;
   status?: KnowledgeStatus | null;
   sourceType?: string | null;
-  sortBy?: 'updated_at' | 'confidence' | 'use_count';
+  sortBy?: 'updated_at' | 'confidence' | 'use_count' | 'injection_count' | 'drop_count';
   limit?: number;
   offset?: number;
   includeDeprecated?: boolean;
@@ -811,7 +811,13 @@ const knowledgeDb = {
       .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries${whereSql}`)
       .get(...whereParams) as { cnt: number };
 
-    const orderCol = ['updated_at', 'confidence', 'use_count'].includes(sortBy)
+    const orderCol = [
+      'updated_at',
+      'confidence',
+      'use_count',
+      'injection_count',
+      'drop_count',
+    ].includes(sortBy)
       ? sortBy
       : 'updated_at';
     const dataSql = `SELECT * FROM knowledge_entries${whereSql} ORDER BY ${orderCol} DESC LIMIT ? OFFSET ?`;
