@@ -19,9 +19,11 @@ import remarkGfm from 'remark-gfm';
 
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useNotebooks } from '@/hooks/useNotebooks';
+import { markdownComponents } from '@/utils/markdownComponents';
 import { bringToFront } from '@/utils/windowZIndex';
 
 import type { CSSProperties } from 'react';
+import type { Components } from 'react-markdown';
 
 interface Position {
   x: number;
@@ -65,6 +67,33 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
   const [deleteConfirmId, setDeleteConfirmId] = useState<number | null>(null);
 
   const windowRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const isScrollSyncing = useRef(false);
+
+  const handleScrollSync = useCallback(
+    (source: 'textarea' | 'preview') => {
+      if (viewMode !== 'split') return;
+      if (isScrollSyncing.current) {
+        isScrollSyncing.current = false;
+        return;
+      }
+      const sourceEl = source === 'textarea' ? textareaRef.current : previewRef.current;
+      const targetEl = source === 'textarea' ? previewRef.current : textareaRef.current;
+      if (!sourceEl || !targetEl) return;
+
+      const maxScroll = sourceEl.scrollHeight - sourceEl.clientHeight;
+      if (maxScroll <= 0) return;
+      const pct = sourceEl.scrollTop / maxScroll;
+
+      const targetMax = targetEl.scrollHeight - targetEl.clientHeight;
+      if (targetMax <= 0) return;
+
+      isScrollSyncing.current = true;
+      targetEl.scrollTop = pct * targetMax;
+    },
+    [viewMode]
+  );
 
   const {
     notebooks,
@@ -429,8 +458,10 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                   {/* Textarea */}
                   {(viewMode === 'edit' || viewMode === 'split') && (
                     <textarea
+                      ref={textareaRef}
                       value={selectedNotebook.content}
                       onChange={(e) => updateNotebook({ content: e.target.value })}
+                      onScroll={() => handleScrollSync('textarea')}
                       className={`${viewMode === 'split' ? 'w-1/2 border-r border-gray-200 dark:border-gray-700' : 'w-full'} h-full resize-none bg-white dark:bg-gray-900 text-sm text-gray-700 dark:text-gray-200 p-3 outline-none font-mono leading-relaxed`}
                       placeholder={t('notebook.editor.placeholder')}
                       spellCheck={false}
@@ -439,11 +470,16 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                   {/* Preview */}
                   {(viewMode === 'preview' || viewMode === 'split') && (
                     <div
+                      ref={previewRef}
+                      onScroll={() => handleScrollSync('preview')}
                       className={`${viewMode === 'split' ? 'w-1/2' : 'w-full'} h-full overflow-y-auto p-3 bg-white dark:bg-gray-900`}
                     >
                       {selectedNotebook.content ? (
                         <div className="prose prose-sm dark:prose-invert max-w-none">
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            components={markdownComponents as Components}
+                          >
                             {selectedNotebook.content}
                           </ReactMarkdown>
                         </div>
