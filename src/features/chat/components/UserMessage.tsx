@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import ReactMarkdown from 'react-markdown';
 import { Link } from 'react-router-dom';
 import remarkGfm from 'remark-gfm';
@@ -9,6 +10,7 @@ import CodeBlock from '@/features/chat/components/CodeBlock';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 import { useBubbleResize } from '@/hooks/useBubbleResize';
 import { authenticatedFetch } from '@/utils/api';
+import { formatMessageTimestamp } from '@/utils/dateUtils';
 import { createLogger } from '@/utils/logger';
 import { stripCcuiMetadata } from '@/utils/messageConverter';
 import { extractSessionIdentities } from '@/utils/sessionIdentityParser';
@@ -268,6 +270,8 @@ const UserMessage: React.FC<UserMessageProps> = ({
   onPreviewImage,
 }: UserMessageProps) => {
   const { customWidth, isResizing, handleMouseDown, resetWidth } = useBubbleResize();
+  const { t } = useTranslation();
+  const yesterdayLabel = t('common:time.yesterday');
   // Hooks must be called unconditionally, before any early returns
   const [showIdentityPopover, setShowIdentityPopover] = useState(false);
   const linkIconRef = useRef<HTMLButtonElement>(null);
@@ -596,7 +600,9 @@ const UserMessage: React.FC<UserMessageProps> = ({
 
         <div className={`flex items-center justify-end gap-2 text-xs ${style.text} mt-1`}>
           <MessageMetadataTooltip message={message}>
-            <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
+            <span>
+              {message.timestamp ? formatMessageTimestamp(message.timestamp, yesterdayLabel) : ''}
+            </span>
           </MessageMetadataTooltip>
           {/* Frames toggle button — show when video has frames, imagePaths, or base64Images (after refresh) */}
           {message.video &&
