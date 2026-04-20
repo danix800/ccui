@@ -19,6 +19,7 @@ import {
 } from '@/features/chat/utils/branchOptions';
 import { useHarnessData } from '@/hooks/useHarnessData';
 import { api } from '@/utils/api';
+import { formatOutlineTimestamp } from '@/utils/dateUtils';
 
 import type { RawJsonlViewHandle } from '@/features/chat/components/OutlineRaw';
 import type { ViewingBranch } from '@/features/chat/hooks/useSessionOutline';
@@ -1059,7 +1060,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                           </span>
                         )}
                         <span className="text-[10px] text-gray-400 ml-auto flex-shrink-0">
-                          {formatTime(entry.timestamp)}
+                          {formatOutlineTimestamp(entry.timestamp, t('common:time.yesterday'))}
                         </span>
                       </div>
                     </button>
@@ -1206,14 +1207,5 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     </div>
   );
 };
-
-function formatTime(timestamp: string): string {
-  if (!timestamp) return '';
-  try {
-    return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  } catch {
-    return '';
-  }
-}
 
 export const SessionOutlinePanel = React.memo(SessionOutlinePanelInner);

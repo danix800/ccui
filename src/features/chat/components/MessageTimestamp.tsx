@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 
 import TTSButton from '@/components/shared/TTSButton';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
+import { formatMessageTimestamp } from '@/utils/dateUtils';
 
 import type { TurnReview } from '@/hooks/useTurnReviews';
 import type { UiMessage } from '@/types/ui-message';
@@ -44,6 +45,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
   onTurnReviewDelete,
 }: MessageTimestampProps) => {
   const { t } = useTranslation('chat');
+  const yesterdayLabel = t('common:time.yesterday');
   const [pendingRating, setPendingRating] = useState<'good' | 'poor' | null>(null);
   const [reason, setReason] = useState('');
   const [showInput, setShowInput] = useState(false);
@@ -94,7 +96,9 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
         className={`flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mt-1 ${isGrouped ? 'opacity-0 group-hover:opacity-100' : ''}`}
       >
         <MessageMetadataTooltip message={message}>
-          <span>{message.timestamp ? new Date(message.timestamp).toLocaleTimeString() : ''}</span>
+          <span>
+            {message.timestamp ? formatMessageTimestamp(message.timestamp, yesterdayLabel) : ''}
+          </span>
         </MessageMetadataTooltip>
         <div className="flex items-center gap-1">
           {/* Turn review buttons — visible on hover */}

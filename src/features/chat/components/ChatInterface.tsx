@@ -31,6 +31,7 @@ import { BranchBanner } from '@/features/chat/components/BranchBanner';
 import ChatInput from '@/features/chat/components/ChatInput';
 import { CompactBoundaryDivider } from '@/features/chat/components/CompactBoundaryDivider';
 import CompactingIndicator from '@/features/chat/components/CompactingIndicator';
+import { DateSeparator } from '@/features/chat/components/DateSeparator';
 import EditorPanel from '@/features/chat/components/EditorPanel';
 import EmptyStateView from '@/features/chat/components/EmptyStateView';
 import IdleSessionBar from '@/features/chat/components/IdleSessionBar';
@@ -66,6 +67,7 @@ import { useProviderState } from '@/hooks/useProviderState';
 import { useTurnReviews } from '@/hooks/useTurnReviews';
 import { useTTS } from '@/tts/useTTS';
 import { authenticatedFetch } from '@/utils/api';
+import { getDateLabel, isDifferentDay } from '@/utils/dateUtils';
 import { calculateDiff } from '@/utils/diffUtils';
 import { decodeHtmlEntities } from '@/utils/htmlUtils';
 import { safeJsonParse } from '@/utils/jsonUtils';
@@ -1589,8 +1591,24 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           ? (injectionById.get(message.clientMessageId) ?? [])
                           : [];
 
+                      const showDateSeparator =
+                        message.timestamp &&
+                        isDifferentDay(
+                          prevMessage?.timestamp as string | undefined,
+                          message.timestamp as string | undefined
+                        );
+
                       return (
                         <>
+                          {showDateSeparator && (
+                            <DateSeparator
+                              label={getDateLabel(
+                                message.timestamp as string,
+                                t('common:time.today'),
+                                t('common:time.yesterday')
+                              )}
+                            />
+                          )}
                           {turnEntries.length > 0 && (
                             <KnowledgeInjectionCard
                               entries={turnEntries}
