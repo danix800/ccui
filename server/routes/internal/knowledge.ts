@@ -174,6 +174,12 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
 
       try {
         const entries = knowledgeDb.getByIds(ids, includeDeprecated === true);
+        // Increment use_count for returned entries — this is the primary path
+        // agents use to read full content (MCP get_knowledge → batch-get)
+        const foundIds = entries.map((e) => e.id);
+        if (foundIds.length > 0) {
+          knowledgeDb.incrementUseCountBatch(foundIds);
+        }
         res.json({ success: true, entries });
       } catch (error) {
         log.error('Knowledge: batch-get error', { err: error });

@@ -517,6 +517,20 @@ const knowledgeDb = {
   },
 
   /**
+   * Batch increment use_count and update last_used_at for multiple entries.
+   * Used when agent reads full content via get_knowledge (batch-get).
+   */
+  incrementUseCountBatch: (ids: string[]): void => {
+    if (ids.length === 0) return;
+    const placeholders = ids.map(() => '?').join(', ');
+    db.prepare(
+      `UPDATE knowledge_entries
+       SET use_count = use_count + 1, last_used_at = CURRENT_TIMESTAMP
+       WHERE id IN (${placeholders})`
+    ).run(...ids);
+  },
+
+  /**
    * Increment injection_count and set last_injected_at for multiple entries.
    */
   incrementInjectionCounts: (ids: string[]): void => {
