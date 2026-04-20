@@ -929,7 +929,7 @@ function DetailPanel({
     { key: 'features', label: t('harness.features', 'Features') },
     { key: 'reports', label: t('harness.reports', 'Reports') },
     { key: 'timeline', label: t('harness.timeline', 'Timeline') },
-    { key: 'sessions', label: 'Sessions' },
+    { key: 'sessions', label: t('harness.sessions', 'Sessions') },
   ];
 
   return (

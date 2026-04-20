@@ -258,6 +258,7 @@
     "features": "Features",
     "reports": "Reports",
     "timeline": "Timeline",
+    "sessions": "Sessions",
     "noData": "No harness data for this session",
     "minimized": "minimized",
     "completed": "Completed",
