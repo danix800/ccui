@@ -750,10 +750,35 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           }
         }
 
+        // Resolve the target session's actual cwd from DB.
+        // Callers (e.g. harness _callback_planner) may pass a projectPath
+        // that differs from where the session's JSONL actually lives
+        // (e.g. worktree path vs main project path).
+        let resolvedCwd = projectPath;
+        try {
+          const appSession = await appSessionService.getAppSessionById(rawSessionId);
+          if (appSession?.project_path) {
+            if (appSession.project_path !== projectPath) {
+              log.warn(
+                'send_message: caller projectPath differs from session cwd, using DB value',
+                {
+                  callerProjectPath: projectPath,
+                  sessionCwd: appSession.project_path,
+                }
+              );
+            }
+            resolvedCwd = appSession.project_path;
+          }
+        } catch (err) {
+          log.warn('send_message: failed to resolve session cwd from DB, using caller value', {
+            err,
+          });
+        }
+
         // Build options for resuming session
         const options = {
-          cwd: projectPath,
-          projectPath: projectPath,
+          cwd: resolvedCwd,
+          projectPath: resolvedCwd,
           sessionId: sessionId,
           resume: true,
           permissionPolicy: permissionPolicy,
