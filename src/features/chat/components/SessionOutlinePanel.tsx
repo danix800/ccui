@@ -77,6 +77,7 @@ interface SessionOutlinePanelProps {
   changedFilesData?: ChangedFilesResponse | null;
   isChangedFilesLoading?: boolean;
   onFetchChangedFiles?: () => void;
+  onFileClick?: (filePath: string) => void;
 }
 
 const DETAIL_VALUES: OutlineDetail[] = ['user_only', 'with_reply', 'with_all_text', 'full'];
@@ -257,6 +258,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
   changedFilesData,
   isChangedFilesLoading,
   onFetchChangedFiles,
+  onFileClick,
 }) => {
   const { t } = useTranslation('chat');
   const [viewMode, setViewMode] = useState<OutlineViewMode>('linear');
@@ -956,6 +958,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
               data={changedFilesData ?? null}
               isLoading={isChangedFilesLoading ?? false}
               filesView={filesView}
+              onFileClick={onFileClick}
             />
           ) : viewMode === 'tree' ? (
             // Tree view

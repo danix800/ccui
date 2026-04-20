@@ -17,9 +17,10 @@ function formatTime(isoString: string): string {
 interface FileHistoryListProps {
   turns: TurnEntry[];
   files: ChangedFileEntry[];
+  onFileClick?: (filePath: string) => void;
 }
 
-const FileHistoryList: React.FC<FileHistoryListProps> = ({ turns, files }) => {
+const FileHistoryList: React.FC<FileHistoryListProps> = ({ turns, files, onFileClick }) => {
   const { t } = useTranslation('chat');
 
   // Derive per-file history: for each file, collect all turns where it appears
@@ -47,7 +48,13 @@ const FileHistoryList: React.FC<FileHistoryListProps> = ({ turns, files }) => {
             className="border-b border-gray-100 dark:border-gray-800/60 last:border-0"
           >
             {/* File header row */}
-            <div className="flex items-center gap-2 px-3 py-1.5 text-xs" title={file.path}>
+            <div
+              className={`flex items-center gap-2 px-3 py-1.5 text-xs${
+                onFileClick ? ' cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50' : ''
+              }`}
+              title={file.path}
+              onClick={onFileClick ? () => onFileClick(file.path) : undefined}
+            >
               <span className="text-gray-400 dark:text-gray-500 flex-shrink-0 w-8 text-right font-mono text-[10px]">
                 {ext ? `.${ext}` : ''}
               </span>

@@ -12,9 +12,15 @@ interface ChangedFilesListProps {
   data: ChangedFilesResponse | null;
   isLoading: boolean;
   filesView: FilesView;
+  onFileClick?: (filePath: string) => void;
 }
 
-const ChangedFilesList: React.FC<ChangedFilesListProps> = ({ data, isLoading, filesView }) => {
+const ChangedFilesList: React.FC<ChangedFilesListProps> = ({
+  data,
+  isLoading,
+  filesView,
+  onFileClick,
+}) => {
   const { t } = useTranslation('chat');
 
   if (isLoading) {
@@ -64,9 +70,9 @@ const ChangedFilesList: React.FC<ChangedFilesListProps> = ({ data, isLoading, fi
       {/* Content — switches based on filesView */}
       <div className="flex-1 overflow-y-auto">
         {filesView === 'turns' ? (
-          <TurnTimeline turns={data.turns} files={data.files} />
+          <TurnTimeline turns={data.turns} files={data.files} onFileClick={onFileClick} />
         ) : (
-          <FileHistoryList turns={data.turns} files={data.files} />
+          <FileHistoryList turns={data.turns} files={data.files} onFileClick={onFileClick} />
         )}
       </div>
     </div>

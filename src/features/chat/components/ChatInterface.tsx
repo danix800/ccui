@@ -2338,6 +2338,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           changedFilesData={outlineChangedFilesData}
           isChangedFilesLoading={isOutlineChangedFilesLoading}
           onFetchChangedFiles={outlineFetchChangedFiles}
+          onFileClick={handleFileOpenViaVSCode}
         />
 
         {/* Editor resize handle */}

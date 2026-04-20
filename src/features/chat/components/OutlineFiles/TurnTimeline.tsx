@@ -17,9 +17,10 @@ function formatTime(isoString: string): string {
 interface TurnTimelineProps {
   turns: TurnEntry[];
   files: ChangedFileEntry[];
+  onFileClick?: (filePath: string) => void;
 }
 
-const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files }) => {
+const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files, onFileClick }) => {
   const { t } = useTranslation('chat');
 
   if (turns.length === 0) {
@@ -72,8 +73,13 @@ const TurnTimeline: React.FC<TurnTimelineProps> = ({ turns, files }) => {
               return (
                 <div
                   key={file.path}
-                  className="flex items-center gap-2 px-3 py-1 hover:bg-gray-50 dark:hover:bg-gray-800/50 text-xs"
+                  className={`flex items-center gap-2 px-3 py-1 text-xs${
+                    onFileClick
+                      ? ' cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800/50'
+                      : ' hover:bg-gray-50 dark:hover:bg-gray-800/50'
+                  }`}
                   title={file.path}
+                  onClick={onFileClick ? () => onFileClick(file.path) : undefined}
                 >
                   <span className="text-gray-400 dark:text-gray-500 flex-shrink-0 w-8 text-right font-mono text-[10px]">
                     {ext ? `.${ext}` : ''}
