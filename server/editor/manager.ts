@@ -136,6 +136,8 @@ export async function setEditorTheme(isDark: boolean): Promise<void> {
     // File doesn't exist or invalid JSON — start fresh
   }
   settings['workbench.colorTheme'] = theme;
+  // EditContext API breaks keyboard input (e.g. space key) in iframe-embedded editors
+  settings['editor.editContext'] = false;
   // Atomic write: write to temp file then rename, so the file watcher
   // sees a rename event (same as how editors save files)
   await writeFile(tmpPath, JSON.stringify(settings, null, 2), 'utf-8');
