@@ -50,6 +50,65 @@ export const CJK_STOPWORDS = new Set([
   '去',
 ]);
 
+/**
+ * Multi-character CJK stopwords — high-frequency action/instruction words
+ * that appear constantly in task descriptions but carry zero discriminative value
+ * for knowledge retrieval. Examples: "继续", "提交", "暂停".
+ *
+ * These are separate from CJK_STOPWORDS (single-char function words used by
+ * the segmenter's character-level splitting logic).
+ * Used only in extractKeywords() to filter jieba/segmentation output.
+ */
+export const CJK_ACTION_STOPWORDS = new Set([
+  // Common action/instruction verbs
+  '继续',
+  '提交',
+  '暂停',
+  '停止',
+  '完成',
+  '开始',
+  '执行',
+  '确认',
+  '检查',
+  '查看',
+  '修改',
+  '改进',
+  '运行',
+  '启动',
+  '关闭',
+  '删除',
+  '保存',
+  '取消',
+  '重试',
+  '刷新',
+  // Generic request phrases
+  '帮我',
+  '需要',
+  '可以',
+  '然后',
+  '看看',
+  '一下',
+  '按需',
+  '尽量',
+  // Generic demonstratives / fillers
+  '好的',
+  '这个',
+  '那个',
+  '什么',
+  '怎么',
+  '如何',
+  '为什么',
+  '已经',
+  '还是',
+  '或者',
+  '应该',
+  '不要',
+  '没有',
+  '是否',
+  '谢谢',
+  '感谢',
+]);
+
 /** Unicode range check for CJK Unified Ideographs (basic + ext A) */
 function isCJK(char: string): boolean {
   const code = char.codePointAt(0) ?? 0;

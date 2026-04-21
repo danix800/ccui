@@ -1,7 +1,12 @@
 import { tokenizeWithJieba } from '@server/database/connection';
 import { knowledgeDb } from '@server/database/knowledge';
 import knowledgeRepo from '@server/repositories/knowledge';
-import { containsCJK, segmentCJKText, CJK_STOPWORDS } from '@server/utils/cjk-segmentation';
+import {
+  containsCJK,
+  segmentCJKText,
+  CJK_STOPWORDS,
+  CJK_ACTION_STOPWORDS,
+} from '@server/utils/cjk-segmentation';
 import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { formatKnowledgeCatalog } from '@server/utils/knowledge-formatter';
 import { llmSelectRelevant } from '@server/utils/knowledge-llm-select';
@@ -209,7 +214,10 @@ export function extractKeywords(text: string, maxKeywords: number = 8): string[]
       method = 'cjk-fallback';
     }
     // Filter both Chinese and English stopwords
-    tokens = tokens.filter((t) => !CJK_STOPWORDS.has(t) && !STOPWORDS.has(t) && t.length >= 2);
+    tokens = tokens.filter(
+      (t) =>
+        !CJK_STOPWORDS.has(t) && !CJK_ACTION_STOPWORDS.has(t) && !STOPWORDS.has(t) && t.length >= 2
+    );
   } else {
     tokens = text.toLowerCase().split(/\W+/).filter(Boolean);
     tokens = tokens.filter((w) => !STOPWORDS.has(w) && w.length >= 2);
@@ -320,6 +328,31 @@ export async function buildKnowledgeBlock(
   if (cleanedTaskContext) {
     const keywords = extractKeywords(cleanedTaskContext);
 
+    // Short-input skip: if the input is short and produces no discriminative
+    // keywords (all tokens were stopwords), skip injection entirely.
+    // A short generic input like "继续" or "提交" has no knowledge retrieval value.
+    const SHORT_INPUT_THRESHOLD = 20;
+    if (keywords.length === 0 && cleanedTaskContext.length < SHORT_INPUT_THRESHOLD) {
+      log.info('Knowledge injection: skipping — short input with no keywords', {
+        inputLen: cleanedTaskContext.length,
+        input: cleanedTaskContext.slice(0, 40),
+      });
+      try {
+        knowledgeDb.recordEvent({
+          eventType: 'injection_empty',
+          sessionId: sessionId,
+          projectPath: projectPath,
+          candidatesCount: 0,
+          filteredCount: 0,
+          injectedCount: 0,
+          metadata: { agentType, reason: 'short_input_skip', inputLen: cleanedTaskContext.length },
+        });
+      } catch (e) {
+        log.warn('Failed to record injection event', { err: e });
+      }
+      return { block: '', injectedEntryIds: [] };
+    }
+
     if (keywords.length > 0) {
       // IDF filtering: remove keywords that appear in >50% of entries
       const totalActive = getTotalActiveCount();
@@ -327,7 +360,7 @@ export async function buildKnowledgeBlock(
       if (totalActive >= 4) {
         // Only apply when corpus is large enough for DF to be meaningful
         const docFreqs = getCachedDocFrequencies(keywords);
-        const dfThreshold = totalActive * 0.5;
+        const dfThreshold = totalActive * 0.3;
         filteredKeywords = keywords.filter((kw) => (docFreqs.get(kw) ?? 0) <= dfThreshold);
 
         // Floor guarantee: keep at least 2 keywords (lowest DF)
