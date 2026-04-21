@@ -167,6 +167,16 @@ function AppContent(): JSX.Element {
     return () => window.removeEventListener('toggle-sidebar', handler);
   }, [setSidebarVisible]);
 
+  // Listen for keyboard shortcut event to toggle input auto-hide
+  useEffect(() => {
+    const handler = () => {
+      const current = localStorage.getItem('ccui-input-autohide') === 'true';
+      setInputAutoHide(!current);
+    };
+    window.addEventListener('toggle-input-autohide', handler);
+    return () => window.removeEventListener('toggle-input-autohide', handler);
+  }, [setInputAutoHide]);
+
   // SessionListItem handlers
   const { handleProjectSelect, handleSessionSelect, handleNewSession, handleSessionDeleteWrapper } =
     useSessionHandlers({

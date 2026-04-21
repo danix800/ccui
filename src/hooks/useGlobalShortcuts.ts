@@ -53,6 +53,10 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   },
   // Settings
   'open-settings': (cb) => cb.setShowSettings(!cb.showSettings),
+  // Input
+  'toggle-input-autohide': () => {
+    window.dispatchEvent(new Event('toggle-input-autohide'));
+  },
   // Help
   'show-shortcut-help': () => {
     window.dispatchEvent(new Event('toggle-shortcut-help'));

@@ -504,6 +504,7 @@
       "quick-search": "快速搜索",
       "toggle-sidebar": "折叠/展开侧栏",
       "open-settings": "设置",
+      "toggle-input-autohide": "切换输入区自动隐藏",
       "show-shortcut-help": "快捷键帮助"
     },
     "helpOverlay": {

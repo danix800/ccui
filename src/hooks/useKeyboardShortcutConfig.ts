@@ -19,6 +19,8 @@ export type ShortcutAction =
   | 'toggle-sidebar'
   // Bottom-left
   | 'open-settings'
+  // Input
+  | 'toggle-input-autohide'
   // Help
   | 'show-shortcut-help';
 
@@ -138,6 +140,13 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     label: 'Settings',
     group: 'settings',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'e' },
+  },
+  // Input
+  {
+    action: 'toggle-input-autohide',
+    label: 'Toggle Input Auto-hide',
+    group: 'settings',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'i' },
   },
   // Help
   {

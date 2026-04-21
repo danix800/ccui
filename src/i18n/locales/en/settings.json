@@ -504,6 +504,7 @@
       "quick-search": "Quick Search",
       "toggle-sidebar": "Toggle Sidebar",
       "open-settings": "Settings",
+      "toggle-input-autohide": "Toggle Input Auto-hide",
       "show-shortcut-help": "Shortcut Help"
     },
     "helpOverlay": {
