@@ -15,12 +15,14 @@ import {
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { statusBadgeVariant, statusLabel } from '@/components/FloatingHarness.utils';
 import { Badge } from '@/components/ui/badge';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useFeatureLists } from '@/hooks/useFeatureLists';
 import { useHarnessData } from '@/hooks/useHarnessData';
 import { bringToFront } from '@/utils/windowZIndex';
 
+import type { TFn } from '@/components/FloatingHarness.utils';
 import type {
   CompletionPayload,
   CycleSummary,
@@ -53,47 +55,6 @@ interface FloatingHarnessProps {
   visible?: boolean;
   currentMainSessionId?: string | null;
   onNavigateToSession?: (sessionId: string) => void;
-}
-
-// ── Status Badge helpers ──
-
-export function statusBadgeVariant(
-  status: string
-): 'success' | 'default' | 'secondary' | 'destructive' | 'outline' {
-  switch (status) {
-    case 'completed':
-      return 'success';
-    case 'in_progress':
-      return 'default';
-    case 'pending':
-      return 'secondary';
-    case 'blocked':
-      return 'destructive';
-    case 'skipped':
-      return 'outline';
-    default:
-      return 'secondary';
-  }
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type TFn = (...args: any[]) => any;
-
-export function statusLabel(status: string, t: TFn): string {
-  switch (status) {
-    case 'completed':
-      return t('harness.completed', 'Completed');
-    case 'in_progress':
-      return t('harness.inProgress', 'In Progress');
-    case 'pending':
-      return t('harness.pending', 'Pending');
-    case 'blocked':
-      return t('harness.blocked', 'Blocked');
-    case 'skipped':
-      return t('harness.skipped', 'Skipped');
-    default:
-      return status;
-  }
 }
 
 // ── Time helpers ──
