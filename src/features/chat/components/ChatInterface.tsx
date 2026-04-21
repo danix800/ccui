@@ -44,6 +44,7 @@ import { SessionOutlinePanel } from '@/features/chat/components/SessionOutlinePa
 import StatusBarControls from '@/features/chat/components/StatusBarControls';
 import ThinkingIndicator from '@/features/chat/components/ThinkingIndicator';
 import { useChatScroll, useTextareaEffects } from '@/features/chat/hooks/useChatScroll';
+import { useInputAutoHide } from '@/features/chat/hooks/useInputAutoHide';
 import { useMessageProcessor } from '@/features/chat/hooks/useMessageProcessor';
 import { useSessionActions } from '@/features/chat/hooks/useSessionActions';
 import {
@@ -788,6 +789,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const processedMessagesCountRef = useRef<number>(messages.length);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
+  const inputAreaRef = useRef<HTMLDivElement>(null);
+  const { isInputVisible, triggerProps, inputAreaProps } = useInputAutoHide(inputAreaRef);
   // Streaming throttle buffers
   const streamBufferRef = useRef<string>('');
   const streamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -2254,11 +2257,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             />
           )}
 
+          {/* Auto-hide trigger zone */}
+          <div
+            className="flex-shrink-0"
+            style={{ height: isInputVisible ? 0 : 8 }}
+            {...triggerProps}
+          />
+
           {/* Input Area - Fixed Bottom */}
           <div
+            ref={inputAreaRef}
             className={`p-2 sm:p-4 md:p-4 flex-shrink-0 ${
               isInputFocused ? 'pb-2 sm:pb-4 md:pb-6' : 'pb-2 sm:pb-4 md:pb-6'
             }`}
+            {...inputAreaProps}
           >
             <div className="flex-1">
               <ClaudeStatus
