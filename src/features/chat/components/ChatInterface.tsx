@@ -794,7 +794,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const inputAreaRef = useRef<HTMLDivElement>(null);
   const { isInputVisible, triggerProps, inputAreaProps } = useInputAutoHide(
     inputAreaRef,
-    inputAutoHide ?? false
+    inputAutoHide ?? false,
+    chatMessages.length === 0
   );
   // Streaming throttle buffers
   const streamBufferRef = useRef<string>('');

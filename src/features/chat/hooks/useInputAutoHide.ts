@@ -17,7 +17,8 @@ const COLLAPSE_DELAY_MS = 400;
  */
 export function useInputAutoHide(
   containerRef: RefObject<HTMLDivElement | null>,
-  isAutoHideEnabled: boolean
+  isAutoHideEnabled: boolean,
+  forceVisible = false
 ): {
   isInputVisible: boolean;
   triggerProps: HTMLAttributes<HTMLDivElement>;
@@ -85,13 +86,13 @@ export function useInputAutoHide(
 
   // When auto-hide is enabled, start hidden; when disabled, ensure visible
   useEffect(() => {
-    if (isAutoHideEnabled) {
+    if (isAutoHideEnabled && !forceVisible) {
       log.debug('Auto-hide active — starting collapsed');
       setIsInputVisible(false);
     } else {
       setIsInputVisible(true);
     }
-  }, [isAutoHideEnabled]);
+  }, [isAutoHideEnabled, forceVisible]);
 
   // Cleanup timer on unmount
   useEffect(() => {
@@ -100,7 +101,9 @@ export function useInputAutoHide(
 
   // ---- props for the trigger zone ----
 
-  const triggerProps: HTMLAttributes<HTMLDivElement> = isAutoHideEnabled
+  const effectiveAutoHide = isAutoHideEnabled && !forceVisible;
+
+  const triggerProps: HTMLAttributes<HTMLDivElement> = effectiveAutoHide
     ? {
         onMouseEnter: () => {
           log.debug('Trigger zone mouseenter — showing input');
@@ -111,7 +114,7 @@ export function useInputAutoHide(
 
   // ---- props for the input area wrapper ----
 
-  const inputAreaProps: HTMLAttributes<HTMLDivElement> = isAutoHideEnabled
+  const inputAreaProps: HTMLAttributes<HTMLDivElement> = effectiveAutoHide
     ? {
         onMouseLeave: () => {
           if (!isFocusedRef.current) {
