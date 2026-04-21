@@ -139,7 +139,10 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
     }
   );
 
-  // Get session messages
+  // Get session messages (MCP-facing endpoint)
+  // Exclude sidechain (agent sub-conversation) messages: the MCP layer
+  // paginates with messages[-limit:] which breaks when sidechain messages
+  // inflate the response far beyond the requested limit.
   router.get(
     '/projects/:projectName/sessions/:sessionId/messages',
     localhostOnly,
@@ -149,7 +152,9 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         const limit = parseInt(req.query.limit as string) || null;
         const offset = parseInt(req.query.offset as string) || 0;
         const sessionId = await resolveToProviderSessionId(rawSessionId);
-        const messages = await getSessionMessages(projectName, sessionId, limit, offset);
+        const messages = await getSessionMessages(projectName, sessionId, limit, offset, {
+          excludeSidechain: true,
+        });
         res.json(messages);
       } catch (error) {
         log.error('Error fetching messages:', { err: error });

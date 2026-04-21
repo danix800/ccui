@@ -444,7 +444,8 @@ async function getSessionMessages(
   projectName: string,
   sessionId: string,
   limit: number | null = null,
-  offset: number = 0
+  offset: number = 0,
+  options?: { excludeSidechain?: boolean }
 ): Promise<ClaudeProviderSessionEntry[] | ClaudeProviderSessionMessagesResult> {
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
@@ -568,6 +569,9 @@ async function getSessionMessages(
 
     // If no limit is specified, return all messages (backward compatibility)
     if (limit === null) {
+      if (options?.excludeSidechain) {
+        return mainMessages;
+      }
       // Merge and sort all messages together
       const allMessages = [...mainMessages, ...sidechainMessages].sort(
         (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
@@ -586,6 +590,21 @@ async function getSessionMessages(
     // (convertSessionMessages third pass) handles grouping them under
     // parent Task cards. Sidechain messages without a parent in the
     // current page are harmlessly filtered out by the frontend.
+
+    // When excludeSidechain is set (MCP-facing endpoint), return only
+    // paginated main messages. The MCP layer doesn't render sidechain
+    // conversations and its `messages[-limit:]` slicing breaks when
+    // sidechain messages inflate the response.
+    if (options?.excludeSidechain) {
+      return {
+        messages: paginatedMain,
+        total: mainTotal,
+        hasMore,
+        offset,
+        limit,
+        paginatedMainCount: paginatedMain.length,
+      };
+    }
 
     // If sidechain messages exist, ensure their parent Agent/Task cards
     // from the main messages are included even when outside the pagination

@@ -440,7 +440,9 @@ async def abort_session(session_id: str) -> str:
 async def get_session_messages(
     project_path: str,
     session_id: str,
-    limit: int = 10
+    limit: int = 10,
+    offset: int = 0,
+    max_chars: int = 1000
 ) -> str:
     """
     Get recent messages from a Claude Code session.
@@ -449,6 +451,8 @@ async def get_session_messages(
         project_path: The full path to the project directory
         session_id: The session ID
         limit: Maximum number of messages to return (default: 10)
+        offset: Number of messages to skip from the end (default: 0, most recent)
+        max_chars: Maximum characters per message (default: 1000, 0 for no truncation)
     """
     project_name = path_to_project_name(project_path)
     try:
@@ -456,29 +460,55 @@ async def get_session_messages(
             response = await client.get(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/projects/{project_name}/sessions/{session_id}/messages",
                 headers=get_headers(),
-                params={"limit": limit},
+                params={"limit": limit, "offset": offset},
                 timeout=30.0
             )
 
             if response.status_code == 200:
                 data = response.json()
                 messages = data.get('messages', [])
+                total = data.get('total', len(messages))
+                has_more = data.get('hasMore', False)
 
                 result = []
-                for m in messages[-limit:]:
-                    msg_type = m.get('type', 'unknown')
+                for m in messages:
+                    role = m.get('message', {}).get('role', '')
+                    if not role:
+                        continue
+
                     content = m.get('message', {}).get('content', '')
                     if isinstance(content, list):
-                        content = ' '.join([c.get('text', '') for c in content if c.get('type') == 'text'])
+                        parts = []
+                        # For tool results, use a smaller limit (1/5 of max_chars, min 200)
+                        tool_result_limit = max(200, max_chars // 5) if max_chars > 0 else 0
+                        for c in content:
+                            if c.get('type') == 'text':
+                                parts.append(c.get('text', ''))
+                            elif c.get('type') == 'tool_use':
+                                parts.append(f"[Tool: {c.get('name', '?')}]")
+                            elif c.get('type') == 'tool_result':
+                                tool_content = c.get('content', '')
+                                if isinstance(tool_content, list):
+                                    tool_content = ' '.join(
+                                        t.get('text', '') for t in tool_content if t.get('type') == 'text'
+                                    )
+                                if tool_result_limit > 0 and len(str(tool_content)) > tool_result_limit:
+                                    tool_content = str(tool_content)[:tool_result_limit] + "..."
+                                parts.append(f"[Result: {tool_content}]")
+                        content = ' '.join(parts)
 
-                    # Truncate long messages
-                    if len(content) > 200:
-                        content = content[:200] + "..."
+                    # Truncate long messages (0 = no truncation)
+                    if max_chars > 0 and len(content) > max_chars:
+                        content = content[:max_chars] + "..."
 
-                    result.append(f"**{msg_type}**: {content}")
+                    result.append(f"**{role}**: {content}")
 
                 if result:
-                    return f"Recent messages ({len(messages)} total):\n\n" + "\n\n".join(result)
+                    header = f"Messages ({total} total"
+                    if has_more:
+                        header += f", offset={offset}"
+                    header += "):"
+                    return header + "\n\n" + "\n\n".join(result)
                 else:
                     return "No messages found."
             else:
