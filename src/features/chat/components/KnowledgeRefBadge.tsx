@@ -145,7 +145,11 @@ export const ContentPopover: React.FC<{
           authenticatedFetch('/api/internal/knowledge/batch-get', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ids: [entryId], includeDeprecated: true }),
+            body: JSON.stringify({
+              ids: [entryId],
+              includeDeprecated: true,
+              skipUsageTracking: true,
+            }),
           })
             .then((r) => r.json())
             .then((data: { entries?: Array<{ content?: string }> }) => {
@@ -237,7 +241,7 @@ export const KnowledgeRefBadge: React.FC<KnowledgeRefBadgeProps> = ({
     fetch('/api/internal/knowledge/batch-get', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ids, includeDeprecated: true }),
+      body: JSON.stringify({ ids, includeDeprecated: true, skipUsageTracking: true }),
     })
       .then((r) => r.json())
       .then((data: { entries?: Array<{ id: string; status: string }> }) => {

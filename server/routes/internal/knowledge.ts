@@ -168,9 +168,10 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     localhostOnly,
     express.json(),
     (req: Request, res: Response): void => {
-      const { ids, includeDeprecated } = req.body as {
+      const { ids, includeDeprecated, skipUsageTracking } = req.body as {
         ids?: string[];
         includeDeprecated?: boolean;
+        skipUsageTracking?: boolean;
       };
 
       if (!ids || !Array.isArray(ids) || ids.length === 0) {
@@ -181,10 +182,13 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       try {
         const entries = knowledgeDb.getByIds(ids, includeDeprecated === true);
         // Increment use_count for returned entries — this is the primary path
-        // agents use to read full content (MCP get_knowledge → batch-get)
-        const foundIds = entries.map((e) => e.id);
-        if (foundIds.length > 0) {
-          knowledgeDb.incrementUseCountBatch(foundIds);
+        // agents use to read full content (MCP get_knowledge → batch-get).
+        // UI status-checks and hover previews pass skipUsageTracking to avoid inflating counts.
+        if (!skipUsageTracking) {
+          const foundIds = entries.map((e) => e.id);
+          if (foundIds.length > 0) {
+            knowledgeDb.incrementUseCountBatch(foundIds);
+          }
         }
         res.json({ success: true, entries });
       } catch (error) {
