@@ -618,7 +618,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     scrollContainerRef,
     scrollToBottom,
     scrollToTop,
-    navigateUserMessages: _navigateUserMessages,
+    navigateUserMessages,
     loadingTargetSessionIdRef,
     scrollToMessage,
     isNavigatingRef,
@@ -680,6 +680,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Draggable FAB — anchored from right/bottom so it stays visible on viewport resize
   // Ref for detecting double-tap/double-click on the drag grip
   const fabGripLastPointerDownRef = useRef<number>(0);
+  // Refs for detecting double-click on scroll up/down buttons
+  const fabScrollUpLastClickRef = useRef<number>(0);
+  const fabScrollUpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fabScrollDownLastClickRef = useRef<number>(0);
+  const fabScrollDownTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const {
     isDragging: isFabDragging,
     style: fabStyle,
@@ -1775,13 +1780,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     <circle cx={16} cy={19} r={2} />
                   </svg>
                 </div>
-                {/* Scroll up — shown when not at top */}
+                {/* Scroll up — shown when not at top; single-click: prev user message; double-click: scroll to top */}
                 {!isAtTop && (
                   <button
-                    onClick={() => scrollToTop(true)}
+                    onClick={() => {
+                      const now = Date.now();
+                      if (now - fabScrollUpLastClickRef.current < 300) {
+                        // Double-click — scroll to top
+                        if (fabScrollUpTimerRef.current) {
+                          clearTimeout(fabScrollUpTimerRef.current);
+                          fabScrollUpTimerRef.current = null;
+                        }
+                        fabScrollUpLastClickRef.current = 0;
+                        scrollToTop(true);
+                      } else {
+                        // Possible single click — wait to confirm it's not a double
+                        fabScrollUpLastClickRef.current = now;
+                        fabScrollUpTimerRef.current = setTimeout(() => {
+                          navigateUserMessages('backward');
+                          fabScrollUpTimerRef.current = null;
+                        }, 300);
+                      }
+                    }}
                     className="w-8 h-8 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center justify-center flex-shrink-0"
-                    aria-label="Scroll to top"
-                    title="Scroll to top"
+                    aria-label="Click: previous user message; Double-click: scroll to top"
+                    title="Click: previous user message · Double-click: scroll to top"
                   >
                     <svg
                       className="w-4 h-4"
@@ -1797,13 +1820,31 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                   </button>
                 )}
 
-                {/* Scroll down — shown when not at bottom */}
+                {/* Scroll down — shown when not at bottom; single-click: next user message; double-click: scroll to bottom */}
                 {isUserScrolledUp && (
                   <button
-                    onClick={() => scrollToBottom(true)}
+                    onClick={() => {
+                      const now = Date.now();
+                      if (now - fabScrollDownLastClickRef.current < 300) {
+                        // Double-click — scroll to bottom
+                        if (fabScrollDownTimerRef.current) {
+                          clearTimeout(fabScrollDownTimerRef.current);
+                          fabScrollDownTimerRef.current = null;
+                        }
+                        fabScrollDownLastClickRef.current = 0;
+                        scrollToBottom(true);
+                      } else {
+                        // Possible single click — wait to confirm it's not a double
+                        fabScrollDownLastClickRef.current = now;
+                        fabScrollDownTimerRef.current = setTimeout(() => {
+                          navigateUserMessages('forward');
+                          fabScrollDownTimerRef.current = null;
+                        }, 300);
+                      }
+                    }}
                     className="w-8 h-8 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors flex items-center justify-center flex-shrink-0"
-                    aria-label="Scroll to bottom"
-                    title="Scroll to bottom"
+                    aria-label="Click: next user message; Double-click: scroll to bottom"
+                    title="Click: next user message · Double-click: scroll to bottom"
                   >
                     <svg
                       className="w-4 h-4"
