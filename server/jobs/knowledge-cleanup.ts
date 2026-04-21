@@ -12,8 +12,8 @@ export interface CleanupStats {
 }
 
 export function runKnowledgeCleanup(): CleanupStats {
-  const decayed = knowledgeDb.decayStaleEntries(14, 0.01, 0.1);
-  const deprecated = knowledgeDb.deprecateLowConfidence(0.3, 14);
+  const decayed = knowledgeDb.decayStaleEntries(1, 0.01, 0.1);
+  const deprecated = knowledgeDb.deprecateLowConfidence(0.3, 1);
   const resolved = knowledgeDb.resolveContestedEntries(0.3, 7);
   const { deprecated: purgedDeprecated, deleted: purgedDeleted } = knowledgeDb.purgeOldEntries(
     90,

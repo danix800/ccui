@@ -942,9 +942,10 @@ const knowledgeDb = {
     return result.changes > 0;
   },
 
-  // Decay confidence for stale entries (fixed -0.01 per cleanup run, not proportional)
+  // Decay confidence for entries not used in the last 24h.
+  // Runs once per day (midnight cleanup). -0.01 per run, floor 0.1.
   decayStaleEntries: (
-    daysThreshold: number = 14,
+    daysThreshold: number = 1,
     decayAmount: number = 0.01,
     floor: number = 0.1
   ): number => {

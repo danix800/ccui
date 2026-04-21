@@ -1169,8 +1169,8 @@ async def reinforce_knowledge(
 async def cleanup_knowledge() -> str:
     """
     Run knowledge store cleanup (safe, idempotent):
-    1. Decay: idle 14+ days → -0.01 confidence/day (floor 0.1)
-    2. Deprecate: confidence < 0.3 and idle 14+ days
+    1. Decay: not used in 24h → -0.01 confidence/day (floor 0.1)
+    2. Deprecate: confidence < 0.3 → auto-deprecated
     3. Resolve: contested entries with gap > 0.3 after 7+ days
     4. Purge: deprecated 90+ days → permanently deleted
     """
