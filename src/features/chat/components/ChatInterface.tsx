@@ -88,6 +88,48 @@ import type { Command as GrouperCommand } from '@/utils/commandGrouper';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
 import type { WsCommand, ProjectViewModel, SessionListItem } from '@shared/models';
 
+// --- Virtuoso dynamic defaultItemHeight ---
+const VIRTUOSO_HEIGHT_KEY = 'ccui-virtuoso-item-height';
+const VIRTUOSO_DEFAULT_HEIGHT = 120;
+const VIRTUOSO_MIN_HEIGHT = 40;
+const VIRTUOSO_MAX_HEIGHT = 600;
+// Cap cumulative values to prevent overflow after very long usage
+const MAX_CUMULATIVE_COUNT = 100_000;
+
+interface StoredHeight {
+  totalSize: number;
+  totalCount: number;
+  avgSize: number;
+}
+
+function readStoredHeight(): StoredHeight | null {
+  try {
+    const raw = localStorage.getItem(VIRTUOSO_HEIGHT_KEY);
+    if (raw === null) return null;
+    const parsed = JSON.parse(raw) as StoredHeight;
+    if (
+      typeof parsed.totalSize === 'number' &&
+      typeof parsed.totalCount === 'number' &&
+      typeof parsed.avgSize === 'number' &&
+      Number.isFinite(parsed.totalSize) &&
+      Number.isFinite(parsed.totalCount) &&
+      Number.isFinite(parsed.avgSize) &&
+      parsed.totalCount > 0
+    ) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function getDefaultItemHeight(): number {
+  const stored = readStoredHeight();
+  if (!stored) return VIRTUOSO_DEFAULT_HEIGHT;
+  return Math.max(VIRTUOSO_MIN_HEIGHT, Math.min(VIRTUOSO_MAX_HEIGHT, Math.round(stored.avgSize)));
+}
+
 interface ChatInterfaceProps {
   selectedProject: ProjectViewModel | null;
   selectedSession: SessionListItem | null;
@@ -636,6 +678,54 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // isNearBottom derived from virtuoso's atBottomStateChange (replaces scroll-based check)
   const isNearBottom = useCallback(() => !isUserScrolledUp, [isUserScrolledUp]);
+
+  // --- Dynamic defaultItemHeight from localStorage ---
+  const [storedItemHeight] = useState(getDefaultItemHeight);
+  const heightWrittenRef = useRef(false);
+  const sessionSizeRef = useRef(0); // cumulative item size this session
+  const sessionCountRef = useRef(0); // items measured this session
+
+  // Reset per-session state when session changes
+  useEffect(() => {
+    heightWrittenRef.current = false;
+    sessionSizeRef.current = 0;
+    sessionCountRef.current = 0;
+  }, [selectedSession?.id]);
+
+  const MIN_SAMPLES = 300;
+
+  // Intercepts every real DOM measurement Virtuoso performs — no estimated heights mixed in
+  const handleItemSize = useCallback((el: HTMLElement, field: 'offsetHeight' | 'offsetWidth') => {
+    const size = el[field];
+    if (!heightWrittenRef.current && size > 0) {
+      sessionSizeRef.current += size;
+      const n = ++sessionCountRef.current;
+      // Write once after enough samples
+      if (n >= MIN_SAMPLES) {
+        heightWrittenRef.current = true;
+        try {
+          const prev = readStoredHeight();
+          let totalSize = (prev?.totalSize ?? 0) + sessionSizeRef.current;
+          let totalCount = (prev?.totalCount ?? 0) + n;
+          // Prevent cumulative overflow: halve both when count exceeds cap
+          if (totalCount > MAX_CUMULATIVE_COUNT) {
+            totalSize = totalSize / 2;
+            totalCount = Math.floor(totalCount / 2);
+          }
+          if (Number.isFinite(totalSize) && totalCount > 0) {
+            const avgSize = totalSize / totalCount;
+            localStorage.setItem(
+              VIRTUOSO_HEIGHT_KEY,
+              JSON.stringify({ totalSize, totalCount, avgSize })
+            );
+          }
+        } catch {
+          // localStorage full or unavailable — silent fail
+        }
+      }
+    }
+    return size;
+  }, []);
 
   // Session outline hook
   const {
@@ -1548,10 +1638,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                       }
                     }}
                     data={visibleMessages}
+                    defaultItemHeight={storedItemHeight}
                     overscan={800}
+                    itemSize={handleItemSize}
                     followOutput={(isAtBottom) => {
                       if (isNavigatingRef.current) return false;
-                      return isAtBottom ? 'smooth' : false;
+                      return isAtBottom ? 'auto' : false;
                     }}
                     initialTopMostItemIndex={
                       visibleMessages.length > 0 ? visibleMessages.length - 1 : 0
@@ -1561,11 +1653,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     atBottomStateChange={(atBottom) => {
                       setIsUserScrolledUp(!atBottom);
                     }}
-                    atBottomThreshold={150}
+                    atBottomThreshold={30}
                     atTopStateChange={(atTop) => {
                       setIsAtTop(atTop);
                     }}
-                    increaseViewportBy={{ top: 200, bottom: 200 }}
+                    increaseViewportBy={{ top: 600, bottom: 400 }}
                     rangeChanged={({ startIndex, endIndex }) => {
                       const ids = new Set<string>();
                       for (let i = startIndex; i <= endIndex; i++) {
