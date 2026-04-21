@@ -1,18 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { createLogger } from '@/utils/logger';
-import { safeLocalStorage } from '@/utils/storageManager';
 
 import type { HTMLAttributes, RefObject } from 'react';
 
 const log = createLogger('useInputAutoHide');
 
-const STORAGE_KEY = 'ccui-input-autohide';
 const COLLAPSE_DELAY_MS = 400;
-
-function readEnabled(): boolean {
-  return safeLocalStorage.getItem(STORAGE_KEY) === 'true';
-}
 
 /**
  * Manages macOS Dock-style auto-hide for the chat input area.
@@ -21,14 +15,14 @@ function readEnabled(): boolean {
  * on hover over a slim trigger zone at the panel bottom.  Focus inside
  * the input locks it open until blur.
  */
-export function useInputAutoHide(containerRef: RefObject<HTMLDivElement | null>): {
-  isAutoHideEnabled: boolean;
-  setAutoHideEnabled: (v: boolean) => void;
+export function useInputAutoHide(
+  containerRef: RefObject<HTMLDivElement | null>,
+  isAutoHideEnabled: boolean
+): {
   isInputVisible: boolean;
   triggerProps: HTMLAttributes<HTMLDivElement>;
   inputAreaProps: HTMLAttributes<HTMLDivElement>;
 } {
-  const [isAutoHideEnabled, setAutoHideEnabledState] = useState(readEnabled);
   const [isInputVisible, setIsInputVisible] = useState(true);
 
   // Track whether an element inside the input area has focus
@@ -58,18 +52,6 @@ export function useInputAutoHide(containerRef: RefObject<HTMLDivElement | null>)
     cancelCollapse();
     setIsInputVisible(true);
   }, [cancelCollapse]);
-
-  // ---- toggle persistence ----
-
-  const setAutoHideEnabled = useCallback((v: boolean) => {
-    safeLocalStorage.setItem(STORAGE_KEY, String(v));
-    setAutoHideEnabledState(v);
-    log.info(`Auto-hide ${v ? 'enabled' : 'disabled'}`);
-    if (!v) {
-      // When disabling, ensure visible
-      setIsInputVisible(true);
-    }
-  }, []);
 
   // ---- focus tracking on the container ----
 
@@ -101,11 +83,13 @@ export function useInputAutoHide(containerRef: RefObject<HTMLDivElement | null>)
     };
   }, [containerRef, isAutoHideEnabled, cancelCollapse, scheduleCollapse]);
 
-  // When auto-hide is first enabled, start hidden
+  // When auto-hide is enabled, start hidden; when disabled, ensure visible
   useEffect(() => {
     if (isAutoHideEnabled) {
       log.debug('Auto-hide active — starting collapsed');
       setIsInputVisible(false);
+    } else {
+      setIsInputVisible(true);
     }
   }, [isAutoHideEnabled]);
 
@@ -147,8 +131,6 @@ export function useInputAutoHide(containerRef: RefObject<HTMLDivElement | null>)
     : {};
 
   return {
-    isAutoHideEnabled,
-    setAutoHideEnabled,
     isInputVisible,
     triggerProps,
     inputAreaProps,

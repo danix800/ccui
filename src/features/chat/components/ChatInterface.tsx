@@ -173,6 +173,7 @@ interface ChatInterfaceProps {
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
+  inputAutoHide?: boolean;
 
   // External updates
   externalMessageUpdate: number;
@@ -316,6 +317,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
+  inputAutoHide,
   externalMessageUpdate,
   onTaskClick: _onTaskClick,
   onShowAllTasks,
@@ -790,7 +792,10 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
   const inputAreaRef = useRef<HTMLDivElement>(null);
-  const { isInputVisible, triggerProps, inputAreaProps } = useInputAutoHide(inputAreaRef);
+  const { isInputVisible, triggerProps, inputAreaProps } = useInputAutoHide(
+    inputAreaRef,
+    inputAutoHide ?? false
+  );
   // Streaming throttle buffers
   const streamBufferRef = useRef<string>('');
   const streamTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

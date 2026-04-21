@@ -112,6 +112,8 @@ function AppContent(): JSX.Element {
     setAutoScrollToBottom,
     sendByCtrlEnter,
     setSendByCtrlEnter,
+    inputAutoHide,
+    setInputAutoHide,
     sidebarVisible,
     setSidebarVisible,
     sidebarWidth,
@@ -210,6 +212,7 @@ function AppContent(): JSX.Element {
     showThinking,
     autoScrollToBottom,
     sendByCtrlEnter,
+    inputAutoHide,
     externalMessageUpdate,
     isSplitEnabled,
     setIsSplitEnabled,
@@ -426,6 +429,8 @@ function AppContent(): JSX.Element {
           onAutoScrollChange={(scroll) => setAutoScrollToBottom(scroll)}
           sendByCtrlEnter={sendByCtrlEnter}
           onSendByCtrlEnterChange={(send) => setSendByCtrlEnter(send)}
+          inputAutoHide={inputAutoHide}
+          onInputAutoHideChange={(v) => setInputAutoHide(v)}
           enableNotifications={enableNotifications}
           onEnableNotificationsChange={(enable) => setEnableNotifications(enable)}
           notificationPermission={notificationPermission || undefined}

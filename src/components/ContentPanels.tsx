@@ -64,6 +64,7 @@ interface ContentPanelsProps {
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
+  inputAutoHide?: boolean;
 
   // External updates
   externalMessageUpdate: number;
@@ -111,6 +112,7 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
+  inputAutoHide,
   externalMessageUpdate,
   isSplitEnabled,
   onSplitChange,
@@ -157,6 +159,7 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
             showThinking={showThinking}
             autoScrollToBottom={autoScrollToBottom}
             sendByCtrlEnter={sendByCtrlEnter}
+            inputAutoHide={inputAutoHide}
             externalMessageUpdate={externalMessageUpdate}
             onShowAllTasks={tasksEnabled ? () => setActiveTab('tasks') : undefined}
             isSplitEnabled={isSplitEnabled && !isMobile}

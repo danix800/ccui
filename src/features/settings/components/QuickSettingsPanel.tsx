@@ -25,6 +25,8 @@ interface QuickSettingsPanelProps {
   onRequestNotificationPermission?: () => void;
   onSendByCtrlEnterChange?: (send: boolean) => void;
   onShowRawParametersChange?: (show: boolean) => void;
+  inputAutoHide?: boolean;
+  onInputAutoHideChange?: (v: boolean) => void;
   onShowBashOutputChange?: (show: boolean) => void;
   onShowThinkingChange?: (show: boolean) => void;
   onToggle: (isOpen: boolean) => void;
@@ -51,6 +53,8 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
   onAutoScrollChange,
   sendByCtrlEnter,
   onSendByCtrlEnterChange,
+  inputAutoHide,
+  onInputAutoHideChange,
   enableNotifications,
   onEnableNotificationsChange,
   notificationPermission,
@@ -121,6 +125,8 @@ const QuickSettingsPanel: React.FC<QuickSettingsPanelProps> = ({
             <InputSettings
               sendByCtrlEnter={sendByCtrlEnter}
               onSendByCtrlEnterChange={onSendByCtrlEnterChange}
+              inputAutoHide={inputAutoHide}
+              onInputAutoHideChange={onInputAutoHideChange}
             />
 
             {/* Notification Settings */}

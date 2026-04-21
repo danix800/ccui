@@ -61,6 +61,7 @@ interface MainContentProps {
   showThinking: boolean; // Show thinking/reasoning sections
   autoScrollToBottom: boolean; // Auto-scroll to bottom when new messages arrive
   sendByCtrlEnter: boolean; // Send by Ctrl+Enter mode for East Asian language input
+  inputAutoHide?: boolean; // Auto-hide input area (macOS Dock style)
   externalMessageUpdate: number; // Trigger for external CLI updates to current session
   // Split View props
   isSplitEnabled: boolean; // Enable split view mode for multiple panels
@@ -101,6 +102,7 @@ const MainContent: React.FC<MainContentProps> = ({
   showThinking, // Show thinking/reasoning sections
   autoScrollToBottom, // Auto-scroll to bottom when new messages arrive
   sendByCtrlEnter, // Send by Ctrl+Enter mode for East Asian language input
+  inputAutoHide, // Auto-hide input area
   externalMessageUpdate, // Trigger for external CLI updates to current session
   // Split View props
   isSplitEnabled, // Enable split view mode for multiple panels
@@ -227,6 +229,7 @@ const MainContent: React.FC<MainContentProps> = ({
             showThinking={showThinking}
             autoScrollToBottom={autoScrollToBottom}
             sendByCtrlEnter={sendByCtrlEnter}
+            inputAutoHide={inputAutoHide}
             externalMessageUpdate={externalMessageUpdate}
             isSplitEnabled={isSplitEnabled}
             onSplitChange={onSplitChange}

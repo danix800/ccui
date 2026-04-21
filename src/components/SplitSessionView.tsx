@@ -70,6 +70,7 @@ interface SplitSessionViewProps {
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
+  inputAutoHide?: boolean;
 
   // External updates
   externalMessageUpdate: number;
@@ -115,6 +116,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
+  inputAutoHide,
   externalMessageUpdate,
   onShowAllTasks,
   // Split view specific props
@@ -204,6 +206,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
               showThinking={showThinking}
               autoScrollToBottom={autoScrollToBottom}
               sendByCtrlEnter={sendByCtrlEnter}
+              inputAutoHide={inputAutoHide}
               externalMessageUpdate={externalMessageUpdate}
               onShowAllTasks={onShowAllTasks}
               isSplitEnabled={isSplitEnabled}
@@ -277,6 +280,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
                 showThinking={showThinking}
                 autoScrollToBottom={autoScrollToBottom}
                 sendByCtrlEnter={sendByCtrlEnter}
+                inputAutoHide={inputAutoHide}
                 externalMessageUpdate={externalMessageUpdate}
                 isFocused={focusedPanelId === panel.id}
                 isSplitEnabled={isSplitEnabled}

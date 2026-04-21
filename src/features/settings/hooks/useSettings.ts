@@ -46,6 +46,8 @@ interface UseSettingsReturn {
   setAutoScrollToBottom: (scroll: boolean) => void;
   sendByCtrlEnter: boolean;
   setSendByCtrlEnter: (send: boolean) => void;
+  inputAutoHide: boolean;
+  setInputAutoHide: (hide: boolean) => void;
   sidebarVisible: boolean;
   setSidebarVisible: (visible: boolean) => void;
   sidebarWidth: number;
@@ -95,6 +97,7 @@ export const useSettings = (): UseSettingsReturn => {
     true
   );
   const [sendByCtrlEnter, setSendByCtrlEnter] = useLocalStorage<boolean>('sendByCtrlEnter', false);
+  const [inputAutoHide, setInputAutoHide] = useLocalStorage<boolean>('ccui-input-autohide', false);
   const [sidebarVisible, setSidebarVisible] = useLocalStorage<boolean>('sidebarVisible', true);
   const [sidebarWidth, setSidebarWidth] = useLocalStorage<number>('sidebarWidth', 320);
   const [enableNotifications, setEnableNotifications] = useLocalStorage<boolean>(
@@ -181,6 +184,8 @@ export const useSettings = (): UseSettingsReturn => {
     setAutoScrollToBottom,
     sendByCtrlEnter,
     setSendByCtrlEnter,
+    inputAutoHide,
+    setInputAutoHide,
     sidebarVisible,
     setSidebarVisible,
     sidebarWidth,

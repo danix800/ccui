@@ -68,6 +68,8 @@
     "autoScrollToBottom": "自动滚动到底部",
     "sendByCtrlEnter": "使用 Ctrl+Enter 发送",
     "sendByCtrlEnterDescription": "启用后，按 Ctrl+Enter 发送消息，而不是仅按 Enter。这对于使用输入法的用户可以避免意外发送。",
+    "inputAutoHide": "自动隐藏输入区",
+    "inputAutoHideDescription": "启用后，输入区域自动隐藏，鼠标移到面板底部时滑出，类似 macOS Dock。",
     "browserNotifications": "浏览器通知",
     "ntfyNotifications": "ntfy 推送",
     "ntfyNotConfigured": "请先在 设置 → 通知 中配置",

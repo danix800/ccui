@@ -36,6 +36,7 @@ interface MainContentPropsData {
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
+  inputAutoHide?: boolean;
   externalMessageUpdate: number;
   isSplitEnabled: boolean;
   onSplitChange: (enabled: boolean) => void;
@@ -75,6 +76,7 @@ interface UseMainContentPropsParams {
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
+  inputAutoHide?: boolean;
   externalMessageUpdate: number;
   isSplitEnabled: boolean;
   setIsSplitEnabled: (enabled: boolean) => void;
@@ -118,6 +120,7 @@ export function useMainContentProps({
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
+  inputAutoHide,
   externalMessageUpdate,
   isSplitEnabled,
   setIsSplitEnabled,
@@ -158,6 +161,7 @@ export function useMainContentProps({
     showThinking,
     autoScrollToBottom,
     sendByCtrlEnter,
+    inputAutoHide,
     externalMessageUpdate,
     isSplitEnabled,
     onSplitChange: setIsSplitEnabled,

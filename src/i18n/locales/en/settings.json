@@ -68,6 +68,8 @@
     "autoScrollToBottom": "Auto-scroll to bottom",
     "sendByCtrlEnter": "Send by Ctrl+Enter",
     "sendByCtrlEnterDescription": "When enabled, pressing Ctrl+Enter will send the message instead of just Enter. This is useful for IME users to avoid accidental sends.",
+    "inputAutoHide": "Auto-hide input area",
+    "inputAutoHideDescription": "When enabled, the input area hides automatically and slides up when you move the mouse to the bottom of the panel, like macOS Dock.",
     "browserNotifications": "Browser Notifications",
     "ntfyNotifications": "ntfy Push",
     "ntfyNotConfigured": "Configure in Settings → Notifications",

@@ -56,6 +56,7 @@ interface SessionPanelProps {
   showThinking: boolean;
   autoScrollToBottom: boolean;
   sendByCtrlEnter: boolean;
+  inputAutoHide?: boolean;
 
   // External updates and focus state
   externalMessageUpdate: number;
@@ -96,6 +97,7 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
   showThinking,
   autoScrollToBottom,
   sendByCtrlEnter,
+  inputAutoHide,
   externalMessageUpdate,
   isFocused,
   isSplitEnabled,
@@ -136,6 +138,7 @@ const SessionPanel: React.FC<SessionPanelProps> = ({
             showThinking={showThinking}
             autoScrollToBottom={autoScrollToBottom}
             sendByCtrlEnter={sendByCtrlEnter}
+            inputAutoHide={inputAutoHide}
             externalMessageUpdate={externalMessageUpdate}
             // Panel-specific: identify which panel this ChatInterface belongs to
             panelId={panel.id}
