@@ -35,6 +35,7 @@ import {
 } from '@server/claude-sdk/tool-executor';
 import appSessionRepository from '@server/repositories/app-session';
 import knowledgeRepo from '@server/repositories/knowledge';
+import { getLatestLeafUuid } from '@server/services/session-entry-cache';
 import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
@@ -294,6 +295,22 @@ async function queryClaudeSDK(
   let persistentWrapper: PersistentQueryWrapper | null = null;
 
   try {
+    // Auto-resolve resumeSessionAt for resumed sessions to prevent accidental
+    // forks caused by delayed api_error entries in the JSONL.
+    // Only when: (a) resuming an existing session, (b) no explicit
+    // resumeSessionAt already set, (c) cwd is available to locate JSONL files.
+    if (sessionId && !options.resumeSessionAt && options.cwd) {
+      try {
+        const leafUuid = await getLatestLeafUuid(options.cwd, sessionId);
+        if (leafUuid) {
+          options.resumeSessionAt = leafUuid;
+          log.debug('Auto-resolved resumeSessionAt', { sessionId, leafUuid });
+        }
+      } catch (err) {
+        log.warn('Failed to auto-resolve resumeSessionAt, continuing without', { err });
+      }
+    }
+
     // Map CLI options to SDK format
     const sdkOptions = mapCliOptionsToSDK(options);
 

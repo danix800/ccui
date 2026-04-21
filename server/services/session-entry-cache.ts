@@ -11,6 +11,8 @@ import os from 'os';
 import path from 'path';
 import readline from 'readline';
 
+import { pathToProjectName } from '@shared/utils/project-name';
+
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -416,6 +418,53 @@ export class SessionEntryCache {
       rl.on('error', () => resolve(entries));
     });
   }
+
+  /**
+   * Compute the UUID of the latest conversation-leaf entry for a session.
+   * Walks backwards from the end of the cached entries, skipping metadata,
+   * sidechain, and error entries.  Returns `null` when no suitable leaf exists.
+   *
+   * Used by `queryClaudeSDK` to pass an explicit `resumeSessionAt` and prevent
+   * accidental forks caused by delayed `api_error` entries in the JSONL.
+   */
+  async getLatestLeafUuid(
+    projectDir: string,
+    projectName: string,
+    sessionId: string
+  ): Promise<string | null> {
+    const entries = await this.getEntries(projectDir, projectName, sessionId);
+
+    // Non-conversation types that should never be a resume target
+    const SKIP_TYPES = new Set([
+      'progress',
+      'queue-operation',
+      'last-prompt',
+      'result',
+      'file-history-snapshot',
+      'summary',
+    ]);
+
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const e = entries[i];
+
+      // Must have a uuid to be a valid resume target
+      if (!e.uuid) continue;
+
+      // Skip sidechain (subagent) entries
+      if (e.isSidechain) continue;
+
+      // Skip non-conversation metadata types
+      if (e.type && SKIP_TYPES.has(e.type)) continue;
+
+      // Skip api_error system entries (the root cause of the fork bug)
+      if (e.isApiErrorMessage) continue;
+      if (e.type === 'system' && e.subtype === 'api_error') continue;
+
+      return e.uuid;
+    }
+
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -434,4 +483,14 @@ export { pathToProjectName as cwdToProjectName } from '@shared/utils/project-nam
  */
 export function projectNameToDir(projectName: string): string {
   return path.join(os.homedir(), '.claude', 'projects', projectName);
+}
+
+/**
+ * Convenience wrapper: resolve the latest conversation-leaf UUID for a session
+ * given its working directory and provider session ID.
+ */
+export async function getLatestLeafUuid(cwd: string, sessionId: string): Promise<string | null> {
+  const projectName = pathToProjectName(cwd);
+  const projectDir = projectNameToDir(projectName);
+  return sessionEntryCache.getLatestLeafUuid(projectDir, projectName, sessionId);
 }
