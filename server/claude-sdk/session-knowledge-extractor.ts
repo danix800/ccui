@@ -9,7 +9,8 @@
  * extracted — mid-text examples/discussions are ignored.
  *
  * Entry format (one per line, pipe-delimited):
- *   category|title|content|tag1,tag2
+ *   category|title|tag1,tag2|content
+ * Content is always the LAST field so it can safely contain pipe characters.
  */
 
 import knowledgeRepo from '@server/repositories/knowledge';
@@ -40,7 +41,8 @@ interface ParsedEntry {
 
 /**
  * Parse a single `<session_knowledge>` block into structured entries.
- * Each non-empty line is expected to be: category|title|content|tags
+ * Each non-empty line is expected to be: category|title|tags|content
+ * Content is the last field and may contain pipe characters.
  * Lines that fail parsing are skipped with a warning.
  */
 function parseSessionKnowledgeBlock(block: string): ParsedEntry[] {
@@ -53,7 +55,7 @@ function parseSessionKnowledgeBlock(block: string): ParsedEntry[] {
     const parts = line.split('|');
     if (parts.length < 3) {
       log.warn(
-        'Session knowledge: skipping malformed line (need at least category|title|content)',
+        'Session knowledge: skipping malformed line (need at least category|title|tags|content)',
         {
           line: line.slice(0, 120),
         }
@@ -71,14 +73,13 @@ function parseSessionKnowledgeBlock(block: string): ParsedEntry[] {
     }
 
     const title = parts[1].trim();
-    const content = parts[2].trim();
-    const tags =
-      parts.length >= 4
-        ? parts[3]
-            .split(',')
-            .map((t) => t.trim())
-            .filter(Boolean)
-        : [];
+    const tags = parts[2]
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+    // Content is everything from parts[3] onward, re-joined with '|'
+    // so pipe characters in content are preserved.
+    const content = parts.slice(3).join('|').trim();
 
     if (!content) {
       log.warn('Session knowledge: skipping line with empty content', { title });

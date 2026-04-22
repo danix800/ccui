@@ -459,6 +459,22 @@ async function queryClaudeSDK(
         reminderParts.push(knowledgeBlock);
       }
 
+      // Session knowledge output prompt — instructs the agent to append a
+      // <session_knowledge> block at the end of every response. Injected
+      // here (system-reminder) rather than relying solely on CLAUDE.md so
+      // the instruction survives compaction and is always visible.
+      reminderParts.push(
+        [
+          '<session-knowledge-prompt>',
+          'Append a `<session_knowledge>` block at the END of every response.',
+          'Format: `category|title|tags|content` (content is last, may contain `|`).',
+          'Categories: fact / decision / gotcha / pattern / preference.',
+          'Tags: comma-separated or empty. One entry per line. No newlines in content.',
+          'Empty block if nothing new: `<session_knowledge>\\n</session_knowledge>`',
+          '</session-knowledge-prompt>',
+        ].join('\n')
+      );
+
       if (reminderParts.length > 0) {
         command = command + `\n<system-reminder>\n${reminderParts.join('\n')}\n</system-reminder>`;
 
