@@ -30,6 +30,11 @@ const log = createLogger(import.meta.url);
 const TAIL_SESSION_KNOWLEDGE_RE =
   /\n<session_knowledge>\n((?:(?!\n<session_knowledge>\n)[\s\S])*?)\n<\/session_knowledge>\s*$/;
 
+// Matches empty or whitespace-only <session_knowledge> blocks at the end of
+// text. Agents output these when they have nothing to save. These never contain
+// parseable entries, so we only need to strip them — no extraction needed.
+const EMPTY_SESSION_KNOWLEDGE_RE = /\n?<session_knowledge>\s*<\/session_knowledge>\s*$/;
+
 const VALID_CATEGORIES = new Set<string>(['pattern', 'decision', 'gotcha', 'preference', 'fact']);
 
 interface ParsedEntry {
@@ -103,7 +108,10 @@ function parseSessionKnowledgeBlock(block: string): ParsedEntry[] {
  * in the frontend, even when messages are re-read from JSONL.
  */
 export function stripSessionKnowledgeBlocks(text: string): string {
-  return text.replace(TAIL_SESSION_KNOWLEDGE_RE, '').trimEnd();
+  return text
+    .replace(TAIL_SESSION_KNOWLEDGE_RE, '')
+    .replace(EMPTY_SESSION_KNOWLEDGE_RE, '')
+    .trimEnd();
 }
 
 /**
@@ -123,7 +131,9 @@ export function extractAndSaveSessionKnowledge(
   const match = text.match(TAIL_SESSION_KNOWLEDGE_RE);
 
   if (!match) {
-    return { strippedText: text, savedCount: 0, savedEntryIds: [] };
+    // Still strip empty blocks even though there's nothing to extract
+    const strippedText = text.replace(EMPTY_SESSION_KNOWLEDGE_RE, '').trimEnd();
+    return { strippedText, savedCount: 0, savedEntryIds: [] };
   }
 
   const blockContent = match[1];
