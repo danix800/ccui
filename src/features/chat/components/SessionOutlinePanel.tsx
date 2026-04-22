@@ -1031,7 +1031,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-mono tabular-nums flex-shrink-0 w-2 text-left pr-2">
+                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-mono tabular-nums flex-shrink-0 w-2 text-left pr-5">
                           #{entryIndex}
                         </span>
                         <span
