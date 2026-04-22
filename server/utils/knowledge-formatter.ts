@@ -174,6 +174,7 @@ export function formatKnowledgeCatalog(
   // Group by scope
   const projectEntries = entries.filter((e) => e.scope.startsWith('project:'));
   const branchEntries = entries.filter((e) => e.scope.startsWith('branch:'));
+  const sessionEntries = entries.filter((e) => e.scope.startsWith('session:'));
   const globalEntries = entries.filter((e) => e.scope === 'global');
 
   const sections: string[] = [];
@@ -184,6 +185,10 @@ export function formatKnowledgeCatalog(
 
   if (branchEntries.length > 0) {
     sections.push(`## Branch knowledge\n` + branchEntries.map(formatCatalogEntry).join('\n'));
+  }
+
+  if (sessionEntries.length > 0) {
+    sections.push(`## Session knowledge\n` + sessionEntries.map(formatCatalogEntry).join('\n'));
   }
 
   if (globalEntries.length > 0) {

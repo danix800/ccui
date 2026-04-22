@@ -5,6 +5,7 @@
 
 import { transformMessage, extractTokenBudget } from '@server/claude-sdk/message-handling';
 import { resetQueryTimeout, renamePersistentQuery } from '@server/claude-sdk/persistent-queries';
+import { extractAndSaveSessionKnowledge } from '@server/claude-sdk/session-knowledge-extractor';
 import {
   addSession,
   getSession,
@@ -405,6 +406,29 @@ export function processMessage({
       sessionCreatedSent: sessionState.sessionCreatedSent,
       shouldBreak: true,
     };
+  }
+
+  // Extract and strip <session_knowledge> blocks from assistant text before sending.
+  // This auto-saves session-scoped knowledge entries and removes the blocks from
+  // the message so they don't appear in the frontend chat.
+  if (isPersistent && msg.type === 'assistant' && options.appSessionId) {
+    const assistantMsg = msg as {
+      message?: { content?: Array<{ type: string; text?: string }> };
+    };
+    if (assistantMsg.message?.content) {
+      for (const block of assistantMsg.message.content) {
+        if (block.type === 'text' && block.text) {
+          const result = extractAndSaveSessionKnowledge(
+            block.text,
+            options.appSessionId,
+            options.cwd
+          );
+          if (result.savedCount > 0) {
+            block.text = result.strippedText;
+          }
+        }
+      }
+    }
   }
 
   // Send transformed message
