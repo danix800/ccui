@@ -1,4 +1,14 @@
-import { Bell, Brain, GitBranch, Key, Keyboard, Volume2 } from 'lucide-react';
+import {
+  Bell,
+  Bot,
+  Brain,
+  ClipboardList,
+  GitBranch,
+  Key,
+  Keyboard,
+  Palette,
+  Volume2,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 interface TabNavigationProps {
@@ -10,8 +20,24 @@ const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, setActiveTab }
   const { t } = useTranslation('settings');
 
   const tabs = [
-    { id: 'agents', label: t('mainTabs.agents') },
-    { id: 'appearance', label: t('mainTabs.appearance') },
+    {
+      id: 'agents',
+      label: (
+        <>
+          <Bot className="w-4 h-4 inline mr-2" />
+          {t('mainTabs.agents')}
+        </>
+      ),
+    },
+    {
+      id: 'appearance',
+      label: (
+        <>
+          <Palette className="w-4 h-4 inline mr-2" />
+          {t('mainTabs.appearance')}
+        </>
+      ),
+    },
     {
       id: 'tts',
       label: (
@@ -39,7 +65,15 @@ const TabNavigation: React.FC<TabNavigationProps> = ({ activeTab, setActiveTab }
         </>
       ),
     },
-    { id: 'tasks', label: t('mainTabs.tasks') },
+    {
+      id: 'tasks',
+      label: (
+        <>
+          <ClipboardList className="w-4 h-4 inline mr-2" />
+          {t('mainTabs.tasks')}
+        </>
+      ),
+    },
     {
       id: 'knowledge',
       label: (

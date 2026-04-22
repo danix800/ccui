@@ -479,15 +479,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     localStorage.setItem('showHarness', String(showHarness));
   }, [showHarness]);
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Cmd+Ctrl+Shift+W (Mac: metaKey+ctrlKey+shiftKey+w)
-      if (e.metaKey && e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'w') {
-        e.preventDefault();
-        setShowHarness((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const onToggleHarness = () => setShowHarness((v) => !v);
+    window.addEventListener('toggle-harness', onToggleHarness);
+    return () => window.removeEventListener('toggle-harness', onToggleHarness);
   }, []);
 
   // Editor panel state

@@ -9,6 +9,7 @@ export type ShortcutAction =
   | 'toggle-notebook'
   | 'toggle-canvas'
   | 'toggle-memory'
+  | 'toggle-harness'
   // Top-right tabs
   | 'tab-chat'
   | 'tab-archives'
@@ -95,6 +96,12 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     label: 'Memory',
     group: 'fab',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'm' },
+  },
+  {
+    action: 'toggle-harness',
+    label: 'Harness',
+    group: 'fab',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'w' },
   },
   // Tabs
   {

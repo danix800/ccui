@@ -33,6 +33,9 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   'toggle-memory': () => {
     window.dispatchEvent(new Event('toggle-memory'));
   },
+  'toggle-harness': () => {
+    window.dispatchEvent(new Event('toggle-harness'));
+  },
   // Tab navigation
   'tab-chat': (cb) => cb.setActiveTab('chat'),
   'tab-archives': (cb) => cb.setActiveTab('archives'),
