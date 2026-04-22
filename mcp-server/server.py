@@ -443,7 +443,8 @@ async def get_session_messages(
     limit: int = 10,
     offset: int = 0,
     max_chars: int = 1000,
-    direction: str = "desc"
+    direction: str = "desc",
+    conversation_only: bool = True
 ) -> str:
     """
     Get recent messages from a Claude Code session.
@@ -455,6 +456,7 @@ async def get_session_messages(
         offset: Number of messages to skip from the end (default: 0, most recent)
         max_chars: Maximum characters per message (default: 1000, 0 for no truncation)
         direction: Message order - "desc" for newest first (default), "asc" for oldest first
+        conversation_only: If True (default), only return user/assistant messages. Set False to include internal messages (queue-operation, last-prompt, etc.)
     """
     project_name = path_to_project_name(project_path)
     try:
@@ -462,7 +464,7 @@ async def get_session_messages(
             response = await client.get(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/projects/{project_name}/sessions/{session_id}/messages",
                 headers=get_headers(),
-                params={"limit": limit, "offset": offset, "direction": direction},
+                params={"limit": limit, "offset": offset, "direction": direction, "conversationOnly": str(conversation_only).lower()},
                 timeout=30.0
             )
 

@@ -152,10 +152,11 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
         const limit = parseInt(req.query.limit as string) || null;
         const offset = parseInt(req.query.offset as string) || 0;
         const direction = (req.query.direction as string) === 'asc' ? 'asc' : 'desc';
+        const conversationOnly = req.query.conversationOnly !== 'false';
         const sessionId = await resolveToProviderSessionId(rawSessionId);
         const messages = await getSessionMessages(projectName, sessionId, limit, offset, {
           excludeSidechain: true,
-          conversationOnly: true,
+          conversationOnly,
           direction: direction as 'asc' | 'desc',
         });
         res.json(messages);
