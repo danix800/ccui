@@ -455,7 +455,7 @@ async def get_session_messages(
         limit: Maximum number of messages to return (default: 10)
         offset: Number of messages to skip from the end (default: 0, most recent)
         max_chars: Maximum characters per message (default: 1000, 0 for no truncation)
-        direction: Message order - "desc" for newest first (default), "asc" for oldest first
+        direction: Page direction - "desc" (default) fetches from the newest end, "asc" fetches from the oldest end. Messages within a page are always in chronological order.
         conversation_only: If True (default), only return user/assistant messages. Set False to include internal messages (queue-operation, last-prompt, etc.)
     """
     project_name = path_to_project_name(project_path)
