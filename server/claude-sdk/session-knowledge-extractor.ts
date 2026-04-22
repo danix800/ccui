@@ -17,7 +17,9 @@ import type { KnowledgeCategory } from '@server/database/knowledge';
 
 const log = createLogger(import.meta.url);
 
-const SESSION_KNOWLEDGE_RE = /<session_knowledge>([\s\S]*?)<\/session_knowledge>/g;
+// Require opening tag at start of a line (with optional whitespace) to avoid
+// matching inline references like `<session_knowledge>` in markdown text.
+const SESSION_KNOWLEDGE_RE = /^\s*<session_knowledge>\n([\s\S]*?)\n\s*<\/session_knowledge>/gm;
 
 const VALID_CATEGORIES = new Set<string>(['pattern', 'decision', 'gotcha', 'preference', 'fact']);
 

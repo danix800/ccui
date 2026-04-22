@@ -795,12 +795,8 @@ const knowledgeDb = {
     }
 
     if (scope) {
-      if (scope === 'global') {
-        whereSql += " AND scope = 'global'";
-      } else {
-        whereSql += " AND (scope = ? OR scope = 'global')";
-        whereParams.push(scope);
-      }
+      whereSql += ' AND scope = ?';
+      whereParams.push(scope);
     }
     if (category) {
       whereSql += ' AND category = ?';
