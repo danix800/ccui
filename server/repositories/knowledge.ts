@@ -63,6 +63,19 @@ class KnowledgeRepository {
     const entry = knowledgeDb.create(content, category, options);
     log.info('Knowledge: created entry', { id: entry.id, scope, category });
 
+    // Auto-deprecate entries listed in supersedes
+    const supersedes = options.supersedes ?? [];
+    for (const targetId of supersedes) {
+      const target = knowledgeDb.getById(targetId);
+      if (target && target.status !== 'deprecated') {
+        knowledgeDb.updateStatus(targetId, 'deprecated');
+        log.info('Knowledge: auto-deprecated superseded entry', {
+          newId: entry.id,
+          targetId,
+        });
+      }
+    }
+
     // Find similar entries by content (FTS on full index: title+content+tags+category)
     const similarEntries = this.findSimilarEntries(entry.id, content, title, scope, category);
 
