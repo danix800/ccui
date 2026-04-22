@@ -445,7 +445,7 @@ async function getSessionMessages(
   sessionId: string,
   limit: number | null = null,
   offset: number = 0,
-  options?: { excludeSidechain?: boolean }
+  options?: { excludeSidechain?: boolean; conversationOnly?: boolean; direction?: 'asc' | 'desc' }
 ): Promise<ClaudeProviderSessionEntry[] | ClaudeProviderSessionMessagesResult> {
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
@@ -546,7 +546,7 @@ async function getSessionMessages(
     // Separate main messages from sidechain (agent) messages.
     // Sidechain messages must NOT be subject to pagination — they need to be
     // included whenever their parent Task/Agent card is in the paginated window.
-    const mainMessages: ClaudeProviderSessionEntry[] = [];
+    let mainMessages: ClaudeProviderSessionEntry[] = [];
     const sidechainMessages: ClaudeProviderSessionEntry[] = [];
 
     for (const msg of messages) {
@@ -565,6 +565,13 @@ async function getSessionMessages(
       (a, b) => new Date(a.timestamp || 0).getTime() - new Date(b.timestamp || 0).getTime()
     );
 
+    // When conversationOnly is set, filter to user/assistant messages before pagination
+    if (options?.conversationOnly) {
+      mainMessages = mainMessages.filter(
+        (m) => m.message?.role === 'user' || m.message?.role === 'assistant'
+      );
+    }
+
     const mainTotal = mainMessages.length;
 
     // If no limit is specified, return all messages (backward compatibility)
@@ -580,11 +587,23 @@ async function getSessionMessages(
     }
 
     // Apply pagination ONLY to main messages
-    // offset 0 should give us the most recent messages
-    const startIndex = Math.max(0, mainTotal - offset - limit);
-    const endIndex = mainTotal - offset;
-    const paginatedMain = mainMessages.slice(startIndex, endIndex);
-    const hasMore = startIndex > 0;
+    const direction = options?.direction ?? 'desc';
+    let paginatedMain: ClaudeProviderSessionEntry[];
+    let hasMore: boolean;
+    let startIndex: number;
+    let endIndex: number;
+
+    if (direction === 'asc') {
+      startIndex = offset;
+      endIndex = Math.min(mainTotal, offset + limit);
+      paginatedMain = mainMessages.slice(startIndex, endIndex);
+      hasMore = endIndex < mainTotal;
+    } else {
+      startIndex = Math.max(0, mainTotal - offset - limit);
+      endIndex = mainTotal - offset;
+      paginatedMain = mainMessages.slice(startIndex, endIndex);
+      hasMore = startIndex > 0;
+    }
 
     // Always include ALL sidechain messages — the frontend conversion
     // (convertSessionMessages third pass) handles grouping them under

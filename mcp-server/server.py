@@ -442,7 +442,8 @@ async def get_session_messages(
     session_id: str,
     limit: int = 10,
     offset: int = 0,
-    max_chars: int = 1000
+    max_chars: int = 1000,
+    direction: str = "desc"
 ) -> str:
     """
     Get recent messages from a Claude Code session.
@@ -453,6 +454,7 @@ async def get_session_messages(
         limit: Maximum number of messages to return (default: 10)
         offset: Number of messages to skip from the end (default: 0, most recent)
         max_chars: Maximum characters per message (default: 1000, 0 for no truncation)
+        direction: Message order - "desc" for newest first (default), "asc" for oldest first
     """
     project_name = path_to_project_name(project_path)
     try:
@@ -460,7 +462,7 @@ async def get_session_messages(
             response = await client.get(
                 f"{CLAUDE_CODE_UI_URL}/api/internal/projects/{project_name}/sessions/{session_id}/messages",
                 headers=get_headers(),
-                params={"limit": limit, "offset": offset},
+                params={"limit": limit, "offset": offset, "direction": direction},
                 timeout=30.0
             )
 
@@ -472,11 +474,8 @@ async def get_session_messages(
 
                 result = []
                 for m in messages:
-                    role = m.get('message', {}).get('role', '')
-                    if not role:
-                        continue
-
                     content = m.get('message', {}).get('content', '')
+                    role = m.get('message', {}).get('role', 'unknown')
                     if isinstance(content, list):
                         parts = []
                         # For tool results, use a smaller limit (1/5 of max_chars, min 200)
