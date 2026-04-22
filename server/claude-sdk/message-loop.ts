@@ -424,8 +424,9 @@ export function processMessage({
             options.appSessionId,
             options.cwd
           );
+          // Always update text — empty blocks also need stripping
+          block.text = result.strippedText;
           if (result.savedCount > 0) {
-            block.text = result.strippedText;
             // Record extracted entries as session refs so they are excluded
             // from re-injection (they're already in the visible context).
             try {
