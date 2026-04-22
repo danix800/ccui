@@ -22,11 +22,12 @@ const log = createLogger(import.meta.url);
 
 // Only match a <session_knowledge> block at the very end of the text (trailing
 // whitespace allowed). The leading \n ensures the tag starts on its own line.
-// The negative lookahead (?!<session_knowledge>) prevents matching across
-// multiple blocks — only the last block is captured.
+// The negative lookahead (?!\n<session_knowledge>\n) prevents matching across
+// multiple structural blocks while still allowing entry content that mentions
+// the tag name inline (e.g., "implements <session_knowledge> extraction").
 // No global flag — we only want the single tail block.
 const TAIL_SESSION_KNOWLEDGE_RE =
-  /\n<session_knowledge>\n((?:(?!<session_knowledge>)[\s\S])*?)\n<\/session_knowledge>\s*$/;
+  /\n<session_knowledge>\n((?:(?!\n<session_knowledge>\n)[\s\S])*?)\n<\/session_knowledge>\s*$/;
 
 const VALID_CATEGORIES = new Set<string>(['pattern', 'decision', 'gotcha', 'preference', 'fact']);
 
