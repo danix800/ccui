@@ -27,6 +27,7 @@ const KNOWLEDGE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS knowledge_entries (
     id            TEXT PRIMARY KEY,
     content       TEXT NOT NULL,
+    title         TEXT DEFAULT '',
     scope         TEXT NOT NULL DEFAULT 'global',
     project_id    TEXT,
     branch        TEXT,
@@ -43,14 +44,15 @@ const KNOWLEDGE_SCHEMA = `
     use_count     INTEGER DEFAULT 0,
     supersedes    TEXT,
     status        TEXT DEFAULT 'active',
-    CONSTRAINT valid_scope CHECK (
-      scope = 'global'
-      OR scope LIKE 'project:%'
-      OR scope LIKE 'branch:%'
-    )
+    injection_count  INTEGER DEFAULT 0,
+    drop_count       INTEGER DEFAULT 0,
+    last_injected_at DATETIME,
+    feedback_positive INTEGER DEFAULT 0,
+    feedback_negative INTEGER DEFAULT 0
   );
 
   CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+    title,
     content,
     tags,
     category,
@@ -59,20 +61,20 @@ const KNOWLEDGE_SCHEMA = `
   );
 
   CREATE TRIGGER IF NOT EXISTS knowledge_ai AFTER INSERT ON knowledge_entries BEGIN
-    INSERT INTO knowledge_fts(rowid, content, tags, category)
-    VALUES (new.rowid, new.content, new.tags, new.category);
+    INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+    VALUES (new.rowid, new.title, new.content, new.tags, new.category);
   END;
 
   CREATE TRIGGER IF NOT EXISTS knowledge_ad AFTER DELETE ON knowledge_entries BEGIN
-    INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
-    VALUES('delete', old.rowid, old.content, old.tags, old.category);
+    INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+    VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
   END;
 
   CREATE TRIGGER IF NOT EXISTS knowledge_au AFTER UPDATE ON knowledge_entries BEGIN
-    INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
-    VALUES('delete', old.rowid, old.content, old.tags, old.category);
-    INSERT INTO knowledge_fts(rowid, content, tags, category)
-    VALUES (new.rowid, new.content, new.tags, new.category);
+    INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+    VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
+    INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+    VALUES (new.rowid, new.title, new.content, new.tags, new.category);
   END;
 
   CREATE TABLE IF NOT EXISTS knowledge_feedback (
@@ -288,8 +290,11 @@ describe('Layer 1.1 — Database (knowledgeDb)', () => {
     expect(entry.useCount).toBe(0);
   });
 
-  test('D-02: create() with invalid scope throws (CHECK constraint)', () => {
-    expect(() => kDb.create('test content', 'pattern', { scope: 'invalid' as any })).toThrow();
+  test('D-02: create() with invalid scope — no DB constraint (validated at route level)', () => {
+    // CHECK constraint was removed to allow flexible scope types (session:, etc.).
+    // Scope validation is at the HTTP route layer (isValidScope), not DB layer.
+    const entry = kDb.create('test content', 'pattern', { scope: 'invalid' as any });
+    expect(entry).toBeDefined(); // DB accepts any string; route layer rejects invalid scopes
   });
 
   test('D-03: create() with invalid category — CHECK constraint (implementation note)', () => {
@@ -1420,5 +1425,48 @@ describe('Layer 2: Extraction Progress (Archaeology)', () => {
   test('EP-07: getProgress returns null for unknown session', () => {
     const progress = epDb.getProgress('nonexistent');
     expect(progress).toBeNull();
+  });
+});
+
+// ============================================================================
+// Session-scoped knowledge tests
+// ============================================================================
+
+describe('Session-scoped knowledge', () => {
+  test('SS-01: save with scope session:<id> succeeds', () => {
+    const entry = kDb.create('Session context about auth flow', 'fact', {
+      scope: 'session:app-00000000-0000-0000-0000-000000000001' as any,
+    });
+    expect(entry).toBeDefined();
+    expect(entry.scope).toBe('session:app-00000000-0000-0000-0000-000000000001');
+    expect(entry.category).toBe('fact');
+  });
+
+  test('SS-02: session-scoped entries are cleaned up on session delete', () => {
+    const sessionId = 'app-00000000-0000-0000-0000-000000000002';
+    // Create two entries scoped to this session
+    kDb.create('Session fact 1', 'fact', { scope: `session:${sessionId}` as any });
+    kDb.create('Session fact 2', 'decision', { scope: `session:${sessionId}` as any });
+    // Create a global entry (should NOT be deleted)
+    const globalEntry = kDb.create('Global fact', 'fact');
+
+    // Verify entries exist
+    const before = testDb
+      .prepare('SELECT COUNT(*) as count FROM knowledge_entries WHERE scope = ?')
+      .get(`session:${sessionId}`) as { count: number };
+    expect(before.count).toBe(2);
+
+    // Simulate session deletion cleanup
+    testDb.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(`session:${sessionId}`);
+
+    // Session entries should be gone
+    const after = testDb
+      .prepare('SELECT COUNT(*) as count FROM knowledge_entries WHERE scope = ?')
+      .get(`session:${sessionId}`) as { count: number };
+    expect(after.count).toBe(0);
+
+    // Global entry should still exist
+    const global = kDb.getById(globalEntry.id);
+    expect(global).not.toBeNull();
   });
 });

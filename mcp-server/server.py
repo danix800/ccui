@@ -849,8 +849,9 @@ async def save_knowledge(
             Don't repeat category in title.
         content: Full entry (200-800 chars). Self-contained, no session context.
         category: pattern | decision | gotcha | preference | fact
-        scope: 'global', 'project:<project_id>', or 'branch:<branch_name>'.
+        scope: 'global', 'project:<project_id>', 'branch:<branch_name>', or 'session:<app-session-id>'.
             Most knowledge is project-specific. Set project_id when using 'project:...'.
+            Use 'session:...' for per-session context that survives compaction.
         tags: Optional filtering tags (e.g. ["websocket", "auth"])
         confidence: 0.0-1.0 (default 0.7)
         evidence: File:line references (e.g. ["src/ws.ts:42"])
@@ -937,7 +938,7 @@ async def query_knowledge(
 
     Args:
         query: Full-text search query (empty = list all matching filters)
-        scope: 'global', 'project:<id>', or 'branch:<name>'
+        scope: 'global', 'project:<id>', 'branch:<name>', or 'session:<app-session-id>'
         project_id: Filter by project (e.g. "github.com/user/repo")
         category: pattern | decision | gotcha | preference | fact
         tags: Filter entries having any of these tags
@@ -1049,7 +1050,7 @@ async def list_knowledge(
     Browse knowledge entries with pagination (no text search).
 
     Args:
-        scope: 'global', 'project:<id>', or 'branch:<name>'
+        scope: 'global', 'project:<id>', 'branch:<name>', or 'session:<app-session-id>'
         category: pattern | decision | gotcha | preference | fact
         sort_by: updated_at (default) | confidence | use_count
         limit: Entries per page (default 20)

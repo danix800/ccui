@@ -4,7 +4,7 @@
 
 ### 保存方式
 
-- 使用 save_knowledge，scope 设为 `session:<你的 app-session-id>`（从 `<session-context>` 的 `<app-session-id>` 获取）
+- 使用 save_knowledge，scope 设为 `session:<你的 app-session-id>`（从 `<session-context>` 的 `<app-session-id>` 获取，格式为 `app-<uuid>`）
 - source_type: 'session'
 
 ### 保存什么（混合粒度）

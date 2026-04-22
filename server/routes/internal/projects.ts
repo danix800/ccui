@@ -267,7 +267,9 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
           });
         }
 
-        // Clean up session-scoped knowledge entries
+        // Clean up session-scoped knowledge entries.
+        // Uses rawSessionId (the app_session_id, e.g. app-<uuid>) because that's
+        // what agents use as the scope key when saving via save_knowledge.
         try {
           db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(
             `session:${rawSessionId}`

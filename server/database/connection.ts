@@ -798,12 +798,7 @@ const runMigrations = (): void => {
             last_used_at  DATETIME,
             use_count     INTEGER DEFAULT 0,
             supersedes    TEXT,
-            status        TEXT DEFAULT 'active',
-            CONSTRAINT valid_scope CHECK (
-              scope = 'global'
-              OR scope LIKE 'project:%'
-              OR scope LIKE 'branch:%'
-            )
+            status        TEXT DEFAULT 'active'
           );
 
           CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
@@ -1046,6 +1041,79 @@ const runMigrations = (): void => {
             );
             CREATE UNIQUE INDEX IF NOT EXISTS idx_kms_date_key
             ON knowledge_metrics_snapshots(snapshot_date, metric_key);
+          `);
+        }
+      }
+
+      // Migration: Remove valid_scope CHECK constraint from knowledge_entries
+      // to allow session:<id> scope (and future scope types) without schema changes.
+      // Scope validation is handled at the application layer (isValidScope).
+      {
+        const tableSQL = db
+          .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='knowledge_entries'")
+          .get() as { sql: string } | undefined;
+        if (tableSQL?.sql?.includes('valid_scope')) {
+          log.info('Running migration: Removing valid_scope CHECK constraint');
+          db.exec(`
+            ALTER TABLE knowledge_entries RENAME TO knowledge_entries_old;
+            CREATE TABLE knowledge_entries (
+              id            TEXT PRIMARY KEY,
+              content       TEXT NOT NULL,
+              title         TEXT DEFAULT '',
+              scope         TEXT NOT NULL DEFAULT 'global',
+              project_id    TEXT,
+              branch        TEXT,
+              category      TEXT NOT NULL,
+              tags          TEXT,
+              confidence    REAL DEFAULT 0.7,
+              source_type   TEXT NOT NULL DEFAULT 'session',
+              source_id     TEXT,
+              source_tool   TEXT,
+              evidence      TEXT,
+              created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+              updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+              last_used_at  DATETIME,
+              use_count     INTEGER DEFAULT 0,
+              supersedes    TEXT,
+              status        TEXT DEFAULT 'active',
+              injection_count  INTEGER DEFAULT 0,
+              drop_count       INTEGER DEFAULT 0,
+              last_injected_at DATETIME,
+              feedback_positive INTEGER DEFAULT 0,
+              feedback_negative INTEGER DEFAULT 0
+            );
+            INSERT INTO knowledge_entries SELECT * FROM knowledge_entries_old;
+            DROP TABLE knowledge_entries_old;
+          `);
+          // Recreate indexes
+          db.exec(`
+            CREATE INDEX IF NOT EXISTS idx_knowledge_scope ON knowledge_entries(scope);
+            CREATE INDEX IF NOT EXISTS idx_knowledge_project ON knowledge_entries(project_id);
+            CREATE INDEX IF NOT EXISTS idx_knowledge_category ON knowledge_entries(category);
+            CREATE INDEX IF NOT EXISTS idx_knowledge_status ON knowledge_entries(status);
+            CREATE INDEX IF NOT EXISTS idx_knowledge_confidence ON knowledge_entries(confidence DESC);
+            CREATE INDEX IF NOT EXISTS idx_knowledge_updated ON knowledge_entries(updated_at DESC);
+            CREATE INDEX IF NOT EXISTS idx_knowledge_source_type ON knowledge_entries(source_type);
+          `);
+          // Recreate FTS triggers (table reference changed)
+          db.exec(`
+            DROP TRIGGER IF EXISTS knowledge_ai;
+            DROP TRIGGER IF EXISTS knowledge_ad;
+            DROP TRIGGER IF EXISTS knowledge_au;
+            CREATE TRIGGER knowledge_ai AFTER INSERT ON knowledge_entries BEGIN
+              INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+              VALUES (new.rowid, new.title, new.content, new.tags, new.category);
+            END;
+            CREATE TRIGGER knowledge_ad AFTER DELETE ON knowledge_entries BEGIN
+              INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+              VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
+            END;
+            CREATE TRIGGER knowledge_au AFTER UPDATE ON knowledge_entries BEGIN
+              INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+              VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
+              INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+              VALUES (new.rowid, new.title, new.content, new.tags, new.category);
+            END;
           `);
         }
       }
