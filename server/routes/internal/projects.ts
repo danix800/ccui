@@ -1,6 +1,7 @@
 import express from 'express';
 
 import { archiveDb } from '@server/database/archive';
+import { db } from '@server/database/connection';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import {
   getProjects,
@@ -268,7 +269,6 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
 
         // Clean up session-scoped knowledge entries
         try {
-          const { db } = await import('@server/database/connection');
           db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(
             `session:${rawSessionId}`
           );
@@ -317,6 +317,14 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
               return res.status(500).json({
                 error: `Failed to archive session ${providerSessionId}. Project was NOT deleted.`,
               });
+            }
+            // Clean up session-scoped knowledge entries
+            try {
+              db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(
+                `session:${session.app_session_id}`
+              );
+            } catch (cleanupErr) {
+              log.warn('Failed to clean up session-scoped knowledge:', { err: cleanupErr });
             }
           }
         } catch (listErr) {

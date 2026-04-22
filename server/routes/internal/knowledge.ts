@@ -17,7 +17,12 @@ const VALID_CATEGORIES = ['pattern', 'decision', 'gotcha', 'preference', 'fact']
 
 function isValidScope(scope: unknown): scope is KnowledgeScope {
   if (typeof scope !== 'string') return false;
-  return scope === 'global' || scope.startsWith('project:') || scope.startsWith('branch:');
+  return (
+    scope === 'global' ||
+    scope.startsWith('project:') ||
+    scope.startsWith('branch:') ||
+    scope.startsWith('session:')
+  );
 }
 
 function parseScope(scope: unknown): KnowledgeScope | undefined {
@@ -64,7 +69,10 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       return;
     }
     if (scope !== undefined && scope !== null && !isValidScope(scope)) {
-      res.status(400).json({ error: "scope must be 'global', 'project:<id>', or 'branch:<name>'" });
+      res.status(400).json({
+        error:
+          "scope must be 'global', 'project:<id>', 'branch:<name>', or 'session:<app-session-id>'",
+      });
       return;
     }
     if (typeof scope === 'string' && scope.startsWith('project:') && !projectId) {
@@ -396,9 +404,10 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       } = req.body as Record<string, unknown>;
 
       if (scope !== undefined && scope !== null && !isValidScope(scope)) {
-        res
-          .status(400)
-          .json({ error: "scope must be 'global', 'project:<id>', or 'branch:<name>'" });
+        res.status(400).json({
+          error:
+            "scope must be 'global', 'project:<id>', 'branch:<name>', or 'session:<app-session-id>'",
+        });
         return;
       }
 
