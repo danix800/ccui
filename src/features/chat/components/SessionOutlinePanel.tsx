@@ -1020,7 +1020,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                       key={`${entry.id}-${entry.globalIndex}`}
                       data-entry-id={entry.id}
                       onClick={() => onNavigate(entry.id, entry.messageIndex)}
-                      className={`w-full text-left px-3 py-1 border-b transition-colors ${
+                      className={`w-full text-left px-2 py-1 border-b transition-colors ${
                         isCurrentMatch
                           ? 'bg-yellow-50 dark:bg-yellow-500/15 border-yellow-200 dark:border-yellow-500/30'
                           : isMatch
@@ -1031,11 +1031,11 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                       }`}
                     >
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-mono tabular-nums flex-shrink-0 w-5 text-right">
-                          {entryIndex}
+                        <span className="text-[10px] text-gray-400 dark:text-gray-500 font-mono tabular-nums flex-shrink-0 w-2 text-left pr-2">
+                          #{entryIndex}
                         </span>
                         <span
-                          className={`text-xs font-medium flex-shrink-0 ${
+                          className={`text-xs font-medium flex-shrink-0 pl-2 ${
                             entry.role === 'user'
                               ? 'text-blue-600 dark:text-blue-400'
                               : 'text-green-600 dark:text-green-400'
