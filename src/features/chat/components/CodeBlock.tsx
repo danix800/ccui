@@ -45,6 +45,8 @@ function svgToBlob(svgEl: SVGSVGElement): Promise<Blob> {
 
 const FULLSCREEN_PADDING = 64;
 const FULLSCREEN_MAX_ZOOM = 5;
+const FULLSCREEN_RELATIVE_MIN_ZOOM = 0.1;
+const FULLSCREEN_RELATIVE_MAX_ZOOM = 5;
 
 const MIN_HEIGHT = 100;
 const MAX_AUTO_HEIGHT = 800;
@@ -122,20 +124,24 @@ const MermaidFullscreenOverlay: React.FC<{ svgHtml: string; onClose: () => void 
           (vh - FULLSCREEN_PADDING) / sh
         );
         initialZoom.current = fitZoom;
-        setZoom(fitZoom);
       }
       setReady(true);
     });
   }, []);
 
-  // Ctrl/Cmd+wheel zoom
+  // Ctrl/Cmd+wheel zoom (relative to auto-fit)
   React.useEffect(() => {
     const el = overlayRef.current;
     if (!el) return;
     const handler = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey) {
         e.preventDefault();
-        setZoom((z) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z - e.deltaY * 0.005)));
+        setZoom((z) =>
+          Math.min(
+            FULLSCREEN_RELATIVE_MAX_ZOOM,
+            Math.max(FULLSCREEN_RELATIVE_MIN_ZOOM, z - e.deltaY * 0.005)
+          )
+        );
       }
     };
     el.addEventListener('wheel', handler, { passive: false });
@@ -166,14 +172,21 @@ const MermaidFullscreenOverlay: React.FC<{ svgHtml: string; onClose: () => void 
     panning.current = false;
   }, []);
 
-  const zoomIn = React.useCallback(() => setZoom((z) => Math.min(MAX_ZOOM, z + ZOOM_STEP)), []);
-  const zoomOut = React.useCallback(() => setZoom((z) => Math.max(MIN_ZOOM, z - ZOOM_STEP)), []);
+  const zoomIn = React.useCallback(
+    () => setZoom((z) => Math.min(FULLSCREEN_RELATIVE_MAX_ZOOM, z + ZOOM_STEP)),
+    []
+  );
+  const zoomOut = React.useCallback(
+    () => setZoom((z) => Math.max(FULLSCREEN_RELATIVE_MIN_ZOOM, z - ZOOM_STEP)),
+    []
+  );
   const resetView = React.useCallback(() => {
-    setZoom(initialZoom.current);
+    setZoom(1);
     setPanX(0);
     setPanY(0);
   }, []);
 
+  const actualScale = initialZoom.current * zoom;
   const zoomPercent = Math.round(zoom * 100);
 
   return createPortal(
@@ -218,7 +231,7 @@ const MermaidFullscreenOverlay: React.FC<{ svgHtml: string; onClose: () => void 
         <div
           ref={contentRef}
           style={{
-            transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
+            transform: `translate(${panX}px, ${panY}px) scale(${actualScale})`,
             transformOrigin: 'center center',
             opacity: ready ? 1 : 0,
             transition: 'opacity 0.15s ease-in',
