@@ -24,6 +24,7 @@ import { appSessionDb } from '@server/database/app-sessions';
 import { tokenUsageDb } from '@server/database/token-usage';
 import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
+import knowledgeRepo from '@server/repositories/knowledge';
 import { sessionEntryCache, cwdToProjectName } from '@server/services/session-entry-cache';
 import { createLogger } from '@server/utils/logger';
 import { resolveModelPricing, calculateCost } from '@shared/pricing';
@@ -425,6 +426,17 @@ export function processMessage({
           );
           if (result.savedCount > 0) {
             block.text = result.strippedText;
+            // Record extracted entries as session refs so they are excluded
+            // from re-injection (they're already in the visible context).
+            try {
+              knowledgeRepo.addSessionRefs(
+                options.appSessionId,
+                result.savedEntryIds,
+                'extraction'
+              );
+            } catch {
+              // best-effort — never block message delivery
+            }
           }
         }
       }

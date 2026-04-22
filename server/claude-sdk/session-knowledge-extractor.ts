@@ -5,6 +5,9 @@
  * structured entries, and auto-saves them to the knowledge store with
  * session scope. Returns stripped text for frontend display.
  *
+ * Only the LAST `<session_knowledge>` block at the end of the text is
+ * extracted — mid-text examples/discussions are ignored.
+ *
  * Entry format (one per line, pipe-delimited):
  *   category|title|content|tag1,tag2
  */
@@ -17,9 +20,13 @@ import type { KnowledgeCategory } from '@server/database/knowledge';
 
 const log = createLogger(import.meta.url);
 
-// Require opening tag at start of a line (with optional whitespace) to avoid
-// matching inline references like `<session_knowledge>` in markdown text.
-const SESSION_KNOWLEDGE_RE = /^\s*<session_knowledge>\n([\s\S]*?)\n\s*<\/session_knowledge>/gm;
+// Only match a <session_knowledge> block at the very end of the text (trailing
+// whitespace allowed). The leading \n ensures the tag starts on its own line.
+// The negative lookahead (?!<session_knowledge>) prevents matching across
+// multiple blocks — only the last block is captured.
+// No global flag — we only want the single tail block.
+const TAIL_SESSION_KNOWLEDGE_RE =
+  /\n<session_knowledge>\n((?:(?!<session_knowledge>)[\s\S])*?)\n<\/session_knowledge>\s*$/;
 
 const VALID_CATEGORIES = new Set<string>(['pattern', 'decision', 'gotcha', 'preference', 'fact']);
 
@@ -89,8 +96,20 @@ function parseSessionKnowledgeBlock(block: string): ParsedEntry[] {
 }
 
 /**
- * Extract `<session_knowledge>` blocks from assistant text, save entries
- * to the knowledge store, and return the text with blocks stripped.
+ * Strip `<session_knowledge>` blocks from text without saving.
+ * Used by the message API replay path to ensure blocks are never shown
+ * in the frontend, even when messages are re-read from JSONL.
+ */
+export function stripSessionKnowledgeBlocks(text: string): string {
+  return text.replace(TAIL_SESSION_KNOWLEDGE_RE, '').trimEnd();
+}
+
+/**
+ * Extract the tail `<session_knowledge>` block from assistant text, save entries
+ * to the knowledge store, and return the text with the block stripped.
+ *
+ * Only the last block at the end of the text is extracted — mid-text
+ * examples and discussions of `<session_knowledge>` are left untouched.
  *
  * This is best-effort: parsing/save failures are logged but never throw.
  */
@@ -98,21 +117,21 @@ export function extractAndSaveSessionKnowledge(
   text: string,
   appSessionId: string,
   projectPath?: string
-): { strippedText: string; savedCount: number } {
-  let savedCount = 0;
+): { strippedText: string; savedCount: number; savedEntryIds: string[] } {
+  const match = text.match(TAIL_SESSION_KNOWLEDGE_RE);
 
-  // Collect all blocks
-  const allEntries: ParsedEntry[] = [];
-  for (const match of text.matchAll(SESSION_KNOWLEDGE_RE)) {
-    const blockContent = match[1];
-    const parsed = parseSessionKnowledgeBlock(blockContent);
-    allEntries.push(...parsed);
+  if (!match) {
+    return { strippedText: text, savedCount: 0, savedEntryIds: [] };
   }
 
+  const blockContent = match[1];
+  const allEntries = parseSessionKnowledgeBlock(blockContent);
+
+  // Strip the block from text regardless of parse results
+  const strippedText = text.replace(TAIL_SESSION_KNOWLEDGE_RE, '').trimEnd();
+
   if (allEntries.length === 0) {
-    // Strip tags even if no valid entries parsed (agent may have output empty block)
-    const strippedText = text.replace(SESSION_KNOWLEDGE_RE, '').trimEnd();
-    return { strippedText, savedCount: 0 };
+    return { strippedText, savedCount: 0, savedEntryIds: [] };
   }
 
   // Resolve project ID for tagging
@@ -126,9 +145,11 @@ export function extractAndSaveSessionKnowledge(
   }
 
   // Save each entry
+  let savedCount = 0;
+  const savedEntryIds: string[] = [];
   for (const entry of allEntries) {
     try {
-      knowledgeRepo.save(entry.content, entry.category, {
+      const result = knowledgeRepo.save(entry.content, entry.category, {
         title: entry.title,
         scope: `session:${appSessionId}`,
         projectId: projectId ?? null,
@@ -138,6 +159,7 @@ export function extractAndSaveSessionKnowledge(
         sourceId: appSessionId,
       });
       savedCount++;
+      savedEntryIds.push(result.entry.id);
     } catch (err) {
       log.warn('Session knowledge: failed to save entry', {
         title: entry.title,
@@ -154,7 +176,5 @@ export function extractAndSaveSessionKnowledge(
     });
   }
 
-  // Strip blocks from text
-  const strippedText = text.replace(SESSION_KNOWLEDGE_RE, '').trimEnd();
-  return { strippedText, savedCount };
+  return { strippedText, savedCount, savedEntryIds };
 }

@@ -14,6 +14,7 @@ import mime from 'mime-types';
 // Route imports
 
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@server/claude-sdk';
+import { stripSessionKnowledgeBlocks } from '@server/claude-sdk/session-knowledge-extractor';
 import { archiveDb } from '@server/database/archive';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import { harnessDb } from '@server/harness/database/harness-db';
@@ -362,8 +363,23 @@ function toSessionMessageDto(raw: unknown): {
         : undefined;
 
   const contentRaw = messageRaw?.content ?? obj.content;
-  const content =
+  let content =
     typeof contentRaw === 'string' || Array.isArray(contentRaw) ? contentRaw : undefined;
+
+  // Strip <session_knowledge> blocks from assistant messages so they don't
+  // appear in the frontend when messages are replayed from JSONL.
+  if (type === 'assistant' && content !== undefined) {
+    if (typeof content === 'string') {
+      content = stripSessionKnowledgeBlocks(content);
+    } else if (Array.isArray(content)) {
+      content = content.map((block) => {
+        if (isRecord(block) && block.type === 'text' && typeof block.text === 'string') {
+          return { ...block, text: stripSessionKnowledgeBlocks(block.text as string) };
+        }
+        return block;
+      });
+    }
+  }
 
   const message =
     role && content !== undefined
