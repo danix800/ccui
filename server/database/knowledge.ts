@@ -9,7 +9,11 @@ const log = createLogger(import.meta.url);
 // Types
 // ============================================================================
 
-export type KnowledgeScope = 'global' | `project:${string}` | `branch:${string}`;
+export type KnowledgeScope =
+  | 'global'
+  | `project:${string}`
+  | `branch:${string}`
+  | `session:${string}`;
 export type KnowledgeCategory = 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact';
 export type KnowledgeStatus = 'active' | 'deprecated' | 'contested' | 'deleted';
 export type KnowledgeSourceType = 'session' | 'human' | 'extraction' | 'seed';

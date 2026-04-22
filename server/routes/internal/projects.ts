@@ -266,6 +266,16 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
           });
         }
 
+        // Clean up session-scoped knowledge entries
+        try {
+          const { db } = await import('@server/database/connection');
+          db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(
+            `session:${rawSessionId}`
+          );
+        } catch (cleanupErr) {
+          log.warn('Failed to clean up session-scoped knowledge:', { err: cleanupErr });
+        }
+
         const sessionId = await resolveToProviderSessionId(rawSessionId);
         await deleteSession(projectName, sessionId);
         res.json({

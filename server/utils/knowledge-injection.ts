@@ -315,6 +315,9 @@ export async function buildKnowledgeBlock(
   if (branch) {
     scopes.push(`branch:${branch}`);
   }
+  if (sessionId) {
+    scopes.push(`session:${sessionId}`);
+  }
 
   let allEntries: KnowledgeEntry[] = [];
 
