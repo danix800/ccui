@@ -196,6 +196,17 @@ interface RunResult {
 
 // ── Converters ──
 
+/** Safely parse a JSON string[] column, returning null on invalid JSON. */
+function parseScopeFiles(raw: string | null): string[] | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as string[];
+  } catch {
+    log.warn('invalid JSON in scope_files column', { raw: raw.slice(0, 100) });
+    return null;
+  }
+}
+
 function toFeatureItem(row: FeatureItemRow): FeatureItem {
   return {
     id: row.id,
@@ -207,7 +218,7 @@ function toFeatureItem(row: FeatureItemRow): FeatureItem {
     acceptanceCriteria: row.acceptance_criteria,
     notes: row.notes,
     brief: row.brief ?? null,
-    scopeFiles: row.scope_files ? (JSON.parse(row.scope_files) as string[]) : null,
+    scopeFiles: parseScopeFiles(row.scope_files),
     assignedSessionId: row.assigned_session_id ?? null,
     lockedBy: row.locked_by ?? null,
     lockedAt: row.locked_at ?? null,
@@ -464,7 +475,7 @@ export const harnessDb = {
       description: listRow.description || null,
       brief: listRow.brief ?? null,
       budgetClass: listRow.budget_class ?? null,
-      scopeFiles: listRow.scope_files ? (JSON.parse(listRow.scope_files) as string[]) : null,
+      scopeFiles: parseScopeFiles(listRow.scope_files),
       createdAt: listRow.created_at,
       items: itemRows.map(toFeatureItem),
     };
@@ -628,7 +639,7 @@ export const harnessDb = {
         description: row.description || null,
         brief: row.brief ?? null,
         budgetClass: row.budget_class ?? null,
-        scopeFiles: row.scope_files ? (JSON.parse(row.scope_files) as string[]) : null,
+        scopeFiles: parseScopeFiles(row.scope_files),
         createdAt: row.created_at,
         stats,
         sessionCount,

@@ -171,6 +171,28 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   );
 
+  // PATCH /harness/feature-items/:featureId/assign — assign item to a session
+  router.patch(
+    '/harness/feature-items/:featureId/assign',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { featureId } = req.params;
+        const { sessionId } = req.body;
+        if (!sessionId) return res.status(400).json({ error: 'sessionId is required' });
+        const assigned = harnessDb.assignFeatureItem(featureId, sessionId);
+        if (!assigned) {
+          return res.status(404).json({ error: 'Feature item not found' });
+        }
+        res.json({ success: true });
+      } catch (error) {
+        log.error('assign feature item error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
   // POST /harness/feature-items/:featureId/lock — acquire lock
   router.post(
     '/harness/feature-items/:featureId/lock',
@@ -195,9 +217,9 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   );
 
-  // DELETE /harness/feature-items/:featureId/lock — release lock
-  router.delete(
-    '/harness/feature-items/:featureId/lock',
+  // POST /harness/feature-items/:featureId/unlock — release lock
+  router.post(
+    '/harness/feature-items/:featureId/unlock',
     localhostOnly,
     express.json(),
     (req: Request, res: Response) => {

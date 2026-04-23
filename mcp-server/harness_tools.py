@@ -153,6 +153,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         feature_id: str,
         status: str,
         notes: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Update feature item status. Don't declare task complete while features are 'pending'.
@@ -161,12 +162,16 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_id: Feature item ID (e.g. 'fl-abc123-1')
             status: pending | in_progress | completed | blocked | skipped
             notes: Optional status change explanation
+            session_id: Optional session ID for lock conflict detection
         """
         try:
+            body: dict = {"status": status, "notes": notes}
+            if session_id:
+                body["sessionId"] = session_id
             async with httpx.AsyncClient() as client:
                 response = await client.put(
                     f"{claude_code_ui_url}/api/internal/harness/feature-items/{feature_id}",
-                    json={"status": status, "notes": notes},
+                    json=body,
                     headers=get_headers(),
                     timeout=30.0,
                 )
@@ -174,6 +179,8 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     return f"Feature {feature_id} updated to '{status}'."
                 elif response.status_code == 404:
                     return f"Feature {feature_id} not found."
+                elif response.status_code == 409:
+                    return f"Conflict: feature {feature_id} is locked by another session. Use get_feature_list to check lock status."
                 else:
                     return f"Error: HTTP {response.status_code} - {response.text}"
         except Exception as e:
@@ -794,9 +801,9 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 if session_id and assigned_items:
                     for item_id in assigned_items:
                         try:
-                            await client.put(
-                                f"{claude_code_ui_url}/api/internal/harness/feature-items/{item_id}",
-                                json={"status": "pending", "sessionId": session_id},
+                            await client.patch(
+                                f"{claude_code_ui_url}/api/internal/harness/feature-items/{item_id}/assign",
+                                json={"sessionId": session_id},
                                 headers=get_headers(),
                                 timeout=10.0,
                             )
