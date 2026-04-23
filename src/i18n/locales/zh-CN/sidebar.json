@@ -119,7 +119,8 @@
     "sessionPin": "置顶会话",
     "sessionUnpin": "取消置顶",
     "copyJsonlProjectPath": "复制 JSONL 项目路径",
-    "copyJsonlFilePath": "复制 JSONL 文件路径"
+    "copyJsonlFilePath": "复制 JSONL 文件路径",
+    "manageLinks": "关联会话..."
   },
   "deleteConfirmation": {
     "deleteProject": "删除项目",
@@ -131,5 +132,17 @@
     "sessionCount_other": "此项目包含 {{count}} 个对话。",
     "allConversationsDeleted": "所有对话将被永久删除。",
     "cannotUndo": "此操作无法撤销。"
+  },
+  "links": {
+    "title": "关联会话",
+    "existing": "已关联",
+    "add": "添加关联",
+    "search": "搜索会话...",
+    "typeParentChild": "父子关系",
+    "typeSendMessage": "消息关联",
+    "typeManual": "手动关联",
+    "remove": "移除关联",
+    "empty": "暂无关联会话",
+    "close": "关闭"
   }
 }

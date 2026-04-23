@@ -119,7 +119,8 @@
     "sessionPin": "Pin Session",
     "sessionUnpin": "Unpin Session",
     "copyJsonlProjectPath": "Copy JSONL Project Path",
-    "copyJsonlFilePath": "Copy JSONL File Path"
+    "copyJsonlFilePath": "Copy JSONL File Path",
+    "manageLinks": "Linked sessions..."
   },
   "deleteConfirmation": {
     "deleteProject": "Delete Project",
@@ -131,5 +132,17 @@
     "sessionCount_other": "This project contains {{count}} conversations.",
     "allConversationsDeleted": "All conversations will be permanently deleted.",
     "cannotUndo": "This action cannot be undone."
+  },
+  "links": {
+    "title": "Linked Sessions",
+    "existing": "Linked",
+    "add": "Add Link",
+    "search": "Search sessions...",
+    "typeParentChild": "parent-child",
+    "typeSendMessage": "send-message",
+    "typeManual": "manual",
+    "remove": "Remove link",
+    "empty": "No linked sessions",
+    "close": "Close"
   }
 }
