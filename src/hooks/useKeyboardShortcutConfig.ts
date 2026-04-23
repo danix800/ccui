@@ -18,6 +18,7 @@ export type ShortcutAction =
   | 'new-project'
   | 'quick-search'
   | 'toggle-sidebar'
+  | 'manage-session-links'
   // Bottom-left
   | 'open-settings'
   // Input
@@ -140,6 +141,12 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     label: 'Toggle Sidebar',
     group: 'sidebar',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'l' },
+  },
+  {
+    action: 'manage-session-links',
+    label: 'Session Links',
+    group: 'sidebar',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'r' },
   },
   // Settings
   {

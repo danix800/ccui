@@ -1,5 +1,5 @@
 import { Plus, ChevronDown } from 'lucide-react';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import SessionItem from '@/components/sidebar/components/SessionItem';
 import SessionLinksModal from '@/components/sidebar/SessionLinksModal';
@@ -110,6 +110,17 @@ const SessionsList: React.FC<SessionsListProps> = ({
     pinned.sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
     return [...pinned, ...unpinned];
   }, [rawSessions, pinnedMap]);
+
+  // Keyboard shortcut: open links modal for the currently selected session
+  useEffect(() => {
+    const onManageLinksShortcut = () => {
+      if (selectedSession && sessions.some((s) => s.id === selectedSession.id)) {
+        setLinksModalSession(selectedSession);
+      }
+    };
+    window.addEventListener('manage-session-links', onManageLinksShortcut);
+    return () => window.removeEventListener('manage-session-links', onManageLinksShortcut);
+  }, [selectedSession, sessions]);
 
   return (
     <div data-testid="sessions-list" className="ml-3 space-y-1 border-l border-border pl-3">

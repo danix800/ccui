@@ -54,6 +54,9 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   'toggle-sidebar': () => {
     window.dispatchEvent(new Event('toggle-sidebar'));
   },
+  'manage-session-links': () => {
+    window.dispatchEvent(new Event('manage-session-links'));
+  },
   // Settings
   'open-settings': (cb) => cb.setShowSettings(!cb.showSettings),
   // Input
