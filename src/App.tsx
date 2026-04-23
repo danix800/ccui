@@ -29,6 +29,7 @@ import { WebSocketProvider } from '@/contexts/WebSocketContext';
 import { TaskMasterProvider } from '@/features/taskmaster/contexts/TaskMasterContext';
 import { TasksSettingsProvider } from '@/features/taskmaster/contexts/TasksSettingsContext';
 import i18n from '@/i18n/config';
+import { MarkdownReaderProvider } from '@/contexts/MarkdownReaderContext';
 import { TTSProvider } from '@/tts/TTSContext';
 
 // Global interface extensions
@@ -49,7 +50,8 @@ function App(): JSX.Element {
             <TasksSettingsProvider>
               <TaskMasterProvider>
                 <TTSProvider>
-                  <ProtectedRoute>
+                  <MarkdownReaderProvider>
+                    <ProtectedRoute>
                     <Router
                       basename={window.__ROUTER_BASENAME__ || ''}
                       future={{
@@ -66,6 +68,7 @@ function App(): JSX.Element {
                       </Routes>
                     </Router>
                   </ProtectedRoute>
+                  </MarkdownReaderProvider>
                 </TTSProvider>
               </TaskMasterProvider>
             </TasksSettingsProvider>
