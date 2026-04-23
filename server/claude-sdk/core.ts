@@ -10,6 +10,7 @@ import path from 'path';
 import { handleImages, cleanupTempFiles } from '@server/claude-sdk/image-handling';
 import { loadMcpConfig } from '@server/claude-sdk/mcp-config';
 import {
+  processMessage,
   runPersistentMessageLoop,
   handleQueryCompletion,
   handleQueryError,
@@ -25,6 +26,7 @@ import {
 } from '@server/claude-sdk/session-management';
 import {
   createPersistentQuerySession,
+  createSlashCommandQuery,
   sendCompletionEvent,
   sendErrorEvent,
 } from '@server/claude-sdk/stream-handler';
@@ -314,6 +316,87 @@ async function queryClaudeSDK(
     // Map CLI options to SDK format
     const sdkOptions = mapCliOptionsToSDK(options);
 
+    // --- Early slash command handling ---
+    // Provider passthrough commands (e.g. /compact, /diff, /doctor) must be
+    // sent as clean string prompts to the SDK. The SDK's CLI subprocess only
+    // parses slash commands from plain strings; AsyncIterable<SDKUserMessage>
+    // (used by persistent queries) forwards the text to the model as-is.
+    // This check MUST run before knowledge injection / system-reminder
+    // appending, which would pollute the command string.
+    const rawCommandTrimmed = (command || '').trim();
+    if (/^\/\w+/.test(rawCommandTrimmed) && sessionId) {
+      const sessionKey = `${options.cwd || 'global'}-${sessionId}`;
+      await closePersistentQuery(sessionKey);
+      log.info(
+        `Slash command detected: ${rawCommandTrimmed.split(/\s/)[0]}, closed persistent query`
+      );
+
+      const slashQueryInstance = createSlashCommandQuery({
+        finalCommand: rawCommandTrimmed,
+        sdkOptions,
+      });
+
+      const earlyId = capturedSessionId || options.appSessionId;
+      if (earlyId) {
+        addSession(
+          earlyId,
+          slashQueryInstance as QueryInstance,
+          [],
+          null,
+          options.cwd,
+          rawCommandTrimmed,
+          options.permissionPolicy
+        );
+      }
+
+      // Simple message loop — no persistent wrapper needed
+      const slashIterator = slashQueryInstance as unknown as AsyncIterator<unknown>;
+      let slashCapturedSessionId: string | null | undefined = capturedSessionId;
+      let slashSessionCreatedSent = false;
+      while (true) {
+        const { value: message, done } = await slashIterator.next();
+        if (done || !message) break;
+
+        const result = processMessage({
+          message,
+          ws: ws as (WebSocket | MessageWriter) & {
+            send?: (data: unknown) => void;
+            setSessionId?: (id: string) => void;
+          },
+          queryInstance: slashQueryInstance,
+          options,
+          finalCommand: rawCommandTrimmed,
+          sessionId,
+          capturedSessionId: slashCapturedSessionId,
+          sessionCreatedSent: slashSessionCreatedSent,
+          tempImagePaths: [],
+          tempDir: null,
+          isPersistent: false,
+        });
+
+        slashCapturedSessionId = result.capturedSessionId ?? slashCapturedSessionId;
+        slashSessionCreatedSent = result.sessionCreatedSent;
+        if (result.shouldBreak) break;
+      }
+
+      handleQueryCompletion({
+        isPersistent: false,
+        persistentWrapper: null,
+        capturedSessionId: slashCapturedSessionId,
+        sessionId,
+        options,
+      });
+
+      sendCompletionEvent({
+        ws,
+        capturedSessionId: slashCapturedSessionId || undefined,
+        sessionId,
+        command: rawCommandTrimmed,
+      });
+
+      return;
+    }
+
     // --- Knowledge injection (best-effort, never blocks session) ---
     let knowledgeBlock: string | null = null;
     let injectedEntryIds: string[] = [];
@@ -466,8 +549,9 @@ async function queryClaudeSDK(
     let sessionInput: unknown = null;
     let tempSessionKey: string | null = null;
 
-    // All sessions use Pushable-based persistent Query so that send_message
+    // All regular messages use Pushable-based persistent Query so that send_message
     // can inject messages via input.push() without creating a new Query instance.
+    // (Slash commands are handled earlier — see "Early slash command handling" above.)
     {
       const result = createPersistentQuerySession({
         finalCommand,

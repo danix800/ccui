@@ -144,6 +144,26 @@ export function createPersistentQuerySession({
 }
 
 /**
+ * Creates a one-shot query with string prompt for slash command parsing.
+ * The SDK parses slash commands (e.g. /compact, /diff) only from string
+ * prompts — when given AsyncIterable<SDKUserMessage>, the text is treated
+ * as a regular user message and forwarded to the model.
+ */
+export function createSlashCommandQuery({
+  finalCommand,
+  sdkOptions,
+}: {
+  finalCommand: string;
+  sdkOptions: SDKOptions;
+}): Query {
+  log.info(`Creating slash command query: ${finalCommand.trim().split(/\s/)[0]}`);
+  return query({
+    prompt: finalCommand,
+    options: sdkOptions as Options,
+  });
+}
+
+/**
  * Sends completion event to WebSocket
  */
 export function sendCompletionEvent({

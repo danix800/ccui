@@ -341,7 +341,7 @@ function handleSessionCapture({
 /**
  * Processes a single message from the query stream
  */
-function processMessage({
+export function processMessage({
   message,
   ws,
   queryInstance,
