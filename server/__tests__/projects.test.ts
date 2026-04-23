@@ -83,7 +83,7 @@ describe('Projects API', () => {
       response.body.forEach((project: any) => {
         expect(project).toHaveProperty('name');
         expect(project).toHaveProperty('displayName');
-        expect(project).toHaveProperty('fullPath');
+        expect(project).toHaveProperty('path');
         expect(project).toHaveProperty('sessions');
         expect(Array.isArray(project.sessions)).toBe(true);
         // sessionMeta is only available in project-specific sessions endpoint
