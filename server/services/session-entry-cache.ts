@@ -442,6 +442,7 @@ export class SessionEntryCache {
       'result',
       'file-history-snapshot',
       'summary',
+      'attachment',
     ]);
 
     for (let i = entries.length - 1; i >= 0; i--) {
