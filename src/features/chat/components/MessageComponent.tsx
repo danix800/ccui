@@ -7,6 +7,7 @@ import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 import CopyButton from '@/components/shared/CopyButton';
+import { useMarkdownReader } from '@/contexts/MarkdownReaderContext';
 import AskUserQuestionTool from '@/features/chat/components/AskUserQuestionTool';
 import InteractivePrompt from '@/features/chat/components/InteractivePrompt';
 import { KnowledgeInjectionCard } from '@/features/chat/components/KnowledgeInjectionCard';
@@ -469,6 +470,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
       autoExpandTools ?? false,
       Boolean(message?.isToolUse)
     );
+    const { openReader } = useMarkdownReader();
 
     const messageTypeForRenderer =
       typeof message?.type === 'string'
@@ -1164,7 +1166,33 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                           d="M19 9l-7 7-7-7"
                         />
                       </svg>
-                      Tool Result ({resultContent.length} chars)
+                      <span className="flex-1">Tool Result ({resultContent.length} chars)</span>
+                      {/* Fullscreen reader button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          openReader(resultContent, 'Tool Result');
+                        }}
+                        className="ml-auto p-1 rounded hover:bg-gray-200/60 dark:hover:bg-gray-700/60 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                        title="Open in reader"
+                      >
+                        <svg
+                          className="w-3.5 h-3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                          strokeWidth={2}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <polyline points="15 3 21 3 21 9" />
+                          <polyline points="9 21 3 21 3 15" />
+                          <line x1="21" y1="3" x2="14" y2="10" />
+                          <line x1="3" y1="21" x2="10" y2="14" />
+                        </svg>
+                      </button>
                     </summary>
                     <div className="group/result relative mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg overflow-hidden text-gray-700 dark:text-gray-300 max-h-[300px] overflow-y-auto prose prose-xs dark:prose-invert prose-pre:text-xs prose-pre:p-2 prose-code:text-xs">
                       <Markdown>{resultContent}</Markdown>
