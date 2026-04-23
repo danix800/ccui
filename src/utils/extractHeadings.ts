@@ -49,11 +49,10 @@ export function extractHeadings(markdown: string): HeadingItem[] {
     let id = slugify(text);
 
     // Handle duplicate ids
-    const count = idCounts.get(id) ?? 0;
-    if (count > 0) {
-      id = `${id}-${count}`;
-    }
-    idCounts.set(id.replace(/-\d+$/, ''), (idCounts.get(id.replace(/-\d+$/, '')) ?? 0) + 1);
+    const baseId = id.replace(/-\d+$/, '');
+    const count = idCounts.get(baseId) ?? 0;
+    if (count > 0) id = `${id}-${count}`;
+    idCounts.set(baseId, count + 1);
 
     headings.push({ level, text, id });
   }

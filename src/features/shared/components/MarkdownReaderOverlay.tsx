@@ -9,7 +9,7 @@ import remarkMath from 'remark-math';
 import CodeBlock from '@/features/chat/components/CodeBlock';
 import ReaderTocPanel from '@/features/shared/components/ReaderTocPanel';
 import ReaderToolbar, { type ReaderFontSize } from '@/features/shared/components/ReaderToolbar';
-import { extractHeadings, slugify } from '@/utils/extractHeadings';
+import { extractHeadings, extractTextFromChildren, slugify } from '@/utils/extractHeadings';
 
 import type { PluggableList } from 'unified';
 
@@ -30,12 +30,7 @@ function createHeadingRenderer() {
   const idCounts = new Map<string, number>();
 
   return function HeadingWithId({ level, children }: { level: number; children: React.ReactNode }) {
-    const text =
-      typeof children === 'string'
-        ? children
-        : Array.isArray(children)
-          ? children.map((c) => (typeof c === 'string' ? c : '')).join('')
-          : '';
+    const text = extractTextFromChildren(children);
 
     let id = slugify(text);
     const baseId = id.replace(/-\d+$/, '');
@@ -61,14 +56,28 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
   const [tocVisible, setTocVisible] = useState(true);
   const [copyDone, setCopyDone] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const headings = React.useMemo(() => extractHeadings(content), [content]);
+  const { headings, headingRenderer } = React.useMemo(
+    () => ({
+      headings: extractHeadings(content),
+      headingRenderer: createHeadingRenderer(),
+    }),
+    [content]
+  );
   const hasToc = headings.length >= 2;
 
   // If no TOC available, hide it
   useEffect(() => {
     if (!hasToc) setTocVisible(false);
   }, [hasToc]);
+
+  // Cleanup copy timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current);
+    };
+  }, []);
 
   // Entry animation
   useEffect(() => {
@@ -80,6 +89,7 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
     const handler = (e: KeyboardEvent) => {
       // Don't capture if user is typing in an input
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if ((e.target as HTMLElement).isContentEditable) return;
 
       switch (e.key) {
         case 'Escape':
@@ -117,7 +127,7 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
       .writeText(content)
       .then(() => {
         setCopyDone(true);
-        setTimeout(() => setCopyDone(false), 1500);
+        copyTimeoutRef.current = setTimeout(() => setCopyDone(false), 1500);
       })
       .catch(() => {
         // Fallback
@@ -134,12 +144,9 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
         }
         document.body.removeChild(ta);
         setCopyDone(true);
-        setTimeout(() => setCopyDone(false), 1500);
+        copyTimeoutRef.current = setTimeout(() => setCopyDone(false), 1500);
       });
   }, [content]);
-
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const headingRenderer = React.useMemo(() => createHeadingRenderer(), [content]);
 
   const markdownComponents = React.useMemo(
     () => ({
