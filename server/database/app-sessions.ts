@@ -299,6 +299,44 @@ const appSessionDb = {
     const result = stmt.run(appSessionId) as RunResult;
     return result.changes > 0;
   },
+
+  /**
+   * Search sessions across all projects by summary/title/id.
+   * Empty query returns the most recently active sessions.
+   * When preferProjectPath is set, same-project sessions sort first.
+   */
+  searchSessions: (
+    query: string,
+    options: { excludeIds?: string[]; limit?: number; preferProjectPath?: string } = {}
+  ): DbAppSessionRow[] => {
+    const { excludeIds = [], limit = 20, preferProjectPath } = options;
+
+    const excludePlaceholders = excludeIds.length
+      ? `AND app_session_id NOT IN (${excludeIds.map(() => '?').join(',')})`
+      : '';
+
+    const searchClause = query
+      ? `WHERE (summary LIKE ? OR title LIKE ? OR app_session_id LIKE ?) ${excludePlaceholders}`
+      : `WHERE 1=1 ${excludePlaceholders}`;
+
+    // Same-project sessions first, then by recency
+    const orderClause = preferProjectPath
+      ? 'ORDER BY (CASE WHEN project_path = ? THEN 0 ELSE 1 END), last_activity DESC'
+      : 'ORDER BY last_activity DESC';
+
+    const params: unknown[] = [];
+    if (query) {
+      const pattern = `%${query}%`;
+      params.push(pattern, pattern, pattern);
+    }
+    params.push(...excludeIds);
+    if (preferProjectPath) params.push(preferProjectPath);
+    params.push(limit);
+
+    return db
+      .prepare(`SELECT * FROM app_sessions ${searchClause} ${orderClause} LIMIT ?`)
+      .all(...params) as DbAppSessionRow[];
+  },
 };
 
 export { appSessionDb };

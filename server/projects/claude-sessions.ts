@@ -759,23 +759,8 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
       });
 
       if (hasSession) {
-        // Filter out all entries for this session
-        const filteredLines = lines.filter((line) => {
-          try {
-            const data = JSON.parse(line);
-            return data.sessionId !== sessionId;
-          } catch {
-            return true; // Keep malformed lines
-          }
-        });
-
-        if (filteredLines.length === 0) {
-          // No entries left — delete the file entirely
-          await fs.unlink(jsonlFile);
-        } else {
-          // Write back the filtered content
-          await fs.writeFile(jsonlFile, filteredLines.join('\n') + '\n');
-        }
+        // One JSONL file = one session. Delete the entire file.
+        await fs.unlink(jsonlFile);
         clearSessionSummaryCache();
         return true;
       }

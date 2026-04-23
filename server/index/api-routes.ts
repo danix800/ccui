@@ -16,6 +16,7 @@ import mime from 'mime-types';
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@server/claude-sdk';
 import { stripSessionKnowledgeBlocks } from '@server/claude-sdk/session-knowledge-extractor';
 import { archiveDb } from '@server/database/archive';
+import { db } from '@server/database/connection';
 import { sessionLinksDb } from '@server/database/knowledge';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import { harnessDb } from '@server/harness/database/harness-db';
@@ -1106,6 +1107,14 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
           // Remove indexed messages for the app session (UI message store).
           messageIndexDb.deleteSessionIndex(sessionId!);
+
+          // Clean up session-scoped knowledge entries and links.
+          try {
+            db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(`session:${sessionId}`);
+            sessionLinksDb.deleteSessionLinks(sessionId!);
+          } catch (cleanupErr) {
+            log.warn('[API] Failed to clean up session-scoped knowledge:', { err: cleanupErr });
+          }
 
           // Remove the app session record so it no longer appears in session lists.
           await appSessionRepository.delete(sessionId!);

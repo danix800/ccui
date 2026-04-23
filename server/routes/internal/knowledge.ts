@@ -1,5 +1,6 @@
 import express from 'express';
 
+import { appSessionDb } from '@server/database/app-sessions';
 import { knowledgeDb } from '@server/database/knowledge';
 import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
@@ -642,6 +643,42 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
         });
       } catch (error) {
         log.error('Knowledge: create session link error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ============================================================================
+  // GET /api/internal/knowledge/session-links/search — search sessions (cross-project)
+  // ============================================================================
+  router.get(
+    '/knowledge/session-links/search',
+    localhostOnly,
+    (req: Request, res: Response): void => {
+      try {
+        const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+        const excludeRaw = typeof req.query.excludeIds === 'string' ? req.query.excludeIds : '';
+        const excludeIds = excludeRaw ? excludeRaw.split(',').filter(Boolean) : [];
+        const projectPath =
+          typeof req.query.projectPath === 'string' ? req.query.projectPath : undefined;
+
+        const rows = appSessionDb.searchSessions(q, {
+          excludeIds,
+          limit: 20,
+          preferProjectPath: projectPath,
+        });
+        const sessions = rows.map((r) => ({
+          id: r.app_session_id,
+          summary: r.summary || r.title || r.app_session_id.slice(0, 16),
+          projectPath: r.project_path,
+          projectName: r.project_path.split('/').pop() || r.project_path,
+          lastActivity: r.last_activity,
+          provider: r.provider,
+        }));
+
+        res.json({ success: true, sessions });
+      } catch (error) {
+        log.error('Knowledge: search sessions error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }

@@ -206,7 +206,6 @@ const SessionsList: React.FC<SessionsListProps> = ({
       {linksModalSession && (
         <SessionLinksModal
           session={linksModalSession}
-          allSessions={rawSessions}
           onClose={() => setLinksModalSession(null)}
           onSessionClick={(s) => onSessionClick(s, project.name)}
           onLinkCountChange={handleLinkCountChange}

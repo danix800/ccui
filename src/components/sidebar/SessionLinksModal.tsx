@@ -1,5 +1,5 @@
 import { Link2, Plus, Search, X } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
@@ -7,14 +7,26 @@ import ClaudeLogo from '@/components/ClaudeLogo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useSessionLinks } from '@/hooks/useSessionLinks';
+import { authenticatedFetch } from '@/utils/api';
+import { createLogger } from '@/utils/logger';
 import { cn } from '@/utils/twUtils';
 
 import type { SessionLink } from '@/hooks/useSessionLinks';
 import type { SessionListItem } from '@shared/models';
 
+const log = createLogger('SessionLinksModal');
+
+interface SearchResultSession {
+  id: string;
+  summary: string;
+  projectPath: string;
+  projectName: string;
+  lastActivity: string;
+  provider: string;
+}
+
 interface SessionLinksModalProps {
   session: SessionListItem;
-  allSessions: SessionListItem[];
   onClose: () => void;
   onSessionClick: (session: SessionListItem) => void;
   onLinkCountChange?: (delta: number) => void;
@@ -44,7 +56,6 @@ function getLinkTypeBadge(
 
 const SessionLinksModal: React.FC<SessionLinksModalProps> = ({
   session,
-  allSessions,
   onClose,
   onSessionClick,
   onLinkCountChange,
@@ -52,34 +63,82 @@ const SessionLinksModal: React.FC<SessionLinksModalProps> = ({
   const { t } = useTranslation('sidebar');
   const { links, loading, createLink, removeLink } = useSessionLinks(session.id);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<SearchResultSession[]>([]);
+  const [searching, setSearching] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const linkedIds = useMemo(() => new Set(links.map((l) => l.linkedSessionId)), [links]);
 
-  const filteredSessions = useMemo(() => {
-    return allSessions.filter((s) => {
-      if (s.id === session.id) return false;
-      if (linkedIds.has(s.id)) return false;
-      if (!searchQuery) return true;
-      return s.summary.toLowerCase().includes(searchQuery.toLowerCase());
-    });
-  }, [allSessions, session.id, linkedIds, searchQuery]);
+  const excludeIds = useMemo(() => {
+    const ids = [session.id, ...linkedIds];
+    return ids.join(',');
+  }, [session.id, linkedIds]);
+
+  const fetchSearchResults = useCallback(
+    async (query: string) => {
+      setSearching(true);
+      try {
+        const params = new URLSearchParams();
+        if (query) params.set('q', query);
+        params.set('excludeIds', excludeIds);
+        if (session.projectPath) params.set('projectPath', session.projectPath);
+        const resp = await authenticatedFetch(
+          `/api/internal/knowledge/session-links/search?${params.toString()}`
+        );
+        if (resp.ok) {
+          const data = (await resp.json()) as {
+            success: boolean;
+            sessions: SearchResultSession[];
+          };
+          setSearchResults(data.sessions ?? []);
+        }
+      } catch (err) {
+        log.error('Search sessions error', { err });
+      } finally {
+        setSearching(false);
+      }
+    },
+    [excludeIds, session.projectPath]
+  );
+
+  // Debounced search on query change
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      void fetchSearchResults(searchQuery);
+    }, 300);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [searchQuery, fetchSearchResults]);
 
   const handleCreate = async (targetId: string) => {
     await createLink(targetId);
     onLinkCountChange?.(1);
+    // Re-fetch search results to remove the newly linked session
+    void fetchSearchResults(searchQuery);
   };
 
   const handleRemove = async (targetId: string) => {
     await removeLink(targetId);
     onLinkCountChange?.(-1);
+    // Re-fetch search results to show the unlinked session again
+    void fetchSearchResults(searchQuery);
   };
 
   const handleClickLinkedSession = (link: SessionLink) => {
-    const target = allSessions.find((s) => s.id === link.linkedSessionId);
-    if (target) {
-      onClose();
-      onSessionClick(target);
-    }
+    // Build a minimal SessionListItem for navigation
+    onClose();
+    onSessionClick({
+      id: link.linkedSessionId,
+      session_id: link.linkedSessionId,
+      provider: 'claude',
+      summary: link.summary || link.linkedSessionId.slice(0, 16),
+      lastActivity: link.createdAt,
+      messageCount: 0,
+      projectPath: '',
+      projectName: '',
+    });
   };
 
   return ReactDOM.createPortal(
@@ -169,20 +228,29 @@ const SessionLinksModal: React.FC<SessionLinksModalProps> = ({
               />
             </div>
             <div className="max-h-48 overflow-y-auto space-y-0.5">
-              {filteredSessions.length === 0 ? (
+              {searching ? (
+                <div className="py-3 flex justify-center">
+                  <div className="w-4 h-4 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
+                </div>
+              ) : searchResults.length === 0 ? (
                 <div className="text-xs text-muted-foreground py-2 text-center">
                   {searchQuery ? t('links.noMatch') : t('links.noAvailable')}
                 </div>
               ) : (
-                filteredSessions.slice(0, 20).map((s) => (
+                searchResults.map((s) => (
                   <div
                     key={s.id}
                     className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/50"
                   >
                     <ClaudeLogo className="w-3 h-3 flex-shrink-0" />
-                    <span className="flex-1 min-w-0 text-xs truncate text-foreground">
-                      {s.summary || 'New Session'}
-                    </span>
+                    <div className="flex-1 min-w-0">
+                      <span className="text-xs truncate block text-foreground">
+                        {s.summary || s.id.slice(0, 16)}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground truncate block">
+                        {s.projectName}
+                      </span>
+                    </div>
                     <button
                       className="w-5 h-5 rounded flex items-center justify-center hover:bg-green-100 dark:hover:bg-green-900/30"
                       onClick={() => handleCreate(s.id)}
