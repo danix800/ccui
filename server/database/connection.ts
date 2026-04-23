@@ -851,7 +851,6 @@ const runMigrations = (): void => {
         );
         CREATE INDEX IF NOT EXISTS idx_skr_session ON session_knowledge_refs(session_id);
         CREATE INDEX IF NOT EXISTS idx_skr_entry ON session_knowledge_refs(entry_id);
-        CREATE INDEX IF NOT EXISTS idx_skr_entry_active ON session_knowledge_refs(entry_id) WHERE cleared_at IS NULL;
 
         CREATE TABLE IF NOT EXISTS knowledge_feedback (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1007,6 +1006,10 @@ const runMigrations = (): void => {
           log.info('Running migration: Adding cleared_at to session_knowledge_refs');
           db.exec(`ALTER TABLE session_knowledge_refs ADD COLUMN cleared_at DATETIME`);
         }
+        // Create partial index after cleared_at column is guaranteed to exist
+        db.exec(
+          `CREATE INDEX IF NOT EXISTS idx_skr_entry_active ON session_knowledge_refs(entry_id) WHERE cleared_at IS NULL`
+        );
       }
 
       // session_links — tracks cross-session knowledge sharing relationships
