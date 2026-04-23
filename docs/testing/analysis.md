@@ -49,13 +49,14 @@
 
 ### 2.4 Quality Gates
 
-| Gate               | What Runs                                        | When       | Blocks Merge?           |
-| ------------------ | ------------------------------------------------ | ---------- | ----------------------- |
-| Pre-commit (Husky) | lint-staged (ESLint + Prettier) + `tsc --noEmit` | git commit | Yes (local)             |
-| `npm run check`    | typecheck + lint + format:check                  | Manual     | No — developer must run |
-| `npm test`         | Jest backend integration                         | Manual     | No — developer must run |
-| `npm run e2e`      | Playwright E2E                                   | Manual     | No — developer must run |
-| CI/CD              | **Not configured**                               | **Never**  | **No**                  |
+| Gate               | What Runs                                        | When       | Blocks Merge?                 |
+| ------------------ | ------------------------------------------------ | ---------- | ----------------------------- |
+| Pre-commit (Husky) | lint-staged (ESLint + Prettier) + `tsc --noEmit` | git commit | Yes (local)                   |
+| `npm run check`    | typecheck + lint + format:check                  | Manual     | No — developer must run       |
+| `npm test`         | Jest backend integration                         | Manual     | No — developer must run       |
+| `npm run e2e`      | Playwright E2E                                   | Manual     | No — developer must run       |
+| Pre-merge (Husky)  | `npm test` (271 Jest tests)                      | git merge  | Yes (local)                   |
+| CI/CD (GitHub)     | typecheck + lint + format + Jest                 | PR to main | Yes (after branch protection) |
 
 ### 2.5 Test Infrastructure Quality
 
@@ -81,8 +82,8 @@
 
 ```
 频繁回归
-├── 1. 无 CI 门禁
-│   └── PR 不自动跑任何测试，完全靠人工记得运行
+├── 1. ~~无 CI 门禁~~ ✅ 已添加 CI + pre-merge-commit hook
+│   └── ~~PR 不自动跑任何测试~~ → 现在 PR 自动跑，merge 前本地也跑
 ├── 2. 前端零测试
 │   └── 449 个组件的行为变更无任何自动检测
 ├── 3. 后端覆盖不足
@@ -99,16 +100,16 @@
 
 ## 4. Improvement Recommendations (Priority Order)
 
-### P0: CI Gate (Stop-Bleeding)
+### P0: CI Gate (Stop-Bleeding) — DONE (2026-04-23)
 
 **Impact:** 高 | **Effort:** 小 | **Timeline:** 1 天
 
-添加 GitHub Actions workflow，对每个 PR 强制运行：
+已完成：
 
-1. `npm run check` (typecheck + lint + format)
-2. `npm test` (Jest backend integration)
-
-不需要写新测试，只是确保现有测试在每次 PR 时自动运行。单独一步就能阻止大量回归。
+- `.github/workflows/ci.yml` — PR 到 main 自动运行 typecheck + lint + format + Jest
+- `.husky/pre-merge-commit` — 本地 `git merge` 前自动跑 `npm test`
+- 修复 6 个失败测试 suite（27 tests），全部 271 tests 通过
+- 待配置：GitHub Branch Protection（需要管理员手动设置）
 
 ### P1: Bug-Fix Regression Tests
 
