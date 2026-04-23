@@ -121,6 +121,11 @@ Runtime filtering: `LOG_LEVEL=warn npm run dev:start` | Frontend: `localStorage.
 
 > NL-based E2E tests and visual regression: `nl-tests/README.md`
 
+**Regression tests**: Every bug fix MUST include a failing test first.
+
+- Backend: `server/__tests__/regressions/<module>-<summary>.test.ts`
+- Frontend: `src/__tests__/regressions/<module>-<summary>.test.ts`
+
 ---
 
 ## File Organization
