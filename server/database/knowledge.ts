@@ -1057,7 +1057,7 @@ const knowledgeDb = {
         DELETE FROM knowledge_entries
         WHERE status = 'deprecated'
           AND updated_at < datetime('now', '-' || ? || ' days')
-          AND id NOT IN (SELECT entry_id FROM session_knowledge_refs)
+          AND id NOT IN (SELECT entry_id FROM session_knowledge_refs WHERE cleared_at IS NULL)
       `
         )
         .run(deprecatedDays) as { changes: number };
@@ -1069,7 +1069,7 @@ const knowledgeDb = {
         DELETE FROM knowledge_entries
         WHERE status = 'deleted'
           AND updated_at < datetime('now', '-' || ? || ' days')
-          AND id NOT IN (SELECT entry_id FROM session_knowledge_refs)
+          AND id NOT IN (SELECT entry_id FROM session_knowledge_refs WHERE cleared_at IS NULL)
       `
         )
         .run(deletedDays) as { changes: number };
@@ -1320,10 +1320,11 @@ const knowledgeDb = {
     refType: string;
     createdAt: string;
     clientMessageId: string | null;
+    clearedAt: string | null;
   }> => {
     return db
       .prepare(
-        `SELECT entry_id as entryId, ref_type as refType, created_at as createdAt, client_message_id as clientMessageId
+        `SELECT entry_id as entryId, ref_type as refType, created_at as createdAt, client_message_id as clientMessageId, cleared_at as clearedAt
          FROM session_knowledge_refs
          WHERE session_id = ?
          ORDER BY created_at ASC`
@@ -1333,51 +1334,38 @@ const knowledgeDb = {
       refType: string;
       createdAt: string;
       clientMessageId: string | null;
+      clearedAt: string | null;
     }>;
   },
 
   /**
-   * Delete session refs of a specific type for a session.
-   * Used to clear 'injection' refs after compaction so previously-injected
-   * entries can be re-injected into the now-compacted context.
+   * Get entry IDs of active (non-cleared) session refs.
+   * Used for dedup: only active refs prevent re-injection.
    */
-  clearSessionRefsByType: (sessionId: string, refType: string): number => {
-    return (
-      db
-        .prepare(
-          `DELETE FROM session_knowledge_refs
-         WHERE session_id = ? AND ref_type = ?`
-        )
-        .run(sessionId, refType) as { changes: number }
-    ).changes;
+  getActiveSessionRefEntryIds: (sessionId: string): string[] => {
+    const rows = db
+      .prepare(
+        `SELECT DISTINCT entry_id
+         FROM session_knowledge_refs
+         WHERE session_id = ? AND cleared_at IS NULL`
+      )
+      .all(sessionId) as Array<{ entry_id: string }>;
+    return rows.map((r) => r.entry_id);
   },
 
   /**
-   * Delete session refs of a specific type created before a given timestamp.
-   * Used to clear pre-compact 'injection' refs without affecting post-compact ones.
-   */
-  clearSessionRefsByTypeBefore: (sessionId: string, refType: string, before: string): number => {
-    return (
-      db
-        .prepare(
-          `DELETE FROM session_knowledge_refs
-         WHERE session_id = ? AND ref_type = ? AND created_at < ?`
-        )
-        .run(sessionId, refType, before) as { changes: number }
-    ).changes;
-  },
-
-  /**
-   * Delete ALL session refs created before a given timestamp, regardless of type.
+   * Soft-clear ALL session refs created before a given timestamp, regardless of type.
    * Used after compaction: both injection and extraction refs are stale because
-   * the entire pre-compact context is gone.
+   * the entire pre-compact context is gone. Sets cleared_at instead of deleting
+   * so that UI can still display historical injection indicators.
    */
   clearSessionRefsBefore: (sessionId: string, before: string): number => {
     return (
       db
         .prepare(
-          `DELETE FROM session_knowledge_refs
-         WHERE session_id = ? AND created_at < ?`
+          `UPDATE session_knowledge_refs
+         SET cleared_at = CURRENT_TIMESTAMP
+         WHERE session_id = ? AND datetime(created_at) < datetime(?) AND cleared_at IS NULL`
         )
         .run(sessionId, before) as { changes: number }
     ).changes;
@@ -1771,6 +1759,50 @@ export const extractionProgressDb = {
 };
 
 export { knowledgeDb };
+
+// ============================================================================
+// Session Links
+// ============================================================================
+
+export const sessionLinksDb = {
+  /**
+   * Insert a session link. INSERT OR IGNORE to avoid duplicates.
+   */
+  insertLink(sourceSessionId: string, targetSessionId: string, linkType: string): void {
+    const id = randomUUID();
+    db.prepare(
+      `INSERT OR IGNORE INTO session_links (id, source_session_id, target_session_id, link_type)
+       VALUES (?, ?, ?, ?)`
+    ).run(id, sourceSessionId, targetSessionId, linkType);
+  },
+
+  /**
+   * Get all source session IDs linked to a given target session.
+   * Used by knowledge injection to expand scopes.
+   */
+  getLinkedSourceSessions(targetSessionId: string): string[] {
+    const rows = db
+      .prepare(
+        `SELECT DISTINCT source_session_id
+         FROM session_links
+         WHERE target_session_id = ?`
+      )
+      .all(targetSessionId) as Array<{ source_session_id: string }>;
+    return rows.map((r) => r.source_session_id);
+  },
+
+  /**
+   * Delete all links where a session is either source or target.
+   * Called on session deletion.
+   */
+  deleteSessionLinks(sessionId: string): number {
+    return (
+      db
+        .prepare(`DELETE FROM session_links WHERE source_session_id = ? OR target_session_id = ?`)
+        .run(sessionId, sessionId) as { changes: number }
+    ).changes;
+  },
+};
 
 // Export the type of knowledgeDb for use in other modules
 // Note: We define this explicitly because the object is too large for TypeScript to infer correctly

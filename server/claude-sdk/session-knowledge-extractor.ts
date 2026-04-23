@@ -58,7 +58,7 @@ function parseSessionKnowledgeBlock(block: string): ParsedEntry[] {
     if (!line) continue;
 
     const parts = line.split('|');
-    if (parts.length < 3) {
+    if (parts.length < 4) {
       log.warn(
         'Session knowledge: skipping malformed line (need at least category|title|tags|content)',
         {

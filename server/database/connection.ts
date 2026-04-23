@@ -846,10 +846,12 @@ const runMigrations = (): void => {
           entry_id TEXT NOT NULL,
           ref_type TEXT NOT NULL,
           created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+          cleared_at DATETIME,
           UNIQUE(session_id, entry_id, ref_type)
         );
         CREATE INDEX IF NOT EXISTS idx_skr_session ON session_knowledge_refs(session_id);
         CREATE INDEX IF NOT EXISTS idx_skr_entry ON session_knowledge_refs(entry_id);
+        CREATE INDEX IF NOT EXISTS idx_skr_entry_active ON session_knowledge_refs(entry_id) WHERE cleared_at IS NULL;
 
         CREATE TABLE IF NOT EXISTS knowledge_feedback (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -997,6 +999,30 @@ const runMigrations = (): void => {
         }
       }
 
+      // Migration: Add cleared_at column to session_knowledge_refs (soft-delete for compaction)
+      {
+        const skrCols = db.pragma('table_info(session_knowledge_refs)') as ColumnInfo[];
+        const skrColNames = skrCols.map((col) => col.name);
+        if (!skrColNames.includes('cleared_at')) {
+          log.info('Running migration: Adding cleared_at to session_knowledge_refs');
+          db.exec(`ALTER TABLE session_knowledge_refs ADD COLUMN cleared_at DATETIME`);
+        }
+      }
+
+      // session_links — tracks cross-session knowledge sharing relationships
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS session_links (
+          id TEXT PRIMARY KEY,
+          source_session_id TEXT NOT NULL,
+          target_session_id TEXT NOT NULL,
+          link_type TEXT NOT NULL DEFAULT 'manual',
+          created_at TEXT DEFAULT (datetime('now')),
+          UNIQUE(source_session_id, target_session_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_session_links_target ON session_links(target_session_id);
+        CREATE INDEX IF NOT EXISTS idx_session_links_source ON session_links(source_session_id);
+      `);
+
       // ── extraction_progress table ──
       {
         const tables = db
@@ -1082,7 +1108,18 @@ const runMigrations = (): void => {
               feedback_positive INTEGER DEFAULT 0,
               feedback_negative INTEGER DEFAULT 0
             );
-            INSERT INTO knowledge_entries SELECT * FROM knowledge_entries_old;
+            INSERT INTO knowledge_entries
+              (id, content, title, scope, project_id, branch, category, tags,
+               confidence, source_type, source_id, source_tool, evidence,
+               created_at, updated_at, last_used_at, use_count, supersedes, status,
+               injection_count, drop_count, last_injected_at,
+               feedback_positive, feedback_negative)
+            SELECT id, content, title, scope, project_id, branch, category, tags,
+               confidence, source_type, source_id, source_tool, evidence,
+               created_at, updated_at, last_used_at, use_count, supersedes, status,
+               injection_count, drop_count, last_injected_at,
+               feedback_positive, feedback_negative
+            FROM knowledge_entries_old;
             DROP TABLE knowledge_entries_old;
           `);
           // Recreate indexes

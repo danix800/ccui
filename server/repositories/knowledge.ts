@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { db } from '@server/database/connection';
-import { knowledgeDb } from '@server/database/knowledge';
+import { knowledgeDb, sessionLinksDb } from '@server/database/knowledge';
 import { createLogger } from '@server/utils/logger';
 
 import type {
@@ -307,17 +307,12 @@ class KnowledgeRepository {
     }
   }
 
-  getSessionRefEntryIds(sessionId: string): string[] {
-    const refs = knowledgeDb.getSessionRefs(sessionId);
-    return refs.map((ref) => ref.entryId);
-  }
-
-  clearSessionRefsByType(sessionId: string, refType: string): number {
-    return knowledgeDb.clearSessionRefsByType(sessionId, refType);
-  }
-
-  clearSessionRefsByTypeBefore(sessionId: string, refType: string, before: string): number {
-    return knowledgeDb.clearSessionRefsByTypeBefore(sessionId, refType, before);
+  /**
+   * Get entry IDs of active (non-cleared) session refs.
+   * Used for dedup: only active refs prevent re-injection.
+   */
+  getActiveSessionRefEntryIds(sessionId: string): string[] {
+    return knowledgeDb.getActiveSessionRefEntryIds(sessionId);
   }
 
   clearSessionRefsBefore(sessionId: string, before: string): number {
@@ -330,6 +325,7 @@ class KnowledgeRepository {
     feedback: string | null;
     clientMessageId: string | null;
     createdAt: string;
+    clearedAt: string | null;
   }> {
     const refs = knowledgeDb.getSessionRefs(sessionId);
     const feedbacks = knowledgeDb.getFeedbacksForSession(sessionId);
@@ -347,6 +343,7 @@ class KnowledgeRepository {
           feedback: feedbackMap.get(ref.entryId) ?? null,
           clientMessageId: ref.clientMessageId,
           createdAt: ref.createdAt,
+          clearedAt: ref.clearedAt,
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);
@@ -775,6 +772,38 @@ class KnowledgeRepository {
       hash.slice(16, 20),
       hash.slice(20, 32),
     ].join('-');
+  }
+
+  // ── Session Links ──────────────────────────────────────────────────
+
+  /**
+   * Insert a session link (best-effort, never throws).
+   */
+  insertSessionLink(sourceSessionId: string, targetSessionId: string, linkType: string): void {
+    try {
+      sessionLinksDb.insertLink(sourceSessionId, targetSessionId, linkType);
+      log.debug('Session link inserted', {
+        source: sourceSessionId.slice(0, 12),
+        target: targetSessionId.slice(0, 12),
+        linkType,
+      });
+    } catch (err) {
+      log.warn('Failed to insert session link', { err });
+    }
+  }
+
+  /**
+   * Get all source session IDs linked to a target session.
+   */
+  getLinkedSourceSessions(targetSessionId: string): string[] {
+    return sessionLinksDb.getLinkedSourceSessions(targetSessionId);
+  }
+
+  /**
+   * Delete all links for a session (source or target).
+   */
+  deleteSessionLinks(sessionId: string): number {
+    return sessionLinksDb.deleteSessionLinks(sessionId);
   }
 }
 

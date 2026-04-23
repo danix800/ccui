@@ -295,7 +295,7 @@ export async function buildKnowledgeBlock(
   let excludeEntryIds = options?.excludeEntryIds;
   if (!excludeEntryIds && sessionId) {
     try {
-      excludeEntryIds = knowledgeRepo.getSessionRefEntryIds(sessionId);
+      excludeEntryIds = knowledgeRepo.getActiveSessionRefEntryIds(sessionId);
       if (excludeEntryIds.length > 0) {
         log.debug('Knowledge injection: auto-dedup from session refs', {
           sessionId: sessionId.slice(0, 12),
@@ -317,6 +317,21 @@ export async function buildKnowledgeBlock(
   }
   if (sessionId) {
     scopes.push(`session:${sessionId}`);
+    // Expand scopes with linked source sessions for cross-session knowledge sharing
+    try {
+      const linkedSources = knowledgeRepo.getLinkedSourceSessions(sessionId);
+      for (const sourceId of linkedSources) {
+        scopes.push(`session:${sourceId}`);
+      }
+      if (linkedSources.length > 0) {
+        log.debug('Knowledge injection: expanded scopes with linked sessions', {
+          sessionId: sessionId.slice(0, 12),
+          linkedCount: linkedSources.length,
+        });
+      }
+    } catch (err) {
+      log.warn('Knowledge injection: failed to query linked sessions, skipping', { err });
+    }
   }
 
   let allEntries: KnowledgeEntry[] = [];
