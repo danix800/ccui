@@ -183,6 +183,7 @@ class ProjectService {
             lastActivity: toIsoString(providerSession.lastActivity),
           });
 
+          if (!created) continue; // Archived (user-deleted) — skip backfill
           appSessions.push(created);
           appByProviderSessionId.set(providerSession.providerSessionId, created);
         }

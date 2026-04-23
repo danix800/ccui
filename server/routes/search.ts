@@ -93,7 +93,9 @@ router.get(
                 projectPath,
                 provider: 'claude',
               });
-              appSessionMap[provSessionId] = appSession.app_session_id;
+              if (appSession) {
+                appSessionMap[provSessionId] = appSession.app_session_id;
+              }
             } catch {
               // Leave unmapped — frontend will fall back to provider ID
             }

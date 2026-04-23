@@ -173,6 +173,16 @@ export const archiveDb = {
   },
 
   /**
+   * Check if a provider session has been archived (i.e. user deleted it).
+   */
+  isSessionArchived: (providerSessionId: string): boolean => {
+    const row = db
+      .prepare('SELECT 1 FROM archived_sessions WHERE original_session_id = ? LIMIT 1')
+      .get(providerSessionId) as { 1: number } | undefined;
+    return row !== undefined;
+  },
+
+  /**
    * Get a single archived session by original session ID.
    */
   getArchivedSession: (sessionId: string): ArchivedSession | null => {

@@ -6,6 +6,7 @@
 
 import crypto from 'crypto';
 
+import { archiveDb } from '@server/database/archive';
 import { messageIndexDb } from '@server/database/sessions';
 import appSessionRepository from '@server/repositories/app-session';
 
@@ -106,7 +107,7 @@ class AppSessionService {
    */
   async ensureAppSessionForProviderSession(
     input: EnsureForProviderInput
-  ): Promise<DbAppSessionRow> {
+  ): Promise<DbAppSessionRow | null> {
     const existing = await appSessionRepository.findByProviderSessionId(input.providerSessionId);
     if (existing?.app_session_id) {
       const nextLastActivity = input.lastActivity ?? existing.last_activity ?? null;
@@ -142,6 +143,12 @@ class AppSessionService {
       this.appToProvider.set(existing.app_session_id, input.providerSessionId);
       this.evictOldCacheEntries();
       return row;
+    }
+
+    // Guard: don't recreate an app session for a provider session the user already deleted.
+    // Deleted sessions are archived first, so presence in archived_sessions is a tombstone.
+    if (archiveDb.isSessionArchived(input.providerSessionId)) {
+      return null;
     }
 
     const created = await appSessionRepository.create({
