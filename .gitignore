@@ -47,6 +47,7 @@ pids
 
 # Coverage directory used by tools like istanbul
 coverage/
+coverage-frontend/
 *.lcov
 
 # nyc test coverage
