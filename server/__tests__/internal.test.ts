@@ -219,11 +219,13 @@ describe('Internal API (Localhost Only)', () => {
           .get('/api/internal/active-sessions')
           .expect(200);
 
-        // The API returns an array directly of active sessions
-        expect(Array.isArray(response.body)).toBe(true);
+        // The API returns { sessions: [...], statuses: {...} }
+        expect(response.body).toHaveProperty('sessions');
+        expect(response.body).toHaveProperty('statuses');
+        expect(Array.isArray(response.body.sessions)).toBe(true);
 
         // Each session should have basic properties
-        response.body.forEach((session: any) => {
+        response.body.sessions.forEach((session: any) => {
           expect(session).toHaveProperty('key');
           expect(session).toHaveProperty('status');
           expect(session).toHaveProperty('lastActivity');
