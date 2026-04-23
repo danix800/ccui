@@ -1,7 +1,8 @@
 import { Plus, ChevronDown } from 'lucide-react';
-import React, { useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 
 import SessionItem from '@/components/sidebar/components/SessionItem';
+import SessionLinksModal from '@/components/sidebar/SessionLinksModal';
 
 import type { SessionData } from '@/types/hooks';
 import type { TFunction } from '@/utils/sidebarUtils';
@@ -76,6 +77,12 @@ const SessionsList: React.FC<SessionsListProps> = ({
 }) => {
   const rawSessions = getAllSessions(project);
 
+  const [linksModalSession, setLinksModalSession] = useState<SessionListItem | null>(null);
+
+  const handleManageLinks = useCallback((session: SessionListItem) => {
+    setLinksModalSession(session);
+  }, []);
+
   // Sort: pinned sessions first (by lastActivity descending), then unpinned in original order
   const sessions = useMemo(() => {
     const pinned: SessionListItem[] = [];
@@ -128,6 +135,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
               isPinned={isPinned(session.id)}
               onSessionClick={onSessionClick}
               onDeleteSession={onDeleteSession}
+              onManageLinks={handleManageLinks}
               onTogglePin={onTogglePin}
               handleTouchClick={handleTouchClick || ((h) => () => h())}
               formatTimeAgo={formatTimeAgo || ((ts) => ts)}
@@ -175,6 +183,16 @@ const SessionsList: React.FC<SessionsListProps> = ({
           {t('sessions.newSession')}
         </button>
       </div>
+
+      {/* Session Links Modal */}
+      {linksModalSession && (
+        <SessionLinksModal
+          session={linksModalSession}
+          allSessions={rawSessions}
+          onClose={() => setLinksModalSession(null)}
+          onSessionClick={(s) => onSessionClick(s, project.name)}
+        />
+      )}
     </div>
   );
 };

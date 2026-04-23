@@ -1,4 +1,4 @@
-import { Clock, Trash2, Edit2, Check, X, Copy, Pin, FileText } from 'lucide-react';
+import { Clock, Trash2, Edit2, Check, X, Copy, Pin, FileText, Link2 } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -33,6 +33,7 @@ interface SessionItemProps {
     provider: string
   ) => void;
   onEditingSessionNameChange: (name: string) => void;
+  onManageLinks?: (session: SessionListItem) => void;
   onProjectSelect: (project: ProjectViewModel) => void;
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
@@ -59,6 +60,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
   isPinned,
   onSessionClick,
   onDeleteSession,
+  onManageLinks,
   onTogglePin,
   handleTouchClick,
   formatTimeAgo,
@@ -165,6 +167,11 @@ const SessionItem: React.FC<SessionItemProps> = ({
     onTogglePin(sessionId);
   }, [closeContextMenu, onTogglePin, sessionId]);
 
+  const handleManageLinks = useCallback(() => {
+    closeContextMenu();
+    onManageLinks?.(session);
+  }, [closeContextMenu, onManageLinks, session]);
+
   const isClaudeSession = session.provider === 'claude';
 
   const handleCopyJsonlFilePath = useCallback(async () => {
@@ -185,7 +192,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
     if (!contextMenu) return null;
 
     const menuX = Math.min(contextMenu.x, window.innerWidth - 200);
-    const menuHeight = isClaudeSession ? 310 : 220;
+    const menuHeight = isClaudeSession ? 346 : 256;
     const menuY = Math.min(contextMenu.y, window.innerHeight - menuHeight);
 
     return ReactDOM.createPortal(
@@ -213,6 +220,15 @@ const SessionItem: React.FC<SessionItemProps> = ({
         >
           <Pin className={cn('w-4 h-4', isPinned && 'fill-current')} />
           {isPinned ? tSidebar('contextMenu.sessionUnpin') : tSidebar('contextMenu.sessionPin')}
+        </button>
+
+        {/* Manage Links */}
+        <button
+          className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+          onClick={handleManageLinks}
+        >
+          <Link2 className="w-4 h-4" />
+          {tSidebar('contextMenu.manageLinks')}
         </button>
 
         {/* Delete */}
@@ -377,6 +393,19 @@ const SessionItem: React.FC<SessionItemProps> = ({
                       : session.costUsd.toFixed(2)}
                   </Badge>
                 )}
+                {session.linkCount != null && session.linkCount > 0 && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-1.5 py-0 h-4 border-violet-400 text-violet-400 cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onManageLinks?.(session);
+                    }}
+                  >
+                    <Link2 className="w-2.5 h-2.5 mr-0.5" />
+                    {session.linkCount}
+                  </Badge>
+                )}
               </div>
             </div>
             {!isCursorSession && (
@@ -452,6 +481,19 @@ const SessionItem: React.FC<SessionItemProps> = ({
                     {session.costUsd < 0.01
                       ? session.costUsd.toFixed(4)
                       : session.costUsd.toFixed(2)}
+                  </Badge>
+                )}
+                {session.linkCount != null && session.linkCount > 0 && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-1.5 py-0 h-4 border-violet-400 text-violet-400 cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onManageLinks?.(session);
+                    }}
+                  >
+                    <Link2 className="w-2.5 h-2.5 mr-0.5" />
+                    {session.linkCount}
                   </Badge>
                 )}
               </div>
