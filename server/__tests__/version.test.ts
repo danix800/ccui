@@ -32,15 +32,26 @@ describe('GET /api/version', () => {
     const response = await request(BASE_URL).get('/api/version').expect(200);
 
     expect(response.body).toHaveProperty('branch');
-    expect(response.body).toHaveProperty('commitSha');
+    expect(response.body).toHaveProperty('headCommit');
+    expect(response.body).toHaveProperty('startedCommit');
+    expect(response.body).toHaveProperty('dirty');
+    expect(response.body).toHaveProperty('drifted');
 
     // Branch should be a non-empty string
     expect(typeof response.body.branch).toBe('string');
     expect(response.body.branch.length).toBeGreaterThan(0);
 
-    // Commit SHA should be a 7-character hex string
-    expect(typeof response.body.commitSha).toBe('string');
-    expect(response.body.commitSha).toMatch(/^[0-9a-f]{7}$/);
+    // headCommit should be a 7-character hex string
+    expect(typeof response.body.headCommit).toBe('string');
+    expect(response.body.headCommit).toMatch(/^[0-9a-f]{7}$/);
+
+    // startedCommit should be a 7-character hex string
+    expect(typeof response.body.startedCommit).toBe('string');
+    expect(response.body.startedCommit).toMatch(/^[0-9a-f]{7}$/);
+
+    // dirty and drifted should be booleans
+    expect(typeof response.body.dirty).toBe('boolean');
+    expect(typeof response.body.drifted).toBe('boolean');
   });
 
   it('should optionally include tag information', async () => {
