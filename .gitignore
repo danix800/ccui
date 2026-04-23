@@ -162,3 +162,6 @@ __pycache__/
 
 # FTS5 simple extension binaries and dictionaries
 server/extensions/fts5-simple/
+
+# superpowers working dir
+.superpowers/
