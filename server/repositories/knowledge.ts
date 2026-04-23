@@ -805,6 +805,33 @@ class KnowledgeRepository {
   deleteSessionLinks(sessionId: string): number {
     return sessionLinksDb.deleteSessionLinks(sessionId);
   }
+
+  /**
+   * Get all links for a session (bidirectional, deduplicated).
+   */
+  getSessionLinks(sessionId: string): Array<{
+    linkedSessionId: string;
+    linkType: string;
+    direction: 'outgoing' | 'incoming';
+    createdAt: string;
+    summary: string | null;
+  }> {
+    return sessionLinksDb.getSessionLinks(sessionId);
+  }
+
+  /**
+   * Delete the bidirectional link between two sessions.
+   */
+  deleteLinkBetween(sessionId1: string, sessionId2: string): number {
+    return sessionLinksDb.deleteLinkBetween(sessionId1, sessionId2);
+  }
+
+  /**
+   * Get link counts for multiple session IDs.
+   */
+  getLinkCounts(sessionIds: string[]): Map<string, number> {
+    return sessionLinksDb.getLinkCounts(sessionIds);
+  }
 }
 
 export default new KnowledgeRepository();

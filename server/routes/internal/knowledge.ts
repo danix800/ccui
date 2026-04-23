@@ -647,5 +647,45 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     }
   );
 
+  // ============================================================================
+  // GET /api/internal/knowledge/session-links/:sessionId — get session links
+  // ============================================================================
+  router.get(
+    '/knowledge/session-links/:sessionId',
+    localhostOnly,
+    (req: Request, res: Response): void => {
+      try {
+        const links = knowledgeRepo.getSessionLinks(req.params.sessionId);
+        res.json({ success: true, links });
+      } catch (error) {
+        log.error('Knowledge: get session links error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ============================================================================
+  // DELETE /api/internal/knowledge/session-links/:sessionId/:targetSessionId
+  // ============================================================================
+  router.delete(
+    '/knowledge/session-links/:sessionId/:targetSessionId',
+    localhostOnly,
+    (req: Request, res: Response): void => {
+      try {
+        const { sessionId, targetSessionId } = req.params;
+        const deleted = knowledgeRepo.deleteLinkBetween(sessionId, targetSessionId);
+        log.info('Session link deleted via API', {
+          session: sessionId.slice(0, 16),
+          target: targetSessionId.slice(0, 16),
+          deleted,
+        });
+        res.json({ success: true, deleted });
+      } catch (error) {
+        log.error('Knowledge: delete session link error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
   return router;
 }

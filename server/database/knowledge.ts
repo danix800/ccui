@@ -1802,6 +1802,112 @@ export const sessionLinksDb = {
         .run(sessionId, sessionId) as { changes: number }
     ).changes;
   },
+
+  /**
+   * Get all session links for a given session (both directions merged).
+   * JOINs app_sessions to include linked session summary.
+   */
+  getSessionLinks(sessionId: string): Array<{
+    linkedSessionId: string;
+    linkType: string;
+    direction: 'outgoing' | 'incoming';
+    createdAt: string;
+    summary: string | null;
+  }> {
+    const rows = db
+      .prepare(
+        `SELECT
+           sl.target_session_id AS linked_session_id,
+           sl.link_type,
+           'outgoing' AS direction,
+           sl.created_at,
+           a.summary
+         FROM session_links sl
+         LEFT JOIN app_sessions a ON a.app_session_id = sl.target_session_id
+         WHERE sl.source_session_id = ?
+         UNION ALL
+         SELECT
+           sl.source_session_id AS linked_session_id,
+           sl.link_type,
+           'incoming' AS direction,
+           sl.created_at,
+           a.summary
+         FROM session_links sl
+         LEFT JOIN app_sessions a ON a.app_session_id = sl.source_session_id
+         WHERE sl.target_session_id = ?`
+      )
+      .all(sessionId, sessionId) as Array<{
+      linked_session_id: string;
+      link_type: string;
+      direction: 'outgoing' | 'incoming';
+      created_at: string;
+      summary: string | null;
+    }>;
+
+    // Deduplicate bidirectional links: same linkedSessionId appears as both outgoing and incoming.
+    // Keep whichever row came first; merge means the user sees one row per linked session.
+    const seen = new Map<
+      string,
+      {
+        linkedSessionId: string;
+        linkType: string;
+        direction: 'outgoing' | 'incoming';
+        createdAt: string;
+        summary: string | null;
+      }
+    >();
+    for (const r of rows) {
+      if (!seen.has(r.linked_session_id)) {
+        seen.set(r.linked_session_id, {
+          linkedSessionId: r.linked_session_id,
+          linkType: r.link_type,
+          direction: r.direction,
+          createdAt: r.created_at,
+          summary: r.summary,
+        });
+      }
+    }
+    return [...seen.values()];
+  },
+
+  /**
+   * Delete the bidirectional link between two sessions.
+   * Returns the number of rows deleted.
+   */
+  deleteLinkBetween(sessionId1: string, sessionId2: string): number {
+    return (
+      db
+        .prepare(
+          `DELETE FROM session_links
+           WHERE (source_session_id = ? AND target_session_id = ?)
+              OR (source_session_id = ? AND target_session_id = ?)`
+        )
+        .run(sessionId1, sessionId2, sessionId2, sessionId1) as { changes: number }
+    ).changes;
+  },
+
+  /**
+   * Get link counts for multiple session IDs.
+   * Returns a Map of sessionId -> distinct linked session count.
+   */
+  getLinkCounts(sessionIds: string[]): Map<string, number> {
+    if (sessionIds.length === 0) return new Map();
+    const result = new Map<string, number>();
+    const countStmt = db.prepare(
+      `SELECT COUNT(*) as cnt FROM (
+         SELECT DISTINCT target_session_id AS linked FROM session_links WHERE source_session_id = ?
+         UNION
+         SELECT DISTINCT source_session_id AS linked FROM session_links WHERE target_session_id = ?
+       )`
+    );
+    for (const sid of sessionIds) {
+      const row = countStmt.get(sid, sid) as { cnt: number };
+      if (row.cnt > 0) {
+        result.set(sid, row.cnt);
+      }
+    }
+    return result;
+  },
 };
 
 // Export the type of knowledgeDb for use in other modules
