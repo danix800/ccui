@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 import uuid
+from pathlib import Path
 from typing import Optional
 
 import httpx
@@ -660,6 +661,213 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 return None
         except Exception as e:
             return f"Error: failed to validate feature list ({e})."
+
+    async def _get_feature_list_data(feature_list_id: str) -> dict | None:
+        """Fetch full feature list data. Returns dict or None on failure."""
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if resp.status_code == 200:
+                    return resp.json().get("data")
+                return None
+        except Exception:
+            return None
+
+    async def _get_feature_item_data(feature_item_id: str) -> dict | None:
+        """Fetch feature item data by finding its parent FL. Returns item dict or None."""
+        # Item IDs are formatted as fl-<hex>-<seq>, so the FL ID is everything before the last dash
+        parts = feature_item_id.rsplit("-", 1)
+        if len(parts) < 2:
+            return None
+        feature_list_id = parts[0]
+        fl_data = await _get_feature_list_data(feature_list_id)
+        if not fl_data:
+            return None
+        for item in fl_data.get("items", []):
+            if item.get("id") == feature_item_id:
+                return item
+        return None
+
+    def _estimate_tokens_from_files(
+        file_paths: list[str], project_path: str | None = None
+    ) -> dict:
+        """
+        Estimate token count from a list of file paths (supports glob patterns).
+        Returns dict with files, totalBytes, estimatedTokens, budgetClass, suggestions.
+        """
+        base_dir = Path(project_path) if project_path else Path.cwd()
+        resolved_files: list[dict] = []
+        total_bytes = 0
+
+        for pattern in file_paths:
+            p = Path(pattern)
+            if p.is_absolute():
+                # Absolute path — use directly or glob
+                if "*" in pattern or "?" in pattern or "[" in pattern:
+                    for match in Path(p.anchor).glob(str(p.relative_to(p.anchor))):
+                        if match.is_file():
+                            size = match.stat().st_size
+                            resolved_files.append({"path": str(match), "bytes": size})
+                            total_bytes += size
+                elif p.is_file():
+                    size = p.stat().st_size
+                    resolved_files.append({"path": str(p), "bytes": size})
+                    total_bytes += size
+            else:
+                # Relative path — resolve against base_dir
+                if "*" in pattern or "?" in pattern or "[" in pattern:
+                    for match in base_dir.glob(pattern):
+                        if match.is_file():
+                            size = match.stat().st_size
+                            resolved_files.append({"path": str(match), "bytes": size})
+                            total_bytes += size
+                else:
+                    resolved = base_dir / pattern
+                    if resolved.is_file():
+                        size = resolved.stat().st_size
+                        resolved_files.append({"path": str(resolved), "bytes": size})
+                        total_bytes += size
+
+        # ~3.5 chars/token, +30K system overhead
+        estimated_tokens = int(total_bytes / 3.5) + 30_000
+
+        # T-shirt sizing
+        if estimated_tokens < 40_000:
+            budget_class = "XS"
+            suggestion = "Fits comfortably in a single context window."
+        elif estimated_tokens < 80_000:
+            budget_class = "S"
+            suggestion = "Fits in a single context window with room for reasoning."
+        elif estimated_tokens < 150_000:
+            budget_class = "M"
+            suggestion = "Fills most of a context window. Consider splitting if possible."
+        else:
+            budget_class = "L"
+            suggestion = "Exceeds safe context budget. Must be split into smaller sub-tasks."
+
+        return {
+            "files": resolved_files,
+            "fileCount": len(resolved_files),
+            "totalBytes": total_bytes,
+            "estimatedTokens": estimated_tokens,
+            "budgetClass": budget_class,
+            "suggestion": suggestion,
+        }
+
+    @mcp.tool()
+    async def estimate_scope(
+        file_paths: Optional[list[str]] = None,
+        feature_list_id: Optional[str] = None,
+        feature_item_id: Optional[str] = None,
+        project_path: Optional[str] = None,
+    ) -> str:
+        """
+        Estimate context budget for a set of files, a feature list, or a feature item.
+        Helps Planners verify that sub-tasks fit within the target model's context window.
+
+        Args:
+            file_paths: Direct list of file paths (supports glob patterns like 'src/**/*.ts').
+            feature_list_id: Get scope files from a feature list's scopeFiles field.
+            feature_item_id: Get scope files from a feature item's scopeFiles field.
+            project_path: Base directory for resolving relative paths. Defaults to cwd.
+        """
+        resolved_paths: list[str] = []
+
+        if file_paths:
+            resolved_paths = file_paths
+        elif feature_list_id:
+            fl_data = await _get_feature_list_data(feature_list_id)
+            if not fl_data:
+                return f"Error: feature list '{feature_list_id}' not found."
+            scope = fl_data.get("scopeFiles")
+            if not scope:
+                return f"Feature list '{feature_list_id}' has no scopeFiles defined."
+            resolved_paths = scope
+        elif feature_item_id:
+            item_data = await _get_feature_item_data(feature_item_id)
+            if not item_data:
+                return f"Error: feature item '{feature_item_id}' not found."
+            scope = item_data.get("scopeFiles")
+            if not scope:
+                return f"Feature item '{feature_item_id}' has no scopeFiles defined."
+            resolved_paths = scope
+        else:
+            return "Error: provide file_paths, feature_list_id, or feature_item_id."
+
+        result = _estimate_tokens_from_files(resolved_paths, project_path)
+
+        lines = [
+            f"Scope Estimate ({result['fileCount']} files):",
+            f"  Total size: {result['totalBytes']:,} bytes",
+            f"  Estimated tokens: {result['estimatedTokens']:,} (incl. 30K system overhead)",
+            f"  Budget class: {result['budgetClass']}",
+            f"  Suggestion: {result['suggestion']}",
+            "",
+            "Files:",
+        ]
+        for f in result["files"][:20]:  # Cap display at 20 files
+            lines.append(f"  {f['path']} ({f['bytes']:,} bytes)")
+        if result["fileCount"] > 20:
+            lines.append(f"  ... and {result['fileCount'] - 20} more")
+
+        return "\n".join(lines)
+
+    @mcp.tool()
+    async def set_budget_class(
+        budget_class: str,
+        feature_list_id: Optional[str] = None,
+        feature_item_id: Optional[str] = None,
+    ) -> str:
+        """
+        Set the budget class (context size category) for a feature list or feature item.
+
+        Args:
+            budget_class: XS | S | M | L
+            feature_list_id: Set on a feature list.
+            feature_item_id: Set on a feature item.
+        """
+        valid = {"XS", "S", "M", "L"}
+        if budget_class not in valid:
+            return f"Error: budget_class must be one of: {', '.join(sorted(valid))}. Got: '{budget_class}'"
+
+        if not feature_list_id and not feature_item_id:
+            return "Error: provide either feature_list_id or feature_item_id."
+
+        try:
+            async with httpx.AsyncClient() as client:
+                if feature_list_id:
+                    resp = await client.patch(
+                        f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/budget-class",
+                        json={"budgetClass": budget_class},
+                        headers=get_headers(),
+                        timeout=10.0,
+                    )
+                    if resp.status_code == 404:
+                        return f"Error: feature list '{feature_list_id}' not found."
+                    if resp.status_code != 200:
+                        return f"Error: HTTP {resp.status_code} - {resp.text}"
+                    return f"Budget class set to '{budget_class}' for feature list '{feature_list_id}'."
+
+                if feature_item_id:
+                    resp = await client.patch(
+                        f"{claude_code_ui_url}/api/internal/harness/feature-items/{feature_item_id}/budget-class",
+                        json={"budgetClass": budget_class},
+                        headers=get_headers(),
+                        timeout=10.0,
+                    )
+                    if resp.status_code == 404:
+                        return f"Error: feature item '{feature_item_id}' not found."
+                    if resp.status_code != 200:
+                        return f"Error: HTTP {resp.status_code} - {resp.text}"
+                    return f"Budget class set to '{budget_class}' for feature item '{feature_item_id}'."
+
+                return "Error: provide either feature_list_id or feature_item_id."
+        except Exception as e:
+            return f"Error: {str(e)}"
 
     async def _poll_session_id(
         client: httpx.AsyncClient, request_id: str, max_wait: int = 90, interval: int = 2

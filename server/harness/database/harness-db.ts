@@ -764,6 +764,28 @@ export const harnessDb = {
     return result.changes > 0;
   },
 
+  /** Update the budget_class of a feature list. */
+  updateFeatureListBudgetClass(listId: string, budgetClass: string): boolean {
+    const result = db
+      .prepare('UPDATE feature_lists SET budget_class = ? WHERE id = ? AND deleted_at IS NULL')
+      .run(budgetClass, listId) as RunResult;
+    if (result.changes > 0) {
+      log.debug('feature list budget_class updated', { listId, budgetClass });
+    }
+    return result.changes > 0;
+  },
+
+  /** Update the budget_class of a feature item. */
+  updateFeatureItemBudgetClass(itemId: string, budgetClass: string): boolean {
+    const result = db
+      .prepare('UPDATE feature_items SET budget_class = ? WHERE id = ? AND deleted_at IS NULL')
+      .run(budgetClass, itemId) as RunResult;
+    if (result.changes > 0) {
+      log.debug('feature item budget_class updated', { itemId, budgetClass });
+    }
+    return result.changes > 0;
+  },
+
   /** Assign an item to a Generator session. */
   assignFeatureItem(itemId: string, sessionId: string): boolean {
     const result = db

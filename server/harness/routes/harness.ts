@@ -171,6 +171,56 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   );
 
+  // PATCH /harness/feature-lists/:id/budget-class — set FL budget class
+  router.patch(
+    '/harness/feature-lists/:id/budget-class',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const { budgetClass } = req.body;
+        const validBudgetClasses = ['XS', 'S', 'M', 'L'];
+        if (!budgetClass || !validBudgetClasses.includes(budgetClass)) {
+          return res
+            .status(400)
+            .json({ error: `budgetClass must be one of: ${validBudgetClasses.join(', ')}` });
+        }
+        const updated = harnessDb.updateFeatureListBudgetClass(id, budgetClass);
+        if (!updated) return res.status(404).json({ error: 'Feature list not found' });
+        res.json({ success: true });
+      } catch (error) {
+        log.error('update feature list budget class error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // PATCH /harness/feature-items/:featureId/budget-class — set item budget class
+  router.patch(
+    '/harness/feature-items/:featureId/budget-class',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { featureId } = req.params;
+        const { budgetClass } = req.body;
+        const validBudgetClasses = ['XS', 'S', 'M', 'L'];
+        if (!budgetClass || !validBudgetClasses.includes(budgetClass)) {
+          return res
+            .status(400)
+            .json({ error: `budgetClass must be one of: ${validBudgetClasses.join(', ')}` });
+        }
+        const updated = harnessDb.updateFeatureItemBudgetClass(featureId, budgetClass);
+        if (!updated) return res.status(404).json({ error: 'Feature item not found' });
+        res.json({ success: true });
+      } catch (error) {
+        log.error('update feature item budget class error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
   // PATCH /harness/feature-items/:featureId/assign — assign item to a session
   router.patch(
     '/harness/feature-items/:featureId/assign',
