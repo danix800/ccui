@@ -78,10 +78,23 @@ const SessionsList: React.FC<SessionsListProps> = ({
   const rawSessions = getAllSessions(project);
 
   const [linksModalSession, setLinksModalSession] = useState<SessionListItem | null>(null);
+  const [linkCountDeltas, setLinkCountDeltas] = useState<Record<string, number>>({});
 
   const handleManageLinks = useCallback((session: SessionListItem) => {
     setLinksModalSession(session);
   }, []);
+
+  const handleLinkCountChange = useCallback(
+    (delta: number) => {
+      if (linksModalSession) {
+        setLinkCountDeltas((prev) => ({
+          ...prev,
+          [linksModalSession.id]: (prev[linksModalSession.id] || 0) + delta,
+        }));
+      }
+    },
+    [linksModalSession]
+  );
 
   // Sort: pinned sessions first (by lastActivity descending), then unpinned in original order
   const sessions = useMemo(() => {
@@ -123,11 +136,16 @@ const SessionsList: React.FC<SessionsListProps> = ({
       ) : (
         sessions.map((session: SessionListItem) => {
           const sessionData = processSessionData(session);
+          const delta = linkCountDeltas[session.id];
+          const adjustedSession =
+            delta != null
+              ? { ...session, linkCount: Math.max(0, (session.linkCount || 0) + delta) }
+              : session;
 
           return (
             <SessionItem
               key={session.id}
-              session={session}
+              session={adjustedSession}
               project={project}
               sessionData={sessionData}
               selectedSession={selectedSession}
@@ -191,6 +209,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
           allSessions={rawSessions}
           onClose={() => setLinksModalSession(null)}
           onSessionClick={(s) => onSessionClick(s, project.name)}
+          onLinkCountChange={handleLinkCountChange}
         />
       )}
     </div>

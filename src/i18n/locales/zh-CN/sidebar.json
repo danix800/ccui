@@ -143,6 +143,8 @@
     "typeManual": "手动关联",
     "remove": "移除关联",
     "empty": "暂无关联会话",
+    "noMatch": "未找到匹配的会话",
+    "noAvailable": "无可用会话",
     "close": "关闭"
   }
 }

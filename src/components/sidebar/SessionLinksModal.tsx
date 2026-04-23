@@ -17,7 +17,7 @@ interface SessionLinksModalProps {
   allSessions: SessionListItem[];
   onClose: () => void;
   onSessionClick: (session: SessionListItem) => void;
-  onLinkCountChange?: () => void;
+  onLinkCountChange?: (delta: number) => void;
 }
 
 function getLinkTypeBadge(
@@ -66,12 +66,12 @@ const SessionLinksModal: React.FC<SessionLinksModalProps> = ({
 
   const handleCreate = async (targetId: string) => {
     await createLink(targetId);
-    onLinkCountChange?.();
+    onLinkCountChange?.(1);
   };
 
   const handleRemove = async (targetId: string) => {
     await removeLink(targetId);
-    onLinkCountChange?.();
+    onLinkCountChange?.(-1);
   };
 
   const handleClickLinkedSession = (link: SessionLink) => {
@@ -171,7 +171,7 @@ const SessionLinksModal: React.FC<SessionLinksModalProps> = ({
             <div className="max-h-48 overflow-y-auto space-y-0.5">
               {filteredSessions.length === 0 ? (
                 <div className="text-xs text-muted-foreground py-2 text-center">
-                  {searchQuery ? 'No matching sessions' : 'No available sessions'}
+                  {searchQuery ? t('links.noMatch') : t('links.noAvailable')}
                 </div>
               ) : (
                 filteredSessions.slice(0, 20).map((s) => (

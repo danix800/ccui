@@ -143,6 +143,8 @@
     "typeManual": "manual",
     "remove": "Remove link",
     "empty": "No linked sessions",
+    "noMatch": "No matching sessions",
+    "noAvailable": "No available sessions",
     "close": "Close"
   }
 }
