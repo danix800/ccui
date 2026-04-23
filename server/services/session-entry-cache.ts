@@ -461,6 +461,32 @@ export class SessionEntryCache {
       if (e.isApiErrorMessage) continue;
       if (e.type === 'system' && e.subtype === 'api_error') continue;
 
+      // Skip assistant messages with orphaned tool_use (user aborted before
+      // tool_result was recorded).  The API requires every tool_use to have a
+      // matching tool_result; resuming at such an entry would fail.
+      if (e.type === 'assistant' && e.message?.role === 'assistant') {
+        const content = e.message.content;
+        if (Array.isArray(content) && content.some((b) => b.type === 'tool_use')) {
+          // Look ahead for a matching user tool_result
+          let hasToolResult = false;
+          for (let j = i + 1; j < entries.length; j++) {
+            const next = entries[j];
+            if (next.isSidechain) continue;
+            if (next.type && SKIP_TYPES.has(next.type)) continue;
+            // Found a subsequent user message → check for tool_result
+            if (next.type === 'user' && next.message?.role === 'user') {
+              const nc = next.message.content;
+              hasToolResult = Array.isArray(nc) && nc.some((b) => b.type === 'tool_result');
+              break;
+            }
+            // Another assistant message before any user message → still orphaned
+            if (next.type === 'assistant') continue;
+            break;
+          }
+          if (!hasToolResult) continue;
+        }
+      }
+
       return e.uuid;
     }
 
