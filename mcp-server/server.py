@@ -271,7 +271,9 @@ async def create_session(
                     "provider": provider,
                     "permissionPolicy": {"mode": permission_mode},
                     "enablePermissionHook": enable_permission_hook,
-                    "fromProjectPath": FROM_PROJECT_PATH
+                    "fromProjectPath": FROM_PROJECT_PATH,
+                    "parentSessionId": parent_session_id or None,
+                    "fromSessionId": os.environ.get("APP_SESSION_ID", "") or None,
                 },
                 timeout=30.0
             )
@@ -1151,6 +1153,50 @@ async def link_knowledge(
                 return "\n".join(lines)
             elif response.status_code == 404:
                 return f"Error: Knowledge entry '{entry_id}' not found."
+            elif response.status_code == 400:
+                return f"Error: {response.json().get('error', 'Bad request')}"
+            else:
+                return f"Error: HTTP {response.status_code} — {response.text[:200]}"
+    except Exception as e:
+        return f"Error: {str(e)}"
+
+
+@mcp.tool()
+async def link_sessions(
+    source_session_id: str,
+    target_session_id: str,
+    bidirectional: bool = True,
+) -> str:
+    """
+    Create a session link for cross-session knowledge sharing.
+    Linked sessions can access each other's session-scoped knowledge entries.
+
+    Args:
+        source_session_id: The session whose knowledge will be shared (knowledge source)
+        target_session_id: The session that will receive the knowledge (knowledge consumer)
+        bidirectional: If True (default), create links in both directions
+    """
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{CLAUDE_CODE_UI_URL}/api/internal/knowledge/session-links",
+                headers=get_headers(),
+                json={
+                    "sourceSessionId": source_session_id,
+                    "targetSessionId": target_session_id,
+                    "bidirectional": bidirectional,
+                },
+                timeout=30.0,
+            )
+
+            if response.status_code == 200:
+                direction = "bidirectional" if bidirectional else "unidirectional"
+                return (
+                    f"Session link created ({direction}):\n"
+                    f"  Source: {source_session_id}\n"
+                    f"  Target: {target_session_id}\n"
+                    f"Knowledge from the source session will now be visible to the target session."
+                )
             elif response.status_code == 400:
                 return f"Error: {response.json().get('error', 'Bad request')}"
             else:

@@ -28,7 +28,7 @@ Agent 不得不在新段落中重新调查这些信息，浪费时间和 token�
 |  ├── 双路径 strip（WebSocket + JSONL replay）      |
 |  └── 会话删除时级联清理                             |
 |                                                    |
-|  Phase 2: session links (设计完成，待实现)          |
+|  Phase 2: session links (已实现)                    |
 |  ├── session_links 表                              |
 |  ├── 自动建立 link（parent-child, send_message）   |
 |  ├── 手动建立 link（MCP 工具）                     |
@@ -169,7 +169,7 @@ Empty block if nothing new: `<session_knowledge>\n</session_knowledge>`
 
 ---
 
-## Phase 2: Session Links — 跨会话知识共享（待实现）
+## Phase 2: Session Links — 跨会话知识共享（已实现）
 
 ### 动机
 

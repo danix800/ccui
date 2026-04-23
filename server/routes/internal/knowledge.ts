@@ -611,5 +611,41 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     }
   });
 
+  // ============================================================================
+  // POST /api/internal/knowledge/session-links — create session links
+  // ============================================================================
+  router.post(
+    '/knowledge/session-links',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response): void => {
+      try {
+        const { sourceSessionId, targetSessionId, bidirectional } = req.body;
+        if (!sourceSessionId || !targetSessionId) {
+          res.status(400).json({ error: 'sourceSessionId and targetSessionId are required' });
+          return;
+        }
+        knowledgeRepo.insertSessionLink(sourceSessionId, targetSessionId, 'manual');
+        if (bidirectional !== false) {
+          knowledgeRepo.insertSessionLink(targetSessionId, sourceSessionId, 'manual');
+        }
+        log.info('Session link created via API', {
+          source: sourceSessionId.slice(0, 16),
+          target: targetSessionId.slice(0, 16),
+          bidirectional: bidirectional !== false,
+        });
+        res.json({
+          success: true,
+          sourceSessionId,
+          targetSessionId,
+          bidirectional: bidirectional !== false,
+        });
+      } catch (error) {
+        log.error('Knowledge: create session link error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
   return router;
 }

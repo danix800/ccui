@@ -22,6 +22,7 @@ import { injectRolePrompt } from '@server/harness/role-injector';
 import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
+import knowledgeRepo from '@server/repositories/knowledge';
 import appSessionService from '@server/services/app-session-service';
 import { buildKnowledgeInjectionForMessage } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
@@ -213,6 +214,8 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         permissionPolicy,
         enablePermissionHook,
         fromProjectPath,
+        parentSessionId,
+        fromSessionId: callerFromSessionId,
       } = req.body;
 
       const resolvedProvider: string = provider || 'claude';
@@ -443,6 +446,17 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           provider: resolvedProvider,
         });
 
+        // Auto-create session links for cross-session knowledge sharing (best-effort)
+        const linkParent = parentSessionId || callerFromSessionId;
+        if (linkParent && typeof linkParent === 'string' && linkParent.startsWith('app-')) {
+          knowledgeRepo.insertSessionLink(linkParent, appSessionId, 'parent_child');
+          knowledgeRepo.insertSessionLink(appSessionId, linkParent, 'parent_child');
+          log.info('Session link created (parent_child)', {
+            parent: linkParent.slice(0, 16),
+            child: appSessionId.slice(0, 16),
+          });
+        }
+
         // Determine sender type from caller's project path (needed before options)
         const senderType =
           fromProjectPath && path.resolve(fromProjectPath) === path.resolve(AI_MASTER_WORKSPACE)
@@ -643,6 +657,20 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
       try {
         // Resolve app-{uuid} to the raw provider session ID used by the SDK
         const sessionId = await resolveToProviderSessionId(rawSessionId);
+
+        // Auto-create session links for cross-session knowledge sharing (best-effort)
+        if (
+          fromSessionId &&
+          typeof fromSessionId === 'string' &&
+          fromSessionId.startsWith('app-')
+        ) {
+          knowledgeRepo.insertSessionLink(fromSessionId, rawSessionId, 'send_message');
+          knowledgeRepo.insertSessionLink(rawSessionId, fromSessionId, 'send_message');
+          log.debug('Session link created (send_message)', {
+            sender: fromSessionId.slice(0, 16),
+            target: rawSessionId.slice(0, 16),
+          });
+        }
 
         // Get WebSocket server for broadcasting events to frontend clients
         const wsServer = req.app.locals.wss as WebSocketServer | undefined;

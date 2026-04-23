@@ -2,6 +2,7 @@ import express from 'express';
 
 import { archiveDb } from '@server/database/archive';
 import { db } from '@server/database/connection';
+import { sessionLinksDb } from '@server/database/knowledge';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import {
   getProjects,
@@ -274,6 +275,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
           db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(
             `session:${rawSessionId}`
           );
+          sessionLinksDb.deleteSessionLinks(rawSessionId);
         } catch (cleanupErr) {
           log.warn('Failed to clean up session-scoped knowledge:', { err: cleanupErr });
         }
@@ -325,6 +327,7 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
               db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(
                 `session:${session.app_session_id}`
               );
+              sessionLinksDb.deleteSessionLinks(session.app_session_id);
             } catch (cleanupErr) {
               log.warn('Failed to clean up session-scoped knowledge:', { err: cleanupErr });
             }
