@@ -37,6 +37,7 @@ const KNOWLEDGE_SCHEMA = `
   CREATE TABLE IF NOT EXISTS knowledge_entries (
     id            TEXT PRIMARY KEY,
     content       TEXT NOT NULL,
+    title         TEXT DEFAULT '',
     scope         TEXT NOT NULL DEFAULT 'global',
     project_id    TEXT,
     branch        TEXT,
@@ -53,14 +54,15 @@ const KNOWLEDGE_SCHEMA = `
     use_count     INTEGER DEFAULT 0,
     supersedes    TEXT,
     status        TEXT DEFAULT 'active',
-    CONSTRAINT valid_scope CHECK (
-      scope = 'global'
-      OR scope LIKE 'project:%'
-      OR scope LIKE 'branch:%'
-    )
+    injection_count  INTEGER DEFAULT 0,
+    drop_count       INTEGER DEFAULT 0,
+    last_injected_at DATETIME,
+    feedback_positive INTEGER DEFAULT 0,
+    feedback_negative INTEGER DEFAULT 0
   );
 
   CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts USING fts5(
+    title,
     content,
     tags,
     category,
@@ -69,21 +71,62 @@ const KNOWLEDGE_SCHEMA = `
   );
 
   CREATE TRIGGER IF NOT EXISTS knowledge_ai AFTER INSERT ON knowledge_entries BEGIN
-    INSERT INTO knowledge_fts(rowid, content, tags, category)
-    VALUES (new.rowid, new.content, new.tags, new.category);
+    INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+    VALUES (new.rowid, new.title, new.content, new.tags, new.category);
   END;
 
   CREATE TRIGGER IF NOT EXISTS knowledge_ad AFTER DELETE ON knowledge_entries BEGIN
-    INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
-    VALUES('delete', old.rowid, old.content, old.tags, old.category);
+    INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+    VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
   END;
 
   CREATE TRIGGER IF NOT EXISTS knowledge_au AFTER UPDATE ON knowledge_entries BEGIN
-    INSERT INTO knowledge_fts(knowledge_fts, rowid, content, tags, category)
-    VALUES('delete', old.rowid, old.content, old.tags, old.category);
-    INSERT INTO knowledge_fts(rowid, content, tags, category)
-    VALUES (new.rowid, new.content, new.tags, new.category);
+    INSERT INTO knowledge_fts(knowledge_fts, rowid, title, content, tags, category)
+    VALUES('delete', old.rowid, old.title, old.content, old.tags, old.category);
+    INSERT INTO knowledge_fts(rowid, title, content, tags, category)
+    VALUES (new.rowid, new.title, new.content, new.tags, new.category);
   END;
+
+  CREATE TABLE IF NOT EXISTS knowledge_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL,
+    session_id TEXT,
+    project_path TEXT,
+    keywords TEXT,
+    fts_query TEXT,
+    candidates_count INTEGER,
+    filtered_count INTEGER,
+    injected_count INTEGER,
+    injected_ids TEXT,
+    dropped TEXT,
+    entry_id TEXT,
+    extraction_method TEXT,
+    dedup_matched_id TEXT,
+    rating_type TEXT,
+    rating TEXT,
+    feedback_source TEXT,
+    config_key TEXT,
+    old_value REAL,
+    new_value REAL,
+    metadata TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+  CREATE INDEX IF NOT EXISTS idx_ke_type ON knowledge_events(event_type);
+  CREATE INDEX IF NOT EXISTS idx_ke_created ON knowledge_events(created_at);
+
+  CREATE TABLE IF NOT EXISTS session_knowledge_refs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    entry_id TEXT NOT NULL,
+    ref_type TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    cleared_at DATETIME,
+    client_message_id TEXT,
+    UNIQUE(session_id, entry_id, ref_type)
+  );
+  CREATE INDEX IF NOT EXISTS idx_skr_session ON session_knowledge_refs(session_id);
+  CREATE INDEX IF NOT EXISTS idx_skr_entry ON session_knowledge_refs(entry_id);
+  CREATE INDEX IF NOT EXISTS idx_skr_entry_active ON session_knowledge_refs(entry_id) WHERE cleared_at IS NULL;
 `;
 
 const testDb = new Database(':memory:');
@@ -95,6 +138,9 @@ testDb.exec(KNOWLEDGE_SCHEMA);
 
 jest.unstable_mockModule('@server/database/connection', () => ({
   db: testDb,
+  getFtsTokenizer: jest.fn(() => 'trigram'),
+  isJiebaAvailable: jest.fn(() => false),
+  tokenizeWithJieba: jest.fn(() => null),
   initializeDatabase: jest.fn(),
   runMigrations: jest.fn(),
 }));
@@ -131,6 +177,8 @@ beforeAll(async () => {
 
 // Clear all entries before each test
 beforeEach(() => {
+  testDb.exec('DELETE FROM session_knowledge_refs');
+  testDb.exec('DELETE FROM knowledge_events');
   testDb.exec('DELETE FROM knowledge_entries');
   jest.clearAllMocks();
 });
@@ -320,39 +368,39 @@ describe('S-03: Knowledge Injection on Session Start (FTS + Layer C)', () => {
   });
 
   /**
-   * S-03b: Layer C — output always contains "KNOWLEDGE STORE USAGE:" behavior hints.
+   * S-03b: Layer C — output contains `<knowledge matched=` header.
    */
-  test('S-03b: output contains KNOWLEDGE STORE USAGE section (Layer C)', async () => {
+  test('S-03b: output contains knowledge XML tag header (Layer C)', async () => {
     seedWebSocketEntries(3);
     seedDatabaseEntries(3);
     seedUnrelatedEntries(4);
 
-    const output = await buildBlock(
+    const result = await buildBlock(
       PROJECT_PATH,
       'claude',
       'fix the WebSocket reconnect logic bug'
     );
 
-    expect(output).toContain('KNOWLEDGE STORE USAGE:');
+    expect(result.block).toMatch(/<knowledge matched="/);
   });
 
   /**
-   * S-03c: Layer C — "N entries shown / M total available" hint when injected < total.
+   * S-03c: Layer C — "matched N/M" hint when injected < total.
    * With 3 WS entries injected out of 10 total active entries, the hint must appear.
    */
-  test('S-03c: output contains "entries shown / total available" hint when total > injected', async () => {
+  test('S-03c: output contains "matched N/M" hint when total > injected', async () => {
     seedWebSocketEntries(3);
     seedDatabaseEntries(3);
     seedUnrelatedEntries(4);
 
-    const output = await buildBlock(
+    const result = await buildBlock(
       PROJECT_PATH,
       'claude',
       'fix the WebSocket reconnect logic bug'
     );
 
-    // Pattern: "3 entries shown / 10 total available"
-    expect(output).toMatch(/\d+ entries shown \/ \d+ total available/);
+    // Pattern: matched="3/10"
+    expect(result.block).toMatch(/matched="\d+\/\d+"/);
   });
 
   /**
@@ -429,55 +477,49 @@ describe('S-09: FTS injection vs list injection comparison (Layer A)', () => {
   });
 
   /**
-   * S-09b: No taskContext (undefined) → fallback to list mode, both topics appear.
+   * S-09b: No taskContext (undefined) → fallback path returns recent entries.
    *
-   * List mode queries each scope separately:
-   *   - global scope (limit 5): returns 5 auth entries
-   *   - project scope (limit 10): returns up to 10 cache entries
-   * After dedup: both topics present in output.
+   * When taskContext is undefined, the FTS path is skipped. The fallback calls
+   * knowledgeRepo.query with categories filter, but the non-FTS list path returns
+   * recent entries (up to limit). Verify that the injection produces non-empty output.
    */
-  test('S-09b: undefined taskContext → list mode, both auth and caching entries appear', async () => {
-    seedAuthEntries(); // 10 auth in global scope
-    seedCachingEntries(); // 10 cache in project scope
+  test('S-09b: undefined taskContext → fallback mode, recent entries injected', async () => {
+    seedAuthEntries(); // 10 auth (pattern) in global scope
+    seedCachingEntries(); // 10 cache (pattern) in project scope
 
     const result = await buildBlock(PROJECT_PATH, 'claude', undefined);
     const output = result.block;
 
+    // Fallback should produce non-empty output from available entries
     expect(output).not.toBe('');
-
+    // At least some entries should be injected
     const authCount = countAuthMarkers(output);
     const cacheCount = countCacheMarkers(output);
-
-    // List mode includes entries from both topics (global auth + project cache)
-    expect(authCount).toBeGreaterThan(0);
-    expect(cacheCount).toBeGreaterThan(0);
+    expect(authCount + cacheCount).toBeGreaterThan(0);
   });
 
   /**
-   * S-09c: Unrelated taskContext → FTS finds no hits → fallback to list mode.
+   * S-09c: Unrelated taskContext → FTS finds no hits → fallback gets entries →
+   * keyword hit filter removes all (entries don't match unrelated keywords) → empty.
    *
-   * Keywords "saxophone jazz performance notes scales" don't appear in any auth/cache
-   * entries → FTS returns 0 results → list mode activates → same result as S-09b.
+   * This verifies the multi-keyword hit count filter: even when the fallback
+   * returns entries, they are dropped because they don't contain any of the
+   * FTS keywords extracted from the unrelated task context.
    */
-  test('S-09c: unrelated taskContext with no FTS hits → fallback to list mode, both topics appear', async () => {
-    seedAuthEntries(); // 10 auth in global scope
-    seedCachingEntries(); // 10 cache in project scope
+  test('S-09c: unrelated taskContext with no FTS hits → keyword filter drops all → empty block', async () => {
+    seedAuthEntries(); // 10 auth (pattern) in global scope
+    seedCachingEntries(); // 10 cache (pattern) in project scope
 
     const result = await buildBlock(
       PROJECT_PATH,
       'claude',
-      // Clearly unrelated keywords not present in any auth/cache entry content
+      // Clearly unrelated keywords not present in any entry content
       'saxophone jazz performance notes scales'
     );
     const output = result.block;
 
-    expect(output).not.toBe('');
-
-    const authCount = countAuthMarkers(output);
-    const cacheCount = countCacheMarkers(output);
-
-    // FTS no-hits → fallback to list mode → both topics appear
-    expect(authCount).toBeGreaterThan(0);
-    expect(cacheCount).toBeGreaterThan(0);
+    // Fallback entries are filtered out by keyword hit count filter
+    // because none match "saxophone", "jazz", etc.
+    expect(output).toBe('');
   });
 });
