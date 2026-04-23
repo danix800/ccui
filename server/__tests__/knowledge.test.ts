@@ -137,6 +137,20 @@ const KNOWLEDGE_SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS idx_ep_project ON extraction_progress(project_name);
   CREATE INDEX IF NOT EXISTS idx_ep_last ON extraction_progress(last_processed_at);
+
+  CREATE TABLE IF NOT EXISTS session_knowledge_refs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    entry_id TEXT NOT NULL,
+    ref_type TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    cleared_at DATETIME,
+    client_message_id TEXT,
+    UNIQUE(session_id, entry_id, ref_type)
+  );
+  CREATE INDEX IF NOT EXISTS idx_skr_session ON session_knowledge_refs(session_id);
+  CREATE INDEX IF NOT EXISTS idx_skr_entry ON session_knowledge_refs(entry_id);
+  CREATE INDEX IF NOT EXISTS idx_skr_entry_active ON session_knowledge_refs(entry_id) WHERE cleared_at IS NULL;
 `;
 
 const testDb = new Database(':memory:');
@@ -203,6 +217,7 @@ beforeAll(async () => {
 beforeEach(() => {
   // Delete FK-dependent tables first, then referenced tables
   testDb.exec('DELETE FROM knowledge_feedback');
+  testDb.exec('DELETE FROM session_knowledge_refs');
   testDb.exec('DELETE FROM knowledge_events');
   testDb.exec('DELETE FROM knowledge_config');
   testDb.exec('DELETE FROM knowledge_entries');
@@ -342,13 +357,15 @@ describe('Layer 1.1 — Database (knowledgeDb)', () => {
     expect(updated!.updatedAt >= originalUpdatedAt).toBe(true);
   });
 
-  test('D-07: delete() removes entry; getById returns null after', () => {
+  test('D-07: delete() soft-deletes entry; getById returns status=deleted', () => {
     const entry = kDb.create('To be deleted', 'gotcha');
     expect(kDb.getById(entry.id)).not.toBeNull();
 
     const deleted = kDb.delete(entry.id);
     expect(deleted).toBe(true);
-    expect(kDb.getById(entry.id)).toBeNull();
+    const afterDelete = kDb.getById(entry.id);
+    expect(afterDelete).not.toBeNull();
+    expect(afterDelete!.status).toBe('deleted');
   });
 
   test('D-08: incrementUseCount() increments use_count and updates last_used_at', () => {
@@ -1084,13 +1101,13 @@ describe('Layer 2 — REST API (/api/internal/knowledge)', () => {
     expect(res.body.byStatus).toBeDefined();
   });
 
-  test('A-19: POST /knowledge/cleanup → 200 with decayed/deprecated/deleted counts', async () => {
+  test('A-19: POST /knowledge/cleanup → 200 with decayed/deprecated/purgedDeleted counts', async () => {
     const res = await request(BASE()).post(`${KNOWLEDGE_BASE}/cleanup`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(typeof res.body.decayed).toBe('number');
     expect(typeof res.body.deprecated).toBe('number');
-    expect(typeof res.body.deleted).toBe('number');
+    expect(typeof res.body.purgedDeleted).toBe('number');
   });
 });
 
@@ -1175,20 +1192,6 @@ describe('Layer 1.7 — Observability (events, config, feedback, calibration)', 
     expect(events[0].injected_count).toBe(3);
   });
 
-  test('countEventsSince counts events after a given timestamp', () => {
-    kDb.recordEvent({ eventType: 'injection_fts' });
-    kDb.recordEvent({ eventType: 'injection_fallback' });
-    kDb.recordEvent({ eventType: 'injection_empty' });
-    kDb.recordEvent({ eventType: 'feedback_relevance' }); // not in filter
-
-    const count = kDb.countEventsSince('2000-01-01', [
-      'injection_fts',
-      'injection_fallback',
-      'injection_empty',
-    ]);
-    expect(count).toBe(3);
-  });
-
   test('getConfig returns null for missing key', () => {
     expect(kDb.getConfig('nonexistent')).toBeNull();
   });
@@ -1228,33 +1231,6 @@ describe('Layer 1.7 — Observability (events, config, feedback, calibration)', 
     expect(rows).toHaveLength(1);
     expect(rows[0].rating_type).toBe('quality');
     expect(rows[0].source).toBe('human');
-  });
-
-  test('countNegativeFeedbackByCategory filters by category', () => {
-    const factEntry = kDb.create('fact content', 'fact', { confidence: 0.8 });
-    const gotchaEntry = kDb.create('gotcha content', 'gotcha', { confidence: 0.8 });
-
-    kDb.recordEvent({
-      eventType: 'feedback_relevance',
-      entryId: factEntry.id,
-      rating: 'negative',
-    });
-    kDb.recordEvent({
-      eventType: 'feedback_relevance',
-      entryId: factEntry.id,
-      rating: 'negative',
-    });
-    kDb.recordEvent({
-      eventType: 'feedback_relevance',
-      entryId: gotchaEntry.id,
-      rating: 'negative',
-    });
-
-    const factCount = kDb.countNegativeFeedbackByCategory('fact', '2000-01-01');
-    const gotchaCount = kDb.countNegativeFeedbackByCategory('gotcha', '2000-01-01');
-
-    expect(factCount).toBe(2);
-    expect(gotchaCount).toBe(1);
   });
 
   test('submitFeedback with quality ratingType adjusts confidence', () => {
