@@ -1,0 +1,206 @@
+// src/features/shared/components/MarkdownReaderOverlay.tsx
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import ReactMarkdown from 'react-markdown';
+import rehypeKatex from 'rehype-katex';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+
+import CodeBlock from '@/features/chat/components/CodeBlock';
+import ReaderTocPanel from '@/features/shared/components/ReaderTocPanel';
+import ReaderToolbar, { type ReaderFontSize } from '@/features/shared/components/ReaderToolbar';
+import { extractHeadings, slugify } from '@/utils/extractHeadings';
+
+import type { PluggableList } from 'unified';
+
+interface MarkdownReaderOverlayProps {
+  content: string;
+  title?: string;
+  onClose: () => void;
+}
+
+const FONT_CLASS: Record<ReaderFontSize, string> = {
+  sm: 'prose-sm',
+  base: 'prose-base',
+  lg: 'prose-lg',
+};
+
+// Heading counter to generate matching IDs (same logic as extractHeadings)
+function createHeadingRenderer() {
+  const idCounts = new Map<string, number>();
+
+  return function HeadingWithId({ level, children }: { level: number; children: React.ReactNode }) {
+    const text =
+      typeof children === 'string'
+        ? children
+        : Array.isArray(children)
+          ? children.map((c) => (typeof c === 'string' ? c : '')).join('')
+          : '';
+
+    let id = slugify(text);
+    const baseId = id.replace(/-\d+$/, '');
+    const count = idCounts.get(baseId) ?? 0;
+    if (count > 0) id = `${id}-${count}`;
+    idCounts.set(baseId, count + 1);
+
+    const Tag = `h${level}` as keyof React.JSX.IntrinsicElements;
+    return <Tag data-heading-id={id}>{children}</Tag>;
+  };
+}
+
+const remarkPlugins: PluggableList = [remarkGfm, remarkMath];
+const rehypePlugins: PluggableList = [[rehypeKatex, { strict: false }]];
+
+const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
+  content,
+  title = '',
+  onClose,
+}) => {
+  const [animateIn, setAnimateIn] = useState(false);
+  const [fontSize, setFontSize] = useState<ReaderFontSize>('base');
+  const [tocVisible, setTocVisible] = useState(true);
+  const [copyDone, setCopyDone] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  const headings = React.useMemo(() => extractHeadings(content), [content]);
+  const hasToc = headings.length >= 2;
+
+  // If no TOC available, hide it
+  useEffect(() => {
+    if (!hasToc) setTocVisible(false);
+  }, [hasToc]);
+
+  // Entry animation
+  useEffect(() => {
+    requestAnimationFrame(() => setAnimateIn(true));
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      // Don't capture if user is typing in an input
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+
+      switch (e.key) {
+        case 'Escape':
+          onClose();
+          break;
+        case '+':
+        case '=':
+          setFontSize((prev) => {
+            const sizes: ReaderFontSize[] = ['sm', 'base', 'lg'];
+            const idx = sizes.indexOf(prev);
+            return idx < sizes.length - 1 ? sizes[idx + 1] : prev;
+          });
+          break;
+        case '-':
+          setFontSize((prev) => {
+            const sizes: ReaderFontSize[] = ['sm', 'base', 'lg'];
+            const idx = sizes.indexOf(prev);
+            return idx > 0 ? sizes[idx - 1] : prev;
+          });
+          break;
+        case 't':
+        case 'T':
+          if (hasToc) setTocVisible((v) => !v);
+          break;
+      }
+    };
+
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onClose, hasToc]);
+
+  // Copy handler
+  const handleCopy = useCallback(() => {
+    navigator.clipboard
+      .writeText(content)
+      .then(() => {
+        setCopyDone(true);
+        setTimeout(() => setCopyDone(false), 1500);
+      })
+      .catch(() => {
+        // Fallback
+        const ta = document.createElement('textarea');
+        ta.value = content;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+        } catch {
+          /* empty */
+        }
+        document.body.removeChild(ta);
+        setCopyDone(true);
+        setTimeout(() => setCopyDone(false), 1500);
+      });
+  }, [content]);
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const headingRenderer = React.useMemo(() => createHeadingRenderer(), [content]);
+
+  const markdownComponents = React.useMemo(
+    () => ({
+      code: CodeBlock as never,
+      h1: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 1, children }),
+      h2: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 2, children }),
+      h3: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 3, children }),
+      h4: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 4, children }),
+      h5: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 5, children }),
+      h6: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 6, children }),
+    }),
+    [headingRenderer]
+  );
+
+  const overlay = (
+    <div
+      className={`fixed inset-0 z-[9999] bg-white dark:bg-gray-950 flex flex-col transition-opacity duration-200 ${
+        animateIn ? 'opacity-100' : 'opacity-0'
+      }`}
+    >
+      {/* Toolbar */}
+      <ReaderToolbar
+        title={title}
+        charCount={content.length}
+        fontSize={fontSize}
+        tocVisible={tocVisible}
+        hasToc={hasToc}
+        onFontSizeChange={setFontSize}
+        onTocToggle={() => setTocVisible((v) => !v)}
+        onCopy={handleCopy}
+        copyDone={copyDone}
+        onClose={onClose}
+      />
+
+      {/* Body: TOC sidebar + content */}
+      <div className="flex flex-1 min-h-0">
+        <ReaderTocPanel headings={headings} contentRef={contentRef} visible={tocVisible} />
+
+        <div
+          ref={contentRef}
+          className={`flex-1 overflow-y-auto transition-transform duration-200 ${
+            animateIn ? 'scale-100' : 'scale-[0.98]'
+          }`}
+        >
+          <div
+            className={`max-w-4xl mx-auto px-8 py-6 prose dark:prose-invert ${FONT_CLASS[fontSize]}`}
+          >
+            <ReactMarkdown
+              remarkPlugins={remarkPlugins}
+              rehypePlugins={rehypePlugins}
+              components={markdownComponents}
+            >
+              {content}
+            </ReactMarkdown>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+
+  return createPortal(overlay, document.body);
+};
+
+export default React.memo(MarkdownReaderOverlay);
