@@ -372,11 +372,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 {session.linkCount != null && session.linkCount > 0 && (
                   <Badge
                     variant="outline"
-                    className="text-[10px] px-1.5 py-0 h-4 border-violet-400 text-violet-400 cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onManageLinks?.(session);
-                    }}
+                    className="text-[10px] px-1.5 py-0 h-4 border-violet-400 text-violet-400"
                   >
                     <Link2 className="w-2.5 h-2.5 mr-0.5" />
                     {session.linkCount}
@@ -459,11 +455,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 {session.linkCount != null && session.linkCount > 0 && (
                   <Badge
                     variant="outline"
-                    className="text-[10px] px-1.5 py-0 h-4 border-violet-400 text-violet-400 cursor-pointer"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onManageLinks?.(session);
-                    }}
+                    className="text-[10px] px-1.5 py-0 h-4 border-violet-400 text-violet-400"
                   >
                     <Link2 className="w-2.5 h-2.5 mr-0.5" />
                     {session.linkCount}
