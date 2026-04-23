@@ -162,6 +162,11 @@ export function listBackups(): BackupInfo[] {
 let backupTimer: ReturnType<typeof setInterval> | null = null;
 
 export function startBackupService(): void {
+  if (process.env.NODE_ENV === 'test') {
+    log.info('backup service: disabled in test mode');
+    return;
+  }
+
   // Create an initial backup immediately on startup
   createBackup('scheduled').catch((err) => {
     log.error('startup backup failed', { err });

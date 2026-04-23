@@ -178,11 +178,21 @@ export async function teardown() {
     console.log('Error stopping test server:', error.message);
   }
 
-  // Clean up test database
+  // Clean up test database and backup artifacts
   try {
     const testDbPath = path.join(__dirname, 'test.db');
     if (fs.existsSync(testDbPath)) {
       fs.unlinkSync(testDbPath);
+    }
+  } catch (e) {
+    // Ignore
+  }
+
+  // Clean up backups/ created by backup-service (DATABASE_PATH resolves to project root)
+  try {
+    const backupsDir = path.join(__dirname, 'backups');
+    if (fs.existsSync(backupsDir)) {
+      fs.rmSync(backupsDir, { recursive: true, force: true });
     }
   } catch (e) {
     // Ignore
