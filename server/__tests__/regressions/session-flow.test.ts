@@ -1,7 +1,29 @@
 import { jest } from '@jest/globals';
 
-import { createMessageHandler } from '@/handlers/messageHandlers';
-import { hasActiveSession, isUpdateAdditive } from '@/utils/projectUpdateStrategy';
+// Polyfill localStorage for frontend code running in Jest
+if (typeof globalThis.localStorage === 'undefined') {
+  (globalThis as any).localStorage = {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+    clear: () => {},
+  };
+}
+
+// Mock the frontend logger to avoid import.meta.env.DEV access
+const noopLogger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+};
+jest.unstable_mockModule('@/utils/logger', () => ({
+  createLogger: () => noopLogger,
+}));
+
+// Dynamic imports after mock registration (ESM requirement)
+const { createMessageHandler } = await import('@/handlers/messageHandlers');
+const { hasActiveSession, isUpdateAdditive } = await import('@/utils/projectUpdateStrategy');
 
 import type { MessageHandlerDeps } from '@/types/messageHandlers';
 
