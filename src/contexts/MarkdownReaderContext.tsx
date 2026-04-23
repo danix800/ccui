@@ -1,5 +1,8 @@
 // src/contexts/MarkdownReaderContext.tsx
+/* eslint-disable react-refresh/only-export-components */
 import React, { createContext, useCallback, useContext, useState } from 'react';
+
+import MarkdownReaderOverlay from '@/features/shared/components/MarkdownReaderOverlay';
 
 import type { ReactNode } from 'react';
 
@@ -37,6 +40,9 @@ export function MarkdownReaderProvider({ children }: { children: ReactNode }) {
   return (
     <MarkdownReaderContext.Provider value={{ state, openReader, closeReader }}>
       {children}
+      {state.isOpen && (
+        <MarkdownReaderOverlay content={state.content} title={state.title} onClose={closeReader} />
+      )}
     </MarkdownReaderContext.Provider>
   );
 }
