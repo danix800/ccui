@@ -869,6 +869,108 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp.tool()
+    async def add_dependency(
+        source_type: str,
+        source_id: str,
+        depends_on_type: str,
+        depends_on_id: str,
+    ) -> str:
+        """
+        Declare a dependency between two entities (feature lists or feature items).
+        The source entity depends on the target entity — it should not start until the target is done.
+
+        Args:
+            source_type: 'feature_list' or 'feature_item' — the entity that has the dependency.
+            source_id: ID of the source entity (e.g. 'fl-abc123' or 'fl-abc123-1').
+            depends_on_type: 'feature_list' or 'feature_item' — the entity being depended upon.
+            depends_on_id: ID of the target entity.
+        """
+        valid_types = {"feature_list", "feature_item"}
+        if source_type not in valid_types:
+            return f"Error: source_type must be one of: {', '.join(sorted(valid_types))}. Got: '{source_type}'"
+        if depends_on_type not in valid_types:
+            return f"Error: depends_on_type must be one of: {', '.join(sorted(valid_types))}. Got: '{depends_on_type}'"
+        if source_id == depends_on_id:
+            return "Error: an entity cannot depend on itself."
+
+        dep_id = f"dep-{uuid.uuid4().hex[:12]}"
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.post(
+                    f"{claude_code_ui_url}/api/internal/harness/dependencies",
+                    json={
+                        "id": dep_id,
+                        "sourceType": source_type,
+                        "sourceId": source_id,
+                        "dependsOnType": depends_on_type,
+                        "dependsOnId": depends_on_id,
+                    },
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if resp.status_code == 201:
+                    return (
+                        f"Dependency created!\n\n"
+                        f"ID: {dep_id}\n"
+                        f"{source_type} '{source_id}' depends on {depends_on_type} '{depends_on_id}'\n"
+                        f"Status: pending (auto-resolves when target completes)"
+                    )
+                else:
+                    return f"Error: HTTP {resp.status_code} - {resp.text}"
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    @mcp.tool()
+    async def get_dependencies(
+        source_type: str,
+        source_id: str,
+    ) -> str:
+        """
+        Query dependencies for an entity. Shows what it depends on and whether each is resolved.
+
+        Args:
+            source_type: 'feature_list' or 'feature_item'
+            source_id: ID of the entity to check dependencies for.
+        """
+        valid_types = {"feature_list", "feature_item"}
+        if source_type not in valid_types:
+            return f"Error: source_type must be one of: {', '.join(sorted(valid_types))}. Got: '{source_type}'"
+
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/dependencies",
+                    params={"sourceType": source_type, "sourceId": source_id},
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if resp.status_code != 200:
+                    return f"Error: HTTP {resp.status_code} - {resp.text}"
+
+                deps = resp.json().get("data", [])
+                if not deps:
+                    return f"No dependencies found for {source_type} '{source_id}'."
+
+                pending = [d for d in deps if d.get("status") == "pending"]
+                resolved = [d for d in deps if d.get("status") == "resolved"]
+
+                lines = [f"Dependencies for {source_type} '{source_id}' ({len(deps)} total):"]
+                for d in deps:
+                    marker = "✓" if d["status"] == "resolved" else "○"
+                    lines.append(
+                        f"  {marker} depends on {d['dependsOnType']} '{d['dependsOnId']}' ({d['status']})"
+                    )
+                lines.append(f"\nSummary: {len(resolved)} resolved, {len(pending)} pending")
+                if pending:
+                    lines.append("⚠ Unresolved dependencies exist — blocked from starting.")
+                else:
+                    lines.append("✓ All dependencies resolved — ready to proceed.")
+
+                return "\n".join(lines)
+        except Exception as e:
+            return f"Error: {str(e)}"
+
     async def _poll_session_id(
         client: httpx.AsyncClient, request_id: str, max_wait: int = 90, interval: int = 2
     ) -> str | None:
@@ -923,6 +1025,46 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             return validation_err
 
         resolved_project_path = project_path or os.getcwd()
+
+        # Check FL-level and item-level dependencies (soft check — warning only)
+        dep_warnings: list[str] = []
+        try:
+            async with httpx.AsyncClient() as client:
+                # Check FL-level dependencies
+                fl_deps_resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/dependencies",
+                    params={"sourceType": "feature_list", "sourceId": feature_list_id},
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if fl_deps_resp.status_code == 200:
+                    fl_deps = fl_deps_resp.json().get("data", [])
+                    pending_fl = [d for d in fl_deps if d.get("status") == "pending"]
+                    if pending_fl:
+                        targets = ", ".join(d["dependsOnId"] for d in pending_fl)
+                        dep_warnings.append(
+                            f"⚠ FL '{feature_list_id}' has {len(pending_fl)} unresolved FL-level dependency(ies): {targets}"
+                        )
+
+                # Check item-level dependencies for assigned items
+                if assigned_items:
+                    for item_id in assigned_items:
+                        item_deps_resp = await client.get(
+                            f"{claude_code_ui_url}/api/internal/harness/dependencies",
+                            params={"sourceType": "feature_item", "sourceId": item_id},
+                            headers=get_headers(),
+                            timeout=10.0,
+                        )
+                        if item_deps_resp.status_code == 200:
+                            item_deps = item_deps_resp.json().get("data", [])
+                            pending_items = [d for d in item_deps if d.get("status") == "pending"]
+                            if pending_items:
+                                targets = ", ".join(d["dependsOnId"] for d in pending_items)
+                                dep_warnings.append(
+                                    f"⚠ Item '{item_id}' has {len(pending_items)} unresolved dependency(ies): {targets}"
+                                )
+        except Exception as e:
+            log(f"Warning: dependency check failed: {e}")
 
         # Fetch FL data for brief injection
         fl_brief = ""
@@ -1022,6 +1164,10 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 if assigned_items:
                     assigned_info = f"\nAssigned Items: {', '.join(assigned_items)}"
 
+                dep_warning_text = ""
+                if dep_warnings:
+                    dep_warning_text = "\n\nDependency Warnings:\n" + "\n".join(dep_warnings)
+
                 return (
                     f"Generator session created!\n\n"
                     f"Request ID: {request_id}\n"
@@ -1030,6 +1176,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     f"{assigned_info}\n"
                     f"Project: {resolved_project_path}\n"
                     f"Model: {model}"
+                    f"{dep_warning_text}"
                 )
         except Exception as e:
             return f"Error: {str(e)}"

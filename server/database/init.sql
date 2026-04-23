@@ -405,3 +405,20 @@ CREATE INDEX IF NOT EXISTS idx_harness_reports_deleted ON harness_reports(delete
 CREATE INDEX IF NOT EXISTS idx_harness_sessions_deleted ON harness_sessions(deleted_at);
 CREATE INDEX IF NOT EXISTS idx_harness_sessions_status ON harness_sessions(status);
 CREATE INDEX IF NOT EXISTS idx_harness_events_deleted ON harness_events(deleted_at);
+
+-- Harness dependency tracking (FL-level and Item-level execution ordering)
+CREATE TABLE IF NOT EXISTS harness_dependencies (
+    id TEXT PRIMARY KEY,
+    source_type TEXT NOT NULL,
+    source_id TEXT NOT NULL,
+    depends_on_type TEXT NOT NULL,
+    depends_on_id TEXT NOT NULL,
+    status TEXT DEFAULT 'pending',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    deleted_at DATETIME DEFAULT NULL,
+    UNIQUE(source_id, depends_on_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_harness_deps_source ON harness_dependencies(source_type, source_id);
+CREATE INDEX IF NOT EXISTS idx_harness_deps_target ON harness_dependencies(depends_on_type, depends_on_id);
+CREATE INDEX IF NOT EXISTS idx_harness_deps_deleted ON harness_dependencies(deleted_at);

@@ -5,6 +5,7 @@ import { queryObservability } from '@server/harness/observability/query-router';
 import { createLogger } from '@server/utils/logger';
 
 import type {
+  DependencyEntityType,
   FeatureStatus,
   HarnessSessionStatus,
   Recommendation,
@@ -163,6 +164,19 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           return res.status(409).json({ error: 'Feature item is locked by another session' });
         }
         if (!result.updated) return res.status(404).json({ error: 'Feature item not found' });
+
+        // Auto-resolve dependencies when item is completed
+        if (status === 'completed') {
+          try {
+            harnessDb.resolveAllDependentsOf('feature_item', featureId);
+          } catch (depErr) {
+            log.warn('failed to auto-resolve dependencies on item completion', {
+              featureId,
+              depErr,
+            });
+          }
+        }
+
         res.json({ success: true });
       } catch (error) {
         log.error('update feature error', { err: error });
@@ -289,6 +303,60 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   );
 
+  // ── Dependencies ──
+
+  // POST /harness/dependencies — add a dependency
+  router.post(
+    '/harness/dependencies',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { id, sourceType, sourceId, dependsOnType, dependsOnId } = req.body;
+        if (!id || !sourceType || !sourceId || !dependsOnType || !dependsOnId) {
+          return res
+            .status(400)
+            .json({ error: 'id, sourceType, sourceId, dependsOnType, dependsOnId are required' });
+        }
+        const validTypes = ['feature_list', 'feature_item'];
+        if (!validTypes.includes(sourceType) || !validTypes.includes(dependsOnType)) {
+          return res.status(400).json({
+            error: `sourceType and dependsOnType must be one of: ${validTypes.join(', ')}`,
+          });
+        }
+        const dep = harnessDb.addDependency(
+          id,
+          sourceType as DependencyEntityType,
+          sourceId,
+          dependsOnType as DependencyEntityType,
+          dependsOnId
+        );
+        res.status(201).json({ success: true, data: dep });
+      } catch (error) {
+        log.error('add dependency error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // GET /harness/dependencies — query dependencies for an entity
+  router.get('/harness/dependencies', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const { sourceType, sourceId } = req.query;
+      if (!sourceType || !sourceId) {
+        return res.status(400).json({ error: 'sourceType and sourceId query params are required' });
+      }
+      const deps = harnessDb.getDependencies(
+        sourceType as DependencyEntityType,
+        sourceId as string
+      );
+      res.json({ success: true, data: deps });
+    } catch (error) {
+      log.error('get dependencies error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
   // GET /harness/feature-lists/:id/stats
   router.get('/harness/feature-lists/:id/stats', localhostOnly, (req: Request, res: Response) => {
     try {
@@ -390,6 +458,17 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         }
       } catch (eventErr) {
         log.warn('failed to record harness event for report', { eventErr });
+      }
+      // Auto-resolve FL-level dependencies when evaluation approves
+      if (type === 'evaluation' && recommendation === 'approve' && featureListId) {
+        try {
+          harnessDb.resolveAllDependentsOf('feature_list', featureListId);
+        } catch (depErr) {
+          log.warn('failed to auto-resolve dependencies on FL approval', {
+            featureListId,
+            depErr,
+          });
+        }
       }
       // Auto-update harness session status to 'completed' when a report is submitted
       try {

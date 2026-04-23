@@ -3,10 +3,12 @@ import { createLogger } from '@server/utils/logger';
 
 import type {
   CompletionPayload,
+  DependencyEntityType,
   FeatureItem,
   FeatureList,
   FeatureStats,
   FeatureStatus,
+  HarnessDependency,
   HarnessEvent,
   HarnessEventType,
   HarnessReport,
@@ -120,6 +122,36 @@ for (const sql of indexMigrations) {
   }
 }
 
+// Runtime migration: harness_dependencies table
+try {
+  db.prepare(
+    `
+    CREATE TABLE IF NOT EXISTS harness_dependencies (
+      id TEXT PRIMARY KEY,
+      source_type TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      depends_on_type TEXT NOT NULL,
+      depends_on_id TEXT NOT NULL,
+      status TEXT DEFAULT 'pending',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      deleted_at DATETIME DEFAULT NULL,
+      UNIQUE(source_id, depends_on_id)
+    )
+  `
+  ).run();
+  db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_harness_deps_source ON harness_dependencies(source_type, source_id)'
+  ).run();
+  db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_harness_deps_target ON harness_dependencies(depends_on_type, depends_on_id)'
+  ).run();
+  db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_harness_deps_deleted ON harness_dependencies(deleted_at)'
+  ).run();
+} catch {
+  // Table/indexes already exist — expected on subsequent startups
+}
+
 // ── Database row interfaces ──
 
 interface FeatureListRow {
@@ -188,6 +220,17 @@ interface HarnessEventRow {
 interface CountRow {
   status: string;
   count: number;
+}
+
+interface DependencyRow {
+  id: string;
+  source_type: string;
+  source_id: string;
+  depends_on_type: string;
+  depends_on_id: string;
+  status: string;
+  created_at: string;
+  deleted_at: string | null;
 }
 
 interface RunResult {
@@ -261,6 +304,18 @@ function toHarnessEvent(row: HarnessEventRow): HarnessEvent {
     eventType: row.event_type as HarnessEventType,
     sessionId: row.session_id,
     payload: row.payload ? JSON.parse(row.payload) : null,
+    createdAt: row.created_at,
+  };
+}
+
+function toDependency(row: DependencyRow): HarnessDependency {
+  return {
+    id: row.id,
+    sourceType: row.source_type as DependencyEntityType,
+    sourceId: row.source_id,
+    dependsOnType: row.depends_on_type as DependencyEntityType,
+    dependsOnId: row.depends_on_id,
+    status: row.status as 'pending' | 'resolved',
     createdAt: row.created_at,
   };
 }
@@ -1087,6 +1142,144 @@ export const harnessDb = {
         .all(featureListId) as ReportRow[];
     }
     return rows.map(toHarnessReport);
+  },
+
+  // ── Dependencies ──
+
+  /** Add a dependency between two entities (FL or Item). */
+  addDependency(
+    id: string,
+    sourceType: DependencyEntityType,
+    sourceId: string,
+    dependsOnType: DependencyEntityType,
+    dependsOnId: string
+  ): HarnessDependency {
+    db.prepare(
+      'INSERT INTO harness_dependencies (id, source_type, source_id, depends_on_type, depends_on_id) VALUES (?, ?, ?, ?, ?)'
+    ).run(id, sourceType, sourceId, dependsOnType, dependsOnId);
+
+    log.info('dependency added', { id, sourceType, sourceId, dependsOnType, dependsOnId });
+
+    // Record event — find associated FL for the event
+    const featureListId = this._resolveFeatureListId(sourceType, sourceId);
+    if (featureListId) {
+      try {
+        this.createEvent({
+          featureListId,
+          eventType: 'dependency_added',
+          payload: { dependencyId: id, sourceType, sourceId, dependsOnType, dependsOnId },
+        });
+      } catch (err) {
+        log.warn('failed to record dependency_added event', { err });
+      }
+    }
+
+    return {
+      id,
+      sourceType,
+      sourceId,
+      dependsOnType,
+      dependsOnId,
+      status: 'pending',
+      createdAt: new Date().toISOString(),
+    };
+  },
+
+  /** Get all dependencies for a given entity. */
+  getDependencies(sourceType: DependencyEntityType, sourceId: string): HarnessDependency[] {
+    const rows = db
+      .prepare(
+        'SELECT * FROM harness_dependencies WHERE source_type = ? AND source_id = ? AND deleted_at IS NULL ORDER BY created_at'
+      )
+      .all(sourceType, sourceId) as DependencyRow[];
+    return rows.map(toDependency);
+  },
+
+  /** Get all entities that depend on a given entity. */
+  getDependents(dependsOnType: DependencyEntityType, dependsOnId: string): HarnessDependency[] {
+    const rows = db
+      .prepare(
+        'SELECT * FROM harness_dependencies WHERE depends_on_type = ? AND depends_on_id = ? AND deleted_at IS NULL ORDER BY created_at'
+      )
+      .all(dependsOnType, dependsOnId) as DependencyRow[];
+    return rows.map(toDependency);
+  },
+
+  /** Check if all dependencies for an entity are resolved. */
+  checkDependenciesResolved(
+    sourceType: DependencyEntityType,
+    sourceId: string
+  ): { allResolved: boolean; pending: HarnessDependency[] } {
+    const deps = this.getDependencies(sourceType, sourceId);
+    const pending = deps.filter((d) => d.status === 'pending');
+    return { allResolved: pending.length === 0, pending };
+  },
+
+  /** Mark a specific dependency as resolved. */
+  resolveDependency(sourceId: string, dependsOnId: string): boolean {
+    const result = db
+      .prepare(
+        "UPDATE harness_dependencies SET status = 'resolved' WHERE source_id = ? AND depends_on_id = ? AND status = 'pending' AND deleted_at IS NULL"
+      )
+      .run(sourceId, dependsOnId) as RunResult;
+
+    if (result.changes > 0) {
+      log.info('dependency resolved', { sourceId, dependsOnId });
+
+      // Record event
+      const dep = db
+        .prepare(
+          'SELECT * FROM harness_dependencies WHERE source_id = ? AND depends_on_id = ? AND deleted_at IS NULL'
+        )
+        .get(sourceId, dependsOnId) as DependencyRow | undefined;
+      if (dep) {
+        const featureListId = this._resolveFeatureListId(
+          dep.source_type as DependencyEntityType,
+          dep.source_id
+        );
+        if (featureListId) {
+          try {
+            this.createEvent({
+              featureListId,
+              eventType: 'dependency_resolved',
+              payload: { dependencyId: dep.id, sourceId, dependsOnId },
+            });
+          } catch (err) {
+            log.warn('failed to record dependency_resolved event', { err });
+          }
+        }
+      }
+    }
+    return result.changes > 0;
+  },
+
+  /**
+   * Resolve all dependencies that depend on a given entity.
+   * Called when an FL is approved or an Item is completed.
+   */
+  resolveAllDependentsOf(dependsOnType: DependencyEntityType, dependsOnId: string): number {
+    const dependents = this.getDependents(dependsOnType, dependsOnId);
+    let resolved = 0;
+    for (const dep of dependents) {
+      if (dep.status === 'pending') {
+        const ok = this.resolveDependency(dep.sourceId, dependsOnId);
+        if (ok) resolved++;
+      }
+    }
+    if (resolved > 0) {
+      log.info('auto-resolved dependencies', { dependsOnType, dependsOnId, resolved });
+    }
+    return resolved;
+  },
+
+  /** Helper: resolve the FL ID for a dependency entity. */
+  _resolveFeatureListId(entityType: DependencyEntityType, entityId: string): string | null {
+    if (entityType === 'feature_list') return entityId;
+    // For feature_item, extract FL ID from the item
+    const item = db
+      .prepare('SELECT feature_list_id FROM feature_items WHERE id = ? AND deleted_at IS NULL')
+      .get(entityId) as { feature_list_id: string } | undefined;
+    return item?.feature_list_id ?? null;
   },
 
   // ── Soft Delete Operations ──

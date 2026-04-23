@@ -132,7 +132,9 @@ export type HarnessEventType =
   | 'evaluation_submitted'
   | 'iteration_requested'
   | 'approved'
-  | 'session_timeout';
+  | 'session_timeout'
+  | 'dependency_added'
+  | 'dependency_resolved';
 
 export interface HarnessEvent {
   id: number;
@@ -183,4 +185,19 @@ export interface FeatureListSummary {
 export interface SoftDeleteResult {
   deleted: number;
   errors: string[];
+}
+
+// ── Dependencies ──
+
+export type DependencyEntityType = 'feature_list' | 'feature_item';
+export type DependencyStatus = 'pending' | 'resolved';
+
+export interface HarnessDependency {
+  id: string;
+  sourceType: DependencyEntityType;
+  sourceId: string;
+  dependsOnType: DependencyEntityType;
+  dependsOnId: string;
+  status: DependencyStatus;
+  createdAt: string;
 }
