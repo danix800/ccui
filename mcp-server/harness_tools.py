@@ -971,6 +971,159 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp.tool()
+    async def validate_decomposition(
+        feature_list_id: str,
+        project_path: Optional[str] = None,
+    ) -> str:
+        """
+        Validate task decomposition quality before dispatching Generators.
+        Checks file conflicts, interface contracts, budget fitness, and assignment coverage.
+
+        Args:
+            feature_list_id: The feature list ID to validate.
+            project_path: Optional project path for context.
+        """
+        fl_data = await _get_feature_list_data(feature_list_id)
+        if not fl_data:
+            return f"Error: feature list '{feature_list_id}' not found."
+
+        items = fl_data.get("items", [])
+        if not items:
+            return f"Feature list '{feature_list_id}' has no items to validate."
+
+        errors: list[str] = []
+        warnings: list[str] = []
+        infos: list[str] = []
+
+        # Build dependency graph: item_id → set of item_ids it depends on
+        dep_map: dict[str, set[str]] = {}
+        try:
+            async with httpx.AsyncClient() as client:
+                for item in items:
+                    item_id = item["id"]
+                    resp = await client.get(
+                        f"{claude_code_ui_url}/api/internal/harness/dependencies",
+                        params={"sourceType": "feature_item", "sourceId": item_id},
+                        headers=get_headers(),
+                        timeout=10.0,
+                    )
+                    if resp.status_code == 200:
+                        deps = resp.json().get("data", [])
+                        dep_map[item_id] = {
+                            d["dependsOnId"]
+                            for d in deps
+                            if d.get("dependsOnType") == "feature_item"
+                        }
+                    else:
+                        dep_map[item_id] = set()
+        except Exception:
+            dep_map = {item["id"]: set() for item in items}
+
+        # Build transitive dependency sets for conflict detection
+        item_ids = {item["id"] for item in items}
+
+        def has_dependency_relation(a_id: str, b_id: str) -> bool:
+            """Check if a depends on b, or b depends on a (direct only)."""
+            return b_id in dep_map.get(a_id, set()) or a_id in dep_map.get(b_id, set())
+
+        # 1. File conflict check: parallel items with overlapping scopeFiles
+        items_with_scope = [
+            (item["id"], item["name"], set(item.get("scopeFiles") or []))
+            for item in items
+            if item.get("scopeFiles")
+        ]
+        for i in range(len(items_with_scope)):
+            for j in range(i + 1, len(items_with_scope)):
+                a_id, a_name, a_files = items_with_scope[i]
+                b_id, b_name, b_files = items_with_scope[j]
+                # Only check parallel items (no dependency between them)
+                if not has_dependency_relation(a_id, b_id):
+                    overlap = a_files & b_files
+                    if overlap:
+                        overlap_str = ", ".join(sorted(overlap)[:5])
+                        if len(overlap) > 5:
+                            overlap_str += f" (+{len(overlap) - 5} more)"
+                        warnings.append(
+                            f"File conflict: parallel items '{a_name}' ({a_id}) and '{b_name}' ({b_id}) "
+                            f"share scope files: {overlap_str}"
+                        )
+
+        # 2. Interface contract completeness: dependent items should have contracts in briefs
+        for item in items:
+            item_deps = dep_map.get(item["id"], set())
+            if item_deps:
+                brief = (item.get("brief") or "").lower()
+                if "interface contract" not in brief and "接口契约" not in brief:
+                    dep_names = []
+                    for dep_id in item_deps:
+                        dep_item = next((it for it in items if it["id"] == dep_id), None)
+                        dep_names.append(dep_item["name"] if dep_item else dep_id)
+                    warnings.append(
+                        f"Missing interface contract: '{item['name']}' ({item['id']}) depends on "
+                        f"{', '.join(dep_names)} but its brief doesn't mention 'Interface Contract'"
+                    )
+
+        # 3. Budget fitness: L → error, M → warning
+        for item in items:
+            bc = item.get("budgetClass")
+            if bc == "L":
+                errors.append(
+                    f"Budget oversize: '{item['name']}' ({item['id']}) has budget_class=L — "
+                    f"must be split into smaller sub-tasks"
+                )
+            elif bc == "M":
+                warnings.append(
+                    f"Budget caution: '{item['name']}' ({item['id']}) has budget_class=M — "
+                    f"consider splitting if context gets tight"
+                )
+
+        # 4. Assignment coverage: if any item is assigned, check all are
+        assigned = [it for it in items if it.get("assignedSessionId")]
+        unassigned = [it for it in items if not it.get("assignedSessionId")]
+        if assigned and unassigned:
+            unassigned_names = ", ".join(
+                f"'{it['name']}' ({it['id']})" for it in unassigned[:5]
+            )
+            if len(unassigned) > 5:
+                unassigned_names += f" (+{len(unassigned) - 5} more)"
+            infos.append(
+                f"Partial assignment: {len(assigned)} items assigned, "
+                f"{len(unassigned)} unassigned: {unassigned_names}"
+            )
+
+        # Build result
+        lines = [f"Decomposition Validation for '{fl_data.get('name', feature_list_id)}' ({len(items)} items):", ""]
+
+        if errors:
+            lines.append(f"ERRORS ({len(errors)}):")
+            for e in errors:
+                lines.append(f"  ✗ {e}")
+            lines.append("")
+
+        if warnings:
+            lines.append(f"WARNINGS ({len(warnings)}):")
+            for w in warnings:
+                lines.append(f"  ⚠ {w}")
+            lines.append("")
+
+        if infos:
+            lines.append(f"INFO ({len(infos)}):")
+            for info in infos:
+                lines.append(f"  ℹ {info}")
+            lines.append("")
+
+        # Overall verdict
+        if errors:
+            verdict = "FAIL — fix errors before dispatching Generators"
+        elif warnings:
+            verdict = "WARN — review warnings; proceed with caution"
+        else:
+            verdict = "PASS — decomposition looks good"
+
+        lines.append(f"Result: {verdict}")
+        return "\n".join(lines)
+
     async def _poll_session_id(
         client: httpx.AsyncClient, request_id: str, max_wait: int = 90, interval: int = 2
     ) -> str | None:
