@@ -100,6 +100,7 @@ export const SessionListItemSchema = z
     totalTokens: z.number().optional(),
     costUsd: z.number().optional(),
     hasPgeData: z.boolean().optional(),
+    linkCount: z.number().optional(),
   })
   .strict();
 

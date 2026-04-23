@@ -16,6 +16,7 @@ import mime from 'mime-types';
 import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@server/claude-sdk';
 import { stripSessionKnowledgeBlocks } from '@server/claude-sdk/session-knowledge-extractor';
 import { archiveDb } from '@server/database/archive';
+import { sessionLinksDb } from '@server/database/knowledge';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import { harnessDb } from '@server/harness/database/harness-db';
 import { SESSION_STATUS, AI_MASTER_WORKSPACE } from '@server/index/config';
@@ -753,9 +754,11 @@ export function mountRoutes(app: Application, _PORT: number): void {
         // Enrich sessions with hasPgeData (Planner sessions own a feature list)
         const sessionIds = result.sessions.map((s) => s.id);
         const pgeSet = harnessDb.getFeatureListSessionIds(sessionIds);
+        const linkCounts = sessionLinksDb.getLinkCounts(sessionIds);
         const sessions = result.sessions.map((s) => ({
           ...s,
           hasPgeData: pgeSet.has(s.id),
+          linkCount: linkCounts.get(s.id) ?? 0,
         }));
 
         res.json({ ...result, sessions });
