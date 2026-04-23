@@ -22,9 +22,11 @@ Agent 不得不在新段落中重新调查这些信息，浪费时间和 token�
 |                                                    |
 |  Phase 1: session scope (已实现)                   |
 |  ├── KnowledgeScope 加 session:${string}           |
-|  ├── 注入系统加 session:${appSessionId}            |
-|  ├── 会话删除时级联清理                             |
-|  └── 提示词引导 agent 主动保存                      |
+|  ├── 自动提取 <session_knowledge> 块               |
+|  ├── session_knowledge_refs dedup + soft-delete    |
+|  ├── compact 后自动恢复注入                        |
+|  ├── 双路径 strip（WebSocket + JSONL replay）      |
+|  └── 会话删除时级联清理                             |
 |                                                    |
 |  Phase 2: session links (设计完成，待实现)          |
 |  ├── session_links 表                              |
@@ -41,41 +43,129 @@ Agent 不得不在新段落中重新调查这些信息，浪费时间和 token�
 
 ### 核心思路
 
-在知识系统中新增 `session:<app-session-id>` scope。Agent 在每轮任务结束时主动保存关键上下文到此 scope，compaction 后知识注入系统自动将其注入回来。
+在知识系统中新增 `session:<app-session-id>` scope。Agent 在每轮回复末尾输出 `<session_knowledge>` 块，系统自动提取并保存到此 scope。Compaction 后知识注入系统自动将其注入回来。
 
-### 数据流
+### 架构
 
 ```
-Agent 完成任务 → save_knowledge(scope='session:xxx') → 知识库
-                                                         ↓
-SDK compaction 发生                                      存储
-                                                         ↓
-下一轮消息 → buildKnowledgeBlock → scopes 含 session:xxx → 查询 → 注入 system-reminder
+Agent 回复末尾 → <session_knowledge> 块
+                    ↓
+SessionKnowledgeExtractor（message-loop.ts）
+  ├── 解析 Format B: category|title|tags|content
+  ├── 保存到 knowledge_entries (scope=session:xxx)
+  ├── 记录 extraction ref (session_knowledge_refs)
+  └── Strip 块后返回给前端
+                    ↓
+下一轮消息 → buildKnowledgeBlock
+  ├── scopes 含 session:xxx
+  ├── dedup: getActiveSessionRefEntryIds (cleared_at IS NULL)
+  └── 注入 system-reminder
+                    ↓
+/compact 发生 → compact_boundary entry
+                    ↓
+下一轮 → clearSessionRefsBefore (soft-delete)
+  └── 被 cleared 的 entry 可重新注入
 ```
 
-### 代码改动（commit d5ecf11b）
+### 核心组件
 
-| 文件                                          | 改动                                                       |
-| --------------------------------------------- | ---------------------------------------------------------- |
-| `server/database/knowledge.ts:12`             | `KnowledgeScope` 类型加 `\| \`session:${string}\``         |
-| `server/utils/knowledge-injection.ts:318-320` | `if (sessionId) scopes.push(\`session:${sessionId}\`)`     |
-| `server/routes/internal/projects.ts:269-278`  | 会话删除时 `DELETE FROM knowledge_entries WHERE scope = ?` |
+#### 1. SessionKnowledgeExtractor (`server/claude-sdk/session-knowledge-extractor.ts`)
 
-### 提示词设计（docs/session-knowledge-prompt.md）
+- **提取**：尾部正则 `TAIL_SESSION_KNOWLEDGE_RE` 只匹配回复末尾的 `<session_knowledge>` 块
+- **解析**：Format B — `category|title|tags|content`（content 最后，可含管道符）
+- **Strip**：`stripSessionKnowledgeBlocks()` 处理实际块和空块两种情况
+- **保存**：通过 `knowledgeRepo.save()` 存入 `knowledge_entries`，scope = `session:${appSessionId}`
 
-引导 agent 在每轮任务结束时保存关键上下文：
+#### 2. 双路径处理
 
-- **细粒度**：事实、决策、gotcha、模式（每条一个条目）
-- **粗粒度**：任务目标/进度、排除方案（汇总为一条）
-- **限制**：每轮 3-5 条，避免膨胀；不重复保存已有条目
+| 路径               | 文件              | 行为                                      |
+| ------------------ | ----------------- | ----------------------------------------- |
+| **WebSocket 直播** | `message-loop.ts` | 提取 + 保存 + strip + 记录 extraction ref |
+| **JSONL 重放**     | `api-routes.ts`   | 仅 strip（数据已在直播路径保存）          |
 
-### 注入优先级
+两条路径共享相同的 strip 正则，确保前端无论实时还是刷新都不会看到原始块。
 
-统一排序——session 条目与 global/project/branch 条目按 confidence 和相关性竞争，无特殊优先级。
+#### 3. Dedup 与 Soft-Delete (`session_knowledge_refs`)
 
-### 生命周期
+```sql
+CREATE TABLE session_knowledge_refs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id TEXT NOT NULL,
+  entry_id TEXT NOT NULL,
+  ref_type TEXT NOT NULL,         -- 'injection' | 'extraction'
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  cleared_at DATETIME,            -- soft-delete for compaction
+  client_message_id TEXT,
+  UNIQUE(session_id, entry_id, ref_type)
+);
+```
 
-Session-scoped 条目跟随会话生命周期，会话删除时级联清理。
+- **Dedup**：`getActiveSessionRefEntryIds()` 查询 `WHERE cleared_at IS NULL`，只有活跃 refs 阻止重复注入
+- **UI 历史**：`getSessionRefs()` 返回所有 refs（含 cleared），UI 可展示历史注入指标
+- **Purge 保护**：purge 查询中 `NOT IN (...WHERE cleared_at IS NULL)`，只有活跃 refs 保护 entry 不被清理
+
+#### 4. Compact 恢复 (`core.ts`)
+
+每轮消息开始时：
+
+1. `getCompactBoundaryTime()` 从 JSONL 反向扫描找最新 `compact_boundary` 时间戳
+2. `clearSessionRefsBefore(appSessionId, compactTime)` 软清除所有 pre-compact refs
+3. `buildKnowledgeBlock()` 查询时，被 cleared 的 entries 不在 exclude set 中 → 可重新注入
+
+注意：SQL 中使用 `datetime(created_at) < datetime(?)` 确保 `CURRENT_TIMESTAMP` 格式与 ISO 8601 格式可正确比较。
+
+#### 5. 提示词注入 (`core.ts`)
+
+通过 system-reminder 注入格式说明，每轮都注入，compact 后仍可见：
+
+```xml
+<session-knowledge-prompt>
+Append a `<session_knowledge>` block at the END of every response.
+Format: `category|title|tags|content` (content is last, may contain `|`).
+Categories: fact / decision / gotcha / pattern / preference.
+Tags: comma-separated or empty. One entry per line. No newlines in content.
+Empty block if nothing new: `<session_knowledge>\n</session_knowledge>`
+</session-knowledge-prompt>
+```
+
+#### 6. 会话删除级联清理 (`projects.ts`)
+
+会话删除时：`DELETE FROM knowledge_entries WHERE scope = 'session:' || ?`
+
+### 改动文件清单
+
+| 文件                                                   | 改动                                                                                    |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `server/claude-sdk/session-knowledge-extractor.ts`     | **新文件**。提取器核心：正则、解析、strip、保存                                         |
+| `server/claude-sdk/core.ts`                            | system-reminder 提示词注入；compact 检测 + 软清除；knowledge 注入嵌入                   |
+| `server/claude-sdk/message-loop.ts`                    | WebSocket 路径：提取 → 保存 → strip → 记录 extraction refs                              |
+| `server/index/api-routes.ts`                           | JSONL replay 路径：strip                                                                |
+| `server/database/connection.ts`                        | `session_knowledge_refs` 表 DDL（含 `cleared_at`）；scope CHECK 约束移除；partial index |
+| `server/database/knowledge.ts`                         | `KnowledgeScope` 类型；refs CRUD；soft-delete；dedup 查询                               |
+| `server/repositories/knowledge.ts`                     | Repository 层透传                                                                       |
+| `server/utils/knowledge-injection.ts`                  | auto-dedup 使用 `getActiveSessionRefEntryIds`                                           |
+| `server/services/session-entry-cache.ts`               | `getCompactBoundaryTime`；`getLatestLeafUuid` 跳过 attachment                           |
+| `server/routes/internal/projects.ts`                   | 会话删除级联清理 session-scoped entries                                                 |
+| `server/routes/internal/knowledge.ts`                  | scope 精确匹配 API                                                                      |
+| `server/utils/knowledge-formatter.ts`                  | session scope 展示格式化                                                                |
+| `mcp-server/server.py`                                 | scope 校验支持 `session:` 前缀                                                          |
+| `server/__tests__/knowledge.test.ts`                   | session scope CRUD、级联清理测试                                                        |
+| `server/__tests__/session-knowledge-extractor.test.ts` | **新文件**。23 个单元测试                                                               |
+
+### 已修复的 Bug
+
+| Bug                               | 根因                                | 修复                              |
+| --------------------------------- | ----------------------------------- | --------------------------------- |
+| 前端刷新后显示原始块              | replay 路径不经过 strip             | api-routes.ts 中 strip            |
+| 空块泄漏到前端                    | 尾部正则要求内容换行                | 增加 `EMPTY_SESSION_KNOWLEDGE_RE` |
+| WebSocket 路径空块未 strip        | 只在 `savedCount > 0` 时 strip      | 始终 apply strippedText           |
+| 中间讨论中的块被误提取            | 全局正则 matchAll                   | 改为尾部锚定 `$`                  |
+| compact 后 resume 失败            | `getLatestLeafUuid` 选中 attachment | SKIP_TYPES 加 `attachment`        |
+| compact 后 entry 未重注入         | 只清 injection refs                 | 改为清除所有 pre-compact refs     |
+| 硬删除 refs 导致 UI 历史丢失      | DELETE 语句                         | 改为 soft-delete (`cleared_at`)   |
+| datetime 格式不兼容导致误清除     | `CURRENT_TIMESTAMP` vs ISO 8601     | SQL 用 `datetime()` 统一比较      |
+| Migration `SELECT *` 列顺序不匹配 | ALTER TABLE 加列在末尾              | 改为显式列名                      |
+| 解析器最小字段检查不一致          | `< 3` vs Format B 4 字段            | 改为 `< 4`                        |
 
 ---
 
@@ -171,16 +261,16 @@ if (sessionId) {
 
 ### 改动文件清单
 
-| #   | 文件                                         | 改动                              |
-| --- | -------------------------------------------- | --------------------------------- |
-| 1   | `server/database/init.sql`                   | 新增 `session_links` 表           |
-| 2   | `server/database/` 或 `server/repositories/` | 新增 link CRUD 函数               |
-| 3   | `server/utils/knowledge-injection.ts`        | 查询 linked sources 加入 scopes   |
-| 4   | `mcp-server/`                                | 新增 `link_sessions` MCP 工具     |
-| 5   | `server/routes/internal/sessions.ts`         | `send_message` 时自动建 link      |
-| 6   | MCP `create_session` handler                 | `parent_session_id` 时自动建 link |
-| 7   | `server/routes/internal/projects.ts`         | 会话删除时清理 links              |
-| 8   | `docs/session-knowledge-prompt.md`           | 补充第 1 层手动查询指引           |
+| #   | 文件                                  | 改动                            |
+| --- | ------------------------------------- | ------------------------------- |
+| 1   | `server/database/connection.ts`       | 新增 `session_links` 表 DDL     |
+| 2   | `server/database/knowledge.ts`        | 新增 link CRUD 函数             |
+| 3   | `server/repositories/knowledge.ts`    | Repository 层透传               |
+| 4   | `server/utils/knowledge-injection.ts` | 查询 linked sources 加入 scopes |
+| 5   | `mcp-server/server.py`                | 新增 `link_sessions` MCP 工具   |
+| 6   | `server/routes/internal/knowledge.ts` | `send_message` 时自动建 link    |
+| 7   | `server/claude-sdk/core.ts`           | `create_session` 时自动建 link  |
+| 8   | `server/routes/internal/projects.ts`  | 会话删除时清理 links            |
 
 ### Session Link 的扩展价值
 
@@ -204,10 +294,10 @@ if (sessionId) {
 
 ## 待验证项
 
-| 问题                                  | 验证方法                      |
-| ------------------------------------- | ----------------------------- |
-| Agent 是否可靠遵循提示词保存知识？    | 真实会话观察                  |
-| 保存的知识质量和粒度是否合适？        | 查看知识库条目                |
-| Compaction 后注入是否成功恢复上下文？ | 长对话测试（触发 compaction） |
-| 跨会话注入时 scope 膨胀是否影响性能？ | 监控注入查询耗时              |
-| Link 数量增长是否需要设上限？         | 观察实际使用模式              |
+| 问题                                  | 状态        | 验证方法                               |
+| ------------------------------------- | ----------- | -------------------------------------- |
+| Agent 是否可靠遵循提示词保存知识？    | ✅ 已验证   | server.log 中 `savedCount` 记录        |
+| 保存的知识质量和粒度是否合适？        | ⚠️ 部分验证 | 查看知识库条目                         |
+| Compaction 后注入是否成功恢复上下文？ | ✅ 已验证   | compact 后 refs cleared + entry 重注入 |
+| 跨会话注入时 scope 膨胀是否影响性能？ | ❌ 待验证   | Phase 2 实现后监控注入查询耗时         |
+| Link 数量增长是否需要设上限？         | ❌ 待验证   | Phase 2 实现后观察实际使用模式         |
