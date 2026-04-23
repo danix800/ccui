@@ -67,6 +67,14 @@ const SessionLinksModal: React.FC<SessionLinksModalProps> = ({
   const [searching, setSearching] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const linkedIds = useMemo(() => new Set(links.map((l) => l.linkedSessionId)), [links]);
 
   const excludeIds = useMemo(() => {
