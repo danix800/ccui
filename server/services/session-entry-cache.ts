@@ -495,3 +495,24 @@ export async function getLatestLeafUuid(cwd: string, sessionId: string): Promise
   const projectDir = projectNameToDir(projectName);
   return sessionEntryCache.getLatestLeafUuid(projectDir, projectName, sessionId);
 }
+
+/**
+ * Check whether a session's JSONL contains a compact_boundary entry.
+ * Returns the timestamp of the latest compact_boundary, or null if none.
+ */
+export async function getCompactBoundaryTime(
+  cwd: string,
+  sessionId: string
+): Promise<string | null> {
+  const projectName = pathToProjectName(cwd);
+  const projectDir = projectNameToDir(projectName);
+  const entries = await sessionEntryCache.getEntries(projectDir, projectName, sessionId);
+  // Scan from the end — most recent compact boundary is what matters
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (e.type === 'system' && e.subtype === 'compact_boundary' && e.timestamp) {
+      return e.timestamp;
+    }
+  }
+  return null;
+}

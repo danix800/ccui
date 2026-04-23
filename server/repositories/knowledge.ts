@@ -312,6 +312,14 @@ class KnowledgeRepository {
     return refs.map((ref) => ref.entryId);
   }
 
+  clearSessionRefsByType(sessionId: string, refType: string): number {
+    return knowledgeDb.clearSessionRefsByType(sessionId, refType);
+  }
+
+  clearSessionRefsByTypeBefore(sessionId: string, refType: string, before: string): number {
+    return knowledgeDb.clearSessionRefsByTypeBefore(sessionId, refType, before);
+  }
+
   getSessionRefsWithEntries(sessionId: string): Array<{
     entry: KnowledgeEntry;
     refType: string;

@@ -37,7 +37,7 @@ import {
 } from '@server/claude-sdk/tool-executor';
 import appSessionRepository from '@server/repositories/app-session';
 import knowledgeRepo from '@server/repositories/knowledge';
-import { getLatestLeafUuid } from '@server/services/session-entry-cache';
+import { getLatestLeafUuid, getCompactBoundaryTime } from '@server/services/session-entry-cache';
 import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
@@ -395,6 +395,35 @@ async function queryClaudeSDK(
       });
 
       return;
+    }
+
+    // --- Clear stale injection refs after compaction ---
+    // After /compact, previously-injected knowledge entries are no longer visible
+    // in the conversation context. Clear 'injection' refs created before the
+    // compact boundary so they can be re-injected. 'extraction' refs are kept to
+    // avoid echoing back entries the agent already produced.
+    // This is idempotent: once pre-compact refs are cleared, subsequent turns
+    // find nothing to clear.
+    if (sessionId && options.cwd && options.appSessionId) {
+      try {
+        const compactTime = await getCompactBoundaryTime(options.cwd, sessionId);
+        if (compactTime) {
+          const cleared = knowledgeRepo.clearSessionRefsByTypeBefore(
+            options.appSessionId,
+            'injection',
+            compactTime
+          );
+          if (cleared > 0) {
+            log.info('Cleared pre-compact injection refs', {
+              sessionId: options.appSessionId.slice(0, 16),
+              cleared,
+              compactTime,
+            });
+          }
+        }
+      } catch {
+        // best-effort
+      }
     }
 
     // --- Knowledge injection (best-effort, never blocks session) ---

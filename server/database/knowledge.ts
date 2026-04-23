@@ -1336,6 +1336,37 @@ const knowledgeDb = {
     }>;
   },
 
+  /**
+   * Delete session refs of a specific type for a session.
+   * Used to clear 'injection' refs after compaction so previously-injected
+   * entries can be re-injected into the now-compacted context.
+   */
+  clearSessionRefsByType: (sessionId: string, refType: string): number => {
+    return (
+      db
+        .prepare(
+          `DELETE FROM session_knowledge_refs
+         WHERE session_id = ? AND ref_type = ?`
+        )
+        .run(sessionId, refType) as { changes: number }
+    ).changes;
+  },
+
+  /**
+   * Delete session refs of a specific type created before a given timestamp.
+   * Used to clear pre-compact 'injection' refs without affecting post-compact ones.
+   */
+  clearSessionRefsByTypeBefore: (sessionId: string, refType: string, before: string): number => {
+    return (
+      db
+        .prepare(
+          `DELETE FROM session_knowledge_refs
+         WHERE session_id = ? AND ref_type = ? AND created_at < ?`
+        )
+        .run(sessionId, refType, before) as { changes: number }
+    ).changes;
+  },
+
   // ── Knowledge Feedback (append-only audit log) ─────────────────────
   insertFeedback: (entryId: string, sessionId: string, rating: string, refType: string): void => {
     db.prepare(
