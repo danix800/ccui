@@ -130,6 +130,24 @@ function renderChildToolCard(child: ChildMessage, idx: number): React.ReactNode 
 }
 
 // ---------------------------------------------------------------------------
+// Memoized text message to avoid re-rendering unchanged messages in the list
+// ---------------------------------------------------------------------------
+
+const SubagentTextMessage = React.memo<{ content: string; isStreaming?: boolean }>(
+  ({ content, isStreaming }) => (
+    <div className="text-xs text-gray-600 dark:text-gray-400 py-1 pl-2 border-l-2 border-purple-200/50 dark:border-purple-700/50">
+      <Markdown className="prose prose-xs dark:prose-invert max-w-none text-xs text-gray-600 dark:text-gray-400 prose-p:my-0.5 prose-headings:text-xs prose-pre:text-xs prose-code:text-xs">
+        {content}
+      </Markdown>
+      {isStreaming && (
+        <span className="inline-block w-1.5 h-3 bg-purple-400 dark:bg-purple-500 animate-pulse ml-0.5 align-text-bottom rounded-sm" />
+      )}
+    </div>
+  )
+);
+SubagentTextMessage.displayName = 'SubagentTextMessage';
+
+// ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
@@ -202,17 +220,11 @@ const TaskSubagentMessages: React.FC<TaskSubagentMessagesProps> = ({
           if (!content) return null;
 
           return (
-            <div
+            <SubagentTextMessage
               key={`child-text-${idx}`}
-              className="text-xs text-gray-600 dark:text-gray-400 py-1 pl-2 border-l-2 border-purple-200/50 dark:border-purple-700/50"
-            >
-              <Markdown className="prose prose-xs dark:prose-invert max-w-none text-xs text-gray-600 dark:text-gray-400 prose-p:my-0.5 prose-headings:text-xs prose-pre:text-xs prose-code:text-xs">
-                {content}
-              </Markdown>
-              {child.isStreaming && (
-                <span className="inline-block w-1.5 h-3 bg-purple-400 dark:bg-purple-500 animate-pulse ml-0.5 align-text-bottom rounded-sm" />
-              )}
-            </div>
+              content={content}
+              isStreaming={child.isStreaming}
+            />
           );
         })}
       </div>
@@ -220,4 +232,4 @@ const TaskSubagentMessages: React.FC<TaskSubagentMessagesProps> = ({
   );
 };
 
-export default TaskSubagentMessages;
+export default React.memo(TaskSubagentMessages);

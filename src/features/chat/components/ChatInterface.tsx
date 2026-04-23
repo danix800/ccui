@@ -1566,6 +1566,32 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     [currentSessionId, deleteTurnReview]
   );
 
+  // Stable callback refs for itemContent (avoids breaking MessageComponent memo)
+  const handlePreviewImage = useCallback(
+    (img?: { src: string; alt?: string }) => {
+      if (img) {
+        handleUnifiedImageOpen({
+          type: 'data-url',
+          src: img.src,
+          alt: img.alt || 'Image',
+        });
+      }
+    },
+    [handleUnifiedImageOpen]
+  );
+
+  const handleKnowledgeFeedback = useCallback(
+    (entryId: string, rating: 'good' | 'poor') =>
+      submitKnowledgeFeedback(entryId, rating, 'tool_query', currentSessionId!),
+    [submitKnowledgeFeedback, currentSessionId]
+  );
+
+  const handleInjectionFeedback = useCallback(
+    (entryId: string, rating: 'good' | 'poor') =>
+      submitKnowledgeFeedback(entryId, rating, 'injection', currentSessionId!),
+    [submitKnowledgeFeedback, currentSessionId]
+  );
+
   // Don't render if no project is selected
   if (!selectedProject) {
     return (
@@ -1642,7 +1668,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     }}
                     data={visibleMessages}
                     defaultItemHeight={storedItemHeight}
-                    overscan={800}
+                    overscan={400}
                     itemSize={handleItemSize}
                     followOutput={(isAtBottom) => {
                       if (isNavigatingRef.current) return false;
@@ -1660,7 +1686,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     atTopStateChange={(atTop) => {
                       setIsAtTop(atTop);
                     }}
-                    increaseViewportBy={{ top: 600, bottom: 400 }}
+                    increaseViewportBy={{ top: 300, bottom: 200 }}
                     rangeChanged={({ startIndex, endIndex }) => {
                       const ids = new Set<string>();
                       for (let i = startIndex; i <= endIndex; i++) {
@@ -1713,14 +1739,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                             <KnowledgeInjectionCard
                               entries={turnEntries}
                               feedbackLoading={feedbackLoading}
-                              onFeedback={(entryId, rating) =>
-                                submitKnowledgeFeedback(
-                                  entryId,
-                                  rating,
-                                  'injection',
-                                  currentSessionId!
-                                )
-                              }
+                              onFeedback={handleInjectionFeedback}
                             />
                           )}
                           <div className="px-0 py-1.5 sm:px-4 sm:py-2">
@@ -1755,23 +1774,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                               }
                               onRegisterImage={registerImagePath}
                               onRegisterUnifiedImage={registerImage}
-                              onPreviewImage={(img) => {
-                                if (img) {
-                                  handleUnifiedImageOpen({
-                                    type: 'data-url',
-                                    src: img.src,
-                                    alt: img.alt || 'Image',
-                                  });
-                                }
-                              }}
-                              onKnowledgeFeedback={(entryId, rating) =>
-                                submitKnowledgeFeedback(
-                                  entryId,
-                                  rating,
-                                  'tool_query',
-                                  currentSessionId!
-                                )
-                              }
+                              onPreviewImage={handlePreviewImage}
+                              onKnowledgeFeedback={handleKnowledgeFeedback}
                               sessionId={currentSessionId ?? undefined}
                               turnIndex={
                                 isTurnEnd(index) && turnIndexByMessageIndex[index] >= 0

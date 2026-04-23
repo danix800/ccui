@@ -145,7 +145,7 @@ const markdownComponents: Components = {
 /**
  * Small wrapper to keep markdown behavior consistent in one place
  */
-const Markdown: React.FC<MarkdownProps> = ({ children, className }) => {
+const Markdown: React.FC<MarkdownProps> = React.memo(({ children, className }) => {
   const content = normalizeInlineCodeFences(unescapeWithMathProtection(String(children ?? '')));
   const remarkPlugins = useMemo<PluggableList>(() => [remarkGfm, remarkMath], []);
   // Configure KaTeX with strict: false to ignore malformed LaTeX instead of throwing warnings
@@ -162,6 +162,7 @@ const Markdown: React.FC<MarkdownProps> = ({ children, className }) => {
       </ReactMarkdown>
     </div>
   );
-};
+});
+Markdown.displayName = 'Markdown';
 
 export default Markdown;
