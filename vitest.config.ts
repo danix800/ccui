@@ -21,7 +21,7 @@ export default defineConfig({
     globals: true,
     setupFiles: ['src/__tests__/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
-    exclude: ['node_modules', 'dist', 'e2e', 'server'],
+    exclude: ['node_modules', 'dist', 'e2e', 'server', '.worktrees'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,tsx}'],
