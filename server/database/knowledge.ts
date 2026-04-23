@@ -1367,6 +1367,22 @@ const knowledgeDb = {
     ).changes;
   },
 
+  /**
+   * Delete ALL session refs created before a given timestamp, regardless of type.
+   * Used after compaction: both injection and extraction refs are stale because
+   * the entire pre-compact context is gone.
+   */
+  clearSessionRefsBefore: (sessionId: string, before: string): number => {
+    return (
+      db
+        .prepare(
+          `DELETE FROM session_knowledge_refs
+         WHERE session_id = ? AND created_at < ?`
+        )
+        .run(sessionId, before) as { changes: number }
+    ).changes;
+  },
+
   // ── Knowledge Feedback (append-only audit log) ─────────────────────
   insertFeedback: (entryId: string, sessionId: string, rating: string, refType: string): void => {
     db.prepare(

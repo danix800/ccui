@@ -397,24 +397,19 @@ async function queryClaudeSDK(
       return;
     }
 
-    // --- Clear stale injection refs after compaction ---
-    // After /compact, previously-injected knowledge entries are no longer visible
-    // in the conversation context. Clear 'injection' refs created before the
-    // compact boundary so they can be re-injected. 'extraction' refs are kept to
-    // avoid echoing back entries the agent already produced.
+    // --- Clear stale refs after compaction ---
+    // After /compact, the entire pre-compact context is gone — both previously
+    // injected AND extracted knowledge entries are no longer visible. Clear all
+    // refs created before the compact boundary so entries can be re-injected.
     // This is idempotent: once pre-compact refs are cleared, subsequent turns
     // find nothing to clear.
     if (sessionId && options.cwd && options.appSessionId) {
       try {
         const compactTime = await getCompactBoundaryTime(options.cwd, sessionId);
         if (compactTime) {
-          const cleared = knowledgeRepo.clearSessionRefsByTypeBefore(
-            options.appSessionId,
-            'injection',
-            compactTime
-          );
+          const cleared = knowledgeRepo.clearSessionRefsBefore(options.appSessionId, compactTime);
           if (cleared > 0) {
-            log.info('Cleared pre-compact injection refs', {
+            log.info('Cleared pre-compact session refs', {
               sessionId: options.appSessionId.slice(0, 16),
               cleared,
               compactTime,

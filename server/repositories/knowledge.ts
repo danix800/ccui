@@ -320,6 +320,10 @@ class KnowledgeRepository {
     return knowledgeDb.clearSessionRefsByTypeBefore(sessionId, refType, before);
   }
 
+  clearSessionRefsBefore(sessionId: string, before: string): number {
+    return knowledgeDb.clearSessionRefsBefore(sessionId, before);
+  }
+
   getSessionRefsWithEntries(sessionId: string): Array<{
     entry: KnowledgeEntry;
     refType: string;
