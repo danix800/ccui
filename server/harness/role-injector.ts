@@ -10,6 +10,8 @@ const log = createLogger(import.meta.url);
 const ROLE_PATTERN = /<role>(generator|evaluator)<\/role>/;
 const FEATURE_LIST_PATTERN = /<feature-list>(fl-[a-z0-9]+)<\/feature-list>/;
 const PARENT_SESSION_PATTERN = /<!-- session-identity:parent session=(\S+) project=(\S+) -->/;
+const TASK_BRIEF_PATTERN = /<task-brief>/;
+const ASSIGNED_ITEMS_PATTERN = /<assigned-items>/;
 
 const ROLES_DIR = path.join(import.meta.dirname, 'roles');
 
@@ -72,6 +74,14 @@ export function injectRolePrompt(initialMessage: string): HarnessInjectionResult
   if (parentMatch) {
     parentSessionId = parentMatch[1];
     log.debug('parent session ID extracted', { parentSessionId });
+  }
+
+  // Log presence of task-brief and assigned-items tags
+  if (TASK_BRIEF_PATTERN.test(message)) {
+    log.info('task-brief tag detected in initial message', { role, featureListId });
+  }
+  if (ASSIGNED_ITEMS_PATTERN.test(message)) {
+    log.info('assigned-items tag detected in initial message', { role, featureListId });
   }
 
   return { message, role, featureListId, parentSessionId };

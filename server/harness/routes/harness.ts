@@ -41,7 +41,17 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     express.json(),
     (req: Request, res: Response) => {
       try {
-        const { id, sessionId, projectPath, name, description, features } = req.body;
+        const {
+          id,
+          sessionId,
+          projectPath,
+          name,
+          description,
+          brief,
+          budgetClass,
+          scopeFiles,
+          features,
+        } = req.body;
         if (!id || !sessionId || !name || !features || !Array.isArray(features)) {
           return res
             .status(400)
@@ -53,6 +63,9 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           projectPath,
           name,
           description,
+          brief,
+          budgetClass,
+          scopeFiles,
           features,
         });
         res.status(201).json({ success: true, data: list });
@@ -134,18 +147,71 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     (req: Request, res: Response) => {
       try {
         const { featureId } = req.params;
-        const { status, notes } = req.body;
+        const { status, notes, sessionId: requestSessionId } = req.body;
         if (!status) return res.status(400).json({ error: 'status is required' });
         if (!VALID_FEATURE_STATUSES.has(status)) {
           return res.status(400).json({
             error: `invalid status: '${status}'. must be one of: ${[...VALID_FEATURE_STATUSES].join(', ')}`,
           });
         }
-        const updated = harnessDb.updateFeature(featureId, { status, notes });
-        if (!updated) return res.status(404).json({ error: 'Feature item not found' });
+        const result = harnessDb.updateFeature(
+          featureId,
+          { status, notes },
+          requestSessionId || undefined
+        );
+        if (result.conflict) {
+          return res.status(409).json({ error: 'Feature item is locked by another session' });
+        }
+        if (!result.updated) return res.status(404).json({ error: 'Feature item not found' });
         res.json({ success: true });
       } catch (error) {
         log.error('update feature error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // POST /harness/feature-items/:featureId/lock — acquire lock
+  router.post(
+    '/harness/feature-items/:featureId/lock',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { featureId } = req.params;
+        const { sessionId } = req.body;
+        if (!sessionId) return res.status(400).json({ error: 'sessionId is required' });
+        const locked = harnessDb.lockFeatureItem(featureId, sessionId);
+        if (!locked) {
+          return res
+            .status(409)
+            .json({ error: 'Feature item is already locked by another session' });
+        }
+        res.json({ success: true });
+      } catch (error) {
+        log.error('lock feature item error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // DELETE /harness/feature-items/:featureId/lock — release lock
+  router.delete(
+    '/harness/feature-items/:featureId/lock',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { featureId } = req.params;
+        const { sessionId } = req.body;
+        if (!sessionId) return res.status(400).json({ error: 'sessionId is required' });
+        const unlocked = harnessDb.unlockFeatureItem(featureId, sessionId);
+        if (!unlocked) {
+          return res.status(404).json({ error: 'Lock not found or not owned by this session' });
+        }
+        res.json({ success: true });
+      } catch (error) {
+        log.error('unlock feature item error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }

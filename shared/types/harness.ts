@@ -13,6 +13,12 @@ export interface FeatureItem {
   status: FeatureStatus;
   acceptanceCriteria: string | null;
   notes: string | null;
+  brief: string | null;
+  scopeFiles: string[] | null;
+  assignedSessionId: string | null;
+  lockedBy: string | null;
+  lockedAt: string | null;
+  budgetClass: string | null;
   completedAt: string | null;
   createdAt: string | null;
 }
@@ -23,6 +29,9 @@ export interface FeatureList {
   projectPath: string | null;
   name: string;
   description: string | null;
+  brief: string | null;
+  budgetClass: string | null;
+  scopeFiles: string[] | null;
   createdAt: string;
   items: FeatureItem[];
 }
@@ -159,6 +168,9 @@ export interface FeatureListSummary {
   projectPath: string | null;
   name: string;
   description: string | null;
+  brief: string | null;
+  budgetClass: string | null;
+  scopeFiles: string[] | null;
   createdAt: string;
   stats: FeatureStats;
   sessionCount: { generator: number; evaluator: number };

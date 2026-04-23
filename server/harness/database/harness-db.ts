@@ -71,6 +71,37 @@ for (const { table, column, type } of softDeleteMigrations) {
   }
 }
 
+// Runtime migration: feature_lists — brief, budget_class, scope_files
+for (const { column, type } of [
+  { column: 'brief', type: 'TEXT DEFAULT NULL' },
+  { column: 'budget_class', type: 'TEXT DEFAULT NULL' },
+  { column: 'scope_files', type: 'TEXT DEFAULT NULL' },
+]) {
+  try {
+    db.prepare(`ALTER TABLE feature_lists ADD COLUMN ${column} ${type}`).run();
+    log.info(`migration: added ${column} column to feature_lists`);
+  } catch {
+    // Column already exists — expected on subsequent startups
+  }
+}
+
+// Runtime migration: feature_items — brief, scope_files, assigned_session_id, locked_by, locked_at, budget_class
+for (const { column, type } of [
+  { column: 'brief', type: 'TEXT DEFAULT NULL' },
+  { column: 'scope_files', type: 'TEXT DEFAULT NULL' },
+  { column: 'assigned_session_id', type: 'TEXT DEFAULT NULL' },
+  { column: 'locked_by', type: 'TEXT DEFAULT NULL' },
+  { column: 'locked_at', type: 'DATETIME DEFAULT NULL' },
+  { column: 'budget_class', type: 'TEXT DEFAULT NULL' },
+]) {
+  try {
+    db.prepare(`ALTER TABLE feature_items ADD COLUMN ${column} ${type}`).run();
+    log.info(`migration: added ${column} column to feature_items`);
+  } catch {
+    // Column already exists — expected on subsequent startups
+  }
+}
+
 // Runtime migration: ensure indexes exist for deleted_at and status columns
 const indexMigrations = [
   'CREATE INDEX IF NOT EXISTS idx_feature_lists_deleted ON feature_lists(deleted_at)',
@@ -97,6 +128,9 @@ interface FeatureListRow {
   project_path: string | null;
   name: string;
   description: string | null;
+  brief: string | null;
+  budget_class: string | null;
+  scope_files: string | null;
   created_at: string;
 }
 
@@ -109,6 +143,12 @@ interface FeatureItemRow {
   status: string;
   acceptance_criteria: string | null;
   notes: string | null;
+  brief: string | null;
+  scope_files: string | null;
+  assigned_session_id: string | null;
+  locked_by: string | null;
+  locked_at: string | null;
+  budget_class: string | null;
   completed_at: string | null;
   created_at: string | null;
 }
@@ -166,6 +206,12 @@ function toFeatureItem(row: FeatureItemRow): FeatureItem {
     status: row.status as FeatureStatus,
     acceptanceCriteria: row.acceptance_criteria,
     notes: row.notes,
+    brief: row.brief ?? null,
+    scopeFiles: row.scope_files ? (JSON.parse(row.scope_files) as string[]) : null,
+    assignedSessionId: row.assigned_session_id ?? null,
+    lockedBy: row.locked_by ?? null,
+    lockedAt: row.locked_at ?? null,
+    budgetClass: row.budget_class ?? null,
     completedAt: row.completed_at,
     createdAt: row.created_at,
   };
@@ -268,10 +314,16 @@ export interface CreateFeatureListInput {
   projectPath?: string | null;
   name: string;
   description?: string | null;
+  brief?: string | null;
+  budgetClass?: string | null;
+  scopeFiles?: string[] | null;
   features: Array<{
     name: string;
     description?: string;
     acceptanceCriteria?: string;
+    brief?: string;
+    scopeFiles?: string[];
+    assignedSessionId?: string;
   }>;
 }
 
@@ -284,28 +336,53 @@ export const harnessDb = {
   // ── Feature Lists ──
 
   createFeatureList(input: CreateFeatureListInput): FeatureList {
-    const { id, sessionId, projectPath = null, name = '', description = null, features } = input;
+    const {
+      id,
+      sessionId,
+      projectPath = null,
+      name = '',
+      description = null,
+      brief = null,
+      budgetClass = null,
+      scopeFiles = null,
+      features,
+    } = input;
+
+    const scopeFilesJson = scopeFiles ? JSON.stringify(scopeFiles) : null;
 
     const insertList = db.prepare(
-      'INSERT INTO feature_lists (id, session_id, project_path, name, description) VALUES (?, ?, ?, ?, ?)'
+      'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     );
     const insertItem = db.prepare(
-      'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria, created_at) VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
+      'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria, brief, scope_files, assigned_session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
     );
 
     const transaction = db.transaction(() => {
-      insertList.run(id, sessionId, projectPath, name, description);
+      insertList.run(
+        id,
+        sessionId,
+        projectPath,
+        name,
+        description,
+        brief,
+        budgetClass,
+        scopeFilesJson
+      );
       const items: FeatureItem[] = [];
       for (let i = 0; i < features.length; i++) {
         const f = features[i];
         const itemId = `${id}-${i + 1}`;
+        const itemScopeFiles = f.scopeFiles ? JSON.stringify(f.scopeFiles) : null;
         insertItem.run(
           itemId,
           id,
           i + 1,
           f.name,
           f.description || null,
-          f.acceptanceCriteria || null
+          f.acceptanceCriteria || null,
+          f.brief || null,
+          itemScopeFiles,
+          f.assignedSessionId || null
         );
         items.push({
           id: itemId,
@@ -316,6 +393,12 @@ export const harnessDb = {
           status: 'pending',
           acceptanceCriteria: f.acceptanceCriteria || null,
           notes: null,
+          brief: f.brief || null,
+          scopeFiles: f.scopeFiles || null,
+          assignedSessionId: f.assignedSessionId || null,
+          lockedBy: null,
+          lockedAt: null,
+          budgetClass: null,
           completedAt: null,
           createdAt: new Date().toISOString(),
         });
@@ -344,6 +427,9 @@ export const harnessDb = {
       projectPath,
       name,
       description,
+      brief,
+      budgetClass,
+      scopeFiles,
       createdAt: new Date().toISOString(),
       items,
     };
@@ -376,6 +462,9 @@ export const harnessDb = {
       projectPath: listRow.project_path,
       name: listRow.name || '',
       description: listRow.description || null,
+      brief: listRow.brief ?? null,
+      budgetClass: listRow.budget_class ?? null,
+      scopeFiles: listRow.scope_files ? (JSON.parse(listRow.scope_files) as string[]) : null,
       createdAt: listRow.created_at,
       items: itemRows.map(toFeatureItem),
     };
@@ -419,6 +508,9 @@ export const harnessDb = {
       projectPath: string | null;
       name: string;
       description: string | null;
+      brief: string | null;
+      budgetClass: string | null;
+      scopeFiles: string[] | null;
       createdAt: string;
       stats: FeatureStats;
       sessionCount: { generator: number; evaluator: number };
@@ -534,6 +626,9 @@ export const harnessDb = {
         projectPath: row.project_path,
         name: row.name || '',
         description: row.description || null,
+        brief: row.brief ?? null,
+        budgetClass: row.budget_class ?? null,
+        scopeFiles: row.scope_files ? (JSON.parse(row.scope_files) as string[]) : null,
         createdAt: row.created_at,
         stats,
         sessionCount,
@@ -545,16 +640,53 @@ export const harnessDb = {
     return { data, total: totalRow.count };
   },
 
-  updateFeature(featureId: string, input: UpdateFeatureInput): boolean {
+  updateFeature(
+    featureId: string,
+    input: UpdateFeatureInput,
+    requestSessionId?: string
+  ): { updated: boolean; conflict?: boolean } {
+    // Check lock conflict: if item is locked by another session, reject
+    if (requestSessionId) {
+      const item = db
+        .prepare('SELECT locked_by FROM feature_items WHERE id = ? AND deleted_at IS NULL')
+        .get(featureId) as { locked_by: string | null } | undefined;
+      if (item?.locked_by && item.locked_by !== requestSessionId) {
+        log.warn('updateFeature conflict: item locked by another session', {
+          featureId,
+          lockedBy: item.locked_by,
+          requestSessionId,
+        });
+        return { updated: false, conflict: true };
+      }
+    }
+
     const completedAt = input.status === 'completed' ? new Date().toISOString() : null;
-    const stmt = db.prepare(
-      'UPDATE feature_items SET status = ?, notes = COALESCE(?, notes), completed_at = COALESCE(?, completed_at), updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL'
-    );
-    const result = stmt.run(input.status, input.notes || null, completedAt, featureId) as RunResult;
+
+    // Auto-lock on in_progress if not locked by someone else
+    if (input.status === 'in_progress' && requestSessionId) {
+      db.prepare(
+        'UPDATE feature_items SET locked_by = ?, locked_at = CURRENT_TIMESTAMP WHERE id = ? AND (locked_by IS NULL OR locked_by = ?) AND deleted_at IS NULL'
+      ).run(requestSessionId, featureId, requestSessionId);
+    }
+
+    // Auto-unlock on completed/blocked/skipped
+    const shouldUnlock =
+      input.status === 'completed' || input.status === 'blocked' || input.status === 'skipped';
+
+    let sql =
+      'UPDATE feature_items SET status = ?, notes = COALESCE(?, notes), completed_at = COALESCE(?, completed_at), updated_at = CURRENT_TIMESTAMP';
+    const params: (string | null)[] = [input.status, input.notes || null, completedAt];
+    if (shouldUnlock) {
+      sql += ', locked_by = NULL, locked_at = NULL';
+    }
+    sql += ' WHERE id = ? AND deleted_at IS NULL';
+    params.push(featureId);
+
+    const result = db.prepare(sql).run(...params) as RunResult;
     if (result.changes > 0) {
       log.debug('feature updated', { featureId, status: input.status });
     }
-    return result.changes > 0;
+    return { updated: result.changes > 0 };
   },
 
   getFeatureStats(listId: string): FeatureStats {
@@ -593,6 +725,45 @@ export const harnessDb = {
       }
     }
     return stats;
+  },
+
+  /** CAS lock: succeeds only if item is unlocked or already locked by the same session. */
+  lockFeatureItem(itemId: string, sessionId: string): boolean {
+    const result = db
+      .prepare(
+        'UPDATE feature_items SET locked_by = ?, locked_at = CURRENT_TIMESTAMP WHERE id = ? AND (locked_by IS NULL OR locked_by = ?) AND deleted_at IS NULL'
+      )
+      .run(sessionId, itemId, sessionId) as RunResult;
+    if (result.changes > 0) {
+      log.debug('feature item locked', { itemId, sessionId });
+    }
+    return result.changes > 0;
+  },
+
+  /** Unlock: only the holder can release. */
+  unlockFeatureItem(itemId: string, sessionId: string): boolean {
+    const result = db
+      .prepare(
+        'UPDATE feature_items SET locked_by = NULL, locked_at = NULL WHERE id = ? AND locked_by = ? AND deleted_at IS NULL'
+      )
+      .run(itemId, sessionId) as RunResult;
+    if (result.changes > 0) {
+      log.debug('feature item unlocked', { itemId, sessionId });
+    }
+    return result.changes > 0;
+  },
+
+  /** Assign an item to a Generator session. */
+  assignFeatureItem(itemId: string, sessionId: string): boolean {
+    const result = db
+      .prepare(
+        'UPDATE feature_items SET assigned_session_id = ? WHERE id = ? AND deleted_at IS NULL'
+      )
+      .run(sessionId, itemId) as RunResult;
+    if (result.changes > 0) {
+      log.debug('feature item assigned', { itemId, sessionId });
+    }
+    return result.changes > 0;
   },
 
   getFeatureListSummary(listId: string):

@@ -22,6 +22,27 @@
 
 **⛔ 找不到 feature_list_id 时：不要跳过 feature tracking，不要继续写代码。** 立即通过 `send_message` 回调 Planner 询问："未在消息中找到 feature_list_id，请确认"，等待回复后再开始工作。
 
+### Task Brief（任务简报）
+
+如果初始消息中包含 `<task-brief>` 标签：
+
+1. **先读 Brief** — 理解 Goal、Acceptance Criteria、Context Snapshot、Interface Contract、Anti-scope
+2. **按 Context Snapshot 导航** — Brief 中提到的文件路径和行号是你的起点
+3. **遵守 Anti-scope** — Brief 中明确排除的内容不要实现
+4. **遵守 Interface Contract** — 与其他 item/FL 的接口约定必须严格遵循
+
+如果没有 `<task-brief>` 标签，按原有流程工作。
+
+### Assigned Items（分配的功能项）
+
+如果初始消息中包含 `<assigned-items>` 标签：
+
+- **仅处理列出的 item IDs** — 忽略 FL 中未列出的其他 items
+- 调用 `get_feature_list` 后，只关注 assigned items 对应的条目
+- 更新 feature 状态时系统会自动处理锁定
+
+如果没有 `<assigned-items>` 标签，处理 FL 中所有 pending 的 items（向后兼容）。
+
 ### 可用 MCP 工具
 
 | 工具                                                      | 用途           | 何时调用                      |

@@ -319,6 +319,9 @@ CREATE TABLE IF NOT EXISTS feature_lists (
     project_path TEXT,
     name TEXT NOT NULL DEFAULT '',
     description TEXT,
+    brief TEXT DEFAULT NULL,
+    budget_class TEXT DEFAULT NULL,
+    scope_files TEXT DEFAULT NULL,
     deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -332,6 +335,12 @@ CREATE TABLE IF NOT EXISTS feature_items (
     status TEXT DEFAULT 'pending',
     acceptance_criteria TEXT,
     notes TEXT,
+    brief TEXT DEFAULT NULL,
+    scope_files TEXT DEFAULT NULL,
+    assigned_session_id TEXT DEFAULT NULL,
+    locked_by TEXT DEFAULT NULL,
+    locked_at DATETIME DEFAULT NULL,
+    budget_class TEXT DEFAULT NULL,
     completed_at DATETIME,
     deleted_at DATETIME DEFAULT NULL,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP

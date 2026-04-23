@@ -101,6 +101,8 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         name: str,
         features: list[dict],
         description: Optional[str] = None,
+        brief: Optional[str] = None,
+        scope_files: Optional[list[str]] = None,
         project_path: Optional[str] = None,
     ) -> str:
         """
@@ -110,23 +112,30 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         Args:
             session_id: YOUR (Planner's) session ID, not the Generator's.
             name: A short name for this feature list (required).
-            features: List of dicts with 'name' (required), 'description', 'acceptance_criteria'
+            features: List of dicts with 'name' (required), 'description', 'acceptance_criteria', 'brief', 'scope_files', 'assigned_session_id'
             description: Optional longer description of the feature list's purpose.
+            brief: Optional FL-level task brief (goal, context, constraints).
+            scope_files: Optional FL-level list of relevant file paths.
             project_path: Optional project path for context
         """
         try:
             list_id = f"fl-{uuid.uuid4().hex[:12]}"
+            body = {
+                "id": list_id,
+                "sessionId": session_id,
+                "name": name,
+                "description": description,
+                "projectPath": project_path,
+                "features": features,
+            }
+            if brief is not None:
+                body["brief"] = brief
+            if scope_files is not None:
+                body["scopeFiles"] = scope_files
             async with httpx.AsyncClient() as client:
                 response = await client.post(
                     f"{claude_code_ui_url}/api/internal/harness/feature-lists",
-                    json={
-                        "id": list_id,
-                        "sessionId": session_id,
-                        "name": name,
-                        "description": description,
-                        "projectPath": project_path,
-                        "features": features,
-                    },
+                    json=body,
                     headers=get_headers(),
                     timeout=30.0,
                 )
@@ -672,6 +681,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
     async def create_generator(
         feature_list_id: str,
         task: str,
+        assigned_items: Optional[list[str]] = None,
         project_path: Optional[str] = None,
         model: str = "claude-opus-4-6",
         permission_mode: str = "bypass_all",
@@ -685,6 +695,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         Args:
             feature_list_id: Required. The feature list ID to bind (e.g. 'fl-abc123').
             task: Required. Plain-text task description for the Generator.
+            assigned_items: Optional list of feature item IDs this Generator should work on.
             project_path: Project path. Defaults to current working directory.
             model: Model to use. Default: claude-opus-4-6.
             permission_mode: Permission mode. Default: bypass_all.
@@ -698,10 +709,47 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
 
         resolved_project_path = project_path or os.getcwd()
 
+        # Fetch FL data for brief injection
+        fl_brief = ""
+        item_briefs = []
+        assigned_items_tag = ""
+        try:
+            async with httpx.AsyncClient() as client:
+                fl_resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if fl_resp.status_code == 200:
+                    fl_data = fl_resp.json().get("data", {})
+                    fl_brief = fl_data.get("brief") or ""
+
+                    if assigned_items:
+                        for item in fl_data.get("items", []):
+                            if item["id"] in assigned_items and item.get("brief"):
+                                item_briefs.append(f"### {item['name']}\n{item['brief']}")
+        except Exception as e:
+            log(f"Warning: failed to fetch FL data for brief injection: {e}")
+
+        # Build brief injection
+        combined_brief = fl_brief
+        if item_briefs:
+            combined_brief += "\n\n## Item-Specific Context\n" + "\n\n".join(item_briefs)
+
+        brief_text = ""
+        if combined_brief.strip():
+            brief_text = f"\n<task-brief>\n{combined_brief.strip()}\n</task-brief>\n"
+
+        # Build assigned-items tag
+        if assigned_items:
+            assigned_items_tag = f"\n<assigned-items>{', '.join(assigned_items)}</assigned-items>\n"
+
         # Construct initial_message with role tags
         initial_message = (
             f"<role>generator</role>\n"
-            f"<feature-list>{feature_list_id}</feature-list>\n\n"
+            f"<feature-list>{feature_list_id}</feature-list>\n"
+            f"{brief_text}"
+            f"{assigned_items_tag}\n"
             f"{task}"
         )
 
@@ -742,11 +790,29 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 if not session_id and request_id:
                     session_id = await _poll_session_id(client, request_id)
 
+                # Assign items to this Generator session (best-effort)
+                if session_id and assigned_items:
+                    for item_id in assigned_items:
+                        try:
+                            await client.put(
+                                f"{claude_code_ui_url}/api/internal/harness/feature-items/{item_id}",
+                                json={"status": "pending", "sessionId": session_id},
+                                headers=get_headers(),
+                                timeout=10.0,
+                            )
+                        except Exception:
+                            pass  # Best-effort assignment
+
+                assigned_info = ""
+                if assigned_items:
+                    assigned_info = f"\nAssigned Items: {', '.join(assigned_items)}"
+
                 return (
                     f"Generator session created!\n\n"
                     f"Request ID: {request_id}\n"
                     f"Session ID: {session_id or 'pending'}\n"
-                    f"Feature List: {feature_list_id}\n"
+                    f"Feature List: {feature_list_id}"
+                    f"{assigned_info}\n"
                     f"Project: {resolved_project_path}\n"
                     f"Model: {model}"
                 )
