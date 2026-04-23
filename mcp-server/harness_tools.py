@@ -1000,8 +1000,8 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         dep_map: dict[str, set[str]] = {}
         try:
             async with httpx.AsyncClient() as client:
-                for item in items:
-                    item_id = item["id"]
+
+                async def _fetch_item_deps(item_id: str) -> tuple[str, set[str]]:
                     resp = await client.get(
                         f"{claude_code_ui_url}/api/internal/harness/dependencies",
                         params={"sourceType": "feature_item", "sourceId": item_id},
@@ -1010,13 +1010,17 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     )
                     if resp.status_code == 200:
                         deps = resp.json().get("data", [])
-                        dep_map[item_id] = {
+                        return item_id, {
                             d["dependsOnId"]
                             for d in deps
                             if d.get("dependsOnType") == "feature_item"
                         }
-                    else:
-                        dep_map[item_id] = set()
+                    return item_id, set()
+
+                results = await asyncio.gather(
+                    *[_fetch_item_deps(item["id"]) for item in items]
+                )
+                dep_map = dict(results)
         except Exception:
             dep_map = {item["id"]: set() for item in items}
 

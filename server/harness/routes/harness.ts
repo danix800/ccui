@@ -331,6 +331,11 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           dependsOnType as DependencyEntityType,
           dependsOnId
         );
+        if (!dep) {
+          return res
+            .status(409)
+            .json({ error: `Dependency already exists: ${sourceId} → ${dependsOnId}` });
+        }
         res.status(201).json({ success: true, data: dep });
       } catch (error) {
         log.error('add dependency error', { err: error });

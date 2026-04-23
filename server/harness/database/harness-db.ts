@@ -1146,17 +1146,24 @@ export const harnessDb = {
 
   // ── Dependencies ──
 
-  /** Add a dependency between two entities (FL or Item). */
+  /** Add a dependency between two entities (FL or Item). Returns null if duplicate. */
   addDependency(
     id: string,
     sourceType: DependencyEntityType,
     sourceId: string,
     dependsOnType: DependencyEntityType,
     dependsOnId: string
-  ): HarnessDependency {
-    db.prepare(
-      'INSERT INTO harness_dependencies (id, source_type, source_id, depends_on_type, depends_on_id) VALUES (?, ?, ?, ?, ?)'
-    ).run(id, sourceType, sourceId, dependsOnType, dependsOnId);
+  ): HarnessDependency | null {
+    const result = db
+      .prepare(
+        'INSERT OR IGNORE INTO harness_dependencies (id, source_type, source_id, depends_on_type, depends_on_id) VALUES (?, ?, ?, ?, ?)'
+      )
+      .run(id, sourceType, sourceId, dependsOnType, dependsOnId) as RunResult;
+
+    if (result.changes === 0) {
+      log.debug('dependency already exists', { sourceId, dependsOnId });
+      return null;
+    }
 
     log.info('dependency added', { id, sourceType, sourceId, dependsOnType, dependsOnId });
 
