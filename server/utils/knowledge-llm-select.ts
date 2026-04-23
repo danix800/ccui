@@ -94,7 +94,7 @@ Ordered by relevance (most relevant first). No explanation.`;
     }
 
     // Extract JSON array from response (may be wrapped in markdown code block)
-    const jsonMatch = text.match(/\[[\d\s,]+\]/);
+    const jsonMatch = text.match(/\[[\d\s,]*\]/);
     if (!jsonMatch) {
       log.warn('Knowledge LLM selection: no JSON array found in response', {
         text: text.slice(0, 100),
@@ -103,6 +103,10 @@ Ordered by relevance (most relevant first). No explanation.`;
     }
 
     const indices = JSON.parse(jsonMatch[0]) as number[];
+    if (indices.length === 0) {
+      log.debug('Knowledge LLM selection: LLM returned empty array — no relevant entries');
+      return [];
+    }
     const validIds = indices
       .filter((i) => Number.isInteger(i) && i >= 0 && i < candidates.length)
       .slice(0, maxSelect)
