@@ -19,6 +19,7 @@ interface MessageTocPanelProps {
   contentRef: React.RefObject<HTMLDivElement | null>;
   stickyRef: React.MutableRefObject<HTMLDivElement | null>;
   onExpandedChange?: (expanded: boolean) => void;
+  onOpenReader?: () => void;
 }
 
 interface ResolvedHeading {
@@ -32,6 +33,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
   contentRef,
   stickyRef,
   onExpandedChange,
+  onOpenReader,
 }) => {
   const [mode, setMode] = useState<TocMode>(getSavedMode);
   const [hoverExpanded, setHoverExpanded] = useState(false);
@@ -228,35 +230,59 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
             onMouseLeave={mode === 'hover' ? handleMouseLeave : undefined}
           >
             <div className="bg-white dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 rounded-lg shadow-sm text-xs">
-              {/* Header with pin toggle */}
+              {/* Header with reader + pin toggle */}
               <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 dark:border-gray-700/50">
                 <span className="text-gray-500 dark:text-gray-400 font-medium">目录</span>
-                <button
-                  onClick={toggleMode}
-                  className={`p-0.5 rounded transition-colors ${
-                    mode === 'pinned'
-                      ? 'text-blue-500 dark:text-blue-400'
-                      : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
-                  }`}
-                  title={mode === 'pinned' ? '取消固定' : '固定展开'}
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
-                    {mode === 'pinned' ? (
-                      <path
-                        fill="currentColor"
-                        d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
-                      />
-                    ) : (
-                      <path
+                <div className="flex items-center gap-1">
+                  {onOpenReader && (
+                    <button
+                      onClick={onOpenReader}
+                      className="p-0.5 rounded transition-colors text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+                      title="阅读模式"
+                    >
+                      <svg
+                        className="w-3.5 h-3.5"
+                        fill="none"
                         stroke="currentColor"
+                        viewBox="0 0 24 24"
+                        strokeWidth={2}
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
-                      />
-                    )}
-                  </svg>
-                </button>
+                      >
+                        <polyline points="15 3 21 3 21 9" />
+                        <polyline points="9 21 3 21 3 15" />
+                        <line x1="21" y1="3" x2="14" y2="10" />
+                        <line x1="3" y1="21" x2="10" y2="14" />
+                      </svg>
+                    </button>
+                  )}
+                  <button
+                    onClick={toggleMode}
+                    className={`p-0.5 rounded transition-colors ${
+                      mode === 'pinned'
+                        ? 'text-blue-500 dark:text-blue-400'
+                        : 'text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300'
+                    }`}
+                    title={mode === 'pinned' ? '取消固定' : '固定展开'}
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                      {mode === 'pinned' ? (
+                        <path
+                          fill="currentColor"
+                          d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
+                        />
+                      ) : (
+                        <path
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={2}
+                          d="M16 12V4h1V2H7v2h1v8l-2 2v2h5v6l1 1 1-1v-6h5v-2l-2-2z"
+                        />
+                      )}
+                    </svg>
+                  </button>
+                </div>
               </div>
 
               {/* Heading list */}

@@ -4,6 +4,7 @@ import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
+import { useMarkdownReader } from '@/contexts/MarkdownReaderContext';
 import MessageTocPanel from '@/features/chat/components/MessageTocPanel';
 import SessionIdentityCard from '@/features/chat/components/SessionIdentityCard';
 import { extractHeadings } from '@/utils/extractHeadings';
@@ -40,6 +41,7 @@ export function useMessageContentRenderer(
   const tocStickyRef = useRef<HTMLDivElement | null>(null);
   const tocExpandedRef = useRef(false);
   const rafRef = useRef<number | null>(null);
+  const { openReader } = useMarkdownReader();
 
   const rawContent = useMemo(
     () => formatUsageLimitText(String(message.content || '')),
@@ -193,6 +195,7 @@ export function useMessageContentRenderer(
                 contentRef={contentRef}
                 stickyRef={tocStickyRef}
                 onExpandedChange={handleTocExpandedChange}
+                onOpenReader={() => openReader(content)}
               />
             )}
             <ReactMarkdown
