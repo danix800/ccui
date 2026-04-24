@@ -50,7 +50,7 @@ describe('Settings routes', () => {
 
   describe('PATCH /api/settings/api-keys/:keyId/toggle', () => {
     it('should toggle API key status', async () => {
-      if (!createdApiKeyId) return;
+      expect(createdApiKeyId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .patch(`/api/settings/api-keys/${createdApiKeyId}/toggle`)
         .set('Authorization', `Bearer ${token}`)
@@ -70,7 +70,7 @@ describe('Settings routes', () => {
 
   describe('DELETE /api/settings/api-keys/:keyId', () => {
     it('should delete an API key', async () => {
-      if (!createdApiKeyId) return;
+      expect(createdApiKeyId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .delete(`/api/settings/api-keys/${createdApiKeyId}`)
         .set('Authorization', `Bearer ${token}`)
@@ -139,7 +139,7 @@ describe('Settings routes', () => {
 
   describe('DELETE /api/settings/credentials/:credentialId', () => {
     it('should delete a credential', async () => {
-      if (!createdCredentialId) return;
+      expect(createdCredentialId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .delete(`/api/settings/credentials/${createdCredentialId}`)
         .set('Authorization', `Bearer ${token}`)

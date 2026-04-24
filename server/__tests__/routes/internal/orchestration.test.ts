@@ -88,7 +88,7 @@ describe('Internal orchestration routes', () => {
 
   describe('GET /api/internal/orchestration/tasks/:taskId', () => {
     it('should return a specific task', async () => {
-      if (!createdTaskId) return;
+      expect(createdTaskId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .get(`/api/internal/orchestration/tasks/${createdTaskId}`)
         .set('Authorization', `Bearer ${token}`)
@@ -109,7 +109,7 @@ describe('Internal orchestration routes', () => {
 
   describe('PUT /api/internal/orchestration/tasks/:taskId', () => {
     it('should update task status', async () => {
-      if (!createdTaskId) return;
+      expect(createdTaskId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .put(`/api/internal/orchestration/tasks/${createdTaskId}`)
         .set('Authorization', `Bearer ${token}`)
@@ -122,7 +122,7 @@ describe('Internal orchestration routes', () => {
 
   describe('DELETE /api/internal/orchestration/tasks/:taskId', () => {
     it('should delete a task', async () => {
-      if (!createdTaskId) return;
+      expect(createdTaskId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .delete(`/api/internal/orchestration/tasks/${createdTaskId}`)
         .set('Authorization', `Bearer ${token}`)

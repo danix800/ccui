@@ -52,8 +52,8 @@ describe('Internal sessions routes', () => {
           provider: 'claude',
         });
 
-      // Either creates the session or returns an error about the project
-      expect([200, 400, 404, 500]).toContain(res.status);
+      // May succeed or fail depending on project existence
+      expect([200, 400, 404]).toContain(res.status);
       if (res.status === 200) {
         expect(res.body).toHaveProperty('requestId');
       }
@@ -103,7 +103,7 @@ describe('Internal sessions routes', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({ summary: 'Test summary' });
 
-      expect([200, 400, 404, 500]).toContain(res.status);
+      expect([200, 404]).toContain(res.status);
     });
   });
 });

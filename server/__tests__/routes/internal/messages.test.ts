@@ -89,7 +89,7 @@ describe('Internal master messages routes', () => {
 
   describe('GET /api/internal/master/messages/:messageId', () => {
     it('should return a specific message', async () => {
-      if (!createdMessageId) return;
+      expect(createdMessageId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .get(`/api/internal/master/messages/${createdMessageId}`)
         .set('Authorization', `Bearer ${token}`)

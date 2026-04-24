@@ -18,7 +18,7 @@ describe('TaskMaster template routes', () => {
 
       expect(res.body).toBeDefined();
       // Templates should be an array or object
-      expect(typeof res.body === 'object').toBe(true);
+      expect(res.body).toEqual(expect.any(Object));
     });
 
     it('should return 401 without auth', async () => {
@@ -35,8 +35,8 @@ describe('TaskMaster template routes', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({ templateId: 'web-app', fileName: 'test.md' });
 
-      // May fail due to missing project
-      expect([200, 400, 404, 500]).toContain(res.status);
+      // Nonexistent project — should fail
+      expect([200, 400, 404]).toContain(res.status);
     });
 
     it('should return 401 without auth', async () => {

@@ -75,7 +75,7 @@ describe('Internal knowledge routes', () => {
 
   describe('GET /api/internal/knowledge/:entryId', () => {
     it('should return a specific knowledge entry', async () => {
-      if (!createdEntryId) return;
+      expect(createdEntryId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .get(`/api/internal/knowledge/${createdEntryId}`)
         .set('Authorization', `Bearer ${token}`)
@@ -95,7 +95,7 @@ describe('Internal knowledge routes', () => {
 
   describe('PUT /api/internal/knowledge/:entryId', () => {
     it('should update a knowledge entry confidence', async () => {
-      if (!createdEntryId) return;
+      expect(createdEntryId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .put(`/api/internal/knowledge/${createdEntryId}`)
         .set('Authorization', `Bearer ${token}`)
@@ -120,7 +120,7 @@ describe('Internal knowledge routes', () => {
 
   describe('DELETE /api/internal/knowledge/:entryId', () => {
     it('should delete a knowledge entry', async () => {
-      if (!createdEntryId) return;
+      expect(createdEntryId).toBeDefined();
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .delete(`/api/internal/knowledge/${createdEntryId}`)
         .set('Authorization', `Bearer ${token}`)

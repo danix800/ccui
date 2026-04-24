@@ -41,8 +41,8 @@ describe('Cursor routes', () => {
         .set('Authorization', `Bearer ${token}`)
         .send({});
 
-      // Could succeed or fail depending on cursor installation
-      expect([200, 400, 404, 500]).toContain(res.status);
+      // Environment dependent — depends on cursor installation
+      expect([200, 400, 500]).toContain(res.status);
     });
   });
 
