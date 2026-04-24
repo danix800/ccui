@@ -17,6 +17,7 @@ import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@serve
 import { stripSessionKnowledgeBlocks } from '@server/claude-sdk/session-knowledge-extractor';
 import { archiveDb } from '@server/database/archive';
 import { db } from '@server/database/connection';
+import { contextEfficiencyDb } from '@server/database/context-efficiency';
 import { sessionLinksDb } from '@server/database/knowledge';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import { harnessDb } from '@server/harness/database/harness-db';
@@ -1138,6 +1139,13 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
           // Remove indexed messages for the app session (UI message store).
           messageIndexDb.deleteSessionIndex(sessionId!);
+
+          // Remove context-efficiency metrics for this session.
+          try {
+            contextEfficiencyDb.deleteSession(sessionId!);
+          } catch (cleanupErr) {
+            log.warn('[API] Failed to clean up context-efficiency data:', { err: cleanupErr });
+          }
 
           // Clean up session-scoped knowledge entries and links.
           try {
