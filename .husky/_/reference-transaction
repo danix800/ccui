@@ -1,2 +1,4 @@
 #!/usr/bin/env sh
-. "$(dirname "$0")/h"
+# Resolve absolute path to avoid CWD issues during worktree operations
+_h="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/h"
+[ -f "$_h" ] && . "$_h" || exit 0

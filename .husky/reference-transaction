@@ -1,29 +1,38 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
-# Enforce incremental coverage on merge --ff-only into main.
+# Enforce incremental coverage on merge --ff-only INTO main only.
 #
 # reference-transaction fires on every ref update (commit, checkout, merge, …).
-# We only care about "merge into a branch" during the "prepared" phase
-# (before the ref is actually moved), so we can abort if coverage fails.
+# We filter to: prepared phase + refs/heads/main + GIT_REFLOG_ACTION starts with "merge ".
+#
+# In the "prepared" phase HEAD hasn't moved yet, so we pass old/new SHAs
+# to check-merge-coverage.sh which forwards them to check-diff-coverage.js.
 
 [ "$1" != "prepared" ] && exit 0
 
-is_merge=false
+merge_into_main=false
+old_sha=""
+new_sha=""
 while IFS= read -r line; do
   ref=$(echo "$line" | awk '{print $3}')
   case "$ref" in
-    refs/heads/*)
+    refs/heads/main)
       case "$GIT_REFLOG_ACTION" in
-        merge\ *) is_merge=true ;;
+        merge\ *)
+          merge_into_main=true
+          old_sha=$(echo "$line" | awk '{print $1}')
+          new_sha=$(echo "$line" | awk '{print $2}')
+          ;;
       esac
       ;;
   esac
 done
 
-[ "$is_merge" = false ] && exit 0
+[ "$merge_into_main" = false ] && exit 0
 
 echo ""
-echo "🔀 Merge detected — running incremental coverage check..."
+echo "🔀 Merge into main detected ($old_sha → $new_sha)"
+echo "   Running incremental coverage check..."
 echo ""
-bash scripts/check-merge-coverage.sh
+bash scripts/check-merge-coverage.sh --base "$old_sha" --head "$new_sha"

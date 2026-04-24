@@ -39,6 +39,7 @@ function getArg(name, envVar, fallback) {
 
 const THRESHOLD = Number(getArg('threshold', 'DIFF_COVER_THRESHOLD', '50'));
 const BASE = getArg('base', 'DIFF_COVER_BASE', 'main');
+const HEAD_REF = getArg('head', 'DIFF_COVER_HEAD', 'HEAD');
 const VERBOSE = args.includes('--verbose') || args.includes('-v');
 
 // Coverage report paths (relative to project root)
@@ -107,11 +108,11 @@ function mergeCoverage(maps) {
  * Get changed lines (additions only) from git diff against base.
  * Returns Map<absoluteFilePath, Set<lineNumber>>
  */
-function getChangedLines(base) {
+function getChangedLines(base, head) {
   // Find merge base to handle diverged branches
   let mergeBase;
   try {
-    mergeBase = execSync(`git merge-base ${base} HEAD`, {
+    mergeBase = execSync(`git merge-base ${base} ${head}`, {
       cwd: ROOT,
       encoding: 'utf-8',
     }).trim();
@@ -122,7 +123,7 @@ function getChangedLines(base) {
 
   // Get unified diff showing only added/changed lines
   const diff = execSync(
-    `git diff ${mergeBase}...HEAD --unified=0 --diff-filter=AM --no-color`,
+    `git diff ${mergeBase}...${head} --unified=0 --diff-filter=AM --no-color`,
     { cwd: ROOT, encoding: 'utf-8', maxBuffer: 50 * 1024 * 1024 }
   );
 
@@ -185,7 +186,7 @@ function isSourceFile(filePath) {
 
 function main() {
   console.log(`\n📊 Incremental Coverage Check`);
-  console.log(`   Threshold: ${THRESHOLD}% | Base: ${BASE}\n`);
+  console.log(`   Threshold: ${THRESHOLD}% | Base: ${BASE} | Head: ${HEAD_REF}\n`);
 
   // 1. Parse coverage reports
   const coverageMaps = [];
@@ -208,7 +209,7 @@ function main() {
   const coverage = mergeCoverage(coverageMaps);
 
   // 2. Get changed lines
-  const changedLines = getChangedLines(BASE);
+  const changedLines = getChangedLines(BASE, HEAD_REF);
 
   // 3. Calculate incremental coverage
   let totalChanged = 0;
