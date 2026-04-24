@@ -1,0 +1,584 @@
+import { createLogger } from '@server/utils/logger';
+
+import type {
+  CiFile,
+  CiProject,
+  CiSymbol,
+  CallerInfo,
+  DefinitionInfo,
+  ExtractedImport,
+  ExtractedReference,
+  ExtractedSymbol,
+  SymbolOutline,
+} from '@server/code-intelligence/types';
+import type Database from 'better-sqlite3';
+
+const log = createLogger(import.meta.url);
+
+// ── Schema DDL ──────────────────────────────────────────────────────────────
+
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS ci_projects (
+  id          INTEGER PRIMARY KEY,
+  path        TEXT NOT NULL UNIQUE,
+  name        TEXT,
+  created_at  TEXT DEFAULT (datetime('now')),
+  updated_at  TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ci_files (
+  id          INTEGER PRIMARY KEY,
+  project_id  INTEGER NOT NULL REFERENCES ci_projects(id),
+  path        TEXT NOT NULL,
+  language    TEXT,
+  hash        TEXT,
+  indexed_at  TEXT DEFAULT (datetime('now')),
+  UNIQUE(project_id, path)
+);
+
+CREATE TABLE IF NOT EXISTS ci_symbols (
+  id          INTEGER PRIMARY KEY,
+  file_id     INTEGER NOT NULL REFERENCES ci_files(id) ON DELETE CASCADE,
+  name        TEXT NOT NULL,
+  kind        TEXT NOT NULL,
+  signature   TEXT,
+  line_start  INTEGER NOT NULL,
+  line_end    INTEGER NOT NULL,
+  exported    INTEGER DEFAULT 0,
+  parent_id   INTEGER REFERENCES ci_symbols(id),
+  doc_comment TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_ci_symbols_file ON ci_symbols(file_id);
+CREATE INDEX IF NOT EXISTS idx_ci_symbols_name ON ci_symbols(name);
+CREATE INDEX IF NOT EXISTS idx_ci_symbols_kind ON ci_symbols(kind);
+
+CREATE TABLE IF NOT EXISTS ci_references (
+  id          INTEGER PRIMARY KEY,
+  symbol_id   INTEGER NOT NULL REFERENCES ci_symbols(id) ON DELETE CASCADE,
+  from_file_id INTEGER NOT NULL REFERENCES ci_files(id) ON DELETE CASCADE,
+  from_line   INTEGER NOT NULL,
+  ref_kind    TEXT DEFAULT 'usage'
+);
+
+CREATE INDEX IF NOT EXISTS idx_ci_refs_symbol ON ci_references(symbol_id);
+CREATE INDEX IF NOT EXISTS idx_ci_refs_from_file ON ci_references(from_file_id);
+
+CREATE TABLE IF NOT EXISTS ci_file_deps (
+  id          INTEGER PRIMARY KEY,
+  from_file_id INTEGER NOT NULL REFERENCES ci_files(id) ON DELETE CASCADE,
+  to_file_id  INTEGER NOT NULL REFERENCES ci_files(id) ON DELETE CASCADE,
+  UNIQUE(from_file_id, to_file_id)
+);
+
+CREATE TABLE IF NOT EXISTS ci_skeleton_cache (
+  id          INTEGER PRIMARY KEY,
+  project_id  INTEGER NOT NULL REFERENCES ci_projects(id) UNIQUE,
+  content     TEXT NOT NULL,
+  token_count INTEGER,
+  generated_at TEXT DEFAULT (datetime('now'))
+);
+`;
+
+// ── Store class ─────────────────────────────────────────────────────────────
+
+export class CodeIntelligenceStore {
+  constructor(private db: Database.Database) {}
+
+  /** Initialize schema (idempotent) */
+  initSchema(): void {
+    this.db.exec(SCHEMA_SQL);
+    log.info('Code intelligence schema initialized');
+  }
+
+  // ── Project operations ──────────────────────────────────────────────────
+
+  ensureProject(projectPath: string, name?: string): CiProject {
+    const existing = this.db
+      .prepare('SELECT * FROM ci_projects WHERE path = ?')
+      .get(projectPath) as CiProject | undefined;
+    if (existing) return existing;
+
+    const displayName = name || projectPath.split('/').pop() || projectPath;
+    this.db
+      .prepare('INSERT INTO ci_projects (path, name) VALUES (?, ?)')
+      .run(projectPath, displayName);
+    return this.db
+      .prepare('SELECT * FROM ci_projects WHERE path = ?')
+      .get(projectPath) as CiProject;
+  }
+
+  getProject(projectPath: string): CiProject | undefined {
+    return this.db.prepare('SELECT * FROM ci_projects WHERE path = ?').get(projectPath) as
+      | CiProject
+      | undefined;
+  }
+
+  getProjectById(id: number): CiProject | undefined {
+    return this.db.prepare('SELECT * FROM ci_projects WHERE id = ?').get(id) as
+      | CiProject
+      | undefined;
+  }
+
+  // ── File operations ─────────────────────────────────────────────────────
+
+  upsertFile(projectId: number, filePath: string, language: string | null, hash: string): CiFile {
+    this.db
+      .prepare(
+        `INSERT INTO ci_files (project_id, path, language, hash, indexed_at)
+         VALUES (?, ?, ?, ?, datetime('now'))
+         ON CONFLICT(project_id, path)
+         DO UPDATE SET language = excluded.language, hash = excluded.hash, indexed_at = datetime('now')`
+      )
+      .run(projectId, filePath, language, hash);
+    return this.db
+      .prepare('SELECT * FROM ci_files WHERE project_id = ? AND path = ?')
+      .get(projectId, filePath) as CiFile;
+  }
+
+  getFile(projectId: number, filePath: string): CiFile | undefined {
+    return this.db
+      .prepare('SELECT * FROM ci_files WHERE project_id = ? AND path = ?')
+      .get(projectId, filePath) as CiFile | undefined;
+  }
+
+  deleteFile(projectId: number, filePath: string): void {
+    const file = this.getFile(projectId, filePath);
+    if (file) {
+      this.db.prepare('DELETE FROM ci_files WHERE id = ?').run(file.id);
+    }
+  }
+
+  isStale(projectId: number, filePath: string, currentHash: string): boolean {
+    const file = this.getFile(projectId, filePath);
+    if (!file) return true;
+    return file.hash !== currentHash;
+  }
+
+  getFileCount(projectId: number): number {
+    const row = this.db
+      .prepare('SELECT COUNT(*) as count FROM ci_files WHERE project_id = ?')
+      .get(projectId) as { count: number };
+    return row.count;
+  }
+
+  // ── Symbol operations ───────────────────────────────────────────────────
+
+  /** Replace all symbols for a file (delete old, insert new) */
+  upsertFileSymbols(fileId: number, symbols: ExtractedSymbol[]): void {
+    const deleteStmt = this.db.prepare('DELETE FROM ci_symbols WHERE file_id = ?');
+    const insertStmt = this.db.prepare(
+      `INSERT INTO ci_symbols (file_id, name, kind, signature, line_start, line_end, exported, parent_id, doc_comment)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+
+    const tx = this.db.transaction(() => {
+      deleteStmt.run(fileId);
+
+      // First pass: insert top-level symbols (no parent)
+      const parentMap = new Map<string, number>(); // name -> id
+      for (const sym of symbols) {
+        if (!sym.parentName) {
+          const result = insertStmt.run(
+            fileId,
+            sym.name,
+            sym.kind,
+            sym.signature,
+            sym.lineStart,
+            sym.lineEnd,
+            sym.exported ? 1 : 0,
+            null,
+            sym.docComment
+          );
+          parentMap.set(sym.name, Number(result.lastInsertRowid));
+        }
+      }
+
+      // Second pass: insert child symbols (with parent)
+      for (const sym of symbols) {
+        if (sym.parentName) {
+          const parentId = parentMap.get(sym.parentName) ?? null;
+          insertStmt.run(
+            fileId,
+            sym.name,
+            sym.kind,
+            sym.signature,
+            sym.lineStart,
+            sym.lineEnd,
+            sym.exported ? 1 : 0,
+            parentId,
+            sym.docComment
+          );
+        }
+      }
+    });
+
+    tx();
+  }
+
+  // ── Reference operations ────────────────────────────────────────────────
+
+  /** Replace all references from a file */
+  upsertReferences(fileId: number, refs: ExtractedReference[]): void {
+    const deleteStmt = this.db.prepare('DELETE FROM ci_references WHERE from_file_id = ?');
+    const insertStmt = this.db.prepare(
+      `INSERT INTO ci_references (symbol_id, from_file_id, from_line, ref_kind)
+       VALUES (?, ?, ?, ?)`
+    );
+
+    // Build a lookup of symbol name -> id for the whole project
+    const file = this.db.prepare('SELECT project_id FROM ci_files WHERE id = ?').get(fileId) as
+      | { project_id: number }
+      | undefined;
+    if (!file) return;
+
+    const symbolRows = this.db
+      .prepare(
+        `SELECT s.id, s.name FROM ci_symbols s
+         JOIN ci_files f ON s.file_id = f.id
+         WHERE f.project_id = ?`
+      )
+      .all(file.project_id) as Array<{ id: number; name: string }>;
+
+    const symbolNameToId = new Map<string, number>();
+    for (const row of symbolRows) {
+      // Only store first occurrence (definition takes priority)
+      if (!symbolNameToId.has(row.name)) {
+        symbolNameToId.set(row.name, row.id);
+      }
+    }
+
+    const tx = this.db.transaction(() => {
+      deleteStmt.run(fileId);
+      for (const ref of refs) {
+        const symbolId = symbolNameToId.get(ref.symbolName);
+        if (symbolId !== undefined) {
+          insertStmt.run(symbolId, fileId, ref.line, ref.refKind);
+        }
+      }
+    });
+
+    tx();
+  }
+
+  // ── File dependency operations ──────────────────────────────────────────
+
+  /** Replace file deps for a source file */
+  upsertFileDeps(fromFileId: number, imports: ExtractedImport[], projectId: number): void {
+    const deleteStmt = this.db.prepare('DELETE FROM ci_file_deps WHERE from_file_id = ?');
+    const insertStmt = this.db.prepare(
+      'INSERT OR IGNORE INTO ci_file_deps (from_file_id, to_file_id) VALUES (?, ?)'
+    );
+
+    const tx = this.db.transaction(() => {
+      deleteStmt.run(fromFileId);
+      for (const imp of imports) {
+        // Resolve the import source to a file in the project
+        const toFile = this.db
+          .prepare(`SELECT id FROM ci_files WHERE project_id = ? AND (path = ? OR path LIKE ?)`)
+          .get(projectId, imp.source, `%/${imp.source}%`) as { id: number } | undefined;
+        if (toFile) {
+          insertStmt.run(fromFileId, toFile.id);
+        }
+      }
+    });
+
+    tx();
+  }
+
+  // ── Query: File outline ─────────────────────────────────────────────────
+
+  getFileOutline(projectId: number, filePath: string): SymbolOutline[] {
+    const rows = this.db
+      .prepare(
+        `SELECT s.name, s.kind, s.signature, s.line_start, s.line_end,
+                s.exported, s.doc_comment, p.name as parent_name
+         FROM ci_symbols s
+         JOIN ci_files f ON s.file_id = f.id
+         LEFT JOIN ci_symbols p ON s.parent_id = p.id
+         WHERE f.project_id = ? AND f.path = ?
+         ORDER BY s.line_start`
+      )
+      .all(projectId, filePath) as Array<CiSymbol & { parent_name: string | null }>;
+
+    return rows.map((row) => ({
+      name: row.name,
+      kind: row.kind,
+      signature: row.signature,
+      lineStart: row.line_start,
+      lineEnd: row.line_end,
+      exported: !!row.exported,
+      parentName: row.parent_name,
+      docComment: row.doc_comment,
+    }));
+  }
+
+  // ── Query: Symbol callers ───────────────────────────────────────────────
+
+  getCallers(projectId: number, symbolName: string, kind?: string, limit = 20): CallerInfo[] {
+    let sql = `
+      SELECT f.path as from_file, r.from_line, r.ref_kind, s.name as symbol_name
+      FROM ci_references r
+      JOIN ci_symbols s ON r.symbol_id = s.id
+      JOIN ci_files f ON r.from_file_id = f.id
+      WHERE f.project_id = ? AND s.name = ?
+    `;
+    const params: (string | number)[] = [projectId, symbolName];
+
+    if (kind && kind !== 'all') {
+      sql += ' AND r.ref_kind = ?';
+      params.push(kind);
+    }
+
+    sql += ' ORDER BY f.path, r.from_line LIMIT ?';
+    params.push(limit);
+
+    const rows = this.db.prepare(sql).all(...params) as Array<{
+      from_file: string;
+      from_line: number;
+      ref_kind: string;
+      symbol_name: string;
+    }>;
+
+    return rows.map((row) => ({
+      fromFile: row.from_file,
+      fromLine: row.from_line,
+      refKind: row.ref_kind as CallerInfo['refKind'],
+      symbolName: row.symbol_name,
+    }));
+  }
+
+  // ── Query: Symbol definition ────────────────────────────────────────────
+
+  getDefinition(projectId: number, symbolName: string): DefinitionInfo[] {
+    const rows = this.db
+      .prepare(
+        `SELECT f.path as file, s.name, s.kind, s.signature,
+                s.line_start, s.line_end, s.exported
+         FROM ci_symbols s
+         JOIN ci_files f ON s.file_id = f.id
+         WHERE f.project_id = ? AND s.name = ?
+         ORDER BY s.exported DESC, f.path`
+      )
+      .all(projectId, symbolName) as Array<{
+      file: string;
+      name: string;
+      kind: string;
+      signature: string | null;
+      line_start: number;
+      line_end: number;
+      exported: number;
+    }>;
+
+    return rows.map((row) => ({
+      file: row.file,
+      name: row.name,
+      kind: row.kind as DefinitionInfo['kind'],
+      signature: row.signature,
+      lineStart: row.line_start,
+      lineEnd: row.line_end,
+      exported: !!row.exported,
+    }));
+  }
+
+  // ── Query: File dependencies ────────────────────────────────────────────
+
+  getFileDeps(projectId: number, filePath: string, direction: 'imports' | 'imported_by'): string[] {
+    if (direction === 'imports') {
+      return (
+        this.db
+          .prepare(
+            `SELECT tf.path FROM ci_file_deps d
+           JOIN ci_files ff ON d.from_file_id = ff.id
+           JOIN ci_files tf ON d.to_file_id = tf.id
+           WHERE ff.project_id = ? AND ff.path = ?`
+          )
+          .all(projectId, filePath) as Array<{ path: string }>
+      ).map((r) => r.path);
+    } else {
+      return (
+        this.db
+          .prepare(
+            `SELECT ff.path FROM ci_file_deps d
+           JOIN ci_files ff ON d.from_file_id = ff.id
+           JOIN ci_files tf ON d.to_file_id = tf.id
+           WHERE tf.project_id = ? AND tf.path = ?`
+          )
+          .all(projectId, filePath) as Array<{ path: string }>
+      ).map((r) => r.path);
+    }
+  }
+
+  // ── Query: Symbol search ────────────────────────────────────────────────
+
+  searchSymbols(
+    projectId: number,
+    query: string,
+    kind?: string,
+    exportedOnly = false,
+    limit = 20
+  ): DefinitionInfo[] {
+    // Convert wildcard * to SQL LIKE %
+    const likePattern = query.replace(/\*/g, '%');
+
+    let sql = `
+      SELECT f.path as file, s.name, s.kind, s.signature,
+             s.line_start, s.line_end, s.exported
+      FROM ci_symbols s
+      JOIN ci_files f ON s.file_id = f.id
+      WHERE f.project_id = ? AND s.name LIKE ?
+    `;
+    const params: (string | number)[] = [projectId, likePattern];
+
+    if (kind && kind !== 'all') {
+      sql += ' AND s.kind = ?';
+      params.push(kind);
+    }
+
+    if (exportedOnly) {
+      sql += ' AND s.exported = 1';
+    }
+
+    sql += ' ORDER BY s.exported DESC, s.name LIMIT ?';
+    params.push(limit);
+
+    const rows = this.db.prepare(sql).all(...params) as Array<{
+      file: string;
+      name: string;
+      kind: string;
+      signature: string | null;
+      line_start: number;
+      line_end: number;
+      exported: number;
+    }>;
+
+    return rows.map((row) => ({
+      file: row.file,
+      name: row.name,
+      kind: row.kind as DefinitionInfo['kind'],
+      signature: row.signature,
+      lineStart: row.line_start,
+      lineEnd: row.line_end,
+      exported: !!row.exported,
+    }));
+  }
+
+  // ── Skeleton cache ──────────────────────────────────────────────────────
+
+  getSkeletonCache(projectId: number): { content: string; tokenCount: number | null } | null {
+    const row = this.db
+      .prepare('SELECT content, token_count FROM ci_skeleton_cache WHERE project_id = ?')
+      .get(projectId) as { content: string; token_count: number | null } | undefined;
+    return row ? { content: row.content, tokenCount: row.token_count } : null;
+  }
+
+  setSkeletonCache(projectId: number, content: string, tokenCount: number | null): void {
+    this.db
+      .prepare(
+        `INSERT INTO ci_skeleton_cache (project_id, content, token_count, generated_at)
+         VALUES (?, ?, ?, datetime('now'))
+         ON CONFLICT(project_id)
+         DO UPDATE SET content = excluded.content, token_count = excluded.token_count,
+                       generated_at = datetime('now')`
+      )
+      .run(projectId, content, tokenCount);
+  }
+
+  invalidateSkeletonCache(projectId: number): void {
+    this.db.prepare('DELETE FROM ci_skeleton_cache WHERE project_id = ?').run(projectId);
+  }
+
+  // ── Aggregation queries (for skeleton generation) ───────────────────────
+
+  /** Get all exported/cross-file-referenced symbols with ref counts */
+  getSymbolsWithRefCounts(projectId: number): Array<{
+    symbolId: number;
+    name: string;
+    kind: string;
+    signature: string | null;
+    lineStart: number;
+    lineEnd: number;
+    exported: boolean;
+    filePath: string;
+    refCount: number;
+  }> {
+    return (
+      this.db
+        .prepare(
+          `SELECT s.id as symbol_id, s.name, s.kind, s.signature,
+                s.line_start, s.line_end, s.exported, f.path as file_path,
+                COALESCE(rc.ref_count, 0) as ref_count
+         FROM ci_symbols s
+         JOIN ci_files f ON s.file_id = f.id
+         LEFT JOIN (
+           SELECT symbol_id, COUNT(*) as ref_count
+           FROM ci_references
+           GROUP BY symbol_id
+         ) rc ON rc.symbol_id = s.id
+         WHERE f.project_id = ?
+           AND (s.exported = 1 OR rc.ref_count > 0)
+           AND s.kind NOT IN ('local_var', 'parameter', 'call', 'assignment')
+         ORDER BY f.path, s.line_start`
+        )
+        .all(projectId) as Array<{
+        symbol_id: number;
+        name: string;
+        kind: string;
+        signature: string | null;
+        line_start: number;
+        line_end: number;
+        exported: number;
+        file_path: string;
+        ref_count: number;
+      }>
+    ).map((row) => ({
+      symbolId: row.symbol_id,
+      name: row.name,
+      kind: row.kind,
+      signature: row.signature,
+      lineStart: row.line_start,
+      lineEnd: row.line_end,
+      exported: !!row.exported,
+      filePath: row.file_path,
+      refCount: row.ref_count,
+    }));
+  }
+
+  /** Get the file dependency graph as adjacency list (for PageRank) */
+  getFileDependencyGraph(projectId: number): Map<string, string[]> {
+    const rows = this.db
+      .prepare(
+        `SELECT ff.path as from_path, tf.path as to_path
+         FROM ci_file_deps d
+         JOIN ci_files ff ON d.from_file_id = ff.id
+         JOIN ci_files tf ON d.to_file_id = tf.id
+         WHERE ff.project_id = ?`
+      )
+      .all(projectId) as Array<{ from_path: string; to_path: string }>;
+
+    const graph = new Map<string, string[]>();
+    for (const row of rows) {
+      const edges = graph.get(row.from_path) || [];
+      edges.push(row.to_path);
+      graph.set(row.from_path, edges);
+    }
+    return graph;
+  }
+
+  /** Get total LOC estimate (sum of max line_end per file) */
+  getTotalLoc(projectId: number): number {
+    const row = this.db
+      .prepare(
+        `SELECT COALESCE(SUM(max_line), 0) as total_loc
+         FROM (
+           SELECT MAX(s.line_end) as max_line
+           FROM ci_symbols s
+           JOIN ci_files f ON s.file_id = f.id
+           WHERE f.project_id = ?
+           GROUP BY s.file_id
+         )`
+      )
+      .get(projectId) as { total_loc: number };
+    return row.total_loc;
+  }
+}

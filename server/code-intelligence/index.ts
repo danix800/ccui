@@ -1,0 +1,140 @@
+import path from 'path';
+
+import Database from 'better-sqlite3';
+
+import { Indexer } from '@server/code-intelligence/indexer';
+import { ParserRegistry } from '@server/code-intelligence/parsers/registry';
+import {
+  typescriptParser,
+  tsxParser,
+  javascriptParser,
+} from '@server/code-intelligence/parsers/typescript';
+import { QueryEngine } from '@server/code-intelligence/query';
+import { CodeIntelligenceStore } from '@server/code-intelligence/store';
+import { CodeIntelligenceWatcher } from '@server/code-intelligence/watcher';
+import { setQueryEngine } from '@server/routes/internal/code-intelligence';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
+export class CodeIntelligenceService {
+  private store: CodeIntelligenceStore;
+  private registry: ParserRegistry;
+  private indexer: Indexer;
+  private queryEngine: QueryEngine;
+  private watchers = new Map<string, CodeIntelligenceWatcher>();
+  private db: Database.Database;
+  private initialized = false;
+
+  constructor(dbPath: string) {
+    // Create a separate SQLite database for code intelligence
+    const dbDir = path.dirname(dbPath);
+    const ciDbPath = path.join(dbDir, 'code-intelligence.db');
+
+    this.db = new Database(ciDbPath);
+    this.db.pragma('journal_mode = WAL');
+    this.db.pragma('foreign_keys = ON');
+
+    this.store = new CodeIntelligenceStore(this.db);
+    this.registry = new ParserRegistry();
+    this.indexer = new Indexer(this.store, this.registry);
+    this.queryEngine = new QueryEngine(this.store);
+  }
+
+  /** Initialize the service (call once at startup, non-blocking) */
+  async init(): Promise<void> {
+    if (this.initialized) return;
+
+    try {
+      // 1. Initialize schema
+      this.store.initSchema();
+
+      // 2. Register language parsers
+      this.registry.register(typescriptParser);
+      this.registry.register(tsxParser);
+      this.registry.register(javascriptParser);
+
+      // 3. Initialize tree-sitter WASM runtime
+      await this.registry.init();
+
+      // 4. Register query engine with the API route
+      setQueryEngine(this.queryEngine);
+
+      this.initialized = true;
+      log.info('Code intelligence service initialized');
+    } catch (err) {
+      log.error('Failed to initialize code intelligence service', { err });
+      throw err;
+    }
+  }
+
+  /** Start watching a project for file changes */
+  async watchProject(projectPath: string): Promise<void> {
+    if (this.watchers.has(projectPath)) {
+      log.debug('Project already being watched', { projectPath });
+      return;
+    }
+
+    const watcher = new CodeIntelligenceWatcher(
+      this.indexer,
+      projectPath,
+      this.registry.getSupportedExtensions()
+    );
+    this.watchers.set(projectPath, watcher);
+    await watcher.start();
+    log.info('Started watching project', { projectPath });
+  }
+
+  /** Stop watching a project */
+  async unwatchProject(projectPath: string): Promise<void> {
+    const watcher = this.watchers.get(projectPath);
+    if (watcher) {
+      await watcher.stop();
+      this.watchers.delete(projectPath);
+      log.info('Stopped watching project', { projectPath });
+    }
+  }
+
+  /** Get the query engine for direct API access */
+  getQueryEngine(): QueryEngine {
+    return this.queryEngine;
+  }
+
+  /** Check if the service is initialized and ready */
+  isReady(): boolean {
+    return this.initialized;
+  }
+
+  /** Shut down the service */
+  async shutdown(): Promise<void> {
+    log.info('Shutting down code intelligence service');
+
+    // Stop all watchers
+    for (const [projectPath, watcher] of this.watchers) {
+      await watcher.stop();
+      log.debug('Stopped watcher', { projectPath });
+    }
+    this.watchers.clear();
+
+    // Clean up parser resources
+    this.registry.dispose();
+
+    // Close the database
+    this.db.close();
+
+    this.initialized = false;
+    log.info('Code intelligence service shut down');
+  }
+}
+
+// ── Singleton management ────────────────────────────────────────────────────
+
+let serviceInstance: CodeIntelligenceService | null = null;
+
+export function getCodeIntelligenceService(): CodeIntelligenceService | null {
+  return serviceInstance;
+}
+
+export function setCodeIntelligenceService(service: CodeIntelligenceService): void {
+  serviceInstance = service;
+}

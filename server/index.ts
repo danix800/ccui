@@ -19,6 +19,7 @@
  */
 
 import { archiveDb } from '@server/database/archive';
+import { DB_PATH } from '@server/database/connection';
 import { userDb } from '@server/database/users';
 import { HarnessWatchdog } from '@server/harness/watchdog';
 import {
@@ -118,6 +119,22 @@ startIpMonitor(PORT);
 const harnessWatchdog = new HarnessWatchdog();
 harnessWatchdog.start();
 setHarnessWatchdog(harnessWatchdog);
+
+// Start code intelligence service in the background (non-blocking)
+{
+  const { CodeIntelligenceService, setCodeIntelligenceService } =
+    await import('@server/code-intelligence/index');
+  const ciService = new CodeIntelligenceService(DB_PATH);
+  setCodeIntelligenceService(ciService);
+  ciService
+    .init()
+    .then(() => {
+      log.info('Code intelligence service ready');
+    })
+    .catch((err) => {
+      log.error('Code intelligence service failed to initialize', { err });
+    });
+}
 
 // Start DingTalk Stream if configured
 {

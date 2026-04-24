@@ -1,0 +1,187 @@
+import { generateSkeleton } from '@server/code-intelligence/skeleton';
+import { createLogger } from '@server/utils/logger';
+
+import type { SkeletonOptions } from '@server/code-intelligence/skeleton';
+import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
+import type {
+  CallerInfo,
+  DefinitionInfo,
+  QueryResult,
+  SymbolOutline,
+} from '@server/code-intelligence/types';
+
+const log = createLogger(import.meta.url);
+
+export class QueryEngine {
+  constructor(private store: CodeIntelligenceStore) {}
+
+  /** Get file outline (Layer 1) */
+  getOutline(
+    projectPath: string,
+    filePath: string,
+    includePrivate = false
+  ): QueryResult<SymbolOutline[]> {
+    try {
+      const project = this.store.getProject(projectPath);
+      if (!project) {
+        return {
+          status: 'unavailable',
+          hint: `Project not indexed: ${projectPath}. Code intelligence will index it on the next file change.`,
+        };
+      }
+
+      const symbols = this.store.getFileOutline(project.id, filePath);
+      if (symbols.length === 0) {
+        return {
+          status: 'unavailable',
+          hint: `No symbols found for ${filePath}. The file may not be indexed yet.`,
+        };
+      }
+
+      const filtered = includePrivate ? symbols : symbols.filter((s) => s.exported || s.parentName);
+
+      return { status: 'fresh', data: filtered };
+    } catch (err) {
+      log.error('Query error: getOutline', { projectPath, filePath, err });
+      return {
+        status: 'unavailable',
+        hint: `Code intelligence index unavailable. Use Read tool to view the file.`,
+      };
+    }
+  }
+
+  /** Find references to a symbol (Layer 2) */
+  getReferences(
+    projectPath: string,
+    symbolName: string,
+    kind?: string,
+    limit = 20
+  ): QueryResult<CallerInfo[]> {
+    try {
+      const project = this.store.getProject(projectPath);
+      if (!project) {
+        return {
+          status: 'unavailable',
+          hint: `Project not indexed: ${projectPath}`,
+        };
+      }
+
+      const refs = this.store.getCallers(project.id, symbolName, kind, limit);
+      return { status: 'fresh', data: refs };
+    } catch (err) {
+      log.error('Query error: getReferences', { projectPath, symbolName, err });
+      return {
+        status: 'unavailable',
+        hint: `Code intelligence index unavailable. Use Grep tool to search for references.`,
+      };
+    }
+  }
+
+  /** Get file dependencies (Layer 2) */
+  getDependencies(
+    projectPath: string,
+    filePath: string,
+    direction: 'imports' | 'imported_by' | 'both'
+  ): QueryResult<{ imports?: string[]; importedBy?: string[] }> {
+    try {
+      const project = this.store.getProject(projectPath);
+      if (!project) {
+        return {
+          status: 'unavailable',
+          hint: `Project not indexed: ${projectPath}`,
+        };
+      }
+
+      const result: { imports?: string[]; importedBy?: string[] } = {};
+      if (direction === 'imports' || direction === 'both') {
+        result.imports = this.store.getFileDeps(project.id, filePath, 'imports');
+      }
+      if (direction === 'imported_by' || direction === 'both') {
+        result.importedBy = this.store.getFileDeps(project.id, filePath, 'imported_by');
+      }
+
+      return { status: 'fresh', data: result };
+    } catch (err) {
+      log.error('Query error: getDependencies', { projectPath, filePath, err });
+      return {
+        status: 'unavailable',
+        hint: `Code intelligence index unavailable. Use Grep tool to search for imports.`,
+      };
+    }
+  }
+
+  /** Search symbols (cross-layer) */
+  searchSymbols(
+    projectPath: string,
+    query: string,
+    kind?: string,
+    exportedOnly = false,
+    limit = 20
+  ): QueryResult<DefinitionInfo[]> {
+    try {
+      const project = this.store.getProject(projectPath);
+      if (!project) {
+        return {
+          status: 'unavailable',
+          hint: `Project not indexed: ${projectPath}`,
+        };
+      }
+
+      const results = this.store.searchSymbols(project.id, query, kind, exportedOnly, limit);
+      return { status: 'fresh', data: results };
+    } catch (err) {
+      log.error('Query error: searchSymbols', { projectPath, query, err });
+      return {
+        status: 'unavailable',
+        hint: `Code intelligence index unavailable. Use Grep tool to search for symbols.`,
+      };
+    }
+  }
+
+  /** Get project skeleton (Layer 0) */
+  getSkeleton(
+    projectPath: string,
+    options?: SkeletonOptions
+  ): QueryResult<{ content: string; tokenCount: number }> {
+    try {
+      const project = this.store.getProject(projectPath);
+      if (!project) {
+        return {
+          status: 'unavailable',
+          hint: `Project not indexed: ${projectPath}. Code intelligence will index it on the next file change.`,
+        };
+      }
+
+      const result = generateSkeleton(this.store, project.id, options);
+      return { status: 'fresh', data: result };
+    } catch (err) {
+      log.error('Query error: getSkeleton', { projectPath, err });
+      return {
+        status: 'unavailable',
+        hint: `Code intelligence index unavailable. Use Glob tool to explore the project structure.`,
+      };
+    }
+  }
+
+  /** Get definition for a symbol */
+  getDefinition(projectPath: string, symbolName: string): QueryResult<DefinitionInfo[]> {
+    try {
+      const project = this.store.getProject(projectPath);
+      if (!project) {
+        return {
+          status: 'unavailable',
+          hint: `Project not indexed: ${projectPath}`,
+        };
+      }
+
+      const defs = this.store.getDefinition(project.id, symbolName);
+      return { status: 'fresh', data: defs };
+    } catch (err) {
+      log.error('Query error: getDefinition', { projectPath, symbolName, err });
+      return {
+        status: 'unavailable',
+        hint: `Code intelligence index unavailable. Use Grep tool to find definitions.`,
+      };
+    }
+  }
+}
