@@ -100,12 +100,15 @@ router.post(
 
       userDb.updateGitConfig(userId, gitName, gitEmail);
 
-      try {
-        await execAsync(`git config --global user.name "${gitName.replace(/"/g, '\\"')}"`);
-        await execAsync(`git config --global user.email "${gitEmail.replace(/"/g, '\\"')}"`);
-        log.info(`Applied git config globally: ${gitName} <${gitEmail}>`);
-      } catch (gitError) {
-        log.error('Error applying git config', { err: gitError });
+      // Skip global git config in test environment to avoid contaminating the host
+      if (process.env.NODE_ENV !== 'test') {
+        try {
+          await execAsync(`git config --global user.name "${gitName.replace(/"/g, '\\"')}"`);
+          await execAsync(`git config --global user.email "${gitEmail.replace(/"/g, '\\"')}"`);
+          log.info(`Applied git config globally: ${gitName} <${gitEmail}>`);
+        } catch (gitError) {
+          log.error('Error applying git config', { err: gitError });
+        }
       }
 
       res.json({

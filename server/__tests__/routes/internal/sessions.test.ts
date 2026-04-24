@@ -1,12 +1,46 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
 import request from 'supertest';
 
 import testUtils from '@root/server/__tests__/setup';
+
+// Use a unique temp dir as projectPath to avoid polluting ~/.claude/projects/ with known paths
+const TEST_PROJECT_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ccui-sess-test-'));
 
 describe('Internal sessions routes', () => {
   let token: string;
 
   beforeAll(async () => {
     token = await testUtils.getAuthToken();
+  });
+
+  afterAll(() => {
+    // Clean up any Claude SDK residue in ~/.claude/projects/ for our test project path.
+    // The SDK encodes project paths by replacing '/' with '-', so /private/tmp/ccui-sess-test-xxx
+    // becomes -private-tmp-ccui-sess-test-xxx (macOS resolves /tmp → /private/tmp).
+    try {
+      const claudeProjectsDir = path.join(os.homedir(), '.claude', 'projects');
+      if (fs.existsSync(claudeProjectsDir)) {
+        const entries = fs.readdirSync(claudeProjectsDir);
+        for (const entry of entries) {
+          if (entry.includes('ccui-sess-test-')) {
+            const fullPath = path.join(claudeProjectsDir, entry);
+            fs.rmSync(fullPath, { recursive: true, force: true });
+          }
+        }
+      }
+    } catch {
+      // Best-effort cleanup
+    }
+
+    // Clean up the temp project dir itself
+    try {
+      fs.rmSync(TEST_PROJECT_DIR, { recursive: true, force: true });
+    } catch {
+      // Best-effort
+    }
   });
 
   describe('GET /api/internal/active-sessions', () => {
@@ -36,7 +70,7 @@ describe('Internal sessions routes', () => {
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
         .post('/api/internal/sessions/create')
         .set('Authorization', `Bearer ${token}`)
-        .send({ projectPath: '/tmp/test' })
+        .send({ projectPath: TEST_PROJECT_DIR })
         .expect(400);
 
       expect(res.body).toHaveProperty('error');
@@ -47,7 +81,7 @@ describe('Internal sessions routes', () => {
         .post('/api/internal/sessions/create')
         .set('Authorization', `Bearer ${token}`)
         .send({
-          projectPath: '/tmp',
+          projectPath: TEST_PROJECT_DIR,
           message: 'echo hello',
           provider: 'claude',
         });
