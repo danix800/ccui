@@ -45,6 +45,7 @@ const VERBOSE = args.includes('--verbose') || args.includes('-v');
 const COVERAGE_PATHS = [
   'coverage-frontend/lcov.info',  // Vitest frontend
   'coverage/lcov.info',           // Jest backend
+  'coverage-server/lcov.info',    // Server process V8 coverage
 ];
 
 // ── LCOV parser ─────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@
  * Starts the server before tests and stops it after
  */
 
-import { spawn } from 'child_process';
+import { spawn, execSync } from 'child_process';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import net from 'net';
@@ -84,6 +84,10 @@ export async function setup() {
   const testDbPath = path.join(testDbDir, 'test.db');
   const testConfigPath = path.join(testDbDir, 'project-config.json');
 
+  // Create V8 coverage output directory inside testDbDir
+  const v8CoverageDir = path.join(testDbDir, 'v8-coverage');
+  fs.mkdirSync(v8CoverageDir, { recursive: true });
+
   // Start the server (use tsx to run TypeScript files)
   // Avoid `tsx` CLI IPC server (can fail in sandboxed environments); use Node's import hook instead.
   const serverProcess = spawn('node', ['--import', 'tsx', 'server/index.ts'], {
@@ -94,7 +98,8 @@ export async function setup() {
       DATABASE_PATH: testDbPath,
       PROJECT_CONFIG_PATH: testConfigPath,
       JWT_SECRET: 'test-secret-key',
-      NO_BROWSER: 'true'
+      NO_BROWSER: 'true',
+      NODE_V8_COVERAGE: v8CoverageDir
     },
     detached: false,
     stdio: 'pipe'
@@ -104,7 +109,7 @@ export async function setup() {
   process.env.TEST_PORT = selectedPort.toString();
   fs.writeFileSync(
     SERVER_STATE_FILE,
-    JSON.stringify({ pid: serverProcess.pid, port: selectedPort, dbDir: testDbDir, dbPath: testDbPath, configPath: testConfigPath })
+    JSON.stringify({ pid: serverProcess.pid, port: selectedPort, dbDir: testDbDir, dbPath: testDbPath, configPath: testConfigPath, v8CoverageDir })
   );
 
   // Parse server output to find actual port
@@ -126,7 +131,7 @@ export async function setup() {
           actualPort = parseInt(portMatch[1]);
           process.env.TEST_PORT = actualPort.toString();
           // Update state file with actual port
-          fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: actualPort, dbDir: testDbDir, dbPath: testDbPath, configPath: testConfigPath }));
+          fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: actualPort, dbDir: testDbDir, dbPath: testDbPath, configPath: testConfigPath, v8CoverageDir }));
           serverReady = true;
           clearTimeout(timeout);
           console.log(`Test server is ready on port ${actualPort}`);
@@ -166,20 +171,56 @@ export async function teardown() {
   try {
     // Read the server state
     const stateData = fs.readFileSync(SERVER_STATE_FILE, 'utf8');
-    const { pid, dbDir } = JSON.parse(stateData);
+    const { pid, dbDir, v8CoverageDir } = JSON.parse(stateData);
 
     // Kill the process
     process.kill(pid, 'SIGTERM');
 
-    // Wait a bit for graceful shutdown
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    // Wait for the process to exit gracefully.
+    // V8 writes coverage data only on clean exit — SIGKILL prevents it.
+    // Give up to 10 seconds for graceful shutdown before force-killing.
+    let processExited = false;
+    for (let i = 0; i < 20; i++) {
+      await new Promise(resolve => setTimeout(resolve, 500));
+      try {
+        process.kill(pid, 0); // Check if process still exists
+      } catch (e) {
+        processExited = true;
+        break;
+      }
+    }
 
-    // Try force kill if still running
-    try {
-      process.kill(pid, 0); // Check if process exists
-      process.kill(pid, 'SIGKILL'); // Force kill
-    } catch (e) {
-      // Process already dead, good
+    // Force kill only as last resort (this prevents V8 coverage from being written)
+    if (!processExited) {
+      console.warn('Warning: Server did not exit gracefully after 10s, sending SIGKILL (V8 coverage may be lost)');
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch (e) {
+        // Process already dead
+      }
+    }
+
+    // Convert V8 coverage to lcov before cleaning up dbDir (v8CoverageDir is inside dbDir)
+    if (v8CoverageDir && fs.existsSync(v8CoverageDir)) {
+      try {
+        const coverageFiles = fs.readdirSync(v8CoverageDir);
+        if (coverageFiles.length > 0) {
+          console.log(`Converting V8 coverage from ${v8CoverageDir} (${coverageFiles.length} files)...`);
+          execSync(
+            `npx c8 report --temp-directory="${v8CoverageDir}" --reporter=lcov --reports-dir=coverage-server --include='server/**'`,
+            { cwd: __dirname, encoding: 'utf-8', timeout: 30000 }
+          );
+          const lcovPath = path.join(__dirname, 'coverage-server', 'lcov.info');
+          if (fs.existsSync(lcovPath)) {
+            const lcovSize = fs.statSync(lcovPath).size;
+            console.log(`Server V8 coverage written to coverage-server/lcov.info (${lcovSize} bytes)`);
+          }
+        } else {
+          console.log('No V8 coverage data files found — skipping conversion');
+        }
+      } catch (e) {
+        console.warn('Warning: Failed to convert V8 coverage:', e.message);
+      }
     }
 
     // Clean up state file
