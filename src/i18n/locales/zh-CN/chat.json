@@ -544,7 +544,8 @@
       "listeners": "监听器",
       "stress": "压力测试",
       "costs": "开销",
-      "dev": "开发"
+      "dev": "开发",
+      "context": "上下文"
     },
     "window": {
       "expand": "展开",
@@ -648,6 +649,46 @@
       "stopping": "停止中...",
       "openInBrowser": "在浏览器中打开",
       "version": "版本"
+    },
+    "context": {
+      "ranges": {
+        "1d": "今天",
+        "7d": "7天",
+        "30d": "30天",
+        "all": "全部"
+      },
+      "refreshIn": "{{seconds}}秒后刷新",
+      "refresh": "刷新",
+      "loading": "加载中...",
+      "noData": "暂无压缩数据",
+      "overview": "概览",
+      "msgsPerSegment": "消息/段",
+      "compactionsTotal": "压缩次数",
+      "cacheHitRate": "缓存命中率",
+      "sessions": "会话数",
+      "avgInputPerTurn": "输入/轮",
+      "trend": "趋势",
+      "trendValue": {
+        "improving": "改善中",
+        "stable": "稳定",
+        "degrading": "下降中"
+      },
+      "trendChart": "趋势",
+      "degradationWarning": "上下文效率近期下降，可能原因：",
+      "signal": {
+        "inputTokensPerTurn": "平均每轮 input tokens {{direction}} {{change}}%",
+        "cacheHitRate": "缓存命中率 {{direction}} {{change}} 个百分点",
+        "compactionsPerDay": "每日压缩次数 {{direction}} {{change}}%"
+      },
+      "sessionTable": "按压缩频率排序的会话",
+      "colSession": "会话",
+      "colCompactions": "压缩",
+      "colMsgsPerSeg": "消息/段",
+      "colInputPerTurn": "输入/轮",
+      "colCacheHit": "缓存命中",
+      "noSegments": "无段数据",
+      "fileRead": "文件读取",
+      "agentCall": "Agent 调用"
     }
   },
   "turnReview": {

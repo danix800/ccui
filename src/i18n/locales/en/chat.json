@@ -544,7 +544,8 @@
       "listeners": "Listeners",
       "stress": "Stress",
       "costs": "Costs",
-      "dev": "Dev"
+      "dev": "Dev",
+      "context": "Context"
     },
     "window": {
       "expand": "Expand",
@@ -648,6 +649,46 @@
       "stopping": "Stopping...",
       "openInBrowser": "Open in browser",
       "version": "Version"
+    },
+    "context": {
+      "ranges": {
+        "1d": "Today",
+        "7d": "7 Days",
+        "30d": "30 Days",
+        "all": "All"
+      },
+      "refreshIn": "Refresh in {{seconds}}s",
+      "refresh": "Refresh",
+      "loading": "Loading...",
+      "noData": "No compaction data yet",
+      "overview": "OVERVIEW",
+      "msgsPerSegment": "Msgs/Segment",
+      "compactionsTotal": "Compactions",
+      "cacheHitRate": "Cache Hit Rate",
+      "sessions": "Sessions",
+      "avgInputPerTurn": "Input/Turn",
+      "trend": "Trend",
+      "trendValue": {
+        "improving": "Improving",
+        "stable": "Stable",
+        "degrading": "Degrading"
+      },
+      "trendChart": "TREND",
+      "degradationWarning": "Context efficiency is declining. Possible causes:",
+      "signal": {
+        "inputTokensPerTurn": "Avg input tokens/turn {{direction}} {{change}}%",
+        "cacheHitRate": "Cache hit rate {{direction}} {{change}} pp",
+        "compactionsPerDay": "Compactions/day {{direction}} {{change}}%"
+      },
+      "sessionTable": "SESSIONS BY COMPACTION FREQUENCY",
+      "colSession": "Session",
+      "colCompactions": "Compactions",
+      "colMsgsPerSeg": "Msgs/Seg",
+      "colInputPerTurn": "Input/Turn",
+      "colCacheHit": "Cache Hit",
+      "noSegments": "No segment data",
+      "fileRead": "File Read",
+      "agentCall": "Agent Call"
     }
   },
   "turnReview": {
