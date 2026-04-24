@@ -121,13 +121,35 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         """
         try:
             list_id = f"fl-{uuid.uuid4().hex[:12]}"
+            # Convert feature dicts from Python snake_case to JS camelCase
+            converted_features = []
+            for f in features:
+                cf = {"name": f.get("name", "")}
+                if f.get("description"):
+                    cf["description"] = f["description"]
+                if f.get("acceptance_criteria"):
+                    cf["acceptanceCriteria"] = f["acceptance_criteria"]
+                elif f.get("acceptanceCriteria"):
+                    cf["acceptanceCriteria"] = f["acceptanceCriteria"]
+                if f.get("brief"):
+                    cf["brief"] = f["brief"]
+                if f.get("scope_files"):
+                    cf["scopeFiles"] = f["scope_files"]
+                elif f.get("scopeFiles"):
+                    cf["scopeFiles"] = f["scopeFiles"]
+                if f.get("assigned_session_id"):
+                    cf["assignedSessionId"] = f["assigned_session_id"]
+                elif f.get("assignedSessionId"):
+                    cf["assignedSessionId"] = f["assignedSessionId"]
+                converted_features.append(cf)
+
             body = {
                 "id": list_id,
                 "sessionId": session_id,
                 "name": name,
                 "description": description,
                 "projectPath": project_path,
-                "features": features,
+                "features": converted_features,
             }
             if brief is not None:
                 body["brief"] = brief
