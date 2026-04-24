@@ -1,6 +1,3 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
 # Enforce incremental coverage on merge --ff-only INTO main only.
 #
 # reference-transaction fires on every ref update (commit, checkout, merge, …).
