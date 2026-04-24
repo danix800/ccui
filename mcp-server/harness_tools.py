@@ -673,7 +673,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         feature_list_id: str,
         task: str,
         project_path: Optional[str] = None,
-        model: str = "claude-sonnet-4-6",
+        model: str = "claude-opus-4-6",
         permission_mode: str = "bypass_all",
         parent_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
@@ -686,7 +686,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_list_id: Required. The feature list ID to bind (e.g. 'fl-abc123').
             task: Required. Plain-text task description for the Generator.
             project_path: Project path. Defaults to current working directory.
-            model: Model to use. Default: claude-sonnet-4-6.
+            model: Model to use. Default: claude-opus-4-6.
             permission_mode: Permission mode. Default: bypass_all.
             parent_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
@@ -759,8 +759,8 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         generator_session_id: str,
         task: Optional[str] = None,
         project_path: Optional[str] = None,
-        model: str = "claude-sonnet-4-6",
-        permission_mode: str = "auto_safe",
+        model: str = "claude-opus-4-6",
+        permission_mode: str = "bypass_all",
         parent_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
     ) -> str:
@@ -773,8 +773,8 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             generator_session_id: Required. The Generator session ID to review.
             task: Optional extra review instructions. Defaults to standard review prompt.
             project_path: Project path. Defaults to current working directory.
-            model: Model to use. Default: claude-sonnet-4-6.
-            permission_mode: Permission mode. Default: auto_safe (Evaluator is read-only).
+            model: Model to use. Default: claude-opus-4-6.
+            permission_mode: Permission mode. Default: bypass_all (Evaluator has full access).
             parent_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
         """
