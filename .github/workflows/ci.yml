@@ -39,7 +39,7 @@ jobs:
         run: npm run format:check
 
       - name: Jest tests with coverage
-        run: npm run test:coverage
+        run: npm run test:backend:coverage
         env:
           NODE_ENV: test
 

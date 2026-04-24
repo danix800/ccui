@@ -133,7 +133,11 @@ export async function setup() {
     });
 
     serverProcess.stderr.on('data', (data) => {
-      console.error(`[Server Error]: ${data.toString()}`);
+      // Server logs are noisy during tests (expected error paths, WARN/INFO on stderr).
+      // Only show when explicitly debugging: DEBUG_TESTS=1 npm run test:backend
+      if (process.env.DEBUG_TESTS) {
+        console.error(`[Test Server]: ${data.toString()}`);
+      }
     });
 
     serverProcess.on('error', (error) => {

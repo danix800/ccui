@@ -111,27 +111,28 @@ function waitForWebSocketMessage(ws: WebSocket, timeout = 5000): Promise<any> {
   });
 }
 
+// Track projects created during tests so cleanup only removes what we created
+const createdTestProjects: string[] = [];
+
+function trackTestProject(projectName: string): void {
+  if (!createdTestProjects.includes(projectName)) {
+    createdTestProjects.push(projectName);
+  }
+}
+
 // Helper function to clean up test resources
 async function cleanupTestResources(): Promise<void> {
-  // Clean up any test projects, sessions, etc.
+  if (createdTestProjects.length === 0) return;
+
   try {
     const token = await getAuthToken();
 
-    // Get all projects and clean up test ones
-    const projectsResponse = await request(TEST_CONFIG.BASE_URL)
-      .get('/api/projects')
-      .set('Authorization', `Bearer ${token}`);
-
-    if (projectsResponse.status === 200) {
-      const projects = projectsResponse.body;
-      for (const project of projects) {
-        if (project.name.includes('test') || project.name.includes('Test')) {
-          await request(TEST_CONFIG.BASE_URL)
-            .delete(`/api/projects/${project.name}`)
-            .set('Authorization', `Bearer ${token}`);
-        }
-      }
+    for (const projectName of createdTestProjects) {
+      await request(TEST_CONFIG.BASE_URL)
+        .delete(`/api/projects/${projectName}?force=true`)
+        .set('Authorization', `Bearer ${token}`);
     }
+    createdTestProjects.length = 0;
   } catch (error) {
     // Ignore cleanup errors
     console.warn('Cleanup warning:', (error as Error).message);
@@ -146,6 +147,7 @@ interface TestUtils {
   createWebSocketConnection: (token: string) => WebSocket;
   waitForWebSocketMessage: (ws: WebSocket, timeout?: number) => Promise<any>;
   cleanupTestResources: () => Promise<void>;
+  trackTestProject: (projectName: string) => void;
   testProject: {
     path: string;
     name: string;
@@ -164,6 +166,7 @@ const testUtils: TestUtils = {
   createWebSocketConnection,
   waitForWebSocketMessage,
   cleanupTestResources,
+  trackTestProject,
 
   // Common test data
   testProject: {

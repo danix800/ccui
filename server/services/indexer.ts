@@ -52,6 +52,11 @@ class MessageIndexer {
 
   // Start the background indexer
   start(): void {
+    if (process.env.NODE_ENV === 'test') {
+      log.info('message indexer: disabled in test mode');
+      return;
+    }
+
     log.info('Starting message indexer service');
 
     // Initial index on startup

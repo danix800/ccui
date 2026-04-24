@@ -124,11 +124,17 @@ describe('getStats', () => {
 
 describe('stop', () => {
   it('clears the interval when started', () => {
-    indexer.start();
-    expect((indexer as unknown as Record<string, unknown>).indexInterval).not.toBeNull();
+    const origNodeEnv = process.env.NODE_ENV;
+    delete process.env.NODE_ENV;
+    try {
+      indexer.start();
+      expect((indexer as unknown as Record<string, unknown>).indexInterval).not.toBeNull();
 
-    indexer.stop();
-    expect((indexer as unknown as Record<string, unknown>).indexInterval).toBeNull();
+      indexer.stop();
+      expect((indexer as unknown as Record<string, unknown>).indexInterval).toBeNull();
+    } finally {
+      process.env.NODE_ENV = origNodeEnv;
+    }
   });
 
   it('is safe to call when not started', () => {
