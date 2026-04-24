@@ -5,6 +5,7 @@ import { authenticateToken } from '@server/middleware/auth';
 import createAiMasterRouter from '@server/routes/internal/ai-master';
 import createArchaeologyRouter from '@server/routes/internal/archaeology';
 import createArchiveRouter from '@server/routes/internal/archive';
+import createContextEfficiencyRouter from '@server/routes/internal/context-efficiency';
 import createKnowledgeRouter from '@server/routes/internal/knowledge';
 import createMessagesRouter from '@server/routes/internal/messages';
 import createNotebooksRouter from '@server/routes/internal/notebooks';
@@ -53,6 +54,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const knowledgeRouter = createKnowledgeRouter(authDeps);
   const archaeologyRouter = createArchaeologyRouter(authDeps);
   const harnessRouter = createHarnessRouter(authDeps);
+  const contextEfficiencyRouter = createContextEfficiencyRouter(authDeps);
 
   // Use the routers
   router.use('/', projectsRouter);
@@ -66,6 +68,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', knowledgeRouter);
   router.use('/', archaeologyRouter);
   router.use('/', harnessRouter);
+  router.use('/', contextEfficiencyRouter);
 
   return router;
 }
