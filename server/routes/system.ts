@@ -32,6 +32,16 @@ router.get('/health', (req: Request, res: Response): void => {
   });
 });
 
+// Test identity endpoint — allows test setup to verify it's talking to a test server
+router.get('/health/identity', (req: Request, res: Response): void => {
+  res.json({
+    status: 'ok',
+    nodeEnv: process.env.NODE_ENV || 'development',
+    isTestServer: process.env.NODE_ENV === 'test',
+    pid: process.pid,
+  });
+});
+
 // Public version endpoint (no authentication required)
 // Returns startup commit (from .dev-server.json) + current HEAD commit + dirty state
 router.get('/api/version', (req: Request, res: Response): void => {

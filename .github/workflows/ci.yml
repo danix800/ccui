@@ -19,6 +19,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -45,6 +47,10 @@ jobs:
 
       - name: Frontend tests with coverage
         run: npm run test:frontend:coverage
+
+      - name: Incremental coverage check (90% new lines)
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-diff-coverage.js --threshold 90 --base origin/${{ github.base_ref }}
 
       - name: Upload coverage reports
         uses: actions/upload-artifact@v4

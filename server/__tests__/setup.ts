@@ -9,6 +9,8 @@ const _setupFilename = fileURLToPath(import.meta.url);
 const _setupDirname = path.dirname(_setupFilename);
 
 // Read port from server state file (written by jest.globalSetup.js)
+// NEVER falls back to a default port — if the state file is missing, tests must fail
+// rather than silently connecting to a dev server and polluting the dev database.
 function getTestPort(): number {
   if (process.env.TEST_PORT) {
     const port = Number(process.env.TEST_PORT);
@@ -20,11 +22,17 @@ function getTestPort(): number {
   try {
     const stateData = fs.readFileSync(stateFile, 'utf8');
     const { port } = JSON.parse(stateData);
-    return port || 3001;
+    if (port && Number.isFinite(Number(port)) && Number(port) > 0) {
+      return Number(port);
+    }
   } catch (_error) {
-    console.warn('Could not read test server state file, using default port 3001');
-    return 3001;
+    // Fall through to error
   }
+  throw new Error(
+    'TEST SERVER NOT FOUND: Could not determine test server port. ' +
+      'Ensure jest.globalSetup.js ran successfully. ' +
+      'DO NOT fall back to a default port — that may be the dev server.'
+  );
 }
 
 interface TestConfig {
@@ -180,11 +188,41 @@ const testUtils: TestUtils = {
   },
 };
 
-// Global setup
+// Global setup — verify we're connected to the test server, not the dev server
 beforeAll(async () => {
-  console.log('Setting up test environment...');
-  // Wait a bit for server to be ready
-  await new Promise((resolve) => setTimeout(resolve, 1000));
+  const port = getTestPort();
+  const maxRetries = 10;
+  let lastError: Error | null = null;
+
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      const response = await request(TEST_CONFIG.BASE_URL).get('/health/identity').timeout(3000);
+
+      if (response.status !== 200) {
+        throw new Error(`Health identity check returned ${response.status}`);
+      }
+
+      if (!response.body.isTestServer) {
+        throw new Error(
+          `SAFETY: Connected to a NON-TEST server on port ${port}! ` +
+            `NODE_ENV=${response.body.nodeEnv}. Aborting to prevent dev DB pollution.`
+        );
+      }
+
+      console.log(`Test server verified: port=${port}, pid=${response.body.pid}`);
+      return; // Success
+    } catch (error) {
+      if ((error as Error).message.startsWith('SAFETY:')) {
+        throw error; // Don't retry safety errors
+      }
+      lastError = error as Error;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+
+  throw new Error(
+    `Failed to verify test server after ${maxRetries} retries: ${lastError?.message}`
+  );
 });
 
 // Global cleanup

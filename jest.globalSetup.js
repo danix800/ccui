@@ -8,6 +8,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import net from 'net';
 import fs from 'fs';
+import os from 'os';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,6 +79,10 @@ export async function setup() {
 
   console.log(`Starting test server on port ${selectedPort}...`);
 
+  // Create isolated temp directory for test database
+  const testDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccui-test-'));
+  const testDbPath = path.join(testDbDir, 'test.db');
+
   // Start the server (use tsx to run TypeScript files)
   // Avoid `tsx` CLI IPC server (can fail in sandboxed environments); use Node's import hook instead.
   const serverProcess = spawn('node', ['--import', 'tsx', 'server/index.ts'], {
@@ -85,7 +90,7 @@ export async function setup() {
       ...process.env,
       PORT: selectedPort,
       NODE_ENV: 'test',
-      DATABASE_PATH: path.join(__dirname, 'test.db'),
+      DATABASE_PATH: testDbPath,
       JWT_SECRET: 'test-secret-key',
       NO_BROWSER: 'true'
     },
@@ -97,7 +102,7 @@ export async function setup() {
   process.env.TEST_PORT = selectedPort.toString();
   fs.writeFileSync(
     SERVER_STATE_FILE,
-    JSON.stringify({ pid: serverProcess.pid, port: selectedPort })
+    JSON.stringify({ pid: serverProcess.pid, port: selectedPort, dbDir: testDbDir, dbPath: testDbPath })
   );
 
   // Parse server output to find actual port
@@ -119,7 +124,7 @@ export async function setup() {
           actualPort = parseInt(portMatch[1]);
           process.env.TEST_PORT = actualPort.toString();
           // Update state file with actual port
-          fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: actualPort }));
+          fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: actualPort, dbDir: testDbDir, dbPath: testDbPath }));
           serverReady = true;
           clearTimeout(timeout);
           console.log(`Test server is ready on port ${actualPort}`);
@@ -159,7 +164,7 @@ export async function teardown() {
   try {
     // Read the server state
     const stateData = fs.readFileSync(SERVER_STATE_FILE, 'utf8');
-    const { pid } = JSON.parse(stateData);
+    const { pid, dbDir } = JSON.parse(stateData);
 
     // Kill the process
     process.kill(pid, 'SIGTERM');
@@ -177,29 +182,20 @@ export async function teardown() {
 
     // Clean up state file
     fs.unlinkSync(SERVER_STATE_FILE);
+
+    // Clean up isolated test database directory
+    if (dbDir && dbDir.startsWith(os.tmpdir())) {
+      try {
+        fs.rmSync(dbDir, { recursive: true, force: true });
+        console.log(`Cleaned up test DB dir: ${dbDir}`);
+      } catch (e) {
+        console.warn(`Warning: Could not clean up test DB dir ${dbDir}:`, e.message);
+      }
+    }
+
     console.log('Test server stopped');
   } catch (error) {
     console.log('Error stopping test server:', error.message);
-  }
-
-  // Clean up test database and backup artifacts
-  try {
-    const testDbPath = path.join(__dirname, 'test.db');
-    if (fs.existsSync(testDbPath)) {
-      fs.unlinkSync(testDbPath);
-    }
-  } catch (e) {
-    // Ignore
-  }
-
-  // Clean up backups/ created by backup-service (DATABASE_PATH resolves to project root)
-  try {
-    const backupsDir = path.join(__dirname, 'backups');
-    if (fs.existsSync(backupsDir)) {
-      fs.rmSync(backupsDir, { recursive: true, force: true });
-    }
-  } catch (e) {
-    // Ignore
   }
 }
 
