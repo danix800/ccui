@@ -1,0 +1,29 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# Enforce incremental coverage on merge --ff-only into main.
+#
+# reference-transaction fires on every ref update (commit, checkout, merge, …).
+# We only care about "merge into a branch" during the "prepared" phase
+# (before the ref is actually moved), so we can abort if coverage fails.
+
+[ "$1" != "prepared" ] && exit 0
+
+is_merge=false
+while IFS= read -r line; do
+  ref=$(echo "$line" | awk '{print $3}')
+  case "$ref" in
+    refs/heads/*)
+      case "$GIT_REFLOG_ACTION" in
+        merge\ *) is_merge=true ;;
+      esac
+      ;;
+  esac
+done
+
+[ "$is_merge" = false ] && exit 0
+
+echo ""
+echo "🔀 Merge detected — running incremental coverage check..."
+echo ""
+bash scripts/check-merge-coverage.sh
