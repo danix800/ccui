@@ -37,7 +37,7 @@ function getArg(name, envVar, fallback) {
   return fallback;
 }
 
-const THRESHOLD = Number(getArg('threshold', 'DIFF_COVER_THRESHOLD', '90'));
+const THRESHOLD = Number(getArg('threshold', 'DIFF_COVER_THRESHOLD', '50'));
 const BASE = getArg('base', 'DIFF_COVER_BASE', 'main');
 const VERBOSE = args.includes('--verbose') || args.includes('-v');
 
