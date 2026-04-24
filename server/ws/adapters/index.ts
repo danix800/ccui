@@ -1,3 +1,10 @@
+import {
+  onCompactionEnd,
+  onCompactionStart,
+  recordMessage,
+  recordToolCall,
+  recordTurnComplete,
+} from '@server/services/context-tracking';
 import { safeParseWsEvent } from '@shared/models/ws/validators';
 import { isPlainRecord } from '@shared/utils/record';
 
@@ -60,6 +67,21 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
           sessionId,
           timestamp,
         });
+
+        // Context efficiency: two-phase compaction capture
+        if (sessionId) {
+          if (isCompacting) {
+            onCompactionStart(sessionId, {
+              inputTokens: 0,
+              outputTokens: 0,
+              cacheReadTokens: 0,
+              cacheCreationTokens: 0,
+            });
+          } else {
+            const preTokens = typeof data.preTokens === 'number' ? data.preTokens : undefined;
+            onCompactionEnd(sessionId, preTokens);
+          }
+        }
       }
 
       // Extract parent_tool_use_id from SDK message envelope.
@@ -185,6 +207,13 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
           sessionId,
           timestamp,
         });
+        // Context efficiency: track tool calls for turn attribution
+        if (sessionId) {
+          recordToolCall(
+            sessionId,
+            typeof effective.name === 'string' ? effective.name : 'UnknownTool'
+          );
+        }
       } else if (effective && effective.type === 'tool_result') {
         // Tool result (from inner stream event)
         events.push({
@@ -228,6 +257,13 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
               sessionId,
               timestamp,
             });
+            // Context efficiency: track tool calls for turn attribution
+            if (sessionId) {
+              recordToolCall(
+                sessionId,
+                typeof block.name === 'string' ? block.name : 'UnknownTool'
+              );
+            }
           } else if (block.type === 'tool_result' && typeof block.tool_use_id === 'string') {
             events.push({
               type: 'chat.tool_result',
@@ -264,6 +300,26 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
             // Preserve SDKAssistantMessage.uuid for resumeSessionAt (rewind)
             messageUuid: typeof data?.uuid === 'string' ? data.uuid : undefined,
           });
+        }
+
+        // Context efficiency: record turn completion with usage data
+        if (sessionId && data && isPlainRecord(data.message)) {
+          const usage = isPlainRecord(data.message.usage) ? data.message.usage : null;
+          if (usage) {
+            recordTurnComplete(sessionId, {
+              inputTokens: typeof usage.input_tokens === 'number' ? usage.input_tokens : 0,
+              outputTokens: typeof usage.output_tokens === 'number' ? usage.output_tokens : 0,
+              cacheReadTokens:
+                typeof usage.cache_read_input_tokens === 'number'
+                  ? usage.cache_read_input_tokens
+                  : 0,
+              cacheCreationTokens:
+                typeof usage.cache_creation_input_tokens === 'number'
+                  ? usage.cache_creation_input_tokens
+                  : 0,
+            });
+            recordMessage(sessionId);
+          }
         }
       }
 
