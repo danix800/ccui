@@ -1,3 +1,4 @@
+import { createRequire } from 'module';
 import path from 'path';
 
 import type { LanguageParser } from '@server/code-intelligence/parsers/base';
@@ -76,9 +77,11 @@ function extractSignature(node: TreeSitter.Node, sourceCode: string): string | n
 
 // ── TypeScript Parser ───────────────────────────────────────────────────────
 
+const require_ = createRequire(import.meta.url);
+
 function createTypeScriptParser(languageId: string, extensions: string[]): LanguageParser {
   // Resolve WASM path relative to tree-sitter-wasms package
-  const wasmsDir = path.dirname(require.resolve('tree-sitter-wasms/package.json'));
+  const wasmsDir = path.dirname(require_.resolve('tree-sitter-wasms/package.json'));
   const wasmFile =
     languageId === 'tsx'
       ? 'tree-sitter-tsx.wasm'

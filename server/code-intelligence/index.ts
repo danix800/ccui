@@ -62,10 +62,28 @@ export class CodeIntelligenceService {
 
       this.initialized = true;
       log.info('Code intelligence service initialized');
+
+      // 5. Resume watching any previously registered projects
+      const projects = this.store.getAllProjects();
+      for (const project of projects) {
+        this.watchProject(project.path).catch((err) => {
+          log.error('Failed to resume watching project', { projectPath: project.path, err });
+        });
+      }
     } catch (err) {
       log.error('Failed to initialize code intelligence service', { err });
       throw err;
     }
+  }
+
+  /**
+   * Ensure a project is registered and being watched.
+   * Called lazily on first MCP query for a project_path that isn't watched yet.
+   */
+  async ensureProject(projectPath: string): Promise<void> {
+    if (!this.initialized) return;
+    this.store.ensureProject(projectPath);
+    await this.watchProject(projectPath);
   }
 
   /** Start watching a project for file changes */

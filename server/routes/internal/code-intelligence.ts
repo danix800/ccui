@@ -1,5 +1,9 @@
+import fs from 'fs';
+import path from 'path';
+
 import express from 'express';
 
+import { getCodeIntelligenceService } from '@server/code-intelligence/index';
 import { createLogger } from '@server/utils/logger';
 
 import type { QueryEngine } from '@server/code-intelligence/query';
@@ -37,6 +41,19 @@ export default function createCodeIntelligenceRouter(
     return true;
   }
 
+  /**
+   * Auto-register + watch a project on first query.
+   * This is fire-and-forget — the query still proceeds against whatever data exists.
+   */
+  function ensureProjectWatched(projectPath: string): void {
+    const service = getCodeIntelligenceService();
+    if (service) {
+      service.ensureProject(projectPath).catch((err) => {
+        log.error('Failed to auto-register project', { projectPath, err });
+      });
+    }
+  }
+
   // ── GET /api/internal/code-intelligence/skeleton ──────────────────────────
 
   router.get('/code-intelligence/skeleton', localhostOnly, (req: Request, res: Response): void => {
@@ -51,6 +68,7 @@ export default function createCodeIntelligenceRouter(
       return;
     }
 
+    ensureProjectWatched(projectPath);
     const result = queryEngine!.getSkeleton(projectPath, { tokenBudget, format });
     res.json(result);
   });
@@ -63,17 +81,19 @@ export default function createCodeIntelligenceRouter(
     const projectPath = (req.query.project_path as string) || '';
     const filePath = (req.query.path as string) || '';
     const includePrivate = req.query.include_private === 'true';
+    const includeBodyPreview = req.query.include_body_preview === 'true';
 
     if (!projectPath || !filePath) {
       res.status(400).json({ error: 'project_path and path are required' });
       return;
     }
 
+    ensureProjectWatched(projectPath);
     const result = queryEngine!.getOutline(projectPath, filePath, includePrivate);
 
     // Format as text output for MCP tool consumption
-    if (result.status === 'fresh' && result.data) {
-      const formatted = formatOutline(filePath, result.data);
+    if (result.status !== 'unavailable' && result.data) {
+      const formatted = formatOutline(filePath, result.data, projectPath, includeBodyPreview);
       res.json({ ...result, formatted });
     } else {
       res.json(result);
@@ -98,6 +118,7 @@ export default function createCodeIntelligenceRouter(
         return;
       }
 
+      ensureProjectWatched(projectPath);
       const result = queryEngine!.getReferences(projectPath, symbol, kind, limit);
       res.json(result);
     }
@@ -114,6 +135,7 @@ export default function createCodeIntelligenceRouter(
       const projectPath = (req.query.project_path as string) || '';
       const filePath = (req.query.path as string) || '';
       const direction = (req.query.direction as string) || 'both';
+      const depth = Math.max(1, Math.min(parseInt(req.query.depth as string) || 1, 5));
 
       if (!projectPath || !filePath) {
         res.status(400).json({ error: 'project_path and path are required' });
@@ -125,7 +147,8 @@ export default function createCodeIntelligenceRouter(
         ? (direction as 'imports' | 'imported_by' | 'both')
         : 'both';
 
-      const result = queryEngine!.getDependencies(projectPath, filePath, dir);
+      ensureProjectWatched(projectPath);
+      const result = queryEngine!.getDependencies(projectPath, filePath, dir, depth);
       res.json(result);
     }
   );
@@ -146,6 +169,7 @@ export default function createCodeIntelligenceRouter(
       return;
     }
 
+    ensureProjectWatched(projectPath);
     const result = queryEngine!.searchSymbols(projectPath, query, kind, exportedOnly, limit);
     res.json(result);
   });
@@ -165,10 +189,26 @@ interface OutlineSymbol {
   parentName: string | null;
 }
 
-function formatOutline(filePath: string, symbols: OutlineSymbol[]): string {
+function formatOutline(
+  filePath: string,
+  symbols: OutlineSymbol[],
+  projectPath?: string,
+  includeBodyPreview = false
+): string {
   const lines: string[] = [];
   lines.push(`${filePath} (${symbols.length} symbols)`);
   lines.push('');
+
+  // Lazily read file content for body preview
+  let fileLines: string[] | null = null;
+  if (includeBodyPreview && projectPath) {
+    try {
+      const absPath = path.join(projectPath, filePath);
+      fileLines = fs.readFileSync(absPath, 'utf-8').split('\n');
+    } catch {
+      // File not readable, skip preview
+    }
+  }
 
   let currentParent: string | null = null;
 
@@ -186,6 +226,23 @@ function formatOutline(filePath: string, symbols: OutlineSymbol[]): string {
       lines.push(`${indent}${exportTag}${sym.signature}  // ${lineRange}`);
     } else {
       lines.push(`${indent}${exportTag}${sym.kind} ${sym.name}  // ${lineRange}`);
+    }
+
+    // Add body preview for functions/methods (first 3 lines after declaration)
+    if (
+      includeBodyPreview &&
+      fileLines &&
+      (sym.kind === 'function' || sym.kind === 'method' || sym.kind === 'constructor')
+    ) {
+      const bodyStart = sym.lineStart; // 1-indexed; body starts on or after this line
+      const bodyEnd = Math.min(sym.lineEnd, bodyStart + 3); // at most 3 lines
+      const previewLines = fileLines.slice(bodyStart, bodyEnd); // 0-indexed slice
+      for (const pl of previewLines) {
+        const trimmed = pl.trimEnd();
+        if (trimmed) {
+          lines.push(`${indent}  | ${trimmed}`);
+        }
+      }
     }
   }
 

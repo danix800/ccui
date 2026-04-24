@@ -1,10 +1,18 @@
+import { createRequire } from 'module';
 import path from 'path';
-
-import TreeSitter from 'web-tree-sitter';
 
 import { createLogger } from '@server/utils/logger';
 
 import type { LanguageParser } from '@server/code-intelligence/parsers/base';
+import type { Language, Parser, Tree } from 'web-tree-sitter';
+
+type TreeSitterModule = { Parser: typeof Parser; Language: typeof Language };
+
+// web-tree-sitter is a CJS module. Under `tsx` it gets a default export;
+// under native Node.js ESM (Jest globalSetup) it does not. Use createRequire
+// for a consistent CJS import that works in both runtimes.
+const require_ = createRequire(import.meta.url);
+const TreeSitter = require_('web-tree-sitter') as TreeSitterModule;
 
 const log = createLogger(import.meta.url);
 
@@ -12,8 +20,8 @@ const log = createLogger(import.meta.url);
 export class ParserRegistry {
   private parsers = new Map<string, LanguageParser>();
   private extToParser = new Map<string, LanguageParser>();
-  private languages = new Map<string, TreeSitter.Language>();
-  private treeSitterParser: TreeSitter.Parser | null = null;
+  private languages = new Map<string, Language>();
+  private treeSitterParser: Parser | null = null;
   private initialized = false;
 
   /** Register a language parser */
@@ -33,7 +41,7 @@ export class ParserRegistry {
     if (this.initialized) return;
 
     const wasmPath = path.join(
-      path.dirname(require.resolve('web-tree-sitter')),
+      path.dirname(require_.resolve('web-tree-sitter')),
       'web-tree-sitter.wasm'
     );
 
@@ -47,7 +55,7 @@ export class ParserRegistry {
   }
 
   /** Load a grammar WASM file and cache the language */
-  async loadLanguage(parser: LanguageParser): Promise<TreeSitter.Language> {
+  async loadLanguage(parser: LanguageParser): Promise<Language> {
     const cached = this.languages.get(parser.languageId);
     if (cached) return cached;
 
@@ -64,7 +72,7 @@ export class ParserRegistry {
   }
 
   /** Parse source code and return the AST tree */
-  async parse(sourceCode: string, parser: LanguageParser): Promise<TreeSitter.Tree | null> {
+  async parse(sourceCode: string, parser: LanguageParser): Promise<Tree | null> {
     if (!this.treeSitterParser) {
       throw new Error('ParserRegistry not initialized — call init() first');
     }

@@ -120,6 +120,10 @@ export class CodeIntelligenceStore {
       | undefined;
   }
 
+  getAllProjects(): CiProject[] {
+    return this.db.prepare('SELECT * FROM ci_projects ORDER BY path').all() as CiProject[];
+  }
+
   // ── File operations ─────────────────────────────────────────────────────
 
   upsertFile(projectId: number, filePath: string, language: string | null, hash: string): CiFile {
@@ -269,16 +273,36 @@ export class CodeIntelligenceStore {
     const insertStmt = this.db.prepare(
       'INSERT OR IGNORE INTO ci_file_deps (from_file_id, to_file_id) VALUES (?, ?)'
     );
+    const findFileStmt = this.db.prepare(
+      'SELECT id FROM ci_files WHERE project_id = ? AND path = ?'
+    );
+
+    // Common extensions to try when resolving bare imports
+    const RESOLVE_EXTENSIONS = [
+      '', // exact match first
+      '.ts',
+      '.tsx',
+      '.js',
+      '.jsx',
+      '/index.ts',
+      '/index.tsx',
+      '/index.js',
+      '/index.jsx',
+    ];
 
     const tx = this.db.transaction(() => {
       deleteStmt.run(fromFileId);
       for (const imp of imports) {
-        // Resolve the import source to a file in the project
-        const toFile = this.db
-          .prepare(`SELECT id FROM ci_files WHERE project_id = ? AND (path = ? OR path LIKE ?)`)
-          .get(projectId, imp.source, `%/${imp.source}%`) as { id: number } | undefined;
-        if (toFile) {
-          insertStmt.run(fromFileId, toFile.id);
+        let resolved: { id: number } | undefined;
+
+        // Try each extension candidate
+        for (const ext of RESOLVE_EXTENSIONS) {
+          resolved = findFileStmt.get(projectId, imp.source + ext) as { id: number } | undefined;
+          if (resolved) break;
+        }
+
+        if (resolved) {
+          insertStmt.run(fromFileId, resolved.id);
         }
       }
     });
@@ -407,6 +431,34 @@ export class CodeIntelligenceStore {
           .all(projectId, filePath) as Array<{ path: string }>
       ).map((r) => r.path);
     }
+  }
+
+  /** Get file dependencies recursively up to a given depth */
+  getFileDepsRecursive(
+    projectId: number,
+    filePath: string,
+    direction: 'imports' | 'imported_by',
+    maxDepth: number
+  ): string[] {
+    const visited = new Set<string>();
+    const queue: Array<{ path: string; depth: number }> = [{ path: filePath, depth: 0 }];
+    const results: string[] = [];
+
+    while (queue.length > 0) {
+      const item = queue.shift()!;
+      if (item.depth >= maxDepth) continue;
+
+      const deps = this.getFileDeps(projectId, item.path, direction);
+      for (const dep of deps) {
+        if (!visited.has(dep) && dep !== filePath) {
+          visited.add(dep);
+          results.push(dep);
+          queue.push({ path: dep, depth: item.depth + 1 });
+        }
+      }
+    }
+
+    return results;
   }
 
   // ── Query: Symbol search ────────────────────────────────────────────────
@@ -580,5 +632,21 @@ export class CodeIntelligenceStore {
       )
       .get(projectId) as { total_loc: number };
     return row.total_loc;
+  }
+
+  /** Get the oldest indexed_at timestamp for a project's files (ISO string) */
+  getOldestIndexedAt(projectId: number): string | null {
+    const row = this.db
+      .prepare('SELECT MIN(indexed_at) as oldest FROM ci_files WHERE project_id = ?')
+      .get(projectId) as { oldest: string | null };
+    return row.oldest;
+  }
+
+  /** Get indexed_at for a specific file (ISO string) */
+  getFileIndexedAt(projectId: number, filePath: string): string | null {
+    const row = this.db
+      .prepare('SELECT indexed_at FROM ci_files WHERE project_id = ? AND path = ?')
+      .get(projectId, filePath) as { indexed_at: string } | undefined;
+    return row?.indexed_at ?? null;
   }
 }

@@ -1,3 +1,6 @@
+import fs from 'fs';
+import path from 'path';
+
 import { generateSkeleton } from '@server/code-intelligence/skeleton';
 import { createLogger } from '@server/utils/logger';
 
@@ -5,7 +8,9 @@ import type { SkeletonOptions } from '@server/code-intelligence/skeleton';
 import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
 import type {
   CallerInfo,
+  CiProject,
   DefinitionInfo,
+  IndexStatus,
   QueryResult,
   SymbolOutline,
 } from '@server/code-intelligence/types';
@@ -14,6 +19,26 @@ const log = createLogger(import.meta.url);
 
 export class QueryEngine {
   constructor(private store: CodeIntelligenceStore) {}
+
+  /**
+   * Check if a specific file is stale (disk mtime > indexed_at).
+   * Returns 'stale' if the file was modified after indexing, 'fresh' otherwise.
+   */
+  private checkFileFreshness(project: CiProject, relPath: string): IndexStatus {
+    const indexedAt = this.store.getFileIndexedAt(project.id, relPath);
+    if (!indexedAt) return 'fresh'; // not indexed yet — don't mark stale, just fresh from query
+    try {
+      const absPath = path.join(project.path, relPath);
+      const stat = fs.statSync(absPath);
+      const indexedTime = new Date(indexedAt + 'Z').getTime(); // SQLite datetime is UTC
+      if (stat.mtimeMs > indexedTime) {
+        return 'stale';
+      }
+    } catch {
+      // File may have been deleted — still return what we have
+    }
+    return 'fresh';
+  }
 
   /** Get file outline (Layer 1) */
   getOutline(
@@ -40,7 +65,14 @@ export class QueryEngine {
 
       const filtered = includePrivate ? symbols : symbols.filter((s) => s.exported || s.parentName);
 
-      return { status: 'fresh', data: filtered };
+      const status = this.checkFileFreshness(project, filePath);
+      return {
+        status,
+        data: filtered,
+        ...(status === 'stale'
+          ? { hint: `Index for ${filePath} may be outdated. Re-indexing in background.` }
+          : {}),
+      };
     } catch (err) {
       log.error('Query error: getOutline', { projectPath, filePath, err });
       return {
@@ -81,7 +113,8 @@ export class QueryEngine {
   getDependencies(
     projectPath: string,
     filePath: string,
-    direction: 'imports' | 'imported_by' | 'both'
+    direction: 'imports' | 'imported_by' | 'both',
+    depth = 1
   ): QueryResult<{ imports?: string[]; importedBy?: string[] }> {
     try {
       const project = this.store.getProject(projectPath);
@@ -94,13 +127,26 @@ export class QueryEngine {
 
       const result: { imports?: string[]; importedBy?: string[] } = {};
       if (direction === 'imports' || direction === 'both') {
-        result.imports = this.store.getFileDeps(project.id, filePath, 'imports');
+        result.imports =
+          depth > 1
+            ? this.store.getFileDepsRecursive(project.id, filePath, 'imports', depth)
+            : this.store.getFileDeps(project.id, filePath, 'imports');
       }
       if (direction === 'imported_by' || direction === 'both') {
-        result.importedBy = this.store.getFileDeps(project.id, filePath, 'imported_by');
+        result.importedBy =
+          depth > 1
+            ? this.store.getFileDepsRecursive(project.id, filePath, 'imported_by', depth)
+            : this.store.getFileDeps(project.id, filePath, 'imported_by');
       }
 
-      return { status: 'fresh', data: result };
+      const status = this.checkFileFreshness(project, filePath);
+      return {
+        status,
+        data: result,
+        ...(status === 'stale'
+          ? { hint: `Index for ${filePath} may be outdated. Re-indexing in background.` }
+          : {}),
+      };
     } catch (err) {
       log.error('Query error: getDependencies', { projectPath, filePath, err });
       return {
