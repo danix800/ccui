@@ -185,7 +185,7 @@ const SessionLinksModal: React.FC<SessionLinksModalProps> = ({
                 {t('links.empty')}
               </div>
             ) : (
-              <div className="space-y-1">
+              <div className="space-y-1 max-h-60 overflow-y-auto">
                 {links.map((link) => {
                   const badge = getLinkTypeBadge(link.linkType, t);
                   return (
