@@ -51,7 +51,7 @@ const defaultProps = {
   onStartEditingSession: vi.fn(),
   onTogglePin: vi.fn(),
   onToggleProject: vi.fn(),
-  onUpdateSessionSummary: vi.fn(),
+  onUpdateSessionTitle: vi.fn(),
   pinnedMap: {},
   showDeleteSessionConfirmation: vi.fn(),
   tasksEnabled: false,

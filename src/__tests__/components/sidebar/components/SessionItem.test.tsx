@@ -89,7 +89,7 @@ const defaultProps = {
   editingSession: null,
   editingSessionName: '',
   onEditingSessionNameChange: vi.fn(),
-  onUpdateSessionSummary: vi.fn(),
+  onUpdateSessionTitle: vi.fn(),
   onStartEditingSession: vi.fn(),
   onCancelEditingSession: vi.fn(),
 };
@@ -202,6 +202,18 @@ describe('SessionItem', () => {
     expect(screen.getAllByText('$0.05').length).toBeGreaterThan(0);
   });
 
+  it('shows title tag badge when session has title', () => {
+    const session = makeSession({ title: 'my-tag' });
+    render(<SessionItem {...defaultProps} session={session as never} />);
+    expect(screen.getAllByText('my-tag').length).toBeGreaterThan(0);
+  });
+
+  it('does not show title tag badge when session has no title', () => {
+    const session = makeSession({ title: null });
+    render(<SessionItem {...defaultProps} session={session as never} />);
+    expect(screen.queryByText('my-tag')).not.toBeInTheDocument();
+  });
+
   it('shows selected state for currently selected session', () => {
     const session = makeSession({ id: 'sess-selected' });
     const selectedSession = makeSession({ id: 'sess-selected' });
@@ -223,18 +235,18 @@ describe('SessionItem', () => {
     expect(screen.getByDisplayValue('Renamed Session')).toBeInTheDocument();
   });
 
-  it('calls onUpdateSessionSummary on Enter in editing input', () => {
-    const onUpdateSessionSummary = vi.fn();
+  it('calls onUpdateSessionTitle on Enter in editing input', () => {
+    const onUpdateSessionTitle = vi.fn();
     render(
       <SessionItem
         {...defaultProps}
         editingSession="sess-1"
         editingSessionName="New Name"
-        onUpdateSessionSummary={onUpdateSessionSummary}
+        onUpdateSessionTitle={onUpdateSessionTitle}
       />
     );
     fireEvent.keyDown(screen.getByDisplayValue('New Name'), { key: 'Enter' });
-    expect(onUpdateSessionSummary).toHaveBeenCalledWith('/path/proj', 'sess-1', 'New Name');
+    expect(onUpdateSessionTitle).toHaveBeenCalledWith('/path/proj', 'sess-1', 'New Name');
   });
 
   it('calls onCancelEditingSession on Escape in editing input', () => {

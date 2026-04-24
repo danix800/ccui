@@ -106,7 +106,7 @@ const defaultProps = {
   initialSessionsLoaded: {},
   loadMoreSessions: vi.fn(),
   onEditingSessionNameChange: vi.fn(),
-  onUpdateSessionSummary: vi.fn(),
+  onUpdateSessionTitle: vi.fn(),
   onStartEditingSession: vi.fn(),
   onCancelEditingSession: vi.fn(),
   selectedProject: null,

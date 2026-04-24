@@ -90,7 +90,7 @@ const defaultProps = {
   onSessionClick: vi.fn(),
   onDeleteSession: vi.fn(),
   onEditingSessionNameChange: vi.fn(),
-  onUpdateSessionSummary: vi.fn(),
+  onUpdateSessionTitle: vi.fn(),
   onStartEditingSession: vi.fn(),
   onCancelEditingSession: vi.fn(),
   onProjectSelect: vi.fn(),

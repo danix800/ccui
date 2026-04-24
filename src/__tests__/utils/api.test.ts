@@ -258,11 +258,11 @@ describe('api.projects', () => {
     expect(JSON.parse(opts.body as string)).toEqual({ displayName: 'My New Name' });
   });
 
-  it('updateSessionSummary() sends PUT with summary text', async () => {
-    await api.updateSessionSummary('/test/path', 'session-1', 'Summary text here');
+  it('updateSessionTitle() sends PUT with title text', async () => {
+    await api.updateSessionTitle('/test/path', 'session-1', 'Tag text here');
     const [, opts] = mockFetch.mock.calls[0];
     expect(opts.method).toBe('PUT');
-    expect(JSON.parse(opts.body as string)).toEqual({ summary: 'Summary text here' });
+    expect(JSON.parse(opts.body as string)).toEqual({ title: 'Tag text here' });
   });
 
   it('deleteCodexSession() sends DELETE to codex sessions endpoint', async () => {
