@@ -2,6 +2,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Override contain:inline-size on code blocks inside user message bubbles.
+   Without this, code-only messages collapse to ~0 width due to circular
+   sizing between contain:inline-size (width from container) and
+   flex-initial (width from content). */
+[data-bubble-code] > div {
+  contain: none !important;
+}
+
 /* Prevent Tailwind preflight from interfering with Excalidraw's internal checkbox styling */
 .excalidraw .panelColumn .buttonList input[type='checkbox'],
 .excalidraw .ToolIcon input[type='checkbox'],

@@ -111,10 +111,14 @@ const BubbleCode: Components['code'] = ({ node, className, children, ...props })
   }
 
   // Block code: delegate to CodeBlock (its dark bg works well in bubbles)
+  // Wrap with data-bubble-code to override contain:inline-size via CSS,
+  // breaking the circular sizing dependency with the flex-initial bubble.
   return (
-    <CodeBlock node={node} className={className} {...props}>
-      {children}
-    </CodeBlock>
+    <div data-bubble-code className="overflow-x-auto">
+      <CodeBlock node={node} className={className} {...props}>
+        {children}
+      </CodeBlock>
+    </div>
   );
 };
 
