@@ -112,6 +112,7 @@
     "deleteAllSessions": "Delete all sessions",
     "delete": "Delete project",
     "sessionRename": "Rename",
+    "sessionSetTag": "Set Tag",
     "sessionDelete": "Delete",
     "copyAppId": "Copy App ID",
     "copyRawId": "Copy Raw ID",

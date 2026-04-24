@@ -53,7 +53,7 @@ interface ProjectsListProps {
   onTogglePin: (sessionId: string) => void;
   onToggleProject: (projectName: string) => void;
   onToggleStarProject?: (projectName: string) => void;
-  onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
+  onUpdateSessionTitle: (projectName: string, sessionId: string, newTitle: string) => void;
   pinnedMap: Record<string, number>;
   projects?: ProjectViewModel[];
   selectedProject?: ProjectViewModel | null;
@@ -108,7 +108,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
   initialSessionsLoaded = {},
   loadMoreSessions,
   onEditingSessionNameChange,
-  onUpdateSessionSummary,
+  onUpdateSessionTitle,
   onStartEditingSession,
   onCancelEditingSession,
   isMobile,
@@ -191,7 +191,7 @@ const ProjectsList: React.FC<ProjectsListProps> = ({
                 initialSessionsLoaded={initialSessionsLoaded || {}}
                 loadMoreSessions={loadMoreSessions}
                 onEditingSessionNameChange={onEditingSessionNameChange}
-                onUpdateSessionSummary={onUpdateSessionSummary}
+                onUpdateSessionTitle={onUpdateSessionTitle}
                 onStartEditingSession={onStartEditingSession}
                 onCancelEditingSession={onCancelEditingSession}
                 selectedProject={selectedProject}

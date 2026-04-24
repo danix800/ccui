@@ -1,4 +1,4 @@
-import { Clock, Trash2, Edit2, Check, X, Copy, Pin, FileText, Link2 } from 'lucide-react';
+import { Clock, Trash2, Check, X, Copy, Pin, FileText, Link2, Tag } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -38,7 +38,7 @@ interface SessionItemProps {
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
   onTogglePin: (sessionId: string) => void;
-  onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
+  onUpdateSessionTitle: (projectName: string, sessionId: string, newTitle: string) => void;
   project: ProjectViewModel;
   selectedSession?: SessionListItem | null;
   session: SessionListItem;
@@ -69,7 +69,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
   editingSession,
   editingSessionName,
   onEditingSessionNameChange,
-  onUpdateSessionSummary,
+  onUpdateSessionTitle,
   onStartEditingSession,
   onCancelEditingSession,
 }) => {
@@ -202,14 +202,14 @@ const SessionItem: React.FC<SessionItemProps> = ({
         onClick={(e) => e.stopPropagation()}
         onContextMenu={(e) => e.preventDefault()}
       >
-        {/* Rename */}
+        {/* Set Tag */}
         {!isCodexSession && (
           <button
             className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
             onClick={handleRename}
           >
-            <Edit2 className="w-4 h-4" />
-            {tSidebar('contextMenu.sessionRename')}
+            <Tag className="w-4 h-4" />
+            {tSidebar('contextMenu.sessionSetTag')}
           </button>
         )}
 
@@ -386,6 +386,15 @@ const SessionItem: React.FC<SessionItemProps> = ({
                     T
                   </Badge>
                 )}
+                {session.title && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-1.5 py-0 h-4 border-green-400 text-green-600 dark:border-green-500 dark:text-green-400 max-w-[80px] truncate"
+                    title={session.title}
+                  >
+                    {session.title}
+                  </Badge>
+                )}
                 {messageCount > 0 && (
                   <Badge variant="secondary" className="text-xs px-1 py-0 ml-auto">
                     {messageCount}
@@ -469,6 +478,15 @@ const SessionItem: React.FC<SessionItemProps> = ({
                     T
                   </Badge>
                 )}
+                {session.title && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-1.5 py-0 h-4 border-green-400 text-green-600 dark:border-green-500 dark:text-green-400 max-w-[80px] truncate"
+                    title={session.title}
+                  >
+                    {session.title}
+                  </Badge>
+                )}
                 {messageCount > 0 && (
                   <Badge variant="secondary" className="text-xs px-1 py-0 ml-auto">
                     {messageCount}
@@ -520,7 +538,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
               onKeyDown={(e) => {
                 e.stopPropagation();
                 if (e.key === 'Enter') {
-                  onUpdateSessionSummary(project.path, sessionId, editingSessionName || '');
+                  onUpdateSessionTitle(project.path, sessionId, editingSessionName || '');
                 } else if (e.key === 'Escape') {
                   onCancelEditingSession();
                 }
@@ -533,7 +551,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
               className="w-6 h-6 bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40 rounded flex items-center justify-center"
               onClick={(e) => {
                 e.stopPropagation();
-                onUpdateSessionSummary(project.path, sessionId, editingSessionName || '');
+                onUpdateSessionTitle(project.path, sessionId, editingSessionName || '');
               }}
               title={t('tooltips.save')}
             >

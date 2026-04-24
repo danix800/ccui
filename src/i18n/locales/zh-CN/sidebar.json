@@ -112,6 +112,7 @@
     "deleteAllSessions": "删除所有会话",
     "delete": "删除项目",
     "sessionRename": "重命名",
+    "sessionSetTag": "设置标签",
     "sessionDelete": "删除",
     "copyAppId": "复制会话 App ID",
     "copyRawId": "复制会话 Raw ID",

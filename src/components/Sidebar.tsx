@@ -365,10 +365,10 @@ const Sidebar: React.FC<SidebarProps> = ({
             const project = projects?.find((p) => p.name === projectName);
             if (project) loadMoreSessions(project);
           }}
-          onUpdateSessionSummary={sessionManagement.updateSessionSummary}
+          onUpdateSessionTitle={sessionManagement.updateSessionTitle}
           onStartEditingSession={(session) => {
             sidebarState.setEditingSession(session.id);
-            sidebarState.setEditingSessionName(session.summary || t('projects.newSession'));
+            sidebarState.setEditingSessionName(session.title || '');
           }}
           onEditingSessionNameChange={sidebarState.setEditingSessionName}
           onCancelEditingSession={() => {

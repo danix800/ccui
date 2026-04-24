@@ -140,9 +140,26 @@ export function setHarnessWatchdog(watchdog: HarnessWatchdog | null): void {
   harnessWatchdog = watchdog;
 }
 
+// Flag: the in-memory projects cache in projects-watcher is stale
+// (e.g. after a DB-only mutation like session title update).
+// The lightweight broadcast path checks this and does a full refresh when set.
+let projectsCacheDirty = false;
+
 // Helper to generate unique load ID
 export function generateLoadId(): string {
   return Date.now().toString(36) + Math.random().toString(36).substr(2);
+}
+
+export function isProjectsCacheDirty(): boolean {
+  return projectsCacheDirty;
+}
+
+export function markProjectsCacheDirty(): void {
+  projectsCacheDirty = true;
+}
+
+export function clearProjectsCacheDirty(): void {
+  projectsCacheDirty = false;
 }
 
 // Broadcast message to all connected clients

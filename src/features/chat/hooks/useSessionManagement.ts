@@ -36,11 +36,7 @@ interface UseSessionManagementReturn {
     projectName: string,
     onSessionSelect: (session: SessionListItem) => void
   ) => void;
-  updateSessionSummary: (
-    projectName: string,
-    sessionId: string,
-    newSummary: string
-  ) => Promise<void>;
+  updateSessionTitle: (projectName: string, sessionId: string, newTitle: string) => Promise<void>;
   showDeleteSessionConfirmation: (
     projectName: string,
     sessionId: string,
@@ -100,25 +96,25 @@ export const useSessionManagement = ({
     onSessionSelect({ ...session, projectName });
   };
 
-  const updateSessionSummary = async (
+  const updateSessionTitle = async (
     projectName: string,
     sessionId: string,
-    newSummary: string
+    newTitle: string
   ): Promise<void> => {
     try {
-      const response = await api.updateSessionSummary(projectName, sessionId, newSummary);
+      const response = await api.updateSessionTitle(projectName, sessionId, newTitle);
 
       if (response.ok) {
-        // Refresh projects to get updated session data
-        const windowWithRefreshProjects = window as Window & {
-          refreshProjects?: () => void;
+        // In-place update — no full project refresh, no loading spinner
+        const w = window as Window & {
+          updateSessionInPlace?: (id: string, updates: Record<string, unknown>) => void;
         };
-        windowWithRefreshProjects.refreshProjects?.();
+        w.updateSessionInPlace?.(sessionId, { title: newTitle || null });
       } else {
-        log.error('failed to update session summary');
+        log.error('failed to update session title');
       }
     } catch (_error) {
-      log.error('error updating session summary', { err: _error });
+      log.error('error updating session title', { err: _error });
     }
 
     setEditingSession(null);
@@ -212,7 +208,7 @@ export const useSessionManagement = ({
 
   return {
     handleSessionClick,
-    updateSessionSummary,
+    updateSessionTitle,
     showDeleteSessionConfirmation,
     confirmDeleteSession,
     loadMoreSessions,

@@ -52,7 +52,7 @@ interface ProjectItemProps {
   onTogglePin: (sessionId: string) => void;
   onToggleProject: (projectName: string) => void;
   onToggleStarProject?: (projectName: string) => void;
-  onUpdateSessionSummary: (projectName: string, sessionId: string, name: string) => void;
+  onUpdateSessionTitle: (projectName: string, sessionId: string, newTitle: string) => void;
   pinnedMap: Record<string, number>;
   project: ProjectViewModel;
   selectedProject?: ProjectViewModel | null;
@@ -103,7 +103,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
   initialSessionsLoaded,
   loadMoreSessions,
   onEditingSessionNameChange,
-  onUpdateSessionSummary,
+  onUpdateSessionTitle,
   onStartEditingSession,
   onCancelEditingSession,
   selectedProject,
@@ -197,7 +197,7 @@ const ProjectItem: React.FC<ProjectItemProps> = ({
           onSessionClick={onSessionClick || (() => {})}
           onDeleteSession={showDeleteSessionConfirmation || (() => {})}
           onEditingSessionNameChange={onEditingSessionNameChange || (() => {})}
-          onUpdateSessionSummary={onUpdateSessionSummary || (() => {})}
+          onUpdateSessionTitle={onUpdateSessionTitle || (() => {})}
           onStartEditingSession={onStartEditingSession || (() => {})}
           onCancelEditingSession={onCancelEditingSession || (() => {})}
           onProjectSelect={onProjectSelect || (() => {})}

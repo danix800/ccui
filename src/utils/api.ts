@@ -184,16 +184,12 @@ export const api = {
     authenticatedFetch(`/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}`, {
       method: 'DELETE',
     }),
-  updateSessionSummary: (
-    projectPath: string,
-    sessionId: string,
-    summary: string
-  ): Promise<Response> =>
+  updateSessionTitle: (projectPath: string, sessionId: string, title: string): Promise<Response> =>
     authenticatedFetch(
-      `/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}/summary`,
+      `/api/projects/${pathToProjectName(projectPath)}/sessions/${sessionId}/title`,
       {
         method: 'PUT',
-        body: JSON.stringify({ summary }),
+        body: JSON.stringify({ title }),
       }
     ),
   deleteAllSessions: (projectPath: string): Promise<Response> =>

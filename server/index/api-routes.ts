@@ -31,6 +31,7 @@ import {
   getPendingGetProjectsPromise,
   setPendingGetProjectsPromise,
   setIsGetProjectsRunning,
+  markProjectsCacheDirty,
 } from '@server/index/shared-state';
 import { validateApiKey, authenticateToken } from '@server/middleware/auth';
 import {
@@ -1028,6 +1029,36 @@ export function mountRoutes(app: Application, _PORT: number): void {
         }
         await renameProject(req.params.projectName, displayName);
         res.json({ success: true });
+      } catch (error: unknown) {
+        res.status(500).json({ error: getErrorMessage(error) });
+      }
+    }
+  );
+
+  // Update session title (tag)
+  app.put(
+    '/api/projects/:projectName/sessions/:sessionId/title',
+    authenticateToken,
+    async (req: ProjectRequest, res: Response) => {
+      try {
+        const { sessionId } = req.params;
+        const { title } = req.body as { title?: string | null };
+
+        // Use direct SQL to allow clearing title to NULL (COALESCE in updateAppSession prevents that)
+        const result = db
+          .prepare(
+            'UPDATE app_sessions SET title = ?, updated_at = CURRENT_TIMESTAMP WHERE app_session_id = ?'
+          )
+          .run(title || null, sessionId);
+
+        if ((result as { changes: number }).changes > 0) {
+          // Mark the watcher's projects cache as stale so the next lightweight
+          // broadcast picks up the DB-only change instead of pushing old data.
+          markProjectsCacheDirty();
+          res.json({ success: true });
+        } else {
+          res.status(404).json({ error: 'Session not found' });
+        }
       } catch (error: unknown) {
         res.status(500).json({ error: getErrorMessage(error) });
       }

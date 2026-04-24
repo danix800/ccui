@@ -20,6 +20,8 @@ import {
   getCurrentLoadId,
   setCurrentLoadId,
   generateLoadId,
+  isProjectsCacheDirty,
+  clearProjectsCacheDirty,
 } from '@server/index/shared-state';
 import { clearProjectsCaches } from '@server/projects';
 import messageService from '@server/services/message-service';
@@ -157,8 +159,25 @@ export async function setupProjectsWatcher(): Promise<void> {
       }
 
       clearTimeout(changeDebounceTimer);
-      changeDebounceTimer = setTimeout(() => {
+      changeDebounceTimer = setTimeout(async () => {
         const t0 = Date.now();
+
+        // If the projects cache was dirtied (e.g. DB-only mutation like title update),
+        // do a full refresh instead of broadcasting stale data.
+        if (isProjectsCacheDirty()) {
+          log.debug('projects-watcher change: cache dirty, doing full refresh');
+          clearProjectsCacheDirty();
+          clearProjectsCaches();
+          try {
+            const freshProjects = await projectService.listProjects({ refresh: true });
+            lastKnownProjects = freshProjects;
+            broadcastProjectsUpdated(freshProjects, filePath, 'dirty-refresh');
+          } catch (error) {
+            log.error('Error refreshing dirty cache:', { err: error });
+          }
+          return;
+        }
+
         log.debug(
           `projects-watcher change debounce fired (lightweight): path=${filePath} time=${new Date().toISOString()}`
         );

@@ -93,6 +93,7 @@ export const SessionListItemSchema = z
     provider_session_id: z.string().nullable().optional(),
     provider: SessionProviderSchema,
     summary: z.string(),
+    title: z.string().nullable().optional(),
     lastActivity: z.string(), // ISO string
     messageCount: z.number(),
     projectPath: z.string(),

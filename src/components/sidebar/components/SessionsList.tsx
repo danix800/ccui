@@ -40,7 +40,7 @@ interface SessionsListProps {
   onSessionClick: (session: SessionListItem, projectName: string) => void;
   onStartEditingSession: (session: SessionListItem) => void;
   onTogglePin: (sessionId: string) => void;
-  onUpdateSessionSummary: (projectName: string, sessionId: string, newSummary: string) => void;
+  onUpdateSessionTitle: (projectName: string, sessionId: string, newTitle: string) => void;
   pinnedMap: Record<string, number>;
   processSessionData: (session: SessionListItem) => SessionData;
   project: ProjectViewModel;
@@ -62,7 +62,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
   onSessionClick,
   onDeleteSession,
   onEditingSessionNameChange,
-  onUpdateSessionSummary,
+  onUpdateSessionTitle,
   onStartEditingSession,
   onCancelEditingSession,
   onProjectSelect,
@@ -173,7 +173,7 @@ const SessionsList: React.FC<SessionsListProps> = ({
               editingSession={editingSession}
               editingSessionName={editingSessionName}
               onEditingSessionNameChange={onEditingSessionNameChange}
-              onUpdateSessionSummary={onUpdateSessionSummary}
+              onUpdateSessionTitle={onUpdateSessionTitle}
               onStartEditingSession={onStartEditingSession}
               onCancelEditingSession={onCancelEditingSession}
             />

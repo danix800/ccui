@@ -288,17 +288,38 @@ export const useProjects = () => {
     fetchProjects();
   }, [fetchProjects]);
 
+  // In-place session field update (no network call, no loading state).
+  // Use for lightweight mutations like title/tag changes.
+  const updateSessionInPlace = useCallback(
+    (sessionId: string, updates: Partial<SessionListItem>) => {
+      setProjects((prev) =>
+        prev.map((project) => ({
+          ...project,
+          sessions: project.sessions.map((s) => (s.id === sessionId ? { ...s, ...updates } : s)),
+        }))
+      );
+    },
+    []
+  );
+
   useEffect(() => {
     // Expose the "real" refresh (uses the API + transforms) so callers also get
     // loading/progress UI instead of bypassing it via the raw fetch.
-    const w = window as Window & { refreshProjects?: () => void };
+    const w = window as Window & {
+      refreshProjects?: () => void;
+      updateSessionInPlace?: (sessionId: string, updates: Partial<SessionListItem>) => void;
+    };
     w.refreshProjects = refreshProjects;
+    w.updateSessionInPlace = updateSessionInPlace;
     return () => {
       if (w.refreshProjects === refreshProjects) {
         delete w.refreshProjects;
       }
+      if (w.updateSessionInPlace === updateSessionInPlace) {
+        delete w.updateSessionInPlace;
+      }
     };
-  }, [refreshProjects]);
+  }, [refreshProjects, updateSessionInPlace]);
 
   return {
     projects,

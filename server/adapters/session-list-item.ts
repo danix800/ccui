@@ -66,6 +66,7 @@ export function toSessionListItem(input: {
     provider_session_id: appSession.provider_session_id ?? null,
     provider,
     summary,
+    title: appSession.title || undefined,
     lastActivity: lastActivityIso,
     messageCount,
     projectPath: appSession.project_path,
