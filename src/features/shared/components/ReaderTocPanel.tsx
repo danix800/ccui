@@ -54,16 +54,18 @@ const ReaderTocPanel: React.FC<ReaderTocPanelProps> = ({ headings, contentRef, v
   const scrollToHeading = (id: string) => {
     const container = contentRef.current;
     if (!container) return;
-    const el = container.querySelector(`[data-heading-id="${id}"]`);
+    const el = container.querySelector(`[data-heading-id="${id}"]`) as HTMLElement | null;
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const containerRect = container.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      container.scrollTop += elRect.top - containerRect.top - 20;
     }
   };
 
   if (!visible) return null;
 
   return (
-    <nav className="w-60 flex-shrink-0 border-r border-gray-200 dark:border-gray-800 overflow-y-auto py-4 px-3">
+    <nav className="w-60 flex-shrink-0 border-r border-gray-200 dark:border-gray-800 overflow-y-auto py-4 px-3 sticky top-0 self-start max-h-[calc(100vh-4rem)]">
       <h3 className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-3 px-2">
         Contents
       </h3>

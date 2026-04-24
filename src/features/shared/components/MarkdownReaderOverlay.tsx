@@ -56,6 +56,7 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
   const [tocVisible, setTocVisible] = useState(true);
   const [copyDone, setCopyDone] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { headings, headingRenderer } = React.useMemo(
@@ -79,9 +80,10 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
     };
   }, []);
 
-  // Entry animation
+  // Entry animation + auto-focus for keyboard events
   useEffect(() => {
     requestAnimationFrame(() => setAnimateIn(true));
+    overlayRef.current?.focus();
   }, []);
 
   // Keyboard shortcuts
@@ -117,8 +119,8 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
       }
     };
 
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
+    window.addEventListener('keydown', handler, true);
+    return () => window.removeEventListener('keydown', handler, true);
   }, [onClose, hasToc]);
 
   // Copy handler
@@ -163,7 +165,9 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
 
   const overlay = (
     <div
-      className={`fixed inset-0 z-[9999] bg-white dark:bg-gray-950 flex flex-col transition-opacity duration-200 ${
+      ref={overlayRef}
+      tabIndex={-1}
+      className={`fixed inset-0 z-[9999] bg-white dark:bg-gray-950 flex flex-col transition-opacity duration-200 outline-none ${
         animateIn ? 'opacity-100' : 'opacity-0'
       }`}
     >
@@ -181,26 +185,25 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
         onClose={onClose}
       />
 
-      {/* Body: TOC sidebar + content */}
-      <div className="flex flex-1 min-h-0">
-        <ReaderTocPanel headings={headings} contentRef={contentRef} visible={tocVisible} />
+      {/* Body: single scroll container with centered layout */}
+      <div ref={contentRef} className="flex-1 overflow-y-auto min-h-0">
+        <div className="max-w-6xl mx-auto flex">
+          <ReaderTocPanel headings={headings} contentRef={contentRef} visible={tocVisible} />
 
-        <div
-          ref={contentRef}
-          className={`flex-1 overflow-y-auto transition-transform duration-200 ${
-            animateIn ? 'scale-100' : 'scale-[0.98]'
-          }`}
-        >
           <div
-            className={`max-w-4xl mx-auto px-8 py-6 prose dark:prose-invert ${FONT_CLASS[fontSize]}`}
+            className={`flex-1 min-w-0 transition-transform duration-200 ${
+              animateIn ? 'scale-100' : 'scale-[0.98]'
+            }`}
           >
-            <ReactMarkdown
-              remarkPlugins={remarkPlugins}
-              rehypePlugins={rehypePlugins}
-              components={markdownComponents}
-            >
-              {content}
-            </ReactMarkdown>
+            <div className={`max-w-4xl px-8 py-6 prose dark:prose-invert ${FONT_CLASS[fontSize]}`}>
+              <ReactMarkdown
+                remarkPlugins={remarkPlugins}
+                rehypePlugins={rehypePlugins}
+                components={markdownComponents}
+              >
+                {content}
+              </ReactMarkdown>
+            </div>
           </div>
         </div>
       </div>
