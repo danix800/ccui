@@ -2,6 +2,7 @@ import { Bug, Maximize2, Minimize2, X } from 'lucide-react';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import ContextTab from '@/components/debug/ContextTab';
 import CostsTab from '@/components/debug/CostsTab';
 import DevTab from '@/components/debug/DevTab';
 import GCTab from '@/components/debug/GCTab';
@@ -17,13 +18,13 @@ import {
 } from '@/hooks/useMemoryDebug';
 import { bringToFront } from '@/utils/windowZIndex';
 
-type TabId = 'memory' | 'gc' | 'listeners' | 'stress' | 'dev' | 'costs';
+type TabId = 'memory' | 'gc' | 'listeners' | 'stress' | 'dev' | 'costs' | 'context';
 
 interface MemoryDebugWindowProps {
   onClose: () => void;
 }
 
-const TAB_IDS: TabId[] = ['dev', 'memory', 'gc', 'listeners', 'stress', 'costs'];
+const TAB_IDS: TabId[] = ['dev', 'memory', 'gc', 'listeners', 'stress', 'costs', 'context'];
 
 const STORAGE_KEY = 'memory-debug-window-state';
 const TAB_STORAGE_KEY = 'memory-debug-window-tab';
@@ -71,6 +72,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     stress: t('debug.tabs.stress'),
     dev: t('debug.tabs.dev'),
     costs: t('debug.tabs.costs'),
+    context: t('debug.tabs.context'),
   };
   const [tab, setTabRaw] = useState<TabId>(() => {
     try {
@@ -388,6 +390,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
           )}
           {tab === 'dev' && <DevTab />}
           {tab === 'costs' && <CostsTab />}
+          {tab === 'context' && <ContextTab />}
         </div>
       )}
 
