@@ -737,7 +737,10 @@ export const harnessDb = {
 
     // Auto-unlock on completed/blocked/skipped
     const shouldUnlock =
-      input.status === 'completed' || input.status === 'blocked' || input.status === 'skipped';
+      input.status === 'completed' ||
+      input.status === 'blocked' ||
+      input.status === 'skipped' ||
+      input.status === 'pending';
 
     let sql =
       'UPDATE feature_items SET status = ?, notes = COALESCE(?, notes), completed_at = COALESCE(?, completed_at), updated_at = CURRENT_TIMESTAMP';

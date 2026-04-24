@@ -343,7 +343,8 @@ CREATE TABLE IF NOT EXISTS feature_items (
     budget_class TEXT DEFAULT NULL,
     completed_at DATETIME,
     deleted_at DATETIME DEFAULT NULL,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX IF NOT EXISTS idx_feature_items_list ON feature_items(feature_list_id);
