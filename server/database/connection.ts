@@ -1158,6 +1158,63 @@ const runMigrations = (): void => {
         }
       }
     }
+
+    // Migration: Create compaction_events table for context efficiency observability
+    {
+      const compactionTables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='compaction_events'")
+        .all() as TableInfo[];
+      if (compactionTables.length === 0) {
+        log.info('Running migration: Creating compaction_events table');
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS compaction_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            segment_index INTEGER,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            trigger_type TEXT,
+            pre_tokens INTEGER,
+            segment_message_count INTEGER,
+            segment_turn_count INTEGER,
+            segment_duration_sec REAL,
+            cumulative_input_tokens INTEGER,
+            cumulative_output_tokens INTEGER,
+            cumulative_cache_read_tokens INTEGER,
+            cumulative_cache_creation_tokens INTEGER
+          );
+          CREATE INDEX IF NOT EXISTS idx_ce_session ON compaction_events(session_id);
+          CREATE INDEX IF NOT EXISTS idx_ce_timestamp ON compaction_events(timestamp);
+        `);
+      }
+    }
+
+    // Migration: Create turn_metrics table for context efficiency observability
+    {
+      const turnTables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='turn_metrics'")
+        .all() as TableInfo[];
+      if (turnTables.length === 0) {
+        log.info('Running migration: Creating turn_metrics table');
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS turn_metrics (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            segment_index INTEGER DEFAULT 0,
+            turn_index INTEGER,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            input_tokens INTEGER,
+            output_tokens INTEGER,
+            cache_read_tokens INTEGER,
+            cache_creation_tokens INTEGER,
+            tool_call_count INTEGER DEFAULT 0,
+            has_file_read INTEGER DEFAULT 0,
+            has_agent_call INTEGER DEFAULT 0
+          );
+          CREATE INDEX IF NOT EXISTS idx_tm_session_segment ON turn_metrics(session_id, segment_index);
+          CREATE INDEX IF NOT EXISTS idx_tm_session_turn ON turn_metrics(session_id, turn_index);
+        `);
+      }
+    }
   } catch (error) {
     const err = error as Error;
     log.error('Error running migrations', { err });
