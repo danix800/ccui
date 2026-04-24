@@ -1,9 +1,7 @@
 #!/usr/bin/env sh
 . "$(dirname -- "$0")/_/husky.sh"
 
-# Run full test suite with coverage, then check incremental coverage on new lines
-echo "🧪 Running tests with coverage..."
+# NOTE: This hook only fires for real merge commits (--no-ff).
+# For fast-forward merges (--ff-only), run: npm run test:coverage:merge
 
-npm run test:backend:coverage && \
-npm run test:frontend:coverage && \
-npm run test:coverage:diff
+bash scripts/check-merge-coverage.sh
