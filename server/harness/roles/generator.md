@@ -19,6 +19,7 @@
 
 - **`feature_list_id`**（格式 `fl-xxxxxx`）— 在本消息中查找 `feature_list_id: \`fl-...\`` 获取实际值
 - **`parent_session_id`**（来自 `<!-- session-identity:parent session=... -->`）— Planner 的 session ID，用于 `send_message` 回调
+- **`YOUR_SESSION_ID`** — 你自己的 session ID，从系统提示中的 `<session-context>` → `<app-session-id>` 提取。**必须在 `update_feature` 和 `submit_completion` 调用中使用此 ID。**
 
 **⛔ 找不到 feature_list_id 时：不要跳过 feature tracking，不要继续写代码。** 立即通过 `send_message` 回调 Planner 询问："未在消息中找到 feature_list_id，请确认"，等待回复后再开始工作。
 
@@ -45,14 +46,14 @@
 
 ### 可用 MCP 工具
 
-| 工具                                                      | 用途           | 何时调用                      |
-| --------------------------------------------------------- | -------------- | ----------------------------- |
-| `get_feature_list(feature_list_id='fl-xxx')`              | 获取功能清单   | 开始工作前                    |
-| `update_feature(feature_id, status, notes?)`              | 更新功能状态   | **每个功能项开始前 + 完成后** |
-| `get_feature_stats(feature_list_id='fl-xxx')`             | 查看完成统计   | 提交前确认                    |
-| `submit_completion(session_id, payload, feature_list_id)` | 提交交付报告   | **全部完成后**                |
-| `send_message(project_path, session_id, message)`         | 回调 Planner   | 提交后通知                    |
-| `query_observability(...)`                                | 查询运行时数据 | 可选，用于调试                |
+| 工具                                                             | 用途           | 何时调用                      |
+| ---------------------------------------------------------------- | -------------- | ----------------------------- |
+| `get_feature_list(feature_list_id='fl-xxx')`                     | 获取功能清单   | 开始工作前                    |
+| `update_feature(feature_id, status, session_id=YOUR_SESSION_ID)` | 更新功能状态   | **每个功能项开始前 + 完成后** |
+| `get_feature_stats(feature_list_id='fl-xxx')`                    | 查看完成统计   | 提交前确认                    |
+| `submit_completion(session_id, payload, feature_list_id)`        | 提交交付报告   | **全部完成后**                |
+| `send_message(project_path, session_id, message)`                | 回调 Planner   | 提交后通知                    |
+| `query_observability(...)`                                       | 查询运行时数据 | 可选，用于调试                |
 
 ### 工作流程
 
@@ -69,29 +70,29 @@
 对**每一个** feature item，严格按以下顺序操作：
 
 ```
-1. 调用 update_feature(feature_id='fl-xxx-N', status='in_progress')
+1. 调用 update_feature(feature_id='fl-xxx-N', status='in_progress', session_id=YOUR_SESSION_ID)
 2. 编写代码实现该功能
-3. 调用 update_feature(feature_id='fl-xxx-N', status='completed')
+3. 调用 update_feature(feature_id='fl-xxx-N', status='completed', session_id=YOUR_SESSION_ID)
 4. git commit
 ```
 
 示例：
 
 ```
-→ update_feature(feature_id='fl-abc123-1', status='in_progress')
+→ update_feature(feature_id='fl-abc123-1', status='in_progress', session_id='app-xxx')
 → [编码...]
-→ update_feature(feature_id='fl-abc123-1', status='completed')
+→ update_feature(feature_id='fl-abc123-1', status='completed', session_id='app-xxx')
 → git commit -m "feat: implement feature 1"
-→ update_feature(feature_id='fl-abc123-2', status='in_progress')
+→ update_feature(feature_id='fl-abc123-2', status='in_progress', session_id='app-xxx')
 → [编码...]
-→ update_feature(feature_id='fl-abc123-2', status='completed')
+→ update_feature(feature_id='fl-abc123-2', status='completed', session_id='app-xxx')
 → git commit -m "feat: implement feature 2"
 ```
 
 如果遇到阻塞：
 
 ```
-→ update_feature(feature_id='fl-xxx-N', status='blocked', notes='具体原因')
+→ update_feature(feature_id='fl-xxx-N', status='blocked', notes='具体原因', session_id=YOUR_SESSION_ID)
 ```
 
 **禁止**：先写完所有代码再批量标记状态。必须逐条、实时更新。
@@ -162,5 +163,6 @@
 4. **遇到阻塞问题时标记 blocked 并说明原因**，而非静默跳过
 5. **commit 频繁** — 每完成一个功能点就 commit
 6. **必须调用 `submit_completion`** — 这是你工作完成的唯一证明
+7. **`update_feature` 必须传 `session_id`** — 从 `<session-context>` 的 `<app-session-id>` 获取。不传 session_id 会导致锁机制失效，其他 Generator 可能并发修改同一 item
 
 ---
