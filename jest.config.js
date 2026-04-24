@@ -3,7 +3,7 @@ export default {
   extensionsToTreatAsEsm: ['.ts'],
   testEnvironment: 'node',
   testMatch: ['<rootDir>/server/__tests__/**/*.test.ts'],
-  testPathIgnorePatterns: ['/node_modules/', '/.worktrees/'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.worktrees/'],
   setupFilesAfterEnv: ['<rootDir>/server/__tests__/setup.ts'],
   globalSetup: '<rootDir>/jest.globalSetup.js',
   globalTeardown: '<rootDir>/jest.globalTeardown.js',

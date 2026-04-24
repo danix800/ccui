@@ -79,9 +79,10 @@ export async function setup() {
 
   console.log(`Starting test server on port ${selectedPort}...`);
 
-  // Create isolated temp directory for test database
+  // Create isolated temp directory for test database and project config
   const testDbDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccui-test-'));
   const testDbPath = path.join(testDbDir, 'test.db');
+  const testConfigPath = path.join(testDbDir, 'project-config.json');
 
   // Start the server (use tsx to run TypeScript files)
   // Avoid `tsx` CLI IPC server (can fail in sandboxed environments); use Node's import hook instead.
@@ -91,6 +92,7 @@ export async function setup() {
       PORT: selectedPort,
       NODE_ENV: 'test',
       DATABASE_PATH: testDbPath,
+      PROJECT_CONFIG_PATH: testConfigPath,
       JWT_SECRET: 'test-secret-key',
       NO_BROWSER: 'true'
     },
@@ -102,7 +104,7 @@ export async function setup() {
   process.env.TEST_PORT = selectedPort.toString();
   fs.writeFileSync(
     SERVER_STATE_FILE,
-    JSON.stringify({ pid: serverProcess.pid, port: selectedPort, dbDir: testDbDir, dbPath: testDbPath })
+    JSON.stringify({ pid: serverProcess.pid, port: selectedPort, dbDir: testDbDir, dbPath: testDbPath, configPath: testConfigPath })
   );
 
   // Parse server output to find actual port
@@ -124,7 +126,7 @@ export async function setup() {
           actualPort = parseInt(portMatch[1]);
           process.env.TEST_PORT = actualPort.toString();
           // Update state file with actual port
-          fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: actualPort, dbDir: testDbDir, dbPath: testDbPath }));
+          fs.writeFileSync(SERVER_STATE_FILE, JSON.stringify({ pid: serverProcess.pid, port: actualPort, dbDir: testDbDir, dbPath: testDbPath, configPath: testConfigPath }));
           serverReady = true;
           clearTimeout(timeout);
           console.log(`Test server is ready on port ${actualPort}`);
