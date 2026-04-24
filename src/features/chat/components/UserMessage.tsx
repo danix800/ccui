@@ -440,7 +440,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
       </div>
 
       <div
-        className={`${style.bg} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial`}
+        className={`${style.bg} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial min-w-0`}
       >
         <div className="text-sm break-words">
           <ReactMarkdown remarkPlugins={[remarkGfm]} components={bubbleMarkdownComponents}>
