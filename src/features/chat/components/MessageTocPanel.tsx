@@ -241,7 +241,7 @@ const MessageTocPanel: React.FC<MessageTocPanelProps> = ({
                       title="阅读模式"
                     >
                       <svg
-                        className="w-3.5 h-3.5"
+                        className="w-3 h-3"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
