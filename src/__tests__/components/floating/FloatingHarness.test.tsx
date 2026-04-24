@@ -1,4 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
+import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Mock i18n
@@ -84,7 +85,6 @@ vi.mock('lucide-react', () => ({
   XCircle: () => <span data-testid="icon-x-circle" />,
 }));
 
-import React from 'react';
 import FloatingHarness, {
   ProgressBar,
   FeatureItemRow,
@@ -163,6 +163,12 @@ describe('FeatureItemRow', () => {
     description: null,
     acceptanceCriteria: null,
     notes: null,
+    brief: null,
+    scopeFiles: null,
+    assignedSessionId: null,
+    lockedBy: null,
+    lockedAt: null,
+    budgetClass: null,
     createdAt: '2024-01-01T00:00:00Z',
     completedAt: null,
     featureListId: 'fl-abc',
@@ -225,6 +231,12 @@ describe('FeaturesTab', () => {
       description: null,
       acceptanceCriteria: null,
       notes: null,
+      brief: null,
+      scopeFiles: null,
+      assignedSessionId: null,
+      lockedBy: null,
+      lockedAt: null,
+      budgetClass: null,
       createdAt: '2024-01-01T00:00:00Z',
       completedAt: '2024-01-02T00:00:00Z',
       featureListId: 'fl-abc',
@@ -237,6 +249,12 @@ describe('FeaturesTab', () => {
       description: null,
       acceptanceCriteria: null,
       notes: 'in flight',
+      brief: null,
+      scopeFiles: null,
+      assignedSessionId: null,
+      lockedBy: null,
+      lockedAt: null,
+      budgetClass: null,
       createdAt: '2024-01-01T00:00:00Z',
       completedAt: null,
       featureListId: 'fl-abc',
