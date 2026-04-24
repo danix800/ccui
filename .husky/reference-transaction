@@ -32,4 +32,21 @@ echo ""
 echo "🔀 Merge into main detected ($old_sha → $new_sha)"
 echo "   Running incremental coverage check..."
 echo ""
-bash scripts/check-merge-coverage.sh --base "$old_sha" --head "$new_sha"
+if bash scripts/check-merge-coverage.sh --base "$old_sha" --head "$new_sha"; then
+  exit 0
+else
+  rc=$?
+  echo ""
+  echo "⚠️  Coverage check failed — rolling back working tree..."
+  # Use low-level commands to avoid lock contention with the outer git process.
+  # read-tree resets index+worktree to HEAD (no ref changes, no lock conflicts).
+  # For files added by the merge: read-tree removes them from the index,
+  # then we clean only those specific files (not pre-existing untracked files).
+  merge_added=$(git diff --name-only --diff-filter=A "$old_sha" "$new_sha" 2>/dev/null || true)
+  git read-tree -u --reset HEAD 2>/dev/null || true
+  if [ -n "$merge_added" ]; then
+    echo "$merge_added" | xargs -I{} rm -f "{}" 2>/dev/null || true
+  fi
+  echo "   Working tree restored to pre-merge state."
+  exit $rc
+fi
