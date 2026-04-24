@@ -2,6 +2,9 @@
  * Context Efficiency DB — compaction_events + turn_metrics
  *
  * Provides data access for the context efficiency observability system.
+ *
+ * NOTE: The column `trigger_type` in compaction_events maps to the design spec's
+ * `trigger` field. Renamed to avoid conflict with the SQL reserved word TRIGGER.
  */
 
 import { db } from '@server/database/connection';

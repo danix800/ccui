@@ -1180,7 +1180,8 @@ const runMigrations = (): void => {
             cumulative_input_tokens INTEGER,
             cumulative_output_tokens INTEGER,
             cumulative_cache_read_tokens INTEGER,
-            cumulative_cache_creation_tokens INTEGER
+            cumulative_cache_creation_tokens INTEGER,
+            UNIQUE(session_id, segment_index)
           );
           CREATE INDEX IF NOT EXISTS idx_ce_session ON compaction_events(session_id);
           CREATE INDEX IF NOT EXISTS idx_ce_timestamp ON compaction_events(timestamp);
@@ -1208,7 +1209,8 @@ const runMigrations = (): void => {
             cache_creation_tokens INTEGER,
             tool_call_count INTEGER DEFAULT 0,
             has_file_read INTEGER DEFAULT 0,
-            has_agent_call INTEGER DEFAULT 0
+            has_agent_call INTEGER DEFAULT 0,
+            UNIQUE(session_id, turn_index)
           );
           CREATE INDEX IF NOT EXISTS idx_tm_session_segment ON turn_metrics(session_id, segment_index);
           CREATE INDEX IF NOT EXISTS idx_tm_session_turn ON turn_metrics(session_id, turn_index);
