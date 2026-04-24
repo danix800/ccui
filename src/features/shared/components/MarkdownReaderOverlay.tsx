@@ -25,24 +25,6 @@ const FONT_CLASS: Record<ReaderFontSize, string> = {
   lg: 'prose-lg',
 };
 
-// Heading counter to generate matching IDs (same logic as extractHeadings)
-function createHeadingRenderer() {
-  const idCounts = new Map<string, number>();
-
-  return function HeadingWithId({ level, children }: { level: number; children: React.ReactNode }) {
-    const text = extractTextFromChildren(children);
-
-    let id = slugify(text);
-    const baseId = id.replace(/-\d+$/, '');
-    const count = idCounts.get(baseId) ?? 0;
-    if (count > 0) id = `${id}-${count}`;
-    idCounts.set(baseId, count + 1);
-
-    const Tag = `h${level}` as keyof React.JSX.IntrinsicElements;
-    return <Tag data-heading-id={id}>{children}</Tag>;
-  };
-}
-
 const remarkPlugins: PluggableList = [remarkGfm, remarkMath];
 const rehypePlugins: PluggableList = [[rehypeKatex, { strict: false }]];
 
@@ -59,14 +41,14 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
   const overlayRef = useRef<HTMLDivElement>(null);
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { headings, headingRenderer } = React.useMemo(
-    () => ({
-      headings: extractHeadings(content),
-      headingRenderer: createHeadingRenderer(),
-    }),
-    [content]
-  );
+  const headings = React.useMemo(() => extractHeadings(content), [content]);
   const hasToc = headings.length >= 2;
+
+  // Reset heading ID counter every render so IDs stay stable across re-renders.
+  // The closure-based createHeadingRenderer accumulated counts across renders,
+  // causing IDs to drift after state changes (e.g. setAnimateIn).
+  const headingIdCountsRef = useRef(new Map<string, number>());
+  headingIdCountsRef.current = new Map();
 
   // If no TOC available, hide it
   useEffect(() => {
@@ -150,17 +132,29 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
       });
   }, [content]);
 
+  const renderHeading = useCallback((level: number, children: React.ReactNode) => {
+    const text = extractTextFromChildren(children);
+    let id = slugify(text);
+    const baseId = id.replace(/-\d+$/, '');
+    const count = headingIdCountsRef.current.get(baseId) ?? 0;
+    if (count > 0) id = `${id}-${count}`;
+    headingIdCountsRef.current.set(baseId, count + 1);
+
+    const Tag = `h${level}` as keyof React.JSX.IntrinsicElements;
+    return <Tag data-heading-id={id}>{children}</Tag>;
+  }, []);
+
   const markdownComponents = React.useMemo(
     () => ({
       code: CodeBlock as never,
-      h1: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 1, children }),
-      h2: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 2, children }),
-      h3: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 3, children }),
-      h4: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 4, children }),
-      h5: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 5, children }),
-      h6: ({ children }: { children?: React.ReactNode }) => headingRenderer({ level: 6, children }),
+      h1: ({ children }: { children?: React.ReactNode }) => renderHeading(1, children),
+      h2: ({ children }: { children?: React.ReactNode }) => renderHeading(2, children),
+      h3: ({ children }: { children?: React.ReactNode }) => renderHeading(3, children),
+      h4: ({ children }: { children?: React.ReactNode }) => renderHeading(4, children),
+      h5: ({ children }: { children?: React.ReactNode }) => renderHeading(5, children),
+      h6: ({ children }: { children?: React.ReactNode }) => renderHeading(6, children),
     }),
-    [headingRenderer]
+    [renderHeading]
   );
 
   const overlay = (
