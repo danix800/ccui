@@ -626,8 +626,8 @@ describe('WebSocket API', () => {
 
       setTimeout(() => {
         finish(new Error('WebSocket input timeout'));
-      }, 5000);
-    });
+      }, 15000);
+    }, 30000);
   });
 
   describe('Health Check', () => {

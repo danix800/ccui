@@ -189,6 +189,7 @@ const testUtils: TestUtils = {
 };
 
 // Global setup — verify we're connected to the test server, not the dev server
+// Explicit 60s timeout: retries can take up to 10 × 3.5s ≈ 35s under load
 beforeAll(async () => {
   const port = getTestPort();
   const maxRetries = 10;
@@ -223,7 +224,7 @@ beforeAll(async () => {
   throw new Error(
     `Failed to verify test server after ${maxRetries} retries: ${lastError?.message}`
   );
-});
+}, 60000);
 
 // Global cleanup
 afterAll(async () => {
