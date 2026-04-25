@@ -125,6 +125,34 @@ async function getSessions(
     if (cached && Date.now() - cached.time < SESSION_CACHE_TTL) {
       return cached.data;
     }
+
+    // Mtime-based incremental check: if cache exists but TTL expired,
+    // verify whether any JSONL file actually changed since the cache was created.
+    // If no files changed, refresh the TTL without re-parsing.
+    if (cached) {
+      const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
+      try {
+        const files = await fs.readdir(projectDir);
+        const jsonlFiles = files.filter(
+          (file) => file.endsWith('.jsonl') && !file.startsWith('agent-')
+        );
+        let anyChanged = false;
+        for (const file of jsonlFiles) {
+          const stat = await fs.stat(path.join(projectDir, file));
+          if (stat.mtimeMs > cached.time) {
+            anyChanged = true;
+            break;
+          }
+        }
+        if (!anyChanged) {
+          // No files changed — refresh TTL and return cached data
+          cached.time = Date.now();
+          return cached.data;
+        }
+      } catch {
+        // On error, fall through to full re-parse
+      }
+    }
   }
 
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);

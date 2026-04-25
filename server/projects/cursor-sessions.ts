@@ -65,25 +65,28 @@ async function getCursorSessions(projectPath: string): Promise<CursorProviderSes
 
     // List all session directories
     const sessionDirs = await fs.readdir(cursorChatsPath);
+
+    // Pre-sort by store.db mtime to only open SQLite for the top 5 sessions
+    const sessionMtimes: { sessionId: string; mtimeMs: number }[] = [];
+    for (const sessionId of sessionDirs) {
+      const storeDbPath = path.join(cursorChatsPath, sessionId, 'store.db');
+      try {
+        const stat = await fs.stat(storeDbPath);
+        sessionMtimes.push({ sessionId, mtimeMs: stat.mtimeMs });
+      } catch {
+        // No store.db — skip this session
+      }
+    }
+    sessionMtimes.sort((a, b) => b.mtimeMs - a.mtimeMs);
+    const topSessionIds = sessionMtimes.slice(0, 5);
+
     const sessions: CursorProviderSessionMeta[] = [];
 
-    for (const sessionId of sessionDirs) {
+    for (const { sessionId, mtimeMs: dbStatMtimeMs } of topSessionIds) {
       const sessionPath = path.join(cursorChatsPath, sessionId);
       const storeDbPath = path.join(sessionPath, 'store.db');
 
       try {
-        // Check if store.db exists
-        await fs.access(storeDbPath);
-
-        // Capture store.db mtime as a reliable fallback timestamp
-        let dbStatMtimeMs: number | null = null;
-        try {
-          const stat = await fs.stat(storeDbPath);
-          dbStatMtimeMs = stat.mtimeMs;
-        } catch (_) {
-          // intentionally empty - fallback to null if stat fails
-        }
-
         // Open SQLite database
         const db: Database = await open({
           filename: storeDbPath,
@@ -150,11 +153,8 @@ async function getCursorSessions(projectPath: string): Promise<CursorProviderSes
       }
     }
 
-    // Sort sessions by creation time (newest first)
-    sessions.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-    // Return only the first 5 sessions for performance
-    return sessions.slice(0, 5);
+    // Sessions are already pre-sorted by mtime and limited to 5
+    return sessions;
   } catch (error) {
     log.error('Error fetching Cursor sessions:', { err: error });
     return [];

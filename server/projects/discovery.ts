@@ -137,6 +137,30 @@ const TaskMasterTasksTaggedSchema = z.record(
 
 const displayNameCache = new Map<string, string>();
 
+/**
+ * Simple concurrency limiter (like p-limit).
+ * Queues async tasks so at most `concurrency` run at once.
+ */
+function pLimit(concurrency: number) {
+  let active = 0;
+  const queue: (() => void)[] = [];
+  return <T>(fn: () => Promise<T>): Promise<T> => {
+    return new Promise<T>((resolve, reject) => {
+      const run = () => {
+        active++;
+        fn()
+          .then(resolve, reject)
+          .finally(() => {
+            active--;
+            if (queue.length > 0) queue.shift()!();
+          });
+      };
+      if (active < concurrency) run();
+      else queue.push(run);
+    });
+  };
+}
+
 function clearDisplayNameCache(): void {
   displayNameCache.clear();
 }
@@ -486,98 +510,101 @@ async function getProjects(
 
     totalProjects = directories.length + manualProjectsCount;
 
-    for (const entry of directories) {
-      processedProjects++;
+    // Process projects with concurrency limit to avoid overwhelming I/O
+    const limit = pLimit(8);
+    const projectPromises = directories.map((entry) =>
+      limit(async () => {
+        processedProjects++;
 
-      // Emit progress
-      if (progressCallback) {
-        progressCallback({
-          phase: 'loading',
-          current: processedProjects,
-          total: totalProjects,
-          currentProject: entry.name,
-        });
-      }
-
-      // Extract actual project directory from JSONL sessions
-      const actualProjectDir = await extractProjectDirectory(entry.name);
-
-      const [
-        autoDisplayName,
-        sessionResult,
-        cursorSessions,
-        codexSessions,
-        opencodeSessions,
-        taskMasterResult,
-      ] = await Promise.all([
-        generateDisplayName(entry.name, actualProjectDir),
-        getSessions(entry.name, 5, 0).catch((error) => {
-          log.warn(`Could not load sessions for project ${entry.name}:`, {
-            err: (error as Error).message,
+        // Emit progress
+        if (progressCallback) {
+          progressCallback({
+            phase: 'loading',
+            current: processedProjects,
+            total: totalProjects,
+            currentProject: entry.name,
           });
-          return { sessions: [], hasMore: false, total: 0 };
-        }),
-        getCursorSessions(actualProjectDir).catch((error) => {
-          log.warn(`Could not load Cursor sessions for project ${entry.name}:`, {
-            err: (error as Error).message,
-          });
-          return [];
-        }),
-        getCodexSessions(actualProjectDir).catch((error) => {
-          log.warn(`Could not load Codex sessions for project ${entry.name}:`, {
-            err: (error as Error).message,
-          });
-          return [];
-        }),
-        getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
-          log.warn(`Could not load OpenCode sessions for project ${entry.name}:`, {
-            err: (error as Error).message,
-          });
-          return [];
-        }),
-        detectTaskMasterFolder(actualProjectDir).catch((error) => {
-          log.warn(`Could not detect TaskMaster for project ${entry.name}:`, {
-            err: (error as Error).message,
-          });
-          return {
-            hasTaskmaster: false,
-            hasEssentialFiles: false,
-            metadata: null,
-          } as TaskMasterDetectionResult;
-        }),
-      ]);
+        }
 
-      // Get display name from config or generated
-      const customName = config[entry.name]?.displayName;
-      const fullPath = actualProjectDir;
+        // Extract actual project directory from JSONL sessions
+        const actualProjectDir = await extractProjectDirectory(entry.name);
 
-      const project: DiscoveredProject = {
-        name: entry.name,
-        path: actualProjectDir,
-        displayName: customName || autoDisplayName,
-        fullPath: fullPath,
-        isCustomName: !!customName,
-        sessions: sessionResult.sessions || [],
-        sessionMeta: {
-          hasMore: sessionResult.hasMore,
-          total: sessionResult.total,
-        },
-        cursorSessions,
-        codexSessions,
-        opencodeSessions,
-        taskmaster: {
-          hasTaskmaster: taskMasterResult.hasTaskmaster,
-          hasEssentialFiles: taskMasterResult.hasEssentialFiles || false,
-          metadata: taskMasterResult.metadata || null,
-          status:
-            taskMasterResult.hasTaskmaster && taskMasterResult.hasEssentialFiles
-              ? 'configured'
-              : 'not-configured',
-        },
-      };
+        const [
+          autoDisplayName,
+          sessionResult,
+          cursorSessions,
+          codexSessions,
+          opencodeSessions,
+          taskMasterResult,
+        ] = await Promise.all([
+          generateDisplayName(entry.name, actualProjectDir),
+          getSessions(entry.name, 5, 0).catch((error) => {
+            log.warn(`Could not load sessions for project ${entry.name}:`, {
+              err: (error as Error).message,
+            });
+            return { sessions: [], hasMore: false, total: 0 };
+          }),
+          getCursorSessions(actualProjectDir).catch((error) => {
+            log.warn(`Could not load Cursor sessions for project ${entry.name}:`, {
+              err: (error as Error).message,
+            });
+            return [];
+          }),
+          getCodexSessions(actualProjectDir).catch((error) => {
+            log.warn(`Could not load Codex sessions for project ${entry.name}:`, {
+              err: (error as Error).message,
+            });
+            return [];
+          }),
+          getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
+            log.warn(`Could not load OpenCode sessions for project ${entry.name}:`, {
+              err: (error as Error).message,
+            });
+            return [];
+          }),
+          detectTaskMasterFolder(actualProjectDir).catch((error) => {
+            log.warn(`Could not detect TaskMaster for project ${entry.name}:`, {
+              err: (error as Error).message,
+            });
+            return {
+              hasTaskmaster: false,
+              hasEssentialFiles: false,
+              metadata: null,
+            } as TaskMasterDetectionResult;
+          }),
+        ]);
 
-      projects.push(project);
-    }
+        // Get display name from config or generated
+        const customName = config[entry.name]?.displayName;
+        const fullPath = actualProjectDir;
+
+        return {
+          name: entry.name,
+          path: actualProjectDir,
+          displayName: customName || autoDisplayName,
+          fullPath: fullPath,
+          isCustomName: !!customName,
+          sessions: sessionResult.sessions || [],
+          sessionMeta: {
+            hasMore: sessionResult.hasMore,
+            total: sessionResult.total,
+          },
+          cursorSessions,
+          codexSessions,
+          opencodeSessions,
+          taskmaster: {
+            hasTaskmaster: taskMasterResult.hasTaskmaster,
+            hasEssentialFiles: taskMasterResult.hasEssentialFiles || false,
+            metadata: taskMasterResult.metadata || null,
+            status:
+              taskMasterResult.hasTaskmaster && taskMasterResult.hasEssentialFiles
+                ? 'configured'
+                : 'not-configured',
+          },
+        } as DiscoveredProject;
+      })
+    );
+    projects.push(...(await Promise.all(projectPromises)));
   } catch (error) {
     const err = error as NodeJS.ErrnoException;
     // If the directory doesn't exist (ENOENT), that's okay - just continue with empty projects

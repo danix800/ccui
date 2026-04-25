@@ -33,6 +33,7 @@ import {
 } from '@server/services/backup-service';
 import indexer from '@server/services/indexer';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
+import projectService from '@server/services/project-service';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -101,6 +102,11 @@ export async function startServer(PORT: number): Promise<void> {
 
       // Start database backup service
       startBackupService();
+
+      // Warm up project cache in background so first user request hits hot cache
+      projectService.listProjects().catch((err) => {
+        log.warn('Project cache warmup failed (non-fatal):', { err });
+      });
     });
   } catch (error) {
     log.error('Failed to start server:', { err: error });
