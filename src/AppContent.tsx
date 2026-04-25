@@ -1,8 +1,7 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, Suspense } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 
 import CollapsedSidebar from '@/components/CollapsedSidebar';
-import GlobalSearch from '@/components/GlobalSearch';
 import MainContent from '@/components/MainContent';
 import MobileNav from '@/components/MobileNav';
 import MobileSidebarOverlay from '@/components/MobileSidebarOverlay';
@@ -17,7 +16,6 @@ import {
   type SessionStatus,
 } from '@/features/chat/hooks/useSessions';
 import QuickSettingsPanel from '@/features/settings/components/QuickSettingsPanel';
-import Settings from '@/features/settings/components/Settings';
 import { useSettings } from '@/features/settings/hooks/useSettings';
 import { useAppUIState } from '@/hooks/useAppUIState';
 import useDocumentTitle, {
@@ -29,8 +27,12 @@ import { useKeyboardShortcutConfig } from '@/hooks/useKeyboardShortcutConfig';
 import { useMainContentProps } from '@/hooks/useMainContentProps';
 import { useProjects } from '@/hooks/useProjects';
 import { useURLManagement } from '@/hooks/useURLManagement';
+import { useWsMessages } from '@/utils/websocket';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
+
+const GlobalSearch = React.lazy(() => import('@/components/GlobalSearch'));
+const Settings = React.lazy(() => import('@/features/settings/components/Settings'));
 
 // Main App component with routing
 function AppContent(): JSX.Element {
@@ -130,7 +132,8 @@ function AppContent(): JSX.Element {
     handleResizeDoubleClick,
   } = useSettings();
 
-  const { ws, sendMessage, messages } = useWebSocketContext();
+  const { ws, sendMessage } = useWebSocketContext();
+  const messages = useWsMessages();
 
   // URL management
   useURLManagement({
@@ -454,15 +457,19 @@ function AppContent(): JSX.Element {
       )}
 
       {/* Settings Modal */}
-      <Settings
-        isOpen={showSettings}
-        onClose={() => setShowSettings(false)}
-        projects={projects}
-        initialTab={settingsInitialTab}
-      />
+      <Suspense fallback={null}>
+        <Settings
+          isOpen={showSettings}
+          onClose={() => setShowSettings(false)}
+          projects={projects}
+          initialTab={settingsInitialTab}
+        />
+      </Suspense>
 
       {/* Global Search Modal */}
-      <GlobalSearch isOpen={showGlobalSearch} onClose={() => setShowGlobalSearch(false)} />
+      <Suspense fallback={null}>
+        <GlobalSearch isOpen={showGlobalSearch} onClose={() => setShowGlobalSearch(false)} />
+      </Suspense>
 
       {/* Shortcut Help Overlay */}
       <ShortcutHelpOverlay />

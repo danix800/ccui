@@ -36,11 +36,7 @@ vi.mock('@/utils/windowZIndex', () => ({
 
 // Mock ExcalidrawEditor - heavy external dependency
 vi.mock('@/features/chat/components/ExcalidrawEditor', () => ({
-  ExcalidrawEditor: ({
-    onApiReady,
-  }: {
-    onApiReady?: (api: unknown) => void;
-  }) => {
+  ExcalidrawEditor: ({ onApiReady }: { onApiReady?: (api: unknown) => void }) => {
     // Simulate API ready callback
     if (onApiReady) {
       onApiReady({ getSceneElements: vi.fn(), getFiles: vi.fn() });
@@ -65,6 +61,7 @@ vi.mock('lucide-react', () => ({
 }));
 
 import FloatingCanvas from '@/components/FloatingCanvas';
+
 import type { CanvasOpenOptions } from '@/hooks/useCanvasState';
 
 const defaultProps = {

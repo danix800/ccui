@@ -18,7 +18,7 @@ interface Size {
   height: number;
 }
 
-interface FloatingTerminalProps {
+export interface FloatingTerminalProps {
   isPlainShell?: boolean;
   onClose?: () => void;
   project?: ProjectViewModel;

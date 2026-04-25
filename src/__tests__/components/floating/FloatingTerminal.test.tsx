@@ -29,13 +29,7 @@ vi.mock('@/utils/windowZIndex', () => ({
 
 // Mock StandaloneShell - it requires a real terminal backend
 vi.mock('@/components/StandaloneShell', () => ({
-  default: ({
-    project,
-    isPlainShell,
-  }: {
-    project?: unknown;
-    isPlainShell?: boolean;
-  }) => (
+  default: ({ _project, isPlainShell }: { _project?: unknown; isPlainShell?: boolean }) => (
     <div data-testid="standalone-shell" data-plain={String(isPlainShell)}>
       StandaloneShell
     </div>
@@ -51,6 +45,7 @@ vi.mock('lucide-react', () => ({
 }));
 
 import FloatingTerminal from '@/components/FloatingTerminal';
+
 import type { ProjectViewModel } from '@shared/models';
 
 const mockProject = {
@@ -90,7 +85,12 @@ describe('FloatingTerminal', () => {
 
   it('displays "Terminal" for plain shell mode', () => {
     render(
-      <FloatingTerminal visible={true} project={mockProject} onClose={vi.fn()} isPlainShell={true} />
+      <FloatingTerminal
+        visible={true}
+        project={mockProject}
+        onClose={vi.fn()}
+        isPlainShell={true}
+      />
     );
     expect(screen.getByText('Terminal')).toBeInTheDocument();
   });
@@ -141,9 +141,7 @@ describe('FloatingTerminal', () => {
   });
 
   it('renders without project', () => {
-    const { container } = render(
-      <FloatingTerminal visible={true} onClose={vi.fn()} />
-    );
+    const { container } = render(<FloatingTerminal visible={true} onClose={vi.fn()} />);
     expect(container.firstChild).toBeTruthy();
   });
 });

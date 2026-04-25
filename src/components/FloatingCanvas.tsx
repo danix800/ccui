@@ -2,7 +2,11 @@ import { Check, Maximize2, Minimize2, Pencil, X } from 'lucide-react';
 import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ExcalidrawEditor } from '@/features/chat/components/ExcalidrawEditor';
+const ExcalidrawEditor = React.lazy(() =>
+  import('@/features/chat/components/ExcalidrawEditor').then((m) => ({
+    default: m.ExcalidrawEditor,
+  }))
+);
 import { exportCanvasToJson, exportCanvasToPng } from '@/features/chat/utils/excalidrawUtils';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { bringToFront } from '@/utils/windowZIndex';
@@ -305,13 +309,17 @@ const FloatingCanvas: React.FC<FloatingCanvasProps> = ({
       {!isMinimized && (
         <>
           <div className="flex-1 min-h-0 relative">
-            <ExcalidrawEditor
-              options={options}
-              savedData={savedCanvasData}
-              theme={isDarkMode ? 'dark' : 'light'}
-              onApiReady={handleApiReady}
-              onSave={handleCanvasSave}
-            />
+            <React.Suspense
+              fallback={<div className="animate-pulse h-full bg-gray-800/50 rounded" />}
+            >
+              <ExcalidrawEditor
+                options={options}
+                savedData={savedCanvasData}
+                theme={isDarkMode ? 'dark' : 'light'}
+                onApiReady={handleApiReady}
+                onSave={handleCanvasSave}
+              />
+            </React.Suspense>
           </div>
 
           {/* Bottom Toolbar */}

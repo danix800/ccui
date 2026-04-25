@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
-import MermaidPreview, {
-  type MermaidPreviewHandle,
-} from '@/features/chat/components/MermaidPreview';
+import type { MermaidPreviewHandle } from '@/features/chat/components/MermaidPreview';
+
+const MermaidPreview = React.lazy(() => import('@/features/chat/components/MermaidPreview'));
 
 function svgToBlob(svgEl: SVGSVGElement): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -772,7 +772,11 @@ const CodeBlock: React.FC<CodeBlockProps> = ({
         {/* Preview or Source */}
         {showPreview ? (
           <ResizablePreview>
-            <MermaidPreview ref={mermaidRef} code={raw} onError={() => setMermaidError(true)} />
+            <React.Suspense
+              fallback={<div className="animate-pulse h-32 bg-gray-800/50 rounded" />}
+            >
+              <MermaidPreview ref={mermaidRef} code={raw} onError={() => setMermaidError(true)} />
+            </React.Suspense>
           </ResizablePreview>
         ) : (
           <SyntaxHighlighter

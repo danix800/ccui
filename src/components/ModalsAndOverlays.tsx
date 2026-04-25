@@ -6,14 +6,16 @@ import { X } from 'lucide-react';
 import React from 'react';
 
 import CodeEditor from '@/components/CodeEditor';
-import FloatingTerminal from '@/components/FloatingTerminal';
 import ImageViewer from '@/components/ImageViewer';
 import StandaloneShell from '@/components/StandaloneShell';
 import PRDEditor from '@/features/taskmaster/components/PRDEditor';
 import TaskDetail from '@/features/taskmaster/components/TaskDetail';
 import { isRecord } from '@shared/utils/record';
 
+import type { FloatingTerminalProps } from '@/components/FloatingTerminal';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
+
+const FloatingTerminal = React.lazy(() => import('@/components/FloatingTerminal'));
 
 function getPath(value: unknown): string | undefined {
   if (!isRecord(value)) return undefined;
@@ -24,7 +26,7 @@ interface ModalsAndOverlaysProps {
   // Editor state
   editingFile?: unknown | null;
   // Other props
-  selectedProject?: React.ComponentProps<typeof FloatingTerminal>['project'];
+  selectedProject?: FloatingTerminalProps['project'];
   // Task state
   shouldShowTasksTab?: boolean;
   // Terminal state
@@ -48,7 +50,7 @@ interface ModalsAndOverlaysProps {
   prdNotification?: string | null;
   resizeRef?: React.RefObject<HTMLDivElement>;
   selectedPRD?: { isExisting?: boolean; name?: string; path?: string; content?: string } | null;
-  selectedSession?: React.ComponentProps<typeof FloatingTerminal>['session'];
+  selectedSession?: FloatingTerminalProps['session'];
   selectedTask?: unknown | null;
   setShowFloatingTerminal?: (show: boolean) => void;
   showPRDEditor?: boolean;
@@ -211,14 +213,16 @@ const ModalsAndOverlays: React.FC<ModalsAndOverlaysProps> = ({
 
       {/* Floating Terminal */}
       {!isMobile && showFloatingTerminal && selectedProject && (
-        <FloatingTerminal
-          project={selectedProject}
-          session={selectedSession}
-          isPlainShell={floatingTerminalMode === 'shell'}
-          visible={showFloatingTerminal}
-          onClose={() => setShowFloatingTerminal?.(false)}
-          title={floatingTerminalMode === 'shell' ? 'Terminal' : 'Claude CLI'}
-        />
+        <React.Suspense fallback={<div className="animate-pulse h-64 bg-gray-800/50 rounded" />}>
+          <FloatingTerminal
+            project={selectedProject}
+            session={selectedSession}
+            isPlainShell={floatingTerminalMode === 'shell'}
+            visible={showFloatingTerminal}
+            onClose={() => setShowFloatingTerminal?.(false)}
+            title={floatingTerminalMode === 'shell' ? 'Terminal' : 'Claude CLI'}
+          />
+        </React.Suspense>
       )}
 
       {/* Floating Terminal - Mobile fullscreen */}
