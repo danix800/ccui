@@ -764,6 +764,7 @@ export {
   extractProjectDirectory,
   getProjects,
   clearDisplayNameCache,
+  pLimit,
 };
 
 export type {
