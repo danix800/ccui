@@ -493,7 +493,7 @@ export function useSessionStatusPolling({
     fetchSessionStatuses();
 
     // Set up polling interval
-    const interval = setInterval(fetchSessionStatuses, 2000);
+    const interval = setInterval(fetchSessionStatuses, 10000);
 
     return () => clearInterval(interval);
   }, [enabled, setSessionStatuses]);

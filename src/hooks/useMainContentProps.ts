@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
@@ -130,45 +130,87 @@ export function useMainContentProps({
 }: UseMainContentPropsParams): UseMainContentPropsReturn {
   const navigate = useNavigate();
 
-  const mainContentProps = {
-    projects,
-    selectedProject,
-    selectedSession,
-    activeTab,
-    setActiveTab,
-    ws,
-    sendMessage,
-    messages,
-    isMobile,
-    isPWA,
-    onMenuClick: useCallback(() => setSidebarOpen(true), [setSidebarOpen]),
-    isLoading: isLoadingProjects,
-    onInputFocusChange: setIsInputFocused,
-    onSessionActive: markSessionAsActive,
-    onSessionInactive: markSessionAsInactive,
-    onSessionProcessing: markSessionAsProcessing,
-    onSessionNotProcessing: markSessionAsNotProcessing,
-    processingSessions,
-    onReplaceTemporarySession: replaceTemporarySession,
-    onNavigateToSession: useCallback(
-      (_projectId: string, sessionId: string) => navigate(`/session/${sessionId}`),
-      [navigate]
-    ),
-    onShowSettings: useCallback(() => setShowSettings(true), [setShowSettings]),
-    autoExpandTools,
-    showRawParameters,
-    showBashOutput,
-    showThinking,
-    autoScrollToBottom,
-    sendByCtrlEnter,
-    inputAutoHide,
-    externalMessageUpdate,
-    isSplitEnabled,
-    onSplitChange: setIsSplitEnabled,
-    externalProjectSelect,
-    externalSessionSelect,
-    onExternalSelectHandled: clearExternalSelection,
-  };
+  const onMenuClick = useCallback(() => setSidebarOpen(true), [setSidebarOpen]);
+  const onNavigateToSession = useCallback(
+    (_projectId: string, sessionId: string) => navigate(`/session/${sessionId}`),
+    [navigate]
+  );
+  const onShowSettings = useCallback(() => setShowSettings(true), [setShowSettings]);
+
+  const mainContentProps = useMemo(
+    () => ({
+      projects,
+      selectedProject,
+      selectedSession,
+      activeTab,
+      setActiveTab,
+      ws,
+      sendMessage,
+      messages,
+      isMobile,
+      isPWA,
+      onMenuClick,
+      isLoading: isLoadingProjects,
+      onInputFocusChange: setIsInputFocused,
+      onSessionActive: markSessionAsActive,
+      onSessionInactive: markSessionAsInactive,
+      onSessionProcessing: markSessionAsProcessing,
+      onSessionNotProcessing: markSessionAsNotProcessing,
+      processingSessions,
+      onReplaceTemporarySession: replaceTemporarySession,
+      onNavigateToSession,
+      onShowSettings,
+      autoExpandTools,
+      showRawParameters,
+      showBashOutput,
+      showThinking,
+      autoScrollToBottom,
+      sendByCtrlEnter,
+      inputAutoHide,
+      externalMessageUpdate,
+      isSplitEnabled,
+      onSplitChange: setIsSplitEnabled,
+      externalProjectSelect,
+      externalSessionSelect,
+      onExternalSelectHandled: clearExternalSelection,
+    }),
+    [
+      projects,
+      selectedProject,
+      selectedSession,
+      activeTab,
+      setActiveTab,
+      ws,
+      sendMessage,
+      messages,
+      isMobile,
+      isPWA,
+      onMenuClick,
+      isLoadingProjects,
+      setIsInputFocused,
+      markSessionAsActive,
+      markSessionAsInactive,
+      markSessionAsProcessing,
+      markSessionAsNotProcessing,
+      processingSessions,
+      replaceTemporarySession,
+      onNavigateToSession,
+      onShowSettings,
+      autoExpandTools,
+      showRawParameters,
+      showBashOutput,
+      showThinking,
+      autoScrollToBottom,
+      sendByCtrlEnter,
+      inputAutoHide,
+      externalMessageUpdate,
+      isSplitEnabled,
+      setIsSplitEnabled,
+      externalProjectSelect,
+      externalSessionSelect,
+      clearExternalSelection,
+    ]
+  );
 
   return { mainContentProps };
 }
