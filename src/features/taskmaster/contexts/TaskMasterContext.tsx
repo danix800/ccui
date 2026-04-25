@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '@/contexts/useAuth';
-import { useWebSocketContext } from '@/contexts/useWebSocketContext';
 import { TaskMasterContext } from '@/features/taskmaster/contexts/useTaskMaster';
 import { useTaskMasterWebSocket } from '@/features/taskmaster/hooks/useTaskMasterWebSocket';
 import { TaskMasterProjectService } from '@/features/taskmaster/services/taskMasterProjectService';
 import { TaskMasterTaskService } from '@/features/taskmaster/services/taskMasterTaskService';
 import { createLogger } from '@/utils/logger';
+import { useWsMessages } from '@/utils/websocket';
 
 const log = createLogger('TaskMasterContext');
 
@@ -75,8 +75,8 @@ interface TaskMasterContextProps {
 }
 
 export const TaskMasterProvider: React.FC<TaskMasterContextProps> = ({ children }) => {
-  // Get WebSocket messages from shared context to avoid duplicate connections
-  const { messages } = useWebSocketContext();
+  // Get WebSocket messages from shared external store to avoid duplicate connections
+  const messages = useWsMessages();
 
   // Authentication context
   const { user, token, isLoading: authLoading } = useAuth();

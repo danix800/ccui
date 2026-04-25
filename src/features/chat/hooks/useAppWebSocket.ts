@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
-import { useWebSocketContext } from '@/contexts/useWebSocketContext';
 import { createMessageHandler } from '@/handlers/messageHandlers';
+import { useWsMessages } from '@/utils/websocket';
 
 import type { LoadingProgress } from '@/types/loading-progress';
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
@@ -26,7 +26,7 @@ export const useAppWebSocket = (
   setExternalMessageUpdate: React.Dispatch<SetStateAction<number>>,
   setLoadingProgress?: (progress: LoadingProgress | null) => void
 ): { loadingProgress: null } => {
-  const { messages } = useWebSocketContext();
+  const messages = useWsMessages();
 
   const lastProcessedMarkerRef = useRef<number>(0);
 

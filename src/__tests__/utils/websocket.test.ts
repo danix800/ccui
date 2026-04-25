@@ -287,7 +287,10 @@ describe('useWebSocket', () => {
     localStorage.setItem('auth-token', 'test-token');
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    // Reset external message store between tests
+    const { _resetWsMessages } = await import('@/utils/websocket');
+    _resetWsMessages();
     vi.useRealTimers();
     MockWebSocket.instances.forEach((ws) => {
       ws.readyState = MockWebSocket.CLOSED;
@@ -299,8 +302,8 @@ describe('useWebSocket', () => {
   });
 
   it('starts with isConnected=false and empty messages', async () => {
-    const { useWebSocket } = await import('@/utils/websocket');
-    const { result } = renderHook(() => useWebSocket());
+    const { useWebSocket, useWsMessages } = await import('@/utils/websocket');
+    const { result } = renderHook(() => ({ ...useWebSocket(), messages: useWsMessages() }));
 
     expect(result.current.isConnected).toBe(false);
     expect(result.current.messages).toEqual([]);
@@ -320,8 +323,8 @@ describe('useWebSocket', () => {
   });
 
   it('parses and stores valid WsEvent messages', async () => {
-    const { useWebSocket } = await import('@/utils/websocket');
-    const { result } = renderHook(() => useWebSocket());
+    const { useWebSocket, useWsMessages } = await import('@/utils/websocket');
+    const { result } = renderHook(() => ({ ...useWebSocket(), messages: useWsMessages() }));
 
     await act(async () => {
       MockWebSocket.latest().simulateOpen();
@@ -333,8 +336,8 @@ describe('useWebSocket', () => {
   });
 
   it('stores _receivedAt metadata on each message', async () => {
-    const { useWebSocket } = await import('@/utils/websocket');
-    const { result } = renderHook(() => useWebSocket());
+    const { useWebSocket, useWsMessages } = await import('@/utils/websocket');
+    const { result } = renderHook(() => ({ ...useWebSocket(), messages: useWsMessages() }));
 
     await act(async () => {
       MockWebSocket.latest().simulateOpen();
@@ -346,8 +349,8 @@ describe('useWebSocket', () => {
   });
 
   it('ignores messages with invalid JSON (no throw, no message added)', async () => {
-    const { useWebSocket } = await import('@/utils/websocket');
-    const { result } = renderHook(() => useWebSocket());
+    const { useWebSocket, useWsMessages } = await import('@/utils/websocket');
+    const { result } = renderHook(() => ({ ...useWebSocket(), messages: useWsMessages() }));
 
     await act(async () => {
       MockWebSocket.latest().simulateOpen();
@@ -358,8 +361,8 @@ describe('useWebSocket', () => {
   });
 
   it('ignores JSON messages that do not match WsEvent schema', async () => {
-    const { useWebSocket } = await import('@/utils/websocket');
-    const { result } = renderHook(() => useWebSocket());
+    const { useWebSocket, useWsMessages } = await import('@/utils/websocket');
+    const { result } = renderHook(() => ({ ...useWebSocket(), messages: useWsMessages() }));
 
     await act(async () => {
       MockWebSocket.latest().simulateOpen();
@@ -444,8 +447,8 @@ describe('useWebSocket', () => {
   });
 
   it('accumulates multiple messages in order', async () => {
-    const { useWebSocket } = await import('@/utils/websocket');
-    const { result } = renderHook(() => useWebSocket());
+    const { useWebSocket, useWsMessages } = await import('@/utils/websocket');
+    const { result } = renderHook(() => ({ ...useWebSocket(), messages: useWsMessages() }));
 
     await act(async () => {
       MockWebSocket.latest().simulateOpen();

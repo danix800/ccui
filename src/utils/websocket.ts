@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 
 import { createLogger } from '@/utils/logger';
 import { safeParseWsEvent, type WsCommand, type WsEvent } from '@shared/models';
@@ -15,10 +15,46 @@ export interface ExtendedWebSocket extends WebSocket {
 export interface UseWebSocketReturn {
   ws: WebSocket | null;
   sendMessage: (message: WsCommand) => void;
-  // Inbound app-level WebSocket events (validated via `safeParseWsEvent`).
-  messages: InboundWsEventWithMeta[];
   isConnected: boolean;
 }
+
+// ===================== External Messages Store =====================
+// Messages are stored outside React state to avoid cascading re-renders
+// on every WebSocket message. Components that need messages use
+// `useWsMessages()` which subscribes via `useSyncExternalStore`.
+
+let wsMessages: InboundWsEventWithMeta[] = [];
+const wsMessageListeners = new Set<() => void>();
+
+function wsMessagesSubscribe(listener: () => void): () => void {
+  wsMessageListeners.add(listener);
+  return () => wsMessageListeners.delete(listener);
+}
+
+function getWsMessagesSnapshot(): InboundWsEventWithMeta[] {
+  return wsMessages;
+}
+
+function addWsMessage(msg: InboundWsEventWithMeta): void {
+  wsMessages = cullMessages([...wsMessages, msg]);
+  wsMessageListeners.forEach((l) => l());
+}
+
+/**
+ * Hook for components that need to consume WebSocket messages.
+ * Only re-renders when the messages array reference changes.
+ */
+export function useWsMessages(): InboundWsEventWithMeta[] {
+  return useSyncExternalStore(wsMessagesSubscribe, getWsMessagesSnapshot);
+}
+
+/** Reset external message store (for tests only). */
+export function _resetWsMessages(): void {
+  wsMessages = [];
+  wsEventSequence = 0;
+}
+
+// ===================================================================
 
 // Global WebSocket connection instance
 let globalWebSocketConnection: ExtendedWebSocket | null = null;
@@ -211,7 +247,6 @@ export function useWebSocket(): UseWebSocketReturn {
   const [ws, setWs] = useState<WebSocket | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const isUnmountingRef = useRef(false);
-  const [messages, setMessages] = useState<InboundWsEventWithMeta[]>([]);
   const [isConnected, setIsConnected] = useState(false);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -271,7 +306,7 @@ export function useWebSocket(): UseWebSocketReturn {
             ...contractResult.data,
             _receivedAt: wsEventSequence,
           };
-          setMessages((prev) => cullMessages([...prev, data]));
+          addWsMessage(data);
         } catch (error) {
           recordWsDebugEntry({
             receivedAt: Date.now(),
@@ -350,7 +385,6 @@ export function useWebSocket(): UseWebSocketReturn {
   return {
     ws,
     sendMessage,
-    messages,
     isConnected,
   };
 }
