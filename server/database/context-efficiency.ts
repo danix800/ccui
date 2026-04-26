@@ -26,6 +26,8 @@ export interface CompactionEventInsert {
   cumulativeOutputTokens: number;
   cumulativeCacheReadTokens: number;
   cumulativeCacheCreationTokens: number;
+  /** ISO timestamp override for backfill. Omit for real-time (uses CURRENT_TIMESTAMP). */
+  timestamp?: string;
 }
 
 export interface TurnMetricInsert {
@@ -39,6 +41,8 @@ export interface TurnMetricInsert {
   toolCallCount: number;
   hasFileRead: boolean;
   hasAgentCall: boolean;
+  /** ISO timestamp override for backfill. Omit for real-time (uses CURRENT_TIMESTAMP). */
+  timestamp?: string;
 }
 
 // ── Row types (DB query results) ───────────────────────────────────────────
@@ -187,10 +191,10 @@ export const contextEfficiencyDb = {
          FROM compaction_events ce
          LEFT JOIN (
            SELECT DATE(timestamp) as date,
-                  AVG(input_tokens) as avg_input,
+                  AVG(input_tokens + cache_read_tokens + cache_creation_tokens) as avg_input,
                   AVG(output_tokens) as avg_output,
                   SUM(cache_read_tokens) as total_cache_read,
-                  SUM(input_tokens) as total_input
+                  SUM(input_tokens + cache_read_tokens + cache_creation_tokens) as total_input
            FROM turn_metrics
            WHERE timestamp >= ?
            GROUP BY DATE(timestamp)
@@ -228,9 +232,9 @@ export const contextEfficiencyDb = {
          LEFT JOIN (
            SELECT session_id,
                   COUNT(*) as total_turns,
-                  AVG(input_tokens) as avg_input,
+                  AVG(input_tokens + cache_read_tokens + cache_creation_tokens) as avg_input,
                   SUM(cache_read_tokens) as total_cache_read,
-                  SUM(input_tokens) as total_input
+                  SUM(input_tokens + cache_read_tokens + cache_creation_tokens) as total_input
            FROM turn_metrics
            WHERE timestamp >= ?
            GROUP BY session_id
@@ -284,13 +288,14 @@ export const contextEfficiencyDb = {
         segment_message_count, segment_turn_count, segment_duration_sec,
         cumulative_input_tokens, cumulative_output_tokens,
         cumulative_cache_read_tokens, cumulative_cache_creation_tokens)
-       VALUES (?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const insertMany = db.transaction((items: CompactionEventInsert[]) => {
       for (const e of items) {
         stmt.run(
           e.sessionId,
           e.segmentIndex,
+          e.timestamp ?? new Date().toISOString(),
           e.triggerType,
           e.preTokens ?? null,
           e.segmentMessageCount,
@@ -312,10 +317,10 @@ export const contextEfficiencyDb = {
   insertTurnMetricBatch(metrics: TurnMetricInsert[]): void {
     const stmt = db.prepare(
       `INSERT OR IGNORE INTO turn_metrics
-       (session_id, segment_index, turn_index,
+       (session_id, segment_index, turn_index, timestamp,
         input_tokens, output_tokens, cache_read_tokens, cache_creation_tokens,
         tool_call_count, has_file_read, has_agent_call)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const insertMany = db.transaction((items: TurnMetricInsert[]) => {
       for (const m of items) {
@@ -323,6 +328,7 @@ export const contextEfficiencyDb = {
           m.sessionId,
           m.segmentIndex,
           m.turnIndex,
+          m.timestamp ?? new Date().toISOString(),
           m.inputTokens,
           m.outputTokens,
           m.cacheReadTokens,

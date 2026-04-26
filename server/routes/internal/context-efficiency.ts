@@ -234,21 +234,30 @@ export default function createContextEfficiencyRouter(
             (t) => t.has_file_read === 0 && t.has_agent_call === 0
           );
 
-          const sumInput = (arr: typeof segTurns) => arr.reduce((s, t) => s + t.input_tokens, 0);
+          const sumInput = (arr: typeof segTurns) =>
+            arr.reduce(
+              (s, t) => s + t.input_tokens + t.cache_read_tokens + t.cache_creation_tokens,
+              0
+            );
 
           const totalInputTokens = sumInput(segTurns);
           const totalOutputTokens = segTurns.reduce((s, t) => s + t.output_tokens, 0);
           const totalCacheRead = segTurns.reduce((s, t) => s + t.cache_read_tokens, 0);
 
-          const cacheHitRate =
-            totalInputTokens > 0 ? totalCacheRead / (totalCacheRead + totalInputTokens) : 0;
+          const cacheHitRate = totalInputTokens > 0 ? totalCacheRead / totalInputTokens : 0;
 
           const topTurns = [...segTurns]
-            .sort((a, b) => b.input_tokens - a.input_tokens)
+            .sort(
+              (a, b) =>
+                b.input_tokens +
+                b.cache_read_tokens +
+                b.cache_creation_tokens -
+                (a.input_tokens + a.cache_read_tokens + a.cache_creation_tokens)
+            )
             .slice(0, 3)
             .map((t) => ({
               turnIndex: t.turn_index,
-              inputTokens: t.input_tokens,
+              inputTokens: t.input_tokens + t.cache_read_tokens + t.cache_creation_tokens,
               outputTokens: t.output_tokens,
               hasFileRead: t.has_file_read === 1,
               hasAgentCall: t.has_agent_call === 1,
