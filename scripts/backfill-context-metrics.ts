@@ -27,31 +27,33 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-function findSessionDirs(): string[] {
+/**
+ * Find session JSONL files.
+ * Claude Code CLI stores sessions as flat `<session-id>.jsonl` files
+ * directly inside each project directory under `~/.claude/projects/`.
+ */
+function findSessionJsonlFiles(): string[] {
   const claudeDir = path.join(os.homedir(), '.claude', 'projects');
-  const dirs: string[] = [];
+  const files: string[] = [];
 
   if (!fs.existsSync(claudeDir)) {
     console.log(`No .claude/projects directory found at ${claudeDir}`);
-    return dirs;
+    return files;
   }
 
-  // Walk project directories to find session JSONL files
   const projects = fs.readdirSync(claudeDir, { withFileTypes: true });
   for (const project of projects) {
     if (!project.isDirectory()) continue;
-    const sessionsDir = path.join(claudeDir, project.name, 'sessions');
-    if (!fs.existsSync(sessionsDir)) continue;
-
-    const sessions = fs.readdirSync(sessionsDir, { withFileTypes: true });
-    for (const session of sessions) {
-      if (!session.isDirectory()) continue;
-      const jsonlPath = path.join(sessionsDir, session.name);
-      dirs.push(jsonlPath);
+    const projectDir = path.join(claudeDir, project.name);
+    const entries = fs.readdirSync(projectDir, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.isFile() && entry.name.endsWith('.jsonl')) {
+        files.push(path.join(projectDir, entry.name));
+      }
     }
   }
 
-  return dirs;
+  return files;
 }
 
 interface ParsedSession {
@@ -60,11 +62,11 @@ interface ParsedSession {
   turns: TurnMetricInsert[];
 }
 
-async function parseSessionJsonl(sessionDir: string): Promise<ParsedSession | null> {
-  const mainJsonl = path.join(sessionDir, 'main.jsonl');
-  if (!fs.existsSync(mainJsonl)) return null;
+async function parseSessionJsonl(jsonlFile: string): Promise<ParsedSession | null> {
+  if (!fs.existsSync(jsonlFile)) return null;
 
-  const sessionId = path.basename(sessionDir);
+  // Session ID = filename without .jsonl extension
+  const sessionId = path.basename(jsonlFile, '.jsonl');
   const compactions: CompactionEventInsert[] = [];
   const turns: TurnMetricInsert[] = [];
 
@@ -79,7 +81,7 @@ async function parseSessionJsonl(sessionDir: string): Promise<ParsedSession | nu
   let cumulativeCacheCreation = 0;
 
   const rl = readline.createInterface({
-    input: fs.createReadStream(mainJsonl),
+    input: fs.createReadStream(jsonlFile),
     crlfDelay: Infinity,
   });
 
@@ -96,13 +98,13 @@ async function parseSessionJsonl(sessionDir: string): Promise<ParsedSession | nu
     if (!isRecord(entry)) continue;
 
     const entryType = entry.type;
-    const timestamp =
-      typeof entry.timestamp === 'string' ? new Date(entry.timestamp).getTime() : Date.now();
+    const timestampStr = typeof entry.timestamp === 'string' ? entry.timestamp : new Date().toISOString();
+    const timestamp = new Date(timestampStr).getTime();
 
     if (segmentStartTime === 0) segmentStartTime = timestamp;
 
-    // Detect compact_boundary
-    if (entryType === 'summary' && entry.isCompactSummary === true) {
+    // Detect compaction boundary — CLI writes isCompactSummary on a type:"user" entry
+    if (entry.isCompactSummary === true) {
       const preTokens =
         isRecord(entry.compactMetadata) && typeof entry.compactMetadata.preTokens === 'number'
           ? entry.compactMetadata.preTokens
@@ -115,6 +117,7 @@ async function parseSessionJsonl(sessionDir: string): Promise<ParsedSession | nu
         segmentIndex,
         triggerType: 'auto',
         preTokens,
+        timestamp: timestampStr,
         segmentMessageCount,
         segmentTurnCount,
         segmentDurationSec: durationSec > 0 ? durationSec : 0,
@@ -172,6 +175,7 @@ async function parseSessionJsonl(sessionDir: string): Promise<ParsedSession | nu
           sessionId,
           segmentIndex,
           turnIndex,
+          timestamp: timestampStr,
           inputTokens,
           outputTokens,
           cacheReadTokens,
@@ -202,15 +206,15 @@ async function parseSessionJsonl(sessionDir: string): Promise<ParsedSession | nu
 async function main() {
   console.log('Backfill Context Metrics — Starting');
 
-  const sessionDirs = findSessionDirs();
-  console.log(`Found ${sessionDirs.length} session directories`);
+  const sessionFiles = findSessionJsonlFiles();
+  console.log(`Found ${sessionFiles.length} session JSONL files`);
 
   let totalCompactions = 0;
   let totalTurns = 0;
   let processedSessions = 0;
 
-  for (const dir of sessionDirs) {
-    const result = await parseSessionJsonl(dir);
+  for (const file of sessionFiles) {
+    const result = await parseSessionJsonl(file);
     if (!result) continue;
 
     if (result.compactions.length > 0) {
@@ -225,7 +229,7 @@ async function main() {
 
     processedSessions++;
     if (processedSessions % 50 === 0) {
-      console.log(`  Processed ${processedSessions}/${sessionDirs.length} sessions...`);
+      console.log(`  Processed ${processedSessions}/${sessionFiles.length} sessions...`);
     }
   }
 
