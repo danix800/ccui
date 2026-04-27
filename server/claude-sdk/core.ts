@@ -614,6 +614,28 @@ async function queryClaudeSDK(
       // each SDK message, causing lost/stuck responses.
       if (result.reused) {
         log.debug('Persistent query reused — skipping duplicate message loop');
+
+        // Update the live sdkOptions in-place so the canUseTool closure
+        // (which captured this object by reference) sees the latest permissions.
+        // This is critical for send_message resume: the caller may supply
+        // updated toolsSettings from user-level provider_settings.
+        if (persistentWrapper) {
+          const liveOpts = persistentWrapper.options;
+          if (sdkOptions.allowedTools) {
+            liveOpts.allowedTools = sdkOptions.allowedTools;
+          }
+          if (sdkOptions.disallowedTools) {
+            liveOpts.disallowedTools = sdkOptions.disallowedTools;
+          }
+          if (sdkOptions.permissionMode) {
+            liveOpts.permissionMode = sdkOptions.permissionMode;
+          }
+          log.debug('Updated persistent query sdkOptions with latest permissions', {
+            allowedCount: liveOpts.allowedTools?.length,
+            disallowedCount: liveOpts.disallowedTools?.length,
+            permissionMode: liveOpts.permissionMode,
+          });
+        }
         // Mark session as running again so the sidebar shows blue
         const activeKey = capturedSessionId || options.appSessionId;
         if (activeKey) {

@@ -1,6 +1,7 @@
 import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 
 import type { PermissionRequest } from '@/types/messageHandlers';
@@ -113,6 +114,24 @@ function grantClaudeToolPermission(entry: string): {
       lastUpdated: new Date().toISOString(),
     };
     localStorage.setItem('claude-settings', JSON.stringify(updatedSettings));
+
+    // Sync to backend so send_message resume and cross-browser sessions
+    // pick up the latest allowedTools (fire-and-forget, don't block UI)
+    try {
+      const cursor = JSON.parse(localStorage.getItem('cursor-tools-settings') || '{}');
+      const codex = JSON.parse(localStorage.getItem('codex-settings') || '{}');
+      authenticatedFetch('/api/settings/provider-settings', {
+        method: 'POST',
+        body: JSON.stringify({
+          settings: { claude: updatedSettings, cursor, codex },
+        }),
+      }).catch((err) => {
+        log.warn('failed to sync tool approval to backend', { err });
+      });
+    } catch (_syncErr) {
+      // Best-effort sync, don't block on failure
+    }
+
     return { success: true, alreadyAllowed, updatedSettings };
   } catch (_error) {
     log.error('error saving Claude settings', { err: _error });

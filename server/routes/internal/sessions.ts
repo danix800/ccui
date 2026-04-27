@@ -16,6 +16,7 @@ import {
 } from '@server/claude-sdk';
 import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
+import { userDb } from '@server/database/users';
 import { writeGeneratorCompletion } from '@server/evaluator/generator-completion';
 import { harnessDb } from '@server/harness/database/harness-db';
 import { injectRolePrompt } from '@server/harness/role-injector';
@@ -30,6 +31,7 @@ import { transformToContractEvents } from '@server/ws/adapters/index';
 import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
 import { isPlainRecord } from '@shared/utils/record';
 
+import type { DbToolsSettings } from '@server/database/sessions';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { Request, Response, Router } from 'express';
 import type { WebSocketServer } from 'ws';
@@ -805,6 +807,41 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           });
         }
 
+        // Resolve toolsSettings: user-level provider_settings is authoritative,
+        // falls back to session-level snapshot for backward compatibility
+        let toolsSettings: DbToolsSettings | undefined;
+        try {
+          const firstUser = userDb.getFirstUser();
+          if (firstUser) {
+            const providerSettings = userDb.getProviderSettings(firstUser.id);
+            if (providerSettings?.claude) {
+              const claude = providerSettings.claude;
+              toolsSettings = {
+                allowedTools: Array.isArray(claude.allowedTools) ? claude.allowedTools : [],
+                disallowedTools: Array.isArray(claude.disallowedTools)
+                  ? claude.disallowedTools
+                  : [],
+                skipPermissions: Boolean(claude.skipPermissions),
+              };
+              log.debug('send_message: loaded toolsSettings from user provider_settings', {
+                sessionId,
+                allowedCount: (toolsSettings.allowedTools as string[]).length,
+              });
+            }
+          }
+        } catch (err) {
+          log.warn('send_message: failed to load user provider_settings, falling back to session', {
+            err,
+          });
+        }
+        if (!toolsSettings) {
+          toolsSettings = sessionMetadataDb.getToolsSettings(sessionId) || undefined;
+          log.debug('send_message: using session-level toolsSettings fallback', {
+            sessionId,
+            hasSettings: !!toolsSettings,
+          });
+        }
+
         // Build options for resuming session
         const options = {
           cwd: resolvedCwd,
@@ -812,7 +849,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           sessionId: sessionId,
           resume: true,
           permissionPolicy: permissionPolicy,
-          toolsSettings: sessionMetadataDb.getToolsSettings(sessionId) || undefined,
+          toolsSettings,
         };
 
         // Determine sender type from caller's project path
