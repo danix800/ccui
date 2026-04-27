@@ -394,6 +394,23 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
             break;
           }
 
+          case 'assignment_expression':
+          case 'augmented_assignment_expression': {
+            // x = value or x += value — write reference to the left-hand side
+            const leftNode = node.childForFieldName('left');
+            if (leftNode) {
+              const name = getAssignmentTargetName(leftNode);
+              if (name) {
+                refs.push({
+                  symbolName: name,
+                  line: lineOf(node),
+                  refKind: 'write',
+                });
+              }
+            }
+            break;
+          }
+
           default:
             break;
         }
@@ -447,6 +464,17 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
 // ── Helper functions ────────────────────────────────────────────────────────
 
 function getCallName(node: TreeSitter.Node): string | null {
+  if (node.type === 'identifier') {
+    return nodeText(node);
+  }
+  if (node.type === 'member_expression') {
+    const propNode = node.childForFieldName('property');
+    return propNode ? nodeText(propNode) : null;
+  }
+  return null;
+}
+
+function getAssignmentTargetName(node: TreeSitter.Node): string | null {
   if (node.type === 'identifier') {
     return nodeText(node);
   }

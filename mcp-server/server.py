@@ -1641,7 +1641,7 @@ async def code_intelligence_references(
     Args:
         symbol: Symbol name to find references for
         project_path: Project root path (defaults to caller's project)
-        kind: Filter by reference kind: "all", "call", "import", "type_ref", "extends" (default "all")
+        kind: Filter by reference kind: "all", "call", "import", "type_ref", "extends", "instantiate", "assignment", "write" (default "all")
         limit: Maximum number of results (default 20)
     """
     proj = project_path or FROM_PROJECT_PATH

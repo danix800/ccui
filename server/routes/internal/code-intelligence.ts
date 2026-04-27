@@ -110,8 +110,11 @@ export default function createCodeIntelligenceRouter(
 
       const projectPath = (req.query.project_path as string) || '';
       const symbol = (req.query.symbol as string) || '';
-      const kind = (req.query.kind as string) || 'all';
+      const rawKind = (req.query.kind as string) || 'all';
       const limit = parseInt(req.query.limit as string) || 20;
+
+      // Map user-friendly "assignment" to internal ref_kind "write"
+      const kind = rawKind === 'assignment' ? 'write' : rawKind;
 
       if (!projectPath || !symbol) {
         res.status(400).json({ error: 'project_path and symbol are required' });

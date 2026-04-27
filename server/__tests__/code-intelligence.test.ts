@@ -626,3 +626,149 @@ describe('CodeIntelligenceStore.getProjectStats / getGlobalStats', () => {
     expect(global.totalFiles).toBe(3);
   });
 });
+
+// ── Reference kind filtering tests (P1-4) ────────────────────────────────────
+
+describe('CodeIntelligenceStore.getCallers — kind filtering', () => {
+  let db: Database.Database;
+  let store: CodeIntelligenceStore;
+  let projectId: number;
+
+  beforeEach(() => {
+    db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    store = new CodeIntelligenceStore(db);
+    store.initSchema();
+
+    projectId = store.ensureProject('/test/project').id;
+
+    // Define a symbol 'myService' in service.ts
+    const serviceFile = store.upsertFile(projectId, 'src/service.ts', 'typescript', 'h1');
+    store.upsertFileSymbols(serviceFile.id, [
+      {
+        name: 'myService',
+        kind: 'variable',
+        signature: 'const myService = createService()',
+        lineStart: 1,
+        lineEnd: 1,
+        exported: true,
+        parentName: null,
+        docComment: null,
+      },
+    ]);
+
+    // Reference 'myService' from app.ts with different ref kinds
+    const appFile = store.upsertFile(projectId, 'src/app.ts', 'typescript', 'h2');
+    store.upsertReferences(appFile.id, [
+      { symbolName: 'myService', line: 5, refKind: 'call' },
+      { symbolName: 'myService', line: 10, refKind: 'write' },
+      { symbolName: 'myService', line: 15, refKind: 'import' },
+    ]);
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it('returns all references when kind is "all"', () => {
+    const refs = store.getCallers(projectId, 'myService', 'all');
+    expect(refs.length).toBe(3);
+  });
+
+  it('filters by kind=call', () => {
+    const refs = store.getCallers(projectId, 'myService', 'call');
+    expect(refs.length).toBe(1);
+    expect(refs[0].refKind).toBe('call');
+    expect(refs[0].fromLine).toBe(5);
+  });
+
+  it('filters by kind=write (assignment)', () => {
+    const refs = store.getCallers(projectId, 'myService', 'write');
+    expect(refs.length).toBe(1);
+    expect(refs[0].refKind).toBe('write');
+    expect(refs[0].fromLine).toBe(10);
+  });
+
+  it('filters by kind=import', () => {
+    const refs = store.getCallers(projectId, 'myService', 'import');
+    expect(refs.length).toBe(1);
+    expect(refs[0].refKind).toBe('import');
+    expect(refs[0].fromLine).toBe(15);
+  });
+});
+
+// ── TypeScript parser call/write extraction tests (P1-4) ──────────────────────
+// NOTE: tree-sitter WASM loading is not supported in the jest/vm environment.
+// Parser extraction behavior is validated via integration tests (watcher test)
+// and by the store-level tests above which confirm ref_kind filtering works.
+// The TypeScript parser's extractReferences() handles 'call' (call_expression)
+// and 'write' (assignment_expression / augmented_assignment_expression).
+
+// ── QueryEngine references with kind filtering (P1-4) ─────────────────────────
+
+describe('QueryEngine.getReferences — kind filtering end-to-end', () => {
+  let db: Database.Database;
+  let store: CodeIntelligenceStore;
+
+  beforeEach(() => {
+    db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    store = new CodeIntelligenceStore(db);
+    store.initSchema();
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it('filters references by kind=call via QueryEngine', async () => {
+    const { QueryEngine } = await import('@server/code-intelligence/query');
+
+    const project = store.ensureProject('/test/project');
+    const defFile = store.upsertFile(project.id, 'src/service.ts', 'typescript', 'h1');
+    store.upsertFileSymbols(defFile.id, [
+      {
+        name: 'fetchData',
+        kind: 'function',
+        signature: 'function fetchData(): Promise<Data>',
+        lineStart: 1,
+        lineEnd: 10,
+        exported: true,
+        parentName: null,
+        docComment: null,
+      },
+    ]);
+
+    const callerFile = store.upsertFile(project.id, 'src/app.ts', 'typescript', 'h2');
+    store.upsertReferences(callerFile.id, [
+      { symbolName: 'fetchData', line: 3, refKind: 'call' },
+      { symbolName: 'fetchData', line: 7, refKind: 'import' },
+      { symbolName: 'fetchData', line: 12, refKind: 'write' },
+    ]);
+
+    const engine = new QueryEngine(
+      store,
+      () => ({ status: 'running' as const, reason: null }),
+      () => null
+    );
+
+    // Query all
+    const allResult = engine.getReferences('/test/project', 'fetchData', 'all');
+    expect(allResult.status).toBe('fresh');
+    expect(allResult.data!.length).toBe(3);
+
+    // Query calls only
+    const callResult = engine.getReferences('/test/project', 'fetchData', 'call');
+    expect(callResult.status).toBe('fresh');
+    expect(callResult.data!.length).toBe(1);
+    expect(callResult.data![0].refKind).toBe('call');
+    expect(callResult.data![0].fromLine).toBe(3);
+
+    // Query writes (assignment) only
+    const writeResult = engine.getReferences('/test/project', 'fetchData', 'write');
+    expect(writeResult.status).toBe('fresh');
+    expect(writeResult.data!.length).toBe(1);
+    expect(writeResult.data![0].refKind).toBe('write');
+    expect(writeResult.data![0].fromLine).toBe(12);
+  });
+});

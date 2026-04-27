@@ -1,6 +1,5 @@
-import { generateSkeleton } from '@server/code-intelligence/skeleton';
-
 import { FailSafeWrapper } from '@server/code-intelligence/fail-safe';
+import { generateSkeleton } from '@server/code-intelligence/skeleton';
 
 import type { IndexingProgressFn, WatcherStatusFn } from '@server/code-intelligence/fail-safe';
 import type { SkeletonOptions } from '@server/code-intelligence/skeleton';
