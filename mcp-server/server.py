@@ -1577,6 +1577,7 @@ async def code_intelligence_outline(
     path: str,
     project_path: Optional[str] = None,
     include_private: bool = False,
+    include_body_preview: bool = False,
 ) -> str:
     """
     Get the structural outline of a file: exported symbols, classes, functions, types with
@@ -1586,6 +1587,7 @@ async def code_intelligence_outline(
         path: File path (relative to project root)
         project_path: Project root path (defaults to caller's project)
         include_private: Include non-exported symbols (default false)
+        include_body_preview: Include first few lines of function/method bodies (default false)
     """
     proj = project_path or FROM_PROJECT_PATH
     try:
@@ -1596,6 +1598,7 @@ async def code_intelligence_outline(
                     "project_path": proj,
                     "path": path,
                     "include_private": str(include_private).lower(),
+                    "include_body_preview": str(include_body_preview).lower(),
                 },
                 headers=get_headers(),
                 timeout=30.0,
