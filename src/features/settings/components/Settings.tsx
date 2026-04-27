@@ -14,6 +14,7 @@ import NtfySettings from '@/features/settings/components/NtfySettings';
 import SettingsHeader from '@/features/settings/components/SettingsHeader';
 import TabNavigation from '@/features/settings/components/TabNavigation';
 import TTSTab from '@/features/settings/components/TTSTab';
+import { useSettingsPersistence } from '@/features/settings/hooks/useSettings';
 import TasksSettings from '@/features/taskmaster/components/TasksSettings';
 import { useAuthStatus } from '@/hooks/useAuthStatus';
 import { useCodeEditorSettings } from '@/hooks/useCodeEditor';
@@ -143,6 +144,8 @@ const Settings: React.FC<SettingsProps> = ({
     handleLoginComplete: authLoginComplete,
     closeLoginModal,
   } = useAuthStatus(projects.map((p) => ({ name: p.name, path: p.path || '' })));
+
+  const { loadSettings: loadPersistedSettings } = useSettingsPersistence();
 
   // Debounced backend sync: coalesces rapid localStorage writes into a single POST
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -303,44 +306,28 @@ const Settings: React.FC<SettingsProps> = ({
 
   const loadSettings = useCallback(async () => {
     try {
-      // Load Claude settings from localStorage
+      // Load from backend (authoritative) → falls back to localStorage
+      const { claude, cursor, codex } = await loadPersistedSettings();
+
+      setAllowedTools(claude.allowedTools || []);
+      setDisallowedTools(claude.disallowedTools || []);
+      setSkipPermissions(claude.skipPermissions || false);
+
+      setCursorAllowedCommands(cursor.allowedCommands || []);
+      setCursorDisallowedCommands(cursor.disallowedCommands || []);
+      setCursorSkipPermissions(cursor.skipPermissions || false);
+
+      setCodexPermissionMode(
+        (codex.permissionMode as 'strict' | 'normal' | 'bypass_all') || 'normal'
+      );
+
+      // projectSortOrder is UI-only, not a permission setting — read from localStorage
       const savedSettings = localStorage.getItem('claude-settings');
-
       if (savedSettings) {
-        const settings = JSON.parse(savedSettings);
-        setAllowedTools(settings.allowedTools || []);
-        setDisallowedTools(settings.disallowedTools || []);
-        setSkipPermissions(settings.skipPermissions || false);
-        setProjectSortOrder(settings.projectSortOrder || 'name');
+        const parsed = JSON.parse(savedSettings);
+        setProjectSortOrder(parsed.projectSortOrder || 'name');
       } else {
-        setAllowedTools([]);
-        setDisallowedTools([]);
-        setSkipPermissions(false);
         setProjectSortOrder('name');
-      }
-
-      // Load Cursor settings from localStorage
-      const savedCursorSettings = localStorage.getItem('cursor-tools-settings');
-
-      if (savedCursorSettings) {
-        const cursorSettings = JSON.parse(savedCursorSettings);
-        setCursorAllowedCommands(cursorSettings.allowedCommands || []);
-        setCursorDisallowedCommands(cursorSettings.disallowedCommands || []);
-        setCursorSkipPermissions(cursorSettings.skipPermissions || false);
-      } else {
-        setCursorAllowedCommands([]);
-        setCursorDisallowedCommands([]);
-        setCursorSkipPermissions(false);
-      }
-
-      // Load Codex settings from localStorage
-      const savedCodexSettings = localStorage.getItem('codex-settings');
-
-      if (savedCodexSettings) {
-        const codexSettings = JSON.parse(savedCodexSettings);
-        setCodexPermissionMode(codexSettings.permissionMode || 'normal');
-      } else {
-        setCodexPermissionMode('normal');
       }
 
       // Load MCP servers from API
@@ -354,7 +341,7 @@ const Settings: React.FC<SettingsProps> = ({
       setSkipPermissions(false);
       setProjectSortOrder('name');
     }
-  }, [fetchCodexMcpServers, fetchCursorMcpServers, fetchMcpServers]);
+  }, [loadPersistedSettings, fetchCodexMcpServers, fetchCursorMcpServers, fetchMcpServers]);
 
   useEffect(() => {
     if (isOpen) {
