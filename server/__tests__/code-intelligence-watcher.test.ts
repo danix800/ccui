@@ -1,7 +1,8 @@
 /**
  * Code Intelligence — Watcher Unit Tests
  *
- * Tests for: glob mode watching, error degradation, file count limits, error log rate limiting.
+ * Tests for: directory watch with ignored callback, error degradation,
+ * file count limits, error log rate limiting.
  * Uses mocked chokidar — no filesystem required.
  *
  * Pattern: jest.unstable_mockModule (ESM) + dynamic import
@@ -48,7 +49,7 @@ jest.unstable_mockModule('@server/utils/logger', () => ({
 }));
 
 // Dynamic import after mocks
-const { CodeIntelligenceWatcher, IGNORED_PATTERNS, ERROR_THRESHOLD, DEFAULT_MAX_WATCH_FILES } =
+const { CodeIntelligenceWatcher, IGNORED_DIRS, ERROR_THRESHOLD, DEFAULT_MAX_WATCH_FILES } =
   await import('@server/code-intelligence/watcher');
 
 // ── Mock indexer ───────────────────────────────────────────────────────────
@@ -82,20 +83,103 @@ describe('CodeIntelligenceWatcher', () => {
     jest.useRealTimers();
   });
 
-  // ── P0-1: Glob mode ──────────────────────────────────────────────────
+  // ── P0-1: Directory watch with ignored callback ──────────────────────
 
-  describe('P0-1: Glob mode watching', () => {
-    it('uses glob patterns instead of project root', async () => {
+  describe('P0-1: Directory watch with ignored callback', () => {
+    it('watches project directory with ignored callback function', async () => {
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
 
       expect(watchFn).toHaveBeenCalledWith(
-        ['/test/project/**/*.ts', '/test/project/**/*.tsx', '/test/project/**/*.js'],
+        projectPath,
         expect.objectContaining({
-          ignored: IGNORED_PATTERNS,
+          ignored: expect.any(Function),
           persistent: true,
         })
       );
+
+      await watcher.stop();
+    });
+
+    it('ignored callback rejects unsupported file extensions', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      const opts = (watchFn.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+      const ignored = opts.ignored as (
+        p: string,
+        s?: { isFile(): boolean; isDirectory(): boolean }
+      ) => boolean;
+
+      // Supported extensions should pass through
+      expect(
+        ignored('/test/project/src/app.ts', { isFile: () => true, isDirectory: () => false })
+      ).toBe(false);
+      expect(
+        ignored('/test/project/src/index.tsx', { isFile: () => true, isDirectory: () => false })
+      ).toBe(false);
+      expect(
+        ignored('/test/project/src/util.js', { isFile: () => true, isDirectory: () => false })
+      ).toBe(false);
+
+      // Unsupported extensions should be ignored
+      expect(
+        ignored('/test/project/README.md', { isFile: () => true, isDirectory: () => false })
+      ).toBe(true);
+      expect(
+        ignored('/test/project/image.png', { isFile: () => true, isDirectory: () => false })
+      ).toBe(true);
+
+      await watcher.stop();
+    });
+
+    it('ignored callback prunes IGNORED_DIRS directories', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      const opts = (watchFn.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+      const ignored = opts.ignored as (
+        p: string,
+        s?: { isFile(): boolean; isDirectory(): boolean }
+      ) => boolean;
+
+      // Ignored directories should be pruned
+      expect(
+        ignored('/test/project/node_modules', { isFile: () => false, isDirectory: () => true })
+      ).toBe(true);
+      expect(ignored('/test/project/.git', { isFile: () => false, isDirectory: () => true })).toBe(
+        true
+      );
+      expect(ignored('/test/project/venv', { isFile: () => false, isDirectory: () => true })).toBe(
+        true
+      );
+
+      // Non-ignored directories should pass through
+      expect(ignored('/test/project/src', { isFile: () => false, isDirectory: () => true })).toBe(
+        false
+      );
+      expect(ignored('/test/project/lib', { isFile: () => false, isDirectory: () => true })).toBe(
+        false
+      );
+
+      await watcher.stop();
+    });
+
+    it('ignored callback skips minified and lock files', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      const opts = (watchFn.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+      const ignored = opts.ignored as (
+        p: string,
+        s?: { isFile(): boolean; isDirectory(): boolean }
+      ) => boolean;
+      const fileStats = { isFile: () => true, isDirectory: () => false };
+
+      expect(ignored('/test/project/bundle.min.js', fileStats)).toBe(true);
+      expect(ignored('/test/project/package-lock.json', fileStats)).toBe(true);
+      expect(ignored('/test/project/.env', fileStats)).toBe(true);
+      expect(ignored('/test/project/.env.local', fileStats)).toBe(true);
 
       await watcher.stop();
     });
@@ -154,22 +238,22 @@ describe('CodeIntelligenceWatcher', () => {
     });
   });
 
-  // ── P0-3: Ignored patterns ──────────────────────────────────────────
+  // ── P0-3: Ignored directories ────────────────────────────────────────
 
-  describe('P0-3: IGNORED_PATTERNS', () => {
+  describe('P0-3: IGNORED_DIRS', () => {
     it('includes common non-source directories', () => {
-      expect(IGNORED_PATTERNS).toContain('**/node_modules/**');
-      expect(IGNORED_PATTERNS).toContain('**/.git/**');
-      expect(IGNORED_PATTERNS).toContain('**/.history/**');
-      expect(IGNORED_PATTERNS).toContain('**/.tmp/**');
-      expect(IGNORED_PATTERNS).toContain('**/.svelte-kit/**');
-      expect(IGNORED_PATTERNS).toContain('**/.cargo/**');
-      expect(IGNORED_PATTERNS).toContain('**/target/**');
-      expect(IGNORED_PATTERNS).toContain('**/.venv/**');
-      expect(IGNORED_PATTERNS).toContain('**/venv/**');
-      expect(IGNORED_PATTERNS).toContain('**/.tox/**');
-      expect(IGNORED_PATTERNS).toContain('**/.cache/**');
-      expect(IGNORED_PATTERNS).toContain('**/vendor/**');
+      expect(IGNORED_DIRS.has('node_modules')).toBe(true);
+      expect(IGNORED_DIRS.has('.git')).toBe(true);
+      expect(IGNORED_DIRS.has('.history')).toBe(true);
+      expect(IGNORED_DIRS.has('.tmp')).toBe(true);
+      expect(IGNORED_DIRS.has('.svelte-kit')).toBe(true);
+      expect(IGNORED_DIRS.has('.cargo')).toBe(true);
+      expect(IGNORED_DIRS.has('target')).toBe(true);
+      expect(IGNORED_DIRS.has('.venv')).toBe(true);
+      expect(IGNORED_DIRS.has('venv')).toBe(true);
+      expect(IGNORED_DIRS.has('.tox')).toBe(true);
+      expect(IGNORED_DIRS.has('.cache')).toBe(true);
+      expect(IGNORED_DIRS.has('vendor')).toBe(true);
     });
   });
 

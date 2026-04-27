@@ -1,3 +1,5 @@
+import path from 'path';
+
 import { createLogger } from '@server/utils/logger';
 
 import type { Indexer } from '@server/code-intelligence/indexer';
@@ -5,34 +7,40 @@ import type { FSWatcher } from 'chokidar';
 
 const log = createLogger(import.meta.url);
 
-const IGNORED_PATTERNS = [
-  '**/node_modules/**',
-  '**/.git/**',
-  '**/dist/**',
-  '**/build/**',
-  '**/*.min.*',
-  '**/package-lock.json',
-  '**/yarn.lock',
-  '**/pnpm-lock.yaml',
-  '**/.claude-code-ui/**',
-  '**/.worktrees/**',
-  '**/__pycache__/**',
-  '**/.next/**',
-  '**/.nuxt/**',
-  '**/coverage/**',
-  '**/.env*',
+/**
+ * Directory names to ignore during file watching.
+ * chokidar v5 no longer supports glob patterns — we use a callback-based
+ * `ignored` function that checks path segments against this set.
+ */
+const IGNORED_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'build',
+  '.claude-code-ui',
+  '.worktrees',
+  '__pycache__',
+  '.next',
+  '.nuxt',
+  'coverage',
   // P0-3: Additional ignored directories
-  '**/.history/**',
-  '**/.tmp/**',
-  '**/.svelte-kit/**',
-  '**/.cargo/**',
-  '**/target/**',
-  '**/.venv/**',
-  '**/venv/**',
-  '**/.tox/**',
-  '**/.cache/**',
-  '**/vendor/**',
-];
+  '.history',
+  '.tmp',
+  '.svelte-kit',
+  '.cargo',
+  'target',
+  '.venv',
+  'venv',
+  '.tox',
+  '.cache',
+  'vendor',
+]);
+
+/** File names to always ignore */
+const IGNORED_FILES = new Set(['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml']);
+
+/** File name prefixes to ignore */
+const IGNORED_PREFIXES = ['.env'];
 
 /** Debounce interval (ms) */
 const DEBOUNCE_MS = 500;
@@ -51,7 +59,9 @@ const ERROR_LOG_INTERVAL_MS = 60_000;
 const ERROR_LOG_MAX_PER_MINUTE = 10;
 
 export {
-  IGNORED_PATTERNS,
+  IGNORED_DIRS,
+  IGNORED_FILES,
+  IGNORED_PREFIXES,
   ERROR_THRESHOLD,
   ERROR_WINDOW_MS,
   DEFAULT_MAX_WATCH_FILES,
@@ -81,6 +91,7 @@ export class CodeIntelligenceWatcher {
   // P2-1: File count tracking
   private watchedFileCount = 0;
   private readonly maxWatchFiles: number;
+  private readonly supportedExtensionsSet: Set<string>;
   private initialScanComplete = false;
 
   // P2-4: Indexing progress tracking
@@ -101,6 +112,7 @@ export class CodeIntelligenceWatcher {
     options?: WatcherOptions
   ) {
     this.maxWatchFiles = options?.maxWatchFiles ?? DEFAULT_MAX_WATCH_FILES;
+    this.supportedExtensionsSet = new Set(supportedExtensions.map((e) => e.toLowerCase()));
   }
 
   /** Current watcher status */
@@ -124,14 +136,45 @@ export class CodeIntelligenceWatcher {
   }
 
   /**
-   * Build glob patterns for chokidar based on supported extensions.
-   * Instead of watching the entire project tree, only watch files matching
-   * the supported extensions — dramatically reducing fd usage.
+   * Build the chokidar `ignored` callback for filtering.
    *
-   * Example: ['.ts', '.tsx', '.js'] => ['<root>/**\/*.ts', '<root>/**\/*.tsx', '<root>/**\/*.js']
+   * chokidar v5 removed glob support. Instead, we watch the project root
+   * directory and filter via this callback:
+   * - Directories in IGNORED_DIRS are pruned (stops recursion)
+   * - Files not matching supported extensions are skipped
+   * - Specific file names and prefixes are ignored
    */
-  private buildWatchGlobs(): string[] {
-    return this.supportedExtensions.map((ext) => `${this.projectPath}/**/*${ext}`);
+  private buildIgnored(): (
+    filePath: string,
+    stats?: { isFile(): boolean; isDirectory(): boolean }
+  ) => boolean {
+    return (filePath: string, stats?: { isFile(): boolean; isDirectory(): boolean }): boolean => {
+      const basename = path.basename(filePath);
+
+      // Directory filtering — prune entire subtrees
+      if (stats?.isDirectory()) {
+        return IGNORED_DIRS.has(basename);
+      }
+
+      // File filtering
+      if (stats?.isFile()) {
+        // Skip explicitly ignored file names
+        if (IGNORED_FILES.has(basename)) return true;
+
+        // Skip files matching ignored prefixes (e.g. .env, .env.local)
+        if (IGNORED_PREFIXES.some((prefix) => basename.startsWith(prefix))) return true;
+
+        // Skip minified files
+        if (basename.includes('.min.')) return true;
+
+        // Only watch files with supported extensions
+        const ext = path.extname(filePath).toLowerCase();
+        return !this.supportedExtensionsSet.has(ext);
+      }
+
+      // No stats yet (initial path check) — allow through, let stat-based checks handle it
+      return false;
+    };
   }
 
   /** Start watching the project directory */
@@ -143,11 +186,9 @@ export class CodeIntelligenceWatcher {
 
     const chokidar = (await import('chokidar')).default;
 
-    // P0-1: Use glob patterns to only watch supported file types
-    const globs = this.buildWatchGlobs();
-
-    this.watcher = chokidar.watch(globs, {
-      ignored: IGNORED_PATTERNS,
+    // chokidar v5: watch directory with callback-based filtering
+    this.watcher = chokidar.watch(this.projectPath, {
+      ignored: this.buildIgnored(),
       persistent: true,
       ignoreInitial: false, // Trigger for existing files on first scan
       followSymlinks: false,
@@ -195,10 +236,9 @@ export class CodeIntelligenceWatcher {
 
     this._status = 'running';
     this.degradedReason = null;
-    log.info('Started file watcher (glob mode)', {
+    log.info('Started file watcher', {
       projectPath: this.projectPath,
       extensions: this.supportedExtensions,
-      globCount: globs.length,
     });
   }
 
@@ -350,8 +390,8 @@ export class CodeIntelligenceWatcher {
 
   /** Check if a file extension is supported */
   private isSupportedFile(filePath: string): boolean {
-    const ext = filePath.substring(filePath.lastIndexOf('.'));
-    return this.supportedExtensions.includes(ext.toLowerCase());
+    const ext = path.extname(filePath).toLowerCase();
+    return this.supportedExtensionsSet.has(ext);
   }
 
   /** Enqueue a file for indexing */
