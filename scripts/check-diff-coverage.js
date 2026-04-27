@@ -84,21 +84,73 @@ function parseLcov(lcovPath) {
 }
 
 /**
- * Merge multiple coverage maps (takes max hit count per line)
+ * Merge multiple coverage maps (takes max hit count per line).
+ *
+ * V8 process coverage (coverage-server/) instruments every physical line —
+ * including comments, blanks, and multi-line statement continuations — as
+ * DA:N,0. Jest/Vitest only instrument executable statements. When both exist
+ * for the same file, V8's 0-hit entries for non-executable lines would be
+ * falsely counted as "uncovered," inflating the failure rate.
+ *
+ * Strategy: for a given file, if a statement-level source (Jest or Vitest)
+ * also instruments it, only include lines that the statement-level source
+ * reports. V8 entries for lines absent from the statement-level source are
+ * discarded. V8 entries with hits > 0 are always kept (they prove the line
+ * is executable and add real coverage).
  */
 function mergeCoverage(maps) {
   const merged = new Map();
+
+  // Collect all sources' data per file
+  const allSources = new Map(); // file -> [lineMap, lineMap, ...]
   for (const cov of maps) {
+    if (!cov) continue;
     for (const [file, lines] of cov) {
-      if (!merged.has(file)) {
-        merged.set(file, new Map());
-      }
-      const mergedLines = merged.get(file);
-      for (const [lineNum, hits] of lines) {
-        mergedLines.set(lineNum, Math.max(mergedLines.get(lineNum) || 0, hits));
-      }
+      if (!allSources.has(file)) allSources.set(file, []);
+      allSources.get(file).push(lines);
     }
   }
+
+  for (const [file, sources] of allSources) {
+    const mergedLines = new Map();
+
+    if (sources.length === 1) {
+      // Only one source — use it directly
+      for (const [lineNum, hits] of sources[0]) {
+        mergedLines.set(lineNum, hits);
+      }
+    } else {
+      // Multiple sources. The "precise" source is the one with fewest DA entries
+      // (Jest/Vitest only instrument executable statements; V8 instruments all lines).
+      let minSize = Infinity;
+      let preciseSource = null;
+      for (const src of sources) {
+        if (src.size < minSize) {
+          minSize = src.size;
+          preciseSource = src;
+        }
+      }
+
+      // Start with precise source's lines (known executable statements)
+      for (const [lineNum, hits] of preciseSource) {
+        mergedLines.set(lineNum, hits);
+      }
+
+      // Add lines from other sources only if they have hits > 0
+      // (a hit > 0 proves the line is executable, regardless of source precision)
+      for (const src of sources) {
+        if (src === preciseSource) continue;
+        for (const [lineNum, hits] of src) {
+          if (hits > 0 || mergedLines.has(lineNum)) {
+            mergedLines.set(lineNum, Math.max(mergedLines.get(lineNum) || 0, hits));
+          }
+        }
+      }
+    }
+
+    merged.set(file, mergedLines);
+  }
+
   return merged;
 }
 
