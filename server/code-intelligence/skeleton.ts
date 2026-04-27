@@ -93,17 +93,22 @@ function computePageRank(
 export interface SkeletonOptions {
   tokenBudget?: number;
   format?: 'compact' | 'detailed';
+  /** Cache TTL in milliseconds (default: 1 hour). Set 0 to disable TTL. */
+  cacheTtlMs?: number;
 }
+
+/** Default skeleton cache TTL: 1 hour */
+const DEFAULT_CACHE_TTL_MS = 60 * 60 * 1000;
 
 export function generateSkeleton(
   store: CodeIntelligenceStore,
   projectId: number,
   options: SkeletonOptions = {}
 ): { content: string; tokenCount: number } {
-  const { tokenBudget = 2000, format = 'compact' } = options;
+  const { tokenBudget = 2000, format = 'compact', cacheTtlMs = DEFAULT_CACHE_TTL_MS } = options;
 
-  // Check cache first
-  const cached = store.getSkeletonCache(projectId);
+  // Check cache first (with TTL)
+  const cached = store.getSkeletonCache(projectId, cacheTtlMs);
   if (cached && cached.tokenCount && cached.tokenCount <= tokenBudget) {
     return { content: cached.content, tokenCount: cached.tokenCount };
   }

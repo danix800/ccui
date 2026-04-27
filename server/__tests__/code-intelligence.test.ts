@@ -336,6 +336,27 @@ describe('CodeIntelligenceStore', () => {
       expect(store.getSkeletonCache(projectId)).toBeNull();
     });
 
+    it('getSkeletonCache respects TTL — returns null for expired cache', () => {
+      store.setSkeletonCache(projectId, 'content', 10);
+
+      // Backdate the generated_at to 2 hours ago
+      db.prepare(
+        `UPDATE ci_skeleton_cache SET generated_at = datetime('now', '-2 hours') WHERE project_id = ?`
+      ).run(projectId);
+
+      // TTL = 1 hour → cache should be expired
+      const expired = store.getSkeletonCache(projectId, 60 * 60 * 1000);
+      expect(expired).toBeNull();
+
+      // TTL = 3 hours → cache should still be valid
+      const valid = store.getSkeletonCache(projectId, 3 * 60 * 60 * 1000);
+      expect(valid).toEqual({ content: 'content', tokenCount: 10 });
+
+      // No TTL → always returns cache
+      const noTtl = store.getSkeletonCache(projectId);
+      expect(noTtl).toEqual({ content: 'content', tokenCount: 10 });
+    });
+
     it('getTotalLoc estimates total lines', () => {
       // App goes from L1 to L100
       const loc = store.getTotalLoc(projectId);

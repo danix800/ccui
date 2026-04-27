@@ -517,11 +517,28 @@ export class CodeIntelligenceStore {
 
   // ── Skeleton cache ──────────────────────────────────────────────────────
 
-  getSkeletonCache(projectId: number): { content: string; tokenCount: number | null } | null {
+  getSkeletonCache(
+    projectId: number,
+    ttlMs?: number
+  ): { content: string; tokenCount: number | null } | null {
     const row = this.db
-      .prepare('SELECT content, token_count FROM ci_skeleton_cache WHERE project_id = ?')
-      .get(projectId) as { content: string; token_count: number | null } | undefined;
-    return row ? { content: row.content, tokenCount: row.token_count } : null;
+      .prepare(
+        'SELECT content, token_count, generated_at FROM ci_skeleton_cache WHERE project_id = ?'
+      )
+      .get(projectId) as
+      | { content: string; token_count: number | null; generated_at: string }
+      | undefined;
+    if (!row) return null;
+
+    // TTL check: if ttlMs is provided and cache is older than TTL, treat as expired
+    if (ttlMs !== undefined && ttlMs > 0 && row.generated_at) {
+      const generatedTime = new Date(row.generated_at + 'Z').getTime(); // SQLite datetime is UTC
+      if (Date.now() - generatedTime > ttlMs) {
+        return null; // Cache expired
+      }
+    }
+
+    return { content: row.content, tokenCount: row.token_count };
   }
 
   setSkeletonCache(projectId: number, content: string, tokenCount: number | null): void {
