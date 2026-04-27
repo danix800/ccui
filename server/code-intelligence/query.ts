@@ -1,36 +1,22 @@
-import fs from 'fs';
-import path from 'path';
-
 import { generateSkeleton } from '@server/code-intelligence/skeleton';
-import { createLogger } from '@server/utils/logger';
 
+import { FailSafeWrapper } from '@server/code-intelligence/fail-safe';
+
+import type { IndexingProgressFn, WatcherStatusFn } from '@server/code-intelligence/fail-safe';
 import type { SkeletonOptions } from '@server/code-intelligence/skeleton';
 import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
 import type {
   CallerInfo,
-  CiProject,
   DefinitionInfo,
-  IndexStatus,
   QueryResult,
   SymbolOutline,
 } from '@server/code-intelligence/types';
-import type { WatcherStatus } from '@server/code-intelligence/watcher';
 
-const log = createLogger(import.meta.url);
-
-export type WatcherStatusFn = (projectPath: string) => {
-  status: WatcherStatus;
-  reason: string | null;
-};
-
-export type IndexingProgressFn = (
-  projectPath: string
-) => { indexed: number; discovered: number; done: boolean } | null;
+export type { WatcherStatusFn, IndexingProgressFn };
 
 export class QueryEngine {
   private store: CodeIntelligenceStore;
-  private getWatcherStatus: WatcherStatusFn | null;
-  private getIndexingProgress: IndexingProgressFn | null;
+  private failSafe: FailSafeWrapper;
 
   constructor(
     store: CodeIntelligenceStore,
@@ -38,58 +24,7 @@ export class QueryEngine {
     getIndexingProgress?: IndexingProgressFn
   ) {
     this.store = store;
-    this.getWatcherStatus = getWatcherStatus ?? null;
-    this.getIndexingProgress = getIndexingProgress ?? null;
-  }
-
-  /**
-   * Check if a specific file is stale (disk mtime > indexed_at).
-   * Returns 'stale' if the file was modified after indexing, 'fresh' otherwise.
-   */
-  private checkFileFreshness(project: CiProject, relPath: string): IndexStatus {
-    const indexedAt = this.store.getFileIndexedAt(project.id, relPath);
-    if (!indexedAt) return 'fresh'; // not indexed yet — don't mark stale, just fresh from query
-    try {
-      const absPath = path.join(project.path, relPath);
-      const stat = fs.statSync(absPath);
-      const indexedTime = new Date(indexedAt + 'Z').getTime(); // SQLite datetime is UTC
-      if (stat.mtimeMs > indexedTime) {
-        return 'stale';
-      }
-    } catch {
-      // File may have been deleted — still return what we have
-    }
-    return 'fresh';
-  }
-
-  /**
-   * Check if the watcher for a project is degraded.
-   * Returns an 'unavailable' QueryResult if so, otherwise null.
-   */
-  private checkWatcherDegraded(projectPath: string): QueryResult<never> | null {
-    if (!this.getWatcherStatus) return null;
-    const ws = this.getWatcherStatus(projectPath);
-    if (ws.status === 'degraded') {
-      return {
-        status: 'unavailable',
-        hint: `Watcher degraded for ${projectPath}: ${ws.reason ?? 'unknown reason'}. Existing index data may be stale.`,
-      };
-    }
-    return null;
-  }
-
-  /**
-   * P2-4: Build a hint string with indexing progress if available.
-   * Returns null if no progress info or indexing is complete.
-   */
-  private buildProgressHint(projectPath: string): string | null {
-    if (!this.getIndexingProgress) return null;
-    const progress = this.getIndexingProgress(projectPath);
-    if (!progress || progress.done) return null;
-
-    const pct =
-      progress.discovered > 0 ? Math.round((progress.indexed / progress.discovered) * 100) : 0;
-    return `Indexing in progress: ${progress.indexed}/${progress.discovered} files (${pct}%). Results will be available shortly.`;
+    this.failSafe = new FailSafeWrapper(store, getWatcherStatus, getIndexingProgress);
   }
 
   /** Get file outline (Layer 1) */
@@ -99,23 +34,13 @@ export class QueryEngine {
     includePrivate = false
   ): QueryResult<SymbolOutline[]> {
     try {
-      const degraded = this.checkWatcherDegraded(projectPath);
-      if (degraded) return degraded;
-
-      const project = this.store.getProject(projectPath);
-      if (!project) {
-        const progressHint = this.buildProgressHint(projectPath);
-        return {
-          status: 'unavailable',
-          hint:
-            progressHint ??
-            `Project not indexed: ${projectPath}. Code intelligence will index it on the next file change.`,
-        };
-      }
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
 
       const symbols = this.store.getFileOutline(project.id, filePath);
       if (symbols.length === 0) {
-        const progressHint = this.buildProgressHint(projectPath);
+        const progressHint = this.failSafe.buildProgressHint(projectPath);
         return {
           status: 'unavailable',
           hint:
@@ -125,20 +50,13 @@ export class QueryEngine {
 
       const filtered = includePrivate ? symbols : symbols.filter((s) => s.exported || s.parentName);
 
-      const status = this.checkFileFreshness(project, filePath);
-      return {
-        status,
-        data: filtered,
-        ...(status === 'stale'
-          ? { hint: `Index for ${filePath} may be outdated. Re-indexing in background.` }
-          : {}),
-      };
+      return this.failSafe.wrapWithFreshness(project, filePath, filtered);
     } catch (err) {
-      log.error('Query error: getOutline', { projectPath, filePath, err });
-      return {
-        status: 'unavailable',
-        hint: `Code intelligence index unavailable. Use Read tool to view the file.`,
-      };
+      return this.failSafe.handleQueryError(
+        'getOutline',
+        { projectPath, filePath, err },
+        'Code intelligence index unavailable. Use Read tool to view the file.'
+      );
     }
   }
 
@@ -150,26 +68,18 @@ export class QueryEngine {
     limit = 20
   ): QueryResult<CallerInfo[]> {
     try {
-      const degraded = this.checkWatcherDegraded(projectPath);
-      if (degraded) return degraded;
-
-      const project = this.store.getProject(projectPath);
-      if (!project) {
-        const progressHint = this.buildProgressHint(projectPath);
-        return {
-          status: 'unavailable',
-          hint: progressHint ?? `Project not indexed: ${projectPath}`,
-        };
-      }
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
 
       const refs = this.store.getCallers(project.id, symbolName, kind, limit);
       return { status: 'fresh', data: refs };
     } catch (err) {
-      log.error('Query error: getReferences', { projectPath, symbolName, err });
-      return {
-        status: 'unavailable',
-        hint: `Code intelligence index unavailable. Use Grep tool to search for references.`,
-      };
+      return this.failSafe.handleQueryError(
+        'getReferences',
+        { projectPath, symbolName, err },
+        'Code intelligence index unavailable. Use Grep tool to search for references.'
+      );
     }
   }
 
@@ -181,17 +91,9 @@ export class QueryEngine {
     depth = 1
   ): QueryResult<{ imports?: string[]; importedBy?: string[] }> {
     try {
-      const degraded = this.checkWatcherDegraded(projectPath);
-      if (degraded) return degraded;
-
-      const project = this.store.getProject(projectPath);
-      if (!project) {
-        const progressHint = this.buildProgressHint(projectPath);
-        return {
-          status: 'unavailable',
-          hint: progressHint ?? `Project not indexed: ${projectPath}`,
-        };
-      }
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
 
       const result: { imports?: string[]; importedBy?: string[] } = {};
       if (direction === 'imports' || direction === 'both') {
@@ -207,20 +109,13 @@ export class QueryEngine {
             : this.store.getFileDeps(project.id, filePath, 'imported_by');
       }
 
-      const status = this.checkFileFreshness(project, filePath);
-      return {
-        status,
-        data: result,
-        ...(status === 'stale'
-          ? { hint: `Index for ${filePath} may be outdated. Re-indexing in background.` }
-          : {}),
-      };
+      return this.failSafe.wrapWithFreshness(project, filePath, result);
     } catch (err) {
-      log.error('Query error: getDependencies', { projectPath, filePath, err });
-      return {
-        status: 'unavailable',
-        hint: `Code intelligence index unavailable. Use Grep tool to search for imports.`,
-      };
+      return this.failSafe.handleQueryError(
+        'getDependencies',
+        { projectPath, filePath, err },
+        'Code intelligence index unavailable. Use Grep tool to search for imports.'
+      );
     }
   }
 
@@ -233,26 +128,18 @@ export class QueryEngine {
     limit = 20
   ): QueryResult<DefinitionInfo[]> {
     try {
-      const degraded = this.checkWatcherDegraded(projectPath);
-      if (degraded) return degraded;
-
-      const project = this.store.getProject(projectPath);
-      if (!project) {
-        const progressHint = this.buildProgressHint(projectPath);
-        return {
-          status: 'unavailable',
-          hint: progressHint ?? `Project not indexed: ${projectPath}`,
-        };
-      }
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
 
       const results = this.store.searchSymbols(project.id, query, kind, exportedOnly, limit);
       return { status: 'fresh', data: results };
     } catch (err) {
-      log.error('Query error: searchSymbols', { projectPath, query, err });
-      return {
-        status: 'unavailable',
-        hint: `Code intelligence index unavailable. Use Grep tool to search for symbols.`,
-      };
+      return this.failSafe.handleQueryError(
+        'searchSymbols',
+        { projectPath, query, err },
+        'Code intelligence index unavailable. Use Grep tool to search for symbols.'
+      );
     }
   }
 
@@ -262,54 +149,36 @@ export class QueryEngine {
     options?: SkeletonOptions
   ): QueryResult<{ content: string; tokenCount: number }> {
     try {
-      const degraded = this.checkWatcherDegraded(projectPath);
-      if (degraded) return degraded;
-
-      const project = this.store.getProject(projectPath);
-      if (!project) {
-        const progressHint = this.buildProgressHint(projectPath);
-        return {
-          status: 'unavailable',
-          hint:
-            progressHint ??
-            `Project not indexed: ${projectPath}. Code intelligence will index it on the next file change.`,
-        };
-      }
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
 
       const result = generateSkeleton(this.store, project.id, options);
       return { status: 'fresh', data: result };
     } catch (err) {
-      log.error('Query error: getSkeleton', { projectPath, err });
-      return {
-        status: 'unavailable',
-        hint: `Code intelligence index unavailable. Use Glob tool to explore the project structure.`,
-      };
+      return this.failSafe.handleQueryError(
+        'getSkeleton',
+        { projectPath, err },
+        'Code intelligence index unavailable. Use Glob tool to explore the project structure.'
+      );
     }
   }
 
   /** Get definition for a symbol */
   getDefinition(projectPath: string, symbolName: string): QueryResult<DefinitionInfo[]> {
     try {
-      const degraded = this.checkWatcherDegraded(projectPath);
-      if (degraded) return degraded;
-
-      const project = this.store.getProject(projectPath);
-      if (!project) {
-        const progressHint = this.buildProgressHint(projectPath);
-        return {
-          status: 'unavailable',
-          hint: progressHint ?? `Project not indexed: ${projectPath}`,
-        };
-      }
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
 
       const defs = this.store.getDefinition(project.id, symbolName);
       return { status: 'fresh', data: defs };
     } catch (err) {
-      log.error('Query error: getDefinition', { projectPath, symbolName, err });
-      return {
-        status: 'unavailable',
-        hint: `Code intelligence index unavailable. Use Grep tool to find definitions.`,
-      };
+      return this.failSafe.handleQueryError(
+        'getDefinition',
+        { projectPath, symbolName, err },
+        'Code intelligence index unavailable. Use Grep tool to find definitions.'
+      );
     }
   }
 }
