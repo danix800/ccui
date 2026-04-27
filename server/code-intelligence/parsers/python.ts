@@ -102,7 +102,8 @@ export const pythonParser: LanguageParser = {
             const kind: SymbolKind = isMethod ? 'method' : 'function';
             const docComment = extractDocstring(node) ?? extractDocComment(node);
             const decorators = extractDecorators(node);
-            const isExported = !name.startsWith('_') || name.startsWith('__');
+            const isExported =
+              !name.startsWith('_') || (name.startsWith('__') && name.endsWith('__'));
 
             symbols.push({
               name,

@@ -433,37 +433,70 @@ function getImplName(node: TreeSitter.Node): string | null {
 }
 
 function extractUseRefs(node: TreeSitter.Node, refs: ExtractedReference[]): void {
-  // Walk the use tree to find identifiers
-  const text = nodeText(node);
-  // Extract the last path segment(s) as references
-  // e.g. use std::collections::HashMap → HashMap
-  // e.g. use crate::module::{Foo, Bar} → Foo, Bar
-  const braceMatch = text.match(/\{([^}]+)\}/);
-  if (braceMatch) {
-    const items = braceMatch[1].split(',').map((s) => s.trim());
-    for (const item of items) {
-      const name = item.split('::').pop()?.split(' as ')[0]?.trim();
-      if (name && name !== '*' && name !== 'self') {
-        refs.push({
-          symbolName: name,
-          line: lineOf(node),
-          refKind: 'import',
-        });
+  // Recursively walk the use_declaration AST to find leaf identifiers.
+  // Handles nested use trees like `use foo::{bar::{Baz, Qux}, Quux}`.
+  const line = lineOf(node);
+
+  function walkUseTree(n: TreeSitter.Node): void {
+    switch (n.type) {
+      case 'use_as_clause': {
+        // `Foo as Bar` — the imported name is the path before `as`
+        const pathNode = n.childForFieldName('path');
+        if (pathNode) {
+          const leafName = getUseLeafName(pathNode);
+          if (leafName) addUseRef(leafName, line, refs);
+        }
+        return;
       }
-    }
-  } else {
-    // Single import: use foo::Bar;
-    const segments = text
-      .replace(/^use\s+/, '')
-      .replace(/;$/, '')
-      .split('::');
-    const lastName = segments.pop()?.trim();
-    if (lastName && lastName !== '*' && lastName !== 'self') {
-      refs.push({
-        symbolName: lastName,
-        line: lineOf(node),
-        refKind: 'import',
-      });
+      case 'use_wildcard':
+        // `*` is not a concrete symbol reference
+        return;
+      case 'use_list':
+        // `{A, B, C}` — recurse into each child
+        for (const child of n.namedChildren) {
+          walkUseTree(child);
+        }
+        return;
+      case 'scoped_use_list': {
+        // `path::{list}` — recurse into the list part
+        const list = n.childForFieldName('list');
+        if (list) walkUseTree(list);
+        return;
+      }
+      case 'scoped_identifier': {
+        // `path::Name` — extract the leaf name
+        const nameNode = n.childForFieldName('name');
+        if (nameNode) {
+          const text = nodeText(nameNode);
+          if (text && text !== 'self') addUseRef(text, line, refs);
+        }
+        return;
+      }
+      case 'identifier': {
+        const text = nodeText(n);
+        if (text && text !== 'self') addUseRef(text, line, refs);
+        return;
+      }
+      default:
+        // For use_declaration and other wrapper nodes, recurse
+        for (const child of n.namedChildren) {
+          walkUseTree(child);
+        }
     }
   }
+
+  walkUseTree(node);
+}
+
+function getUseLeafName(node: TreeSitter.Node): string | null {
+  if (node.type === 'identifier') return nodeText(node);
+  if (node.type === 'scoped_identifier') {
+    const name = node.childForFieldName('name');
+    return name ? nodeText(name) : null;
+  }
+  return null;
+}
+
+function addUseRef(name: string, line: number, refs: ExtractedReference[]): void {
+  refs.push({ symbolName: name, line, refKind: 'import' });
 }

@@ -1171,12 +1171,26 @@ describe('Rust parser — extractReferences', () => {
   });
 
   it('extracts use declaration references', () => {
+    // AST structure: use_declaration → scoped_identifier(name: "HashMap")
+    const hashMapIdent = new MockNode({
+      type: 'identifier',
+      text: 'HashMap',
+      startRow: 0,
+    });
+    const scopedIdent = new MockNode({
+      type: 'scoped_identifier',
+      text: 'std::collections::HashMap',
+      startRow: 0,
+      children: [hashMapIdent],
+      namedChildren: [hashMapIdent],
+      fields: { name: hashMapIdent },
+    });
     const useDecl = new MockNode({
       type: 'use_declaration',
       text: 'use std::collections::HashMap;',
       startRow: 0,
-      children: [],
-      namedChildren: [],
+      children: [scopedIdent],
+      namedChildren: [scopedIdent],
     });
     const root = new MockNode({
       type: 'source_file',
