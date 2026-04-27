@@ -19,6 +19,7 @@ import {
   isCursorSessionActive,
   getActiveCursorSessions,
 } from '@server/cursor-cli';
+import { sessionMetadataDb } from '@server/database/db';
 import { getConnectedClients } from '@server/index/shared-state';
 import { WebSocketWriter } from '@server/index/ws-connection-manager';
 import {
@@ -42,6 +43,8 @@ import { safeParseWsCommand } from '@shared/models/ws/commands';
 import { isRecord } from '@shared/utils/record';
 import { stripVideoMarkers } from '@shared/utils/video-markers';
 
+import type { DbToolsSettings } from '@server/database/sessions';
+import type { PermissionPolicy } from '@server/domain/session/permission-policy';
 import type { UnknownRecord } from '@shared/models/core/common';
 import type { WsCommand } from '@shared/models/ws/commands';
 import type { WebSocket } from 'ws';
@@ -235,7 +238,12 @@ async function handleClaudeCommand(
 
   // Use Claude Agents SDK
   options.appSessionId = appSessionId || undefined;
-  const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
+  const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider, {
+    toolsSettings: options.toolsSettings as WrapWriterOptions['toolsSettings'],
+    permissionPolicy: options.permissionPolicy as WrapWriterOptions['permissionPolicy'],
+    model: typeof options.model === 'string' ? options.model : null,
+    projectPath: typeof projectPath === 'string' ? projectPath : null,
+  });
   await queryClaudeSDK(data.command || '', options, wrappedWriter);
 }
 
@@ -432,10 +440,18 @@ function rewritePayloadSessionId(
   return next;
 }
 
+interface WrapWriterOptions {
+  toolsSettings?: DbToolsSettings | null;
+  permissionPolicy?: PermissionPolicy | null;
+  model?: string | null;
+  projectPath?: string | null;
+}
+
 function wrapWriterWithAppSession(
   writer: WebSocketWriter,
   appSessionId?: string,
-  provider?: string
+  provider?: string,
+  wrapOptions?: WrapWriterOptions
 ): WebSocketWriter {
   if (!appSessionId) return writer;
 
@@ -455,6 +471,19 @@ function wrapWriterWithAppSession(
           providerSessionId,
           provider,
         });
+
+        // Persist toolsSettings to database for send_message resume path
+        if (wrapOptions?.toolsSettings && wrapOptions.projectPath) {
+          try {
+            sessionMetadataDb.saveSessionMetadata(providerSessionId, wrapOptions.projectPath, {
+              permissionPolicy: wrapOptions.permissionPolicy || null,
+              toolsSettings: wrapOptions.toolsSettings,
+              model: wrapOptions.model || null,
+            });
+          } catch (err) {
+            log.warn('failed to persist toolsSettings for WS session', { err });
+          }
+        }
 
         writer.send({
           type: 'session.created',

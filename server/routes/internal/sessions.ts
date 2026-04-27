@@ -216,6 +216,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         fromProjectPath,
         parentSessionId,
         fromSessionId: callerFromSessionId,
+        toolsSettings: requestToolsSettings,
       } = req.body;
 
       const resolvedProvider: string = provider || 'claude';
@@ -424,6 +425,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             try {
               sessionMetadataDb.saveSessionMetadata(id, projectPath, {
                 permissionPolicy: permissionPolicy || { mode: 'manual' },
+                toolsSettings: requestToolsSettings || null,
                 model: model,
               });
               log.debug('saved session metadata to database', { sessionId: id });
@@ -473,7 +475,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           permissionPolicy: permissionPolicy || { mode: 'manual' },
           enablePermissionHook: enablePermissionHook || false,
           senderType: resolvedProvider === 'claude' ? senderType : undefined,
-          toolsSettings: {
+          toolsSettings: requestToolsSettings || {
             allowedTools: [],
             disallowedTools: [],
             skipPermissions: false,
@@ -810,6 +812,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           sessionId: sessionId,
           resume: true,
           permissionPolicy: permissionPolicy,
+          toolsSettings: sessionMetadataDb.getToolsSettings(sessionId) || undefined,
         };
 
         // Determine sender type from caller's project path

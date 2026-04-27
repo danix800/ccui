@@ -11,22 +11,32 @@ export interface DbSessionMetadataRow {
   session_id: string;
   project_path: string;
   permission_policy?: string | null;
+  tools_settings?: string | null;
   model?: string | null;
   created_at: string;
   updated_at: string;
 }
 
+// Tool settings interface for session-level permissions
+export interface DbToolsSettings {
+  allowedTools?: string[];
+  disallowedTools?: string[];
+  skipPermissions?: boolean;
+}
+
 // Session metadata with parsed permission policy
 export interface DbSessionMetadataWithPolicy extends Omit<
   DbSessionMetadataRow,
-  'permission_policy'
+  'permission_policy' | 'tools_settings'
 > {
   permission_policy?: PermissionPolicy | null;
+  tools_settings?: DbToolsSettings | null;
 }
 
 // Session save options interface
 interface SessionSaveOptions {
   permissionPolicy?: PermissionPolicy | null;
+  toolsSettings?: DbToolsSettings | null;
   model?: string | null;
 }
 
@@ -145,12 +155,13 @@ const sessionMetadataDb = {
   ): { sessionId: string; projectPath: string } => {
     const sessionId = _sessionId;
     const projectPath = _projectPath;
-    const { permissionPolicy = null, model = null } = options;
+    const { permissionPolicy = null, toolsSettings = null, model = null } = options;
     const stmt = db.prepare(`
-      INSERT INTO session_metadata (session_id, project_path, permission_policy, model)
-      VALUES (?, ?, ?, ?)
+      INSERT INTO session_metadata (session_id, project_path, permission_policy, tools_settings, model)
+      VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(session_id) DO UPDATE SET
         permission_policy = COALESCE(excluded.permission_policy, permission_policy),
+        tools_settings = COALESCE(excluded.tools_settings, tools_settings),
         model = COALESCE(excluded.model, model),
         updated_at = CURRENT_TIMESTAMP
     `);
@@ -158,6 +169,7 @@ const sessionMetadataDb = {
       sessionId,
       projectPath,
       permissionPolicy ? JSON.stringify(permissionPolicy) : null,
+      toolsSettings ? JSON.stringify(toolsSettings) : null,
       model
     );
     return { sessionId, projectPath };
@@ -172,6 +184,7 @@ const sessionMetadataDb = {
       const parsed: DbSessionMetadataWithPolicy = {
         ...row,
         permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null,
+        tools_settings: row.tools_settings ? JSON.parse(row.tools_settings) : null,
       };
       return parsed;
     }
@@ -185,6 +198,17 @@ const sessionMetadataDb = {
       .get(sessionId) as Pick<DbSessionMetadataRow, 'permission_policy'> | undefined;
     if (row && row.permission_policy) {
       return JSON.parse(row.permission_policy);
+    }
+    return null;
+  },
+
+  // Get tools settings for a session
+  getToolsSettings: (sessionId: string): DbToolsSettings | null => {
+    const row = db
+      .prepare('SELECT tools_settings FROM session_metadata WHERE session_id = ?')
+      .get(sessionId) as Pick<DbSessionMetadataRow, 'tools_settings'> | undefined;
+    if (row && row.tools_settings) {
+      return JSON.parse(row.tools_settings);
     }
     return null;
   },
@@ -205,6 +229,7 @@ const sessionMetadataDb = {
     return rows.map((row) => ({
       ...row,
       permission_policy: row.permission_policy ? JSON.parse(row.permission_policy) : null,
+      tools_settings: row.tools_settings ? JSON.parse(row.tools_settings) : null,
     }));
   },
 };

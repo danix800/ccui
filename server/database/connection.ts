@@ -442,6 +442,14 @@ const runMigrations = (): void => {
       `);
     }
 
+    // Add tools_settings column to session_metadata if not present
+    const sessionMetaInfo = db.prepare('PRAGMA table_info(session_metadata)').all() as ColumnInfo[];
+    const sessionMetaCols = sessionMetaInfo.map((col) => col.name);
+    if (!sessionMetaCols.includes('tools_settings')) {
+      log.info('Running migration: Adding tools_settings column to session_metadata');
+      db.exec('ALTER TABLE session_metadata ADD COLUMN tools_settings TEXT');
+    }
+
     // Check if app_sessions table exists, create if not
     const appSessionTables = db
       .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='app_sessions'")

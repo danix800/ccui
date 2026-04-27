@@ -108,6 +108,7 @@ CREATE TABLE IF NOT EXISTS session_metadata (
     session_id TEXT PRIMARY KEY,              -- Claude Code session ID
     project_path TEXT NOT NULL,               -- Project path for this session
     permission_policy TEXT,                   -- JSON: permission policy (e.g., {"mode":"bypass_all"})
+    tools_settings TEXT,                      -- JSON: tool permission settings (allowedTools, disallowedTools)
     model TEXT,                               -- Model used for this session
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
