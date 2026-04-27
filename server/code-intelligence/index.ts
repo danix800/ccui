@@ -43,8 +43,10 @@ export class CodeIntelligenceService {
     this.store = new CodeIntelligenceStore(this.db);
     this.registry = new ParserRegistry();
     this.indexer = new Indexer(this.store, this.registry);
-    this.queryEngine = new QueryEngine(this.store, (projectPath) =>
-      this.getWatcherStatus(projectPath)
+    this.queryEngine = new QueryEngine(
+      this.store,
+      (projectPath) => this.getWatcherStatus(projectPath),
+      (projectPath) => this.getIndexingProgress(projectPath)
     );
     this.watcherOptions = watcherOptions ?? {};
   }
@@ -137,6 +139,15 @@ export class CodeIntelligenceService {
     const watcher = this.watchers.get(projectPath);
     if (!watcher) return { status: 'idle', reason: null };
     return { status: watcher.status, reason: watcher.statusReason };
+  }
+
+  /** P2-4: Get indexing progress for a project */
+  getIndexingProgress(
+    projectPath: string
+  ): { indexed: number; discovered: number; done: boolean } | null {
+    const watcher = this.watchers.get(projectPath);
+    if (!watcher) return null;
+    return watcher.indexingProgress;
   }
 
   /** Shut down the service */

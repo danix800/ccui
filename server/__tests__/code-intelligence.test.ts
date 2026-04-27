@@ -494,3 +494,50 @@ describe('Skeleton generation (includes PageRank)', () => {
     expect(hubIdx).toBeLessThan(leafIdx);
   });
 });
+
+// ── Query engine progress feedback tests (P2-4) ────────────────────────────
+
+describe('QueryEngine indexing progress feedback', () => {
+  let db: Database.Database;
+  let store: CodeIntelligenceStore;
+
+  beforeEach(() => {
+    db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    store = new CodeIntelligenceStore(db);
+    store.initSchema();
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it('returns progress hint when project is not indexed but indexing is in progress', async () => {
+    const { QueryEngine } = await import('@server/code-intelligence/query');
+
+    const engine = new QueryEngine(
+      store,
+      () => ({ status: 'running' as const, reason: null }),
+      () => ({ indexed: 50, discovered: 200, done: false })
+    );
+
+    const result = engine.getOutline('/not/indexed/project', 'src/app.ts');
+    expect(result.status).toBe('unavailable');
+    expect(result.hint).toContain('50/200');
+    expect(result.hint).toContain('25%');
+  });
+
+  it('returns default hint when no progress info available', async () => {
+    const { QueryEngine } = await import('@server/code-intelligence/query');
+
+    const engine = new QueryEngine(
+      store,
+      () => ({ status: 'running' as const, reason: null }),
+      () => null
+    );
+
+    const result = engine.getSkeleton('/not/indexed/project');
+    expect(result.status).toBe('unavailable');
+    expect(result.hint).toContain('Project not indexed');
+  });
+});

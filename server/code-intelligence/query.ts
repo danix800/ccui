@@ -23,13 +23,23 @@ export type WatcherStatusFn = (projectPath: string) => {
   reason: string | null;
 };
 
+export type IndexingProgressFn = (
+  projectPath: string
+) => { indexed: number; discovered: number; done: boolean } | null;
+
 export class QueryEngine {
   private store: CodeIntelligenceStore;
   private getWatcherStatus: WatcherStatusFn | null;
+  private getIndexingProgress: IndexingProgressFn | null;
 
-  constructor(store: CodeIntelligenceStore, getWatcherStatus?: WatcherStatusFn) {
+  constructor(
+    store: CodeIntelligenceStore,
+    getWatcherStatus?: WatcherStatusFn,
+    getIndexingProgress?: IndexingProgressFn
+  ) {
     this.store = store;
     this.getWatcherStatus = getWatcherStatus ?? null;
+    this.getIndexingProgress = getIndexingProgress ?? null;
   }
 
   /**
@@ -68,6 +78,20 @@ export class QueryEngine {
     return null;
   }
 
+  /**
+   * P2-4: Build a hint string with indexing progress if available.
+   * Returns null if no progress info or indexing is complete.
+   */
+  private buildProgressHint(projectPath: string): string | null {
+    if (!this.getIndexingProgress) return null;
+    const progress = this.getIndexingProgress(projectPath);
+    if (!progress || progress.done) return null;
+
+    const pct =
+      progress.discovered > 0 ? Math.round((progress.indexed / progress.discovered) * 100) : 0;
+    return `Indexing in progress: ${progress.indexed}/${progress.discovered} files (${pct}%). Results will be available shortly.`;
+  }
+
   /** Get file outline (Layer 1) */
   getOutline(
     projectPath: string,
@@ -80,17 +104,22 @@ export class QueryEngine {
 
       const project = this.store.getProject(projectPath);
       if (!project) {
+        const progressHint = this.buildProgressHint(projectPath);
         return {
           status: 'unavailable',
-          hint: `Project not indexed: ${projectPath}. Code intelligence will index it on the next file change.`,
+          hint:
+            progressHint ??
+            `Project not indexed: ${projectPath}. Code intelligence will index it on the next file change.`,
         };
       }
 
       const symbols = this.store.getFileOutline(project.id, filePath);
       if (symbols.length === 0) {
+        const progressHint = this.buildProgressHint(projectPath);
         return {
           status: 'unavailable',
-          hint: `No symbols found for ${filePath}. The file may not be indexed yet.`,
+          hint:
+            progressHint ?? `No symbols found for ${filePath}. The file may not be indexed yet.`,
         };
       }
 
@@ -126,9 +155,10 @@ export class QueryEngine {
 
       const project = this.store.getProject(projectPath);
       if (!project) {
+        const progressHint = this.buildProgressHint(projectPath);
         return {
           status: 'unavailable',
-          hint: `Project not indexed: ${projectPath}`,
+          hint: progressHint ?? `Project not indexed: ${projectPath}`,
         };
       }
 
@@ -156,9 +186,10 @@ export class QueryEngine {
 
       const project = this.store.getProject(projectPath);
       if (!project) {
+        const progressHint = this.buildProgressHint(projectPath);
         return {
           status: 'unavailable',
-          hint: `Project not indexed: ${projectPath}`,
+          hint: progressHint ?? `Project not indexed: ${projectPath}`,
         };
       }
 
@@ -207,9 +238,10 @@ export class QueryEngine {
 
       const project = this.store.getProject(projectPath);
       if (!project) {
+        const progressHint = this.buildProgressHint(projectPath);
         return {
           status: 'unavailable',
-          hint: `Project not indexed: ${projectPath}`,
+          hint: progressHint ?? `Project not indexed: ${projectPath}`,
         };
       }
 
@@ -235,9 +267,12 @@ export class QueryEngine {
 
       const project = this.store.getProject(projectPath);
       if (!project) {
+        const progressHint = this.buildProgressHint(projectPath);
         return {
           status: 'unavailable',
-          hint: `Project not indexed: ${projectPath}. Code intelligence will index it on the next file change.`,
+          hint:
+            progressHint ??
+            `Project not indexed: ${projectPath}. Code intelligence will index it on the next file change.`,
         };
       }
 
@@ -260,9 +295,10 @@ export class QueryEngine {
 
       const project = this.store.getProject(projectPath);
       if (!project) {
+        const progressHint = this.buildProgressHint(projectPath);
         return {
           status: 'unavailable',
-          hint: `Project not indexed: ${projectPath}`,
+          hint: progressHint ?? `Project not indexed: ${projectPath}`,
         };
       }
 

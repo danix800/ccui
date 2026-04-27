@@ -83,6 +83,9 @@ export class CodeIntelligenceWatcher {
   private readonly maxWatchFiles: number;
   private initialScanComplete = false;
 
+  // P2-4: Indexing progress tracking
+  private indexedFileCount = 0;
+
   // P2-2: Error log rate limiting
   private errorLogState = new Map<string, { count: number; lastLoggedAt: number }>();
   private errorLogCountThisMinute = 0;
@@ -105,6 +108,16 @@ export class CodeIntelligenceWatcher {
   /** Reason for degraded status, if any */
   get statusReason(): string | null {
     return this.degradedReason;
+  }
+
+  /** P2-4: Get indexing progress. Returns null if not in initial scan. */
+  get indexingProgress(): { indexed: number; discovered: number; done: boolean } | null {
+    if (this._status !== 'running') return null;
+    return {
+      indexed: this.indexedFileCount,
+      discovered: this.watchedFileCount,
+      done: this.initialScanComplete,
+    };
   }
 
   /**
@@ -203,6 +216,7 @@ export class CodeIntelligenceWatcher {
     this._status = 'idle';
     this.errorTimestamps = [];
     this.watchedFileCount = 0;
+    this.indexedFileCount = 0;
     this.initialScanComplete = false;
     this.errorLogState.clear();
     log.info('Stopped file watcher', { projectPath: this.projectPath });
@@ -383,9 +397,12 @@ export class CodeIntelligenceWatcher {
       if (indexPaths.length > 0) {
         const indexed = await this.indexer.indexFiles(this.projectPath, indexPaths);
         if (indexed > 0) {
+          // P2-4: Track indexing progress
+          this.indexedFileCount += indexed;
           log.debug('Batch indexed files', {
             count: indexed,
             total: indexPaths.length,
+            indexedSoFar: this.indexedFileCount,
           });
           // Invalidate skeleton on any change
           this.indexer.invalidateSkeleton(this.projectPath);
