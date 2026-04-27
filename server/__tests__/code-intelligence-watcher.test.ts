@@ -34,13 +34,17 @@ jest.unstable_mockModule('chokidar', () => ({
   default: { watch: watchFn },
 }));
 
+// ── Mock logger ───────────────────────────────────────────────────────────
+
+const mockLogInstance = {
+  debug: jest.fn(),
+  info: jest.fn(),
+  warn: jest.fn(),
+  error: jest.fn(),
+};
+
 jest.unstable_mockModule('@server/utils/logger', () => ({
-  createLogger: jest.fn(() => ({
-    debug: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-  })),
+  createLogger: jest.fn(() => mockLogInstance),
 }));
 
 // Dynamic import after mocks
@@ -67,6 +71,10 @@ describe('CodeIntelligenceWatcher', () => {
   beforeEach(() => {
     indexer = createMockIndexer();
     watchFn.mockClear();
+    mockLogInstance.debug.mockClear();
+    mockLogInstance.info.mockClear();
+    mockLogInstance.warn.mockClear();
+    mockLogInstance.error.mockClear();
     jest.useFakeTimers();
   });
 
@@ -277,6 +285,62 @@ describe('CodeIntelligenceWatcher', () => {
 
       // Total errors = ERROR_THRESHOLD → degrades regardless of code
       expect(watcher.status).toBe('degraded');
+    });
+
+    it('logs first error, suppresses subsequent within interval', async () => {
+      // Use a high error threshold so we can test rate limiting without degrading
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      // Clear log calls from start()
+      mockLogInstance.error.mockClear();
+
+      // First error — should be logged
+      const err1 = Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' });
+      mockWatcher.emit('error', err1);
+      expect(mockLogInstance.error).toHaveBeenCalledTimes(1);
+
+      // Second error (same code, within interval) — should be suppressed
+      const err2 = Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' });
+      mockWatcher.emit('error', err2);
+      // Still only 1 log.error call for this error code
+      expect(mockLogInstance.error).toHaveBeenCalledTimes(1);
+
+      // Third error — still suppressed
+      const err3 = Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' });
+      mockWatcher.emit('error', err3);
+      expect(mockLogInstance.error).toHaveBeenCalledTimes(1);
+    });
+
+    it('emits summary with suppressed count after interval elapses', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+      mockLogInstance.error.mockClear();
+
+      // First error — logged
+      mockWatcher.emit('error', Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+      expect(mockLogInstance.error).toHaveBeenCalledTimes(1);
+
+      // Suppress 3 more errors within interval
+      for (let i = 0; i < 3; i++) {
+        mockWatcher.emit('error', Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+      }
+      expect(mockLogInstance.error).toHaveBeenCalledTimes(1); // still suppressed
+
+      // Advance past the 60s rate limit interval
+      jest.advanceTimersByTime(61_000);
+
+      // Next error should trigger a summary log
+      mockWatcher.emit('error', Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+
+      // Should now have 2 log.error calls (initial + summary)
+      // Plus 1 log.warn for exceeding error threshold (5 total errors now)
+      expect(mockLogInstance.error).toHaveBeenCalledTimes(2);
+
+      // The second log should contain the suppressed count
+      const secondCall = mockLogInstance.error.mock.calls[1];
+      expect(secondCall[0]).toContain('occurred');
+      expect(secondCall[0]).toContain('more time');
     });
   });
 

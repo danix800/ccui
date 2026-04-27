@@ -24,14 +24,13 @@ export type WatcherStatusFn = (projectPath: string) => {
 };
 
 export class QueryEngine {
+  private store: CodeIntelligenceStore;
   private getWatcherStatus: WatcherStatusFn | null;
 
   constructor(store: CodeIntelligenceStore, getWatcherStatus?: WatcherStatusFn) {
     this.store = store;
     this.getWatcherStatus = getWatcherStatus ?? null;
   }
-
-  private store: CodeIntelligenceStore;
 
   /**
    * Check if a specific file is stale (disk mtime > indexed_at).
@@ -76,6 +75,9 @@ export class QueryEngine {
     includePrivate = false
   ): QueryResult<SymbolOutline[]> {
     try {
+      const degraded = this.checkWatcherDegraded(projectPath);
+      if (degraded) return degraded;
+
       const project = this.store.getProject(projectPath);
       if (!project) {
         return {
@@ -119,6 +121,9 @@ export class QueryEngine {
     limit = 20
   ): QueryResult<CallerInfo[]> {
     try {
+      const degraded = this.checkWatcherDegraded(projectPath);
+      if (degraded) return degraded;
+
       const project = this.store.getProject(projectPath);
       if (!project) {
         return {
@@ -146,6 +151,9 @@ export class QueryEngine {
     depth = 1
   ): QueryResult<{ imports?: string[]; importedBy?: string[] }> {
     try {
+      const degraded = this.checkWatcherDegraded(projectPath);
+      if (degraded) return degraded;
+
       const project = this.store.getProject(projectPath);
       if (!project) {
         return {
@@ -194,6 +202,9 @@ export class QueryEngine {
     limit = 20
   ): QueryResult<DefinitionInfo[]> {
     try {
+      const degraded = this.checkWatcherDegraded(projectPath);
+      if (degraded) return degraded;
+
       const project = this.store.getProject(projectPath);
       if (!project) {
         return {
@@ -219,6 +230,9 @@ export class QueryEngine {
     options?: SkeletonOptions
   ): QueryResult<{ content: string; tokenCount: number }> {
     try {
+      const degraded = this.checkWatcherDegraded(projectPath);
+      if (degraded) return degraded;
+
       const project = this.store.getProject(projectPath);
       if (!project) {
         return {
@@ -241,6 +255,9 @@ export class QueryEngine {
   /** Get definition for a symbol */
   getDefinition(projectPath: string, symbolName: string): QueryResult<DefinitionInfo[]> {
     try {
+      const degraded = this.checkWatcherDegraded(projectPath);
+      if (degraded) return degraded;
+
       const project = this.store.getProject(projectPath);
       if (!project) {
         return {

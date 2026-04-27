@@ -201,6 +201,7 @@ export class CodeIntelligenceWatcher {
     this.indexQueue.clear();
     this.deleteQueue.clear();
     this._status = 'idle';
+    this.errorTimestamps = [];
     this.watchedFileCount = 0;
     this.initialScanComplete = false;
     this.errorLogState.clear();
