@@ -88,6 +88,30 @@ export const pythonParser: LanguageParser = {
   languageId: 'python',
   wasmPath: path.join(wasmsDir, 'out', 'tree-sitter-python.wasm'),
 
+  /**
+   * Resolve Python relative import to a project-relative path.
+   * Leading dots encode the parent level:
+   *   `.foo.bar`  → same dir   → `<dir>/foo/bar`
+   *   `..foo.bar` → parent dir → `<dir>/../foo/bar`
+   */
+  resolveImportPath(source: string, fromFileDir: string): string {
+    let dotCount = 0;
+    while (dotCount < source.length && source[dotCount] === '.') {
+      dotCount++;
+    }
+
+    const modulePart = source.slice(dotCount); // e.g. "services.downloader"
+    const modulePath = modulePart ? modulePart.replace(/\./g, '/') : '';
+
+    // 1 dot = current package dir, 2 dots = parent, etc.
+    let dir = fromFileDir;
+    for (let i = 1; i < dotCount; i++) {
+      dir = path.dirname(dir);
+    }
+
+    return modulePath ? path.join(dir, modulePath) : dir;
+  },
+
   extractSymbols(tree: TreeSitter.Tree, sourceCode: string): ExtractedSymbol[] {
     const symbols: ExtractedSymbol[] = [];
     const root = tree.rootNode;

@@ -4,10 +4,22 @@ import path from 'path';
 
 import { createLogger } from '@server/utils/logger';
 
+import type { LanguageParser } from '@server/code-intelligence/parsers/base';
 import type { ParserRegistry } from '@server/code-intelligence/parsers/registry';
 import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
+import type { ExtractedImport, ExtractedReference } from '@server/code-intelligence/types';
+import type { Tree } from 'web-tree-sitter';
 
 const log = createLogger(import.meta.url);
+
+/** Intermediate result from phase-1 parsing */
+interface ParsedFile {
+  relPath: string;
+  fileId: number;
+  references: ExtractedReference[];
+  imports: ExtractedImport[];
+  parser: LanguageParser;
+}
 
 export class Indexer {
   constructor(
@@ -15,20 +27,26 @@ export class Indexer {
     private registry: ParserRegistry
   ) {}
 
-  /** Index a batch of files for a project */
+  /**
+   * Index a batch of files for a project.
+   *
+   * Uses two-phase indexing so that cross-file symbol references resolve
+   * correctly regardless of file ordering:
+   *   Phase 1 — parse all files, store symbols (populates the symbol table)
+   *   Phase 2 — store references and file deps (can now look up any symbol)
+   */
   async indexFiles(projectPath: string, filePaths: string[]): Promise<number> {
     const project = this.store.ensureProject(projectPath);
-    let indexed = 0;
+    const parsed: ParsedFile[] = [];
 
+    // ── Phase 1: parse files, store symbols ──────────────────────────────
     for (const absPath of filePaths) {
       try {
         const relPath = path.relative(projectPath, absPath);
 
-        // Skip unsupported files
         const parser = this.registry.getParserForFile(absPath);
         if (!parser) continue;
 
-        // Read file content
         let content: string;
         try {
           content = fs.readFileSync(absPath, 'utf-8');
@@ -37,7 +55,6 @@ export class Indexer {
           continue;
         }
 
-        // Skip empty or very large files (>500KB)
         if (!content || content.length > 500_000) {
           log.debug('Skipping file (empty or too large)', {
             path: relPath,
@@ -46,14 +63,18 @@ export class Indexer {
           continue;
         }
 
-        // Check if file needs re-indexing
         const hash = crypto.createHash('sha256').update(content).digest('hex');
         if (!this.store.isStale(project.id, relPath, hash)) {
-          continue; // File unchanged, skip
+          continue;
         }
 
-        // Parse and extract
-        const tree = await this.registry.parse(content, parser);
+        let tree: Tree | null;
+        try {
+          tree = await this.registry.parse(content, parser);
+        } catch (err) {
+          log.error('Error parsing file', { path: relPath, err });
+          continue;
+        }
         if (!tree) {
           log.warn('Failed to parse file', { path: relPath });
           continue;
@@ -64,23 +85,17 @@ export class Indexer {
           const references = parser.extractReferences(tree, content);
           const imports = parser.extractImports(tree, content);
 
-          // Store results
           const file = this.store.upsertFile(project.id, relPath, parser.languageId, hash);
           this.store.upsertFileSymbols(file.id, symbols);
-          this.store.upsertReferences(file.id, references);
 
-          // Resolve relative imports to project-relative paths
-          const resolvedImports = imports
-            .filter((imp) => imp.isRelative)
-            .map((imp) => {
-              const dir = path.dirname(relPath);
-              const resolved = path.normalize(path.join(dir, imp.source));
-              // Try to find with extension
-              return { source: resolved, isRelative: true };
-            });
-          this.store.upsertFileDeps(file.id, resolvedImports, project.id);
+          parsed.push({
+            relPath,
+            fileId: file.id,
+            references,
+            imports,
+            parser,
+          });
 
-          indexed++;
           log.debug('Indexed file', {
             path: relPath,
             symbols: symbols.length,
@@ -96,7 +111,28 @@ export class Indexer {
       }
     }
 
-    return indexed;
+    // ── Phase 2: store references and file deps ──────────────────────────
+    // All symbols from this batch are now in the DB, so cross-file lookups work.
+    for (const pf of parsed) {
+      try {
+        this.store.upsertReferences(pf.fileId, pf.references);
+
+        const resolvedImports = pf.imports
+          .filter((imp) => imp.isRelative)
+          .map((imp) => {
+            const dir = path.dirname(pf.relPath);
+            const resolved = pf.parser.resolveImportPath
+              ? pf.parser.resolveImportPath(imp.source, dir)
+              : path.normalize(path.join(dir, imp.source));
+            return { source: resolved, isRelative: true };
+          });
+        this.store.upsertFileDeps(pf.fileId, resolvedImports, project.id);
+      } catch (err) {
+        log.error('Error storing references/deps', { path: pf.relPath, err });
+      }
+    }
+
+    return parsed.length;
   }
 
   /** Remove a file from the index */

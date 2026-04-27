@@ -26,6 +26,13 @@ export interface LanguageParser {
   /** Extract imports from AST */
   extractImports(tree: TreeSitter.Tree, sourceCode: string): ExtractedImport[];
 
+  /**
+   * Resolve a relative import source to a project-relative file path.
+   * Default behaviour (JS/TS): `path.join(dir, source)` — works for `./` and `../`.
+   * Override for languages with non-filesystem conventions (e.g. Python dots).
+   */
+  resolveImportPath?(source: string, fromFileDir: string): string;
+
   /** Render a symbol as an outline line (for Layer 1 output) */
   renderOutlineLine(symbol: SymbolOutline, indent: number): string;
 }
