@@ -1,6 +1,7 @@
 import { createRequire } from 'module';
 import path from 'path';
 
+import { ensureDylinkCompat } from '@server/code-intelligence/wasm-compat';
 import { createLogger } from '@server/utils/logger';
 
 import type { LanguageParser } from '@server/code-intelligence/parsers/base';
@@ -59,7 +60,8 @@ export class ParserRegistry {
     const cached = this.languages.get(parser.languageId);
     if (cached) return cached;
 
-    const lang = await TreeSitter.Language.load(parser.wasmPath);
+    const compatPath = ensureDylinkCompat(parser.wasmPath);
+    const lang = await TreeSitter.Language.load(compatPath);
     this.languages.set(parser.languageId, lang);
     log.info('Loaded language grammar', { languageId: parser.languageId });
     return lang;
