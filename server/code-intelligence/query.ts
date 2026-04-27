@@ -14,11 +14,24 @@ import type {
   QueryResult,
   SymbolOutline,
 } from '@server/code-intelligence/types';
+import type { WatcherStatus } from '@server/code-intelligence/watcher';
 
 const log = createLogger(import.meta.url);
 
+export type WatcherStatusFn = (projectPath: string) => {
+  status: WatcherStatus;
+  reason: string | null;
+};
+
 export class QueryEngine {
-  constructor(private store: CodeIntelligenceStore) {}
+  private getWatcherStatus: WatcherStatusFn | null;
+
+  constructor(store: CodeIntelligenceStore, getWatcherStatus?: WatcherStatusFn) {
+    this.store = store;
+    this.getWatcherStatus = getWatcherStatus ?? null;
+  }
+
+  private store: CodeIntelligenceStore;
 
   /**
    * Check if a specific file is stale (disk mtime > indexed_at).
@@ -38,6 +51,22 @@ export class QueryEngine {
       // File may have been deleted — still return what we have
     }
     return 'fresh';
+  }
+
+  /**
+   * Check if the watcher for a project is degraded.
+   * Returns an 'unavailable' QueryResult if so, otherwise null.
+   */
+  private checkWatcherDegraded(projectPath: string): QueryResult<never> | null {
+    if (!this.getWatcherStatus) return null;
+    const ws = this.getWatcherStatus(projectPath);
+    if (ws.status === 'degraded') {
+      return {
+        status: 'unavailable',
+        hint: `Watcher degraded for ${projectPath}: ${ws.reason ?? 'unknown reason'}. Existing index data may be stale.`,
+      };
+    }
+    return null;
   }
 
   /** Get file outline (Layer 1) */

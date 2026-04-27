@@ -1,0 +1,326 @@
+/**
+ * Code Intelligence — Watcher Unit Tests
+ *
+ * Tests for: glob mode watching, error degradation, file count limits, error log rate limiting.
+ * Uses mocked chokidar — no filesystem required.
+ *
+ * Pattern: jest.unstable_mockModule (ESM) + dynamic import
+ */
+
+import { EventEmitter } from 'events';
+
+import { jest } from '@jest/globals';
+
+import type { Indexer } from '@server/code-intelligence/indexer';
+
+// ── Mock chokidar ──────────────────────────────────────────────────────────
+
+class MockFSWatcher extends EventEmitter {
+  closed = false;
+  async close(): Promise<void> {
+    this.closed = true;
+    this.removeAllListeners();
+  }
+}
+
+let mockWatcher: MockFSWatcher;
+
+const watchFn = jest.fn(() => {
+  mockWatcher = new MockFSWatcher();
+  return mockWatcher;
+});
+
+jest.unstable_mockModule('chokidar', () => ({
+  default: { watch: watchFn },
+}));
+
+jest.unstable_mockModule('@server/utils/logger', () => ({
+  createLogger: jest.fn(() => ({
+    debug: jest.fn(),
+    info: jest.fn(),
+    warn: jest.fn(),
+    error: jest.fn(),
+  })),
+}));
+
+// Dynamic import after mocks
+const { CodeIntelligenceWatcher, IGNORED_PATTERNS, ERROR_THRESHOLD, DEFAULT_MAX_WATCH_FILES } =
+  await import('@server/code-intelligence/watcher');
+
+// ── Mock indexer ───────────────────────────────────────────────────────────
+
+function createMockIndexer(): Indexer {
+  return {
+    indexFiles: jest.fn<() => Promise<number>>().mockResolvedValue(0),
+    deleteFile: jest.fn(),
+    invalidateSkeleton: jest.fn(),
+  } as unknown as Indexer;
+}
+
+// ── Tests ──────────────────────────────────────────────────────────────────
+
+describe('CodeIntelligenceWatcher', () => {
+  let indexer: Indexer;
+  const projectPath = '/test/project';
+  const extensions = ['.ts', '.tsx', '.js'];
+
+  beforeEach(() => {
+    indexer = createMockIndexer();
+    watchFn.mockClear();
+    jest.useFakeTimers();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  // ── P0-1: Glob mode ──────────────────────────────────────────────────
+
+  describe('P0-1: Glob mode watching', () => {
+    it('uses glob patterns instead of project root', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      expect(watchFn).toHaveBeenCalledWith(
+        ['/test/project/**/*.ts', '/test/project/**/*.tsx', '/test/project/**/*.js'],
+        expect.objectContaining({
+          ignored: IGNORED_PATTERNS,
+          persistent: true,
+        })
+      );
+
+      await watcher.stop();
+    });
+
+    it('status transitions from idle → running → idle', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      expect(watcher.status).toBe('idle');
+
+      await watcher.start();
+      expect(watcher.status).toBe('running');
+
+      await watcher.stop();
+      expect(watcher.status).toBe('idle');
+    });
+  });
+
+  // ── P0-2: Error degradation ──────────────────────────────────────────
+
+  describe('P0-2: Error degradation', () => {
+    it('degrades after ERROR_THRESHOLD errors within window', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      expect(watcher.status).toBe('running');
+
+      // Fire errors up to threshold
+      for (let i = 0; i < ERROR_THRESHOLD; i++) {
+        const err = Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' });
+        mockWatcher.emit('error', err);
+      }
+
+      expect(watcher.status).toBe('degraded');
+      expect(watcher.statusReason).toContain('EMFILE');
+      expect(mockWatcher.closed).toBe(true);
+    });
+
+    it('does not degrade below threshold', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      for (let i = 0; i < ERROR_THRESHOLD - 1; i++) {
+        const err = Object.assign(new Error('test error'), { code: 'ENOENT' });
+        mockWatcher.emit('error', err);
+      }
+
+      expect(watcher.status).toBe('running');
+      await watcher.stop();
+    });
+
+    it('statusReason is null when running normally', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      expect(watcher.statusReason).toBeNull();
+      await watcher.stop();
+    });
+  });
+
+  // ── P0-3: Ignored patterns ──────────────────────────────────────────
+
+  describe('P0-3: IGNORED_PATTERNS', () => {
+    it('includes common non-source directories', () => {
+      expect(IGNORED_PATTERNS).toContain('**/node_modules/**');
+      expect(IGNORED_PATTERNS).toContain('**/.git/**');
+      expect(IGNORED_PATTERNS).toContain('**/.history/**');
+      expect(IGNORED_PATTERNS).toContain('**/.tmp/**');
+      expect(IGNORED_PATTERNS).toContain('**/.svelte-kit/**');
+      expect(IGNORED_PATTERNS).toContain('**/.cargo/**');
+      expect(IGNORED_PATTERNS).toContain('**/target/**');
+      expect(IGNORED_PATTERNS).toContain('**/.venv/**');
+      expect(IGNORED_PATTERNS).toContain('**/venv/**');
+      expect(IGNORED_PATTERNS).toContain('**/.tox/**');
+      expect(IGNORED_PATTERNS).toContain('**/.cache/**');
+      expect(IGNORED_PATTERNS).toContain('**/vendor/**');
+    });
+  });
+
+  // ── P2-1: File count limit ──────────────────────────────────────────
+
+  describe('P2-1: File count limit', () => {
+    it('uses default maxWatchFiles when not configured', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      // Simulate initial scan with files under the limit
+      for (let i = 0; i < 100; i++) {
+        mockWatcher.emit('add', `/test/project/src/file${i}.ts`);
+      }
+
+      expect(watcher.status).toBe('running');
+      await watcher.stop();
+    });
+
+    it('degrades when file count exceeds configured limit', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions, {
+        maxWatchFiles: 5,
+      });
+      await watcher.start();
+
+      expect(watcher.status).toBe('running');
+
+      // Simulate initial scan — files 1-5 are fine, file 6 triggers degrade
+      for (let i = 0; i < 6; i++) {
+        mockWatcher.emit('add', `/test/project/src/file${i}.ts`);
+      }
+
+      expect(watcher.status).toBe('degraded');
+      expect(watcher.statusReason).toContain('exceeds limit 5');
+    });
+
+    it('does not degrade if maxWatchFiles is 0 (unlimited)', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions, {
+        maxWatchFiles: 0,
+      });
+      await watcher.start();
+
+      // Simulate lots of files
+      for (let i = 0; i < 200; i++) {
+        mockWatcher.emit('add', `/test/project/src/file${i}.ts`);
+      }
+
+      expect(watcher.status).toBe('running');
+      await watcher.stop();
+    });
+
+    it('does not enforce limit after initial scan completes', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions, {
+        maxWatchFiles: 5,
+      });
+      await watcher.start();
+
+      // Add 3 files during initial scan
+      for (let i = 0; i < 3; i++) {
+        mockWatcher.emit('add', `/test/project/src/file${i}.ts`);
+      }
+
+      // Complete initial scan
+      mockWatcher.emit('ready');
+
+      // Add more files after ready — should not trigger degrade
+      for (let i = 3; i < 20; i++) {
+        mockWatcher.emit('add', `/test/project/src/file${i}.ts`);
+      }
+
+      expect(watcher.status).toBe('running');
+      await watcher.stop();
+    });
+
+    it('defaults to DEFAULT_MAX_WATCH_FILES constant', () => {
+      expect(DEFAULT_MAX_WATCH_FILES).toBe(10_000);
+    });
+  });
+
+  // ── P2-2: Error log rate limit ──────────────────────────────────────
+
+  describe('P2-2: Error log rate limiting', () => {
+    it('fires rapid errors without crashing and degrades properly', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      // Fire 100 EMFILE errors in rapid succession (simulating the real-world scenario)
+      for (let i = 0; i < 100; i++) {
+        const err = Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' });
+        mockWatcher.emit('error', err);
+
+        // After degradation, watcher is closed — further errors are no-ops in real chokidar
+        if (watcher.status === 'degraded') break;
+      }
+
+      expect(watcher.status).toBe('degraded');
+      // It should degrade at exactly ERROR_THRESHOLD, not loop indefinitely
+    });
+
+    it('handles multiple distinct error codes independently', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      // Fire errors of different codes, each below threshold
+      for (let i = 0; i < ERROR_THRESHOLD - 1; i++) {
+        const err = Object.assign(new Error(`ENOENT ${i}`), { code: 'ENOENT' });
+        mockWatcher.emit('error', err);
+      }
+      // 4 ENOENT errors → still running (threshold is 5 for total)
+      // Add one more different code error
+      const err2 = Object.assign(new Error('EACCES'), { code: 'EACCES' });
+      mockWatcher.emit('error', err2);
+
+      // Total errors = ERROR_THRESHOLD → degrades regardless of code
+      expect(watcher.status).toBe('degraded');
+    });
+  });
+
+  // ── File enqueue/dequeue ────────────────────────────────────────────
+
+  describe('File enqueueing', () => {
+    it('enqueues supported files and ignores unsupported', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      // Complete initial scan first
+      mockWatcher.emit('ready');
+
+      // These should be enqueued
+      mockWatcher.emit('add', '/test/project/src/app.ts');
+      mockWatcher.emit('change', '/test/project/src/utils.tsx');
+
+      // These should be ignored (unsupported extension)
+      mockWatcher.emit('add', '/test/project/README.md');
+      mockWatcher.emit('add', '/test/project/image.png');
+
+      // Fast-forward past debounce
+      jest.advanceTimersByTime(600);
+
+      // Wait for the async flush
+      await Promise.resolve();
+
+      expect(indexer.indexFiles).toHaveBeenCalled();
+
+      await watcher.stop();
+    });
+
+    it('handles unlink events for deletion', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+      mockWatcher.emit('ready');
+
+      mockWatcher.emit('unlink', '/test/project/src/old.ts');
+
+      jest.advanceTimersByTime(600);
+      await Promise.resolve();
+
+      expect(indexer.deleteFile).toHaveBeenCalledWith(projectPath, '/test/project/src/old.ts');
+      await watcher.stop();
+    });
+  });
+});

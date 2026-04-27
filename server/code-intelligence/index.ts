@@ -11,7 +11,11 @@ import {
 } from '@server/code-intelligence/parsers/typescript';
 import { QueryEngine } from '@server/code-intelligence/query';
 import { CodeIntelligenceStore } from '@server/code-intelligence/store';
-import { CodeIntelligenceWatcher } from '@server/code-intelligence/watcher';
+import {
+  CodeIntelligenceWatcher,
+  type WatcherStatus,
+  type WatcherOptions,
+} from '@server/code-intelligence/watcher';
 import { setQueryEngine } from '@server/routes/internal/code-intelligence';
 import { createLogger } from '@server/utils/logger';
 
@@ -25,8 +29,9 @@ export class CodeIntelligenceService {
   private watchers = new Map<string, CodeIntelligenceWatcher>();
   private db: Database.Database;
   private initialized = false;
+  private watcherOptions: WatcherOptions;
 
-  constructor(dbPath: string) {
+  constructor(dbPath: string, watcherOptions?: WatcherOptions) {
     // Create a separate SQLite database for code intelligence
     const dbDir = path.dirname(dbPath);
     const ciDbPath = path.join(dbDir, 'code-intelligence.db');
@@ -38,7 +43,10 @@ export class CodeIntelligenceService {
     this.store = new CodeIntelligenceStore(this.db);
     this.registry = new ParserRegistry();
     this.indexer = new Indexer(this.store, this.registry);
-    this.queryEngine = new QueryEngine(this.store);
+    this.queryEngine = new QueryEngine(this.store, (projectPath) =>
+      this.getWatcherStatus(projectPath)
+    );
+    this.watcherOptions = watcherOptions ?? {};
   }
 
   /** Initialize the service (call once at startup, non-blocking) */
@@ -96,7 +104,8 @@ export class CodeIntelligenceService {
     const watcher = new CodeIntelligenceWatcher(
       this.indexer,
       projectPath,
-      this.registry.getSupportedExtensions()
+      this.registry.getSupportedExtensions(),
+      this.watcherOptions
     );
     this.watchers.set(projectPath, watcher);
     await watcher.start();
@@ -121,6 +130,13 @@ export class CodeIntelligenceService {
   /** Check if the service is initialized and ready */
   isReady(): boolean {
     return this.initialized;
+  }
+
+  /** Get the watcher status for a project */
+  getWatcherStatus(projectPath: string): { status: WatcherStatus; reason: string | null } {
+    const watcher = this.watchers.get(projectPath);
+    if (!watcher) return { status: 'idle', reason: null };
+    return { status: watcher.status, reason: watcher.statusReason };
   }
 
   /** Shut down the service */
