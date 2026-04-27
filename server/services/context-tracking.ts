@@ -54,15 +54,22 @@ const currentTurnTools = new Map<string, TurnToolState>();
 function getOrCreateState(sessionId: string): SegmentState {
   let state = sessionSegmentState.get(sessionId);
   if (!state) {
+    // Query DB for existing max indices to avoid UNIQUE constraint conflicts after restart
+    const { maxTurnIndex, maxSegmentIndex } = contextEfficiencyDb.getSessionMaxIndices(sessionId);
+
     state = {
-      segmentIndex: 0,
-      turnIndex: 0,
+      segmentIndex: maxSegmentIndex + 1,
+      turnIndex: maxTurnIndex + 1,
       segmentStartTime: Date.now(),
       segmentMessageCount: 0,
       segmentTurnCount: 0,
     };
     sessionSegmentState.set(sessionId, state);
-    log.debug('Initialized segment state', { sessionId });
+    log.debug('Initialized segment state from DB', {
+      sessionId,
+      turnIndex: state.turnIndex,
+      segmentIndex: state.segmentIndex,
+    });
   }
   return state;
 }

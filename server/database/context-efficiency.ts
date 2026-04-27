@@ -271,6 +271,31 @@ export const contextEfficiencyDb = {
   },
 
   /**
+   * Get the maximum turn_index and segment_index for a session.
+   * Used by context-tracking to resume indices after server restart.
+   */
+  getSessionMaxIndices(sessionId: string): { maxTurnIndex: number; maxSegmentIndex: number } {
+    try {
+      const turnRow = db
+        .prepare('SELECT MAX(turn_index) as max_idx FROM turn_metrics WHERE session_id = ?')
+        .get(sessionId) as { max_idx: number | null } | undefined;
+
+      const segRow = db
+        .prepare('SELECT MAX(segment_index) as max_idx FROM compaction_events WHERE session_id = ?')
+        .get(sessionId) as { max_idx: number | null } | undefined;
+
+      return {
+        maxTurnIndex: turnRow?.max_idx ?? -1,
+        maxSegmentIndex: segRow?.max_idx ?? -1,
+      };
+    } catch (err) {
+      // Tables may not exist yet (pre-migration or test environment); start from 0.
+      log.debug('getSessionMaxIndices: tables not ready, starting from 0', { sessionId, err });
+      return { maxTurnIndex: -1, maxSegmentIndex: -1 };
+    }
+  },
+
+  /**
    * Delete metrics for a session (called on session archive/delete).
    */
   deleteSession(sessionId: string): void {
