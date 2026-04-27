@@ -170,6 +170,86 @@ describe('Settings routes', () => {
     });
   });
 
+  describe('GET /api/settings/provider-settings', () => {
+    it('should return provider settings (possibly null if not yet saved)', async () => {
+      const res = await request(testUtils.TEST_CONFIG.BASE_URL)
+        .get('/api/settings/provider-settings')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(res.body).toHaveProperty('settings');
+    });
+
+    it('should return 401 without auth', async () => {
+      await request(testUtils.TEST_CONFIG.BASE_URL)
+        .get('/api/settings/provider-settings')
+        .expect(401);
+    });
+  });
+
+  describe('POST /api/settings/provider-settings', () => {
+    it('should save and return provider settings', async () => {
+      const settings = {
+        claude: {
+          allowedTools: ['Bash(npm:*)', 'Read'],
+          disallowedTools: ['Bash(rm:*)'],
+          skipPermissions: false,
+        },
+        cursor: { allowedCommands: [], disallowedCommands: [], skipPermissions: false },
+        codex: { permissionMode: 'normal' },
+      };
+
+      const res = await request(testUtils.TEST_CONFIG.BASE_URL)
+        .post('/api/settings/provider-settings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ settings })
+        .expect(200);
+
+      expect(res.body).toHaveProperty('success', true);
+      expect(res.body).toHaveProperty('settings');
+      expect(res.body.settings.claude.allowedTools).toEqual(['Bash(npm:*)', 'Read']);
+    });
+
+    it('should persist settings across GET requests', async () => {
+      // Read back what we just saved
+      const res = await request(testUtils.TEST_CONFIG.BASE_URL)
+        .get('/api/settings/provider-settings')
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      expect(res.body.settings).toBeDefined();
+      expect(res.body.settings.claude.allowedTools).toContain('Bash(npm:*)');
+      expect(res.body.settings.claude.disallowedTools).toContain('Bash(rm:*)');
+    });
+
+    it('should return 400 when settings object is missing', async () => {
+      const res = await request(testUtils.TEST_CONFIG.BASE_URL)
+        .post('/api/settings/provider-settings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({})
+        .expect(400);
+
+      expect(res.body).toHaveProperty('error');
+    });
+
+    it('should return 400 when settings is not an object', async () => {
+      const res = await request(testUtils.TEST_CONFIG.BASE_URL)
+        .post('/api/settings/provider-settings')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ settings: 'not-an-object' })
+        .expect(400);
+
+      expect(res.body).toHaveProperty('error');
+    });
+
+    it('should return 401 without auth', async () => {
+      await request(testUtils.TEST_CONFIG.BASE_URL)
+        .post('/api/settings/provider-settings')
+        .send({ settings: {} })
+        .expect(401);
+    });
+  });
+
   describe('GET /api/settings/dingtalk', () => {
     it('should return DingTalk configuration', async () => {
       const res = await request(testUtils.TEST_CONFIG.BASE_URL)
