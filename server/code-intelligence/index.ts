@@ -19,6 +19,7 @@ import {
   type WatcherStatus,
   type WatcherOptions,
 } from '@server/code-intelligence/watcher';
+import { detectWorktree } from '@server/code-intelligence/worktree';
 import { setQueryEngine } from '@server/routes/internal/code-intelligence';
 import { createLogger } from '@server/utils/logger';
 
@@ -97,10 +98,37 @@ export class CodeIntelligenceService {
   /**
    * Ensure a project is registered and being watched.
    * Called lazily on first MCP query for a project_path that isn't watched yet.
+   *
+   * For git worktrees: performs copy-on-write from the main repo's index
+   * (if it exists and the worktree has no files yet), then starts an
+   * independent watcher. Subsequent changes are tracked independently.
    */
   async ensureProject(projectPath: string): Promise<void> {
     if (!this.initialized) return;
-    this.store.ensureProject(projectPath);
+
+    const project = this.store.ensureProject(projectPath);
+
+    // COW: if this is a worktree and the project has no indexed files,
+    // try to bootstrap from the main repo's index.
+    const existingFiles = this.store.getFileCount(project.id);
+    if (existingFiles === 0) {
+      const worktreeInfo = detectWorktree(projectPath);
+      if (worktreeInfo.isWorktree && worktreeInfo.mainRepoPath) {
+        const mainProject = this.store.getProject(worktreeInfo.mainRepoPath);
+        if (mainProject) {
+          const mainFileCount = this.store.getFileCount(mainProject.id);
+          if (mainFileCount > 0) {
+            log.info('COW: copying index from main repo to worktree', {
+              mainRepo: worktreeInfo.mainRepoPath,
+              worktree: projectPath,
+              sourceFiles: mainFileCount,
+            });
+            this.store.copyProjectIndex(mainProject.id, project.id);
+          }
+        }
+      }
+    }
+
     await this.watchProject(projectPath);
   }
 

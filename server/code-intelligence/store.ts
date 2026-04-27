@@ -736,4 +736,166 @@ export class CodeIntelligenceStore {
       totalReferences: refs.count,
     };
   }
+
+  // ── Worktree COW copy ─────────────────────────────────────────────────────
+
+  /**
+   * Copy-on-write: duplicate the entire index from one project to another.
+   * Used when a worktree is first indexed — copies the main repo's index
+   * so the worktree starts with a complete snapshot, then evolves independently.
+   *
+   * Copies: ci_files, ci_symbols, ci_references, ci_file_deps.
+   * Does NOT copy: ci_skeleton_cache (regenerated on demand).
+   *
+   * All operations run inside a single transaction.
+   */
+  copyProjectIndex(sourceProjectId: number, targetProjectId: number): void {
+    const tx = this.db.transaction(() => {
+      // 1. Copy files and build old→new file_id mapping
+      const sourceFiles = this.db
+        .prepare('SELECT * FROM ci_files WHERE project_id = ?')
+        .all(sourceProjectId) as CiFile[];
+
+      if (sourceFiles.length === 0) {
+        log.info('Source project has no files to copy', { sourceProjectId, targetProjectId });
+        return;
+      }
+
+      const fileIdMap = new Map<number, number>(); // old file_id → new file_id
+
+      const insertFile = this.db.prepare(
+        `INSERT INTO ci_files (project_id, path, language, hash, indexed_at)
+         VALUES (?, ?, ?, ?, ?)`
+      );
+
+      for (const file of sourceFiles) {
+        const result = insertFile.run(
+          targetProjectId,
+          file.path,
+          file.language,
+          file.hash,
+          file.indexed_at
+        );
+        fileIdMap.set(file.id, Number(result.lastInsertRowid));
+      }
+
+      // 2. Copy symbols and build old→new symbol_id mapping
+      const symbolIdMap = new Map<number, number>();
+
+      const insertSymbol = this.db.prepare(
+        `INSERT INTO ci_symbols (file_id, name, kind, signature, line_start, line_end, exported, parent_id, doc_comment)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      );
+
+      for (const [oldFileId, newFileId] of fileIdMap) {
+        // First pass: symbols without parent
+        const symbols = this.db
+          .prepare('SELECT * FROM ci_symbols WHERE file_id = ?')
+          .all(oldFileId) as Array<{
+          id: number;
+          file_id: number;
+          name: string;
+          kind: string;
+          signature: string | null;
+          line_start: number;
+          line_end: number;
+          exported: number;
+          parent_id: number | null;
+          doc_comment: string | null;
+        }>;
+
+        // Insert non-parent symbols first, then children
+        const topLevel = symbols.filter((s) => s.parent_id === null);
+        const children = symbols.filter((s) => s.parent_id !== null);
+
+        for (const sym of topLevel) {
+          const result = insertSymbol.run(
+            newFileId,
+            sym.name,
+            sym.kind,
+            sym.signature,
+            sym.line_start,
+            sym.line_end,
+            sym.exported,
+            null,
+            sym.doc_comment
+          );
+          symbolIdMap.set(sym.id, Number(result.lastInsertRowid));
+        }
+
+        for (const sym of children) {
+          const newParentId =
+            sym.parent_id !== null ? (symbolIdMap.get(sym.parent_id) ?? null) : null;
+          const result = insertSymbol.run(
+            newFileId,
+            sym.name,
+            sym.kind,
+            sym.signature,
+            sym.line_start,
+            sym.line_end,
+            sym.exported,
+            newParentId,
+            sym.doc_comment
+          );
+          symbolIdMap.set(sym.id, Number(result.lastInsertRowid));
+        }
+      }
+
+      // 3. Copy references (map both symbol_id and from_file_id)
+      const insertRef = this.db.prepare(
+        `INSERT INTO ci_references (symbol_id, from_file_id, from_line, ref_kind)
+         VALUES (?, ?, ?, ?)`
+      );
+
+      for (const [oldFileId, newFileId] of fileIdMap) {
+        const refs = this.db
+          .prepare('SELECT * FROM ci_references WHERE from_file_id = ?')
+          .all(oldFileId) as Array<{
+          id: number;
+          symbol_id: number;
+          from_file_id: number;
+          from_line: number;
+          ref_kind: string;
+        }>;
+
+        for (const ref of refs) {
+          const newSymbolId = symbolIdMap.get(ref.symbol_id);
+          if (newSymbolId !== undefined) {
+            insertRef.run(newSymbolId, newFileId, ref.from_line, ref.ref_kind);
+          }
+        }
+      }
+
+      // 4. Copy file dependencies (map both from_file_id and to_file_id)
+      const insertDep = this.db.prepare(
+        'INSERT OR IGNORE INTO ci_file_deps (from_file_id, to_file_id) VALUES (?, ?)'
+      );
+
+      for (const [oldFromId, newFromId] of fileIdMap) {
+        const deps = this.db
+          .prepare('SELECT * FROM ci_file_deps WHERE from_file_id = ?')
+          .all(oldFromId) as Array<{
+          id: number;
+          from_file_id: number;
+          to_file_id: number;
+        }>;
+
+        for (const dep of deps) {
+          const newToId = fileIdMap.get(dep.to_file_id);
+          if (newToId !== undefined) {
+            insertDep.run(newFromId, newToId);
+          }
+        }
+      }
+
+      log.info('COW copy complete', {
+        sourceProjectId,
+        targetProjectId,
+        files: fileIdMap.size,
+        symbols: symbolIdMap.size,
+      });
+    });
+
+    tx();
+  }
 }
