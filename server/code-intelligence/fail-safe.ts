@@ -157,7 +157,11 @@ export class FailSafeWrapper {
   /**
    * Log a query error and return an unavailable result with a fallback hint.
    */
-  handleQueryError(method: string, context: Record<string, unknown>, fallbackHint: string): QueryResult<never> {
+  handleQueryError(
+    method: string,
+    context: Record<string, unknown>,
+    fallbackHint: string
+  ): QueryResult<never> {
     log.error(`Query error: ${method}`, context);
     return {
       status: 'unavailable',
