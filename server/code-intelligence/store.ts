@@ -284,10 +284,14 @@ export class CodeIntelligenceStore {
       '.tsx',
       '.js',
       '.jsx',
+      '.py',
+      '.go',
+      '.rs',
       '/index.ts',
       '/index.tsx',
       '/index.js',
       '/index.jsx',
+      '/__init__.py',
     ];
 
     const tx = this.db.transaction(() => {
