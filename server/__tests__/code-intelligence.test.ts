@@ -541,3 +541,88 @@ describe('QueryEngine indexing progress feedback', () => {
     expect(result.hint).toContain('Project not indexed');
   });
 });
+
+// ── Store statistics tests (P2-5) ──────────────────────────────────────────
+
+describe('CodeIntelligenceStore.getProjectStats / getGlobalStats', () => {
+  let db: Database.Database;
+  let store: CodeIntelligenceStore;
+
+  beforeEach(() => {
+    db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    store = new CodeIntelligenceStore(db);
+    store.initSchema();
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it('returns correct per-project stats', () => {
+    const project = store.ensureProject('/test/project');
+    const file1 = store.upsertFile(project.id, 'a.ts', 'typescript', 'h1');
+    const file2 = store.upsertFile(project.id, 'b.ts', 'typescript', 'h2');
+
+    store.upsertFileSymbols(file1.id, [
+      {
+        name: 'Foo',
+        kind: 'class',
+        signature: 'class Foo',
+        lineStart: 1,
+        lineEnd: 10,
+        exported: true,
+        parentName: null,
+        docComment: null,
+      },
+      {
+        name: 'bar',
+        kind: 'method',
+        signature: 'bar(): void',
+        lineStart: 3,
+        lineEnd: 5,
+        exported: false,
+        parentName: 'Foo',
+        docComment: null,
+      },
+    ]);
+
+    store.upsertFileSymbols(file2.id, [
+      {
+        name: 'baz',
+        kind: 'function',
+        signature: 'function baz()',
+        lineStart: 1,
+        lineEnd: 3,
+        exported: true,
+        parentName: null,
+        docComment: null,
+      },
+    ]);
+
+    // Add a reference from b.ts to Foo
+    store.upsertReferences(file2.id, [{ symbolName: 'Foo', line: 2, refKind: 'call' }]);
+
+    // Add file deps
+    store.upsertFileDeps(file2.id, [{ source: 'a.ts', isRelative: true }], project.id);
+
+    const stats = store.getProjectStats(project.id);
+    expect(stats.fileCount).toBe(2);
+    expect(stats.symbolCount).toBe(3);
+    expect(stats.referenceCount).toBe(1);
+    expect(stats.fileDepCount).toBe(1);
+  });
+
+  it('returns correct global stats', () => {
+    const p1 = store.ensureProject('/project1');
+    const p2 = store.ensureProject('/project2');
+
+    store.upsertFile(p1.id, 'a.ts', 'typescript', 'h1');
+    store.upsertFile(p1.id, 'b.ts', 'typescript', 'h2');
+    store.upsertFile(p2.id, 'c.ts', 'typescript', 'h3');
+
+    const global = store.getGlobalStats();
+    expect(global.projectCount).toBe(2);
+    expect(global.totalFiles).toBe(3);
+  });
+});

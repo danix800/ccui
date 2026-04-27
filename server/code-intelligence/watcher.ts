@@ -86,6 +86,9 @@ export class CodeIntelligenceWatcher {
   // P2-4: Indexing progress tracking
   private indexedFileCount = 0;
 
+  // P2-5: Whether initial index stats have been logged
+  private initialStatsLogged = false;
+
   // P2-2: Error log rate limiting
   private errorLogState = new Map<string, { count: number; lastLoggedAt: number }>();
   private errorLogCountThisMinute = 0;
@@ -416,6 +419,21 @@ export class CodeIntelligenceWatcher {
       log.error('Error during flush', { err });
     } finally {
       this.flushing = false;
+
+      // P2-5: Log stats once after initial indexing completes
+      if (
+        this.initialScanComplete &&
+        !this.initialStatsLogged &&
+        this.indexQueue.size === 0 &&
+        this.deleteQueue.size === 0
+      ) {
+        this.initialStatsLogged = true;
+        log.info('Initial indexing complete', {
+          projectPath: this.projectPath,
+          discoveredFiles: this.watchedFileCount,
+          indexedFiles: this.indexedFileCount,
+        });
+      }
 
       // If more items accumulated during flush, flush again
       if (this.indexQueue.size > 0 || this.deleteQueue.size > 0) {

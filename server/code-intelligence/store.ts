@@ -666,4 +666,74 @@ export class CodeIntelligenceStore {
       .get(projectId, filePath) as { indexed_at: string } | undefined;
     return row?.indexed_at ?? null;
   }
+
+  // ── Statistics ─────────────────────────────────────────────────────────────
+
+  /** P2-5: Get index statistics for a project */
+  getProjectStats(projectId: number): {
+    fileCount: number;
+    symbolCount: number;
+    referenceCount: number;
+    fileDepCount: number;
+  } {
+    const files = this.db
+      .prepare('SELECT COUNT(*) as count FROM ci_files WHERE project_id = ?')
+      .get(projectId) as { count: number };
+
+    const symbols = this.db
+      .prepare(
+        `SELECT COUNT(*) as count FROM ci_symbols s
+         JOIN ci_files f ON s.file_id = f.id WHERE f.project_id = ?`
+      )
+      .get(projectId) as { count: number };
+
+    const refs = this.db
+      .prepare(
+        `SELECT COUNT(*) as count FROM ci_references r
+         JOIN ci_files f ON r.from_file_id = f.id WHERE f.project_id = ?`
+      )
+      .get(projectId) as { count: number };
+
+    const deps = this.db
+      .prepare(
+        `SELECT COUNT(*) as count FROM ci_file_deps d
+         JOIN ci_files f ON d.from_file_id = f.id WHERE f.project_id = ?`
+      )
+      .get(projectId) as { count: number };
+
+    return {
+      fileCount: files.count,
+      symbolCount: symbols.count,
+      referenceCount: refs.count,
+      fileDepCount: deps.count,
+    };
+  }
+
+  /** P2-5: Get global index statistics (all projects) */
+  getGlobalStats(): {
+    projectCount: number;
+    totalFiles: number;
+    totalSymbols: number;
+    totalReferences: number;
+  } {
+    const projects = this.db.prepare('SELECT COUNT(*) as count FROM ci_projects').get() as {
+      count: number;
+    };
+    const files = this.db.prepare('SELECT COUNT(*) as count FROM ci_files').get() as {
+      count: number;
+    };
+    const symbols = this.db.prepare('SELECT COUNT(*) as count FROM ci_symbols').get() as {
+      count: number;
+    };
+    const refs = this.db.prepare('SELECT COUNT(*) as count FROM ci_references').get() as {
+      count: number;
+    };
+
+    return {
+      projectCount: projects.count,
+      totalFiles: files.count,
+      totalSymbols: symbols.count,
+      totalReferences: refs.count,
+    };
+  }
 }

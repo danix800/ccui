@@ -174,6 +174,70 @@ export default function createCodeIntelligenceRouter(
     res.json(result);
   });
 
+  // ── GET /api/internal/code-intelligence/stats ──────────────────────────────
+
+  router.get('/code-intelligence/stats', localhostOnly, (req: Request, res: Response): void => {
+    const service = getCodeIntelligenceService();
+    if (!service || !service.isReady()) {
+      res.status(503).json({
+        status: 'unavailable',
+        hint: 'Code intelligence service is not yet initialized.',
+      });
+      return;
+    }
+
+    const projectPath = req.query.project_path as string | undefined;
+
+    try {
+      // DB file size
+      let dbSizeBytes: number | null = null;
+      try {
+        const stat = fs.statSync(service.getDbPath());
+        dbSizeBytes = stat.size;
+      } catch {
+        // DB file may not exist yet
+      }
+
+      const store = service.getStore();
+
+      if (projectPath) {
+        // Project-specific stats
+        const project = store.getProject(projectPath);
+        if (!project) {
+          res.json({
+            dbSizeBytes,
+            dbSizeHuman: dbSizeBytes !== null ? formatBytes(dbSizeBytes) : null,
+            project: null,
+            hint: `Project not indexed: ${projectPath}`,
+          });
+          return;
+        }
+
+        const stats = store.getProjectStats(project.id);
+        res.json({
+          dbSizeBytes,
+          dbSizeHuman: dbSizeBytes !== null ? formatBytes(dbSizeBytes) : null,
+          project: {
+            path: project.path,
+            name: project.name,
+            ...stats,
+          },
+        });
+      } else {
+        // Global stats
+        const globalStats = store.getGlobalStats();
+        res.json({
+          dbSizeBytes,
+          dbSizeHuman: dbSizeBytes !== null ? formatBytes(dbSizeBytes) : null,
+          ...globalStats,
+        });
+      }
+    } catch (err) {
+      log.error('Error fetching code intelligence stats', { err });
+      res.status(500).json({ error: 'Failed to fetch stats' });
+    }
+  });
+
   return router;
 }
 
@@ -247,4 +311,11 @@ function formatOutline(
   }
 
   return lines.join('\n');
+}
+
+/** P2-5: Format bytes as human-readable string */
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }

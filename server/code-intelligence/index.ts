@@ -28,6 +28,7 @@ export class CodeIntelligenceService {
   private queryEngine: QueryEngine;
   private watchers = new Map<string, CodeIntelligenceWatcher>();
   private db: Database.Database;
+  private dbPath: string;
   private initialized = false;
   private watcherOptions: WatcherOptions;
 
@@ -35,6 +36,7 @@ export class CodeIntelligenceService {
     // Create a separate SQLite database for code intelligence
     const dbDir = path.dirname(dbPath);
     const ciDbPath = path.join(dbDir, 'code-intelligence.db');
+    this.dbPath = ciDbPath;
 
     this.db = new Database(ciDbPath);
     this.db.pragma('journal_mode = WAL');
@@ -132,6 +134,16 @@ export class CodeIntelligenceService {
   /** Check if the service is initialized and ready */
   isReady(): boolean {
     return this.initialized;
+  }
+
+  /** P2-5: Get the database file path for size reporting */
+  getDbPath(): string {
+    return this.dbPath;
+  }
+
+  /** P2-5: Get the store for stats queries */
+  getStore(): CodeIntelligenceStore {
+    return this.store;
   }
 
   /** Get the watcher status for a project */
