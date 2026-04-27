@@ -13,6 +13,7 @@ import {
   closeAllPersistentQueries,
   getAllSessions,
 } from '@server/claude-sdk';
+import { getCodeIntelligenceService } from '@server/code-intelligence/index';
 import { initializeDatabase } from '@server/database/db';
 import { stopAllEditors } from '@server/editor/manager';
 import { ensureAIMasterWorkspace, loadAIMasterTemplate } from '@server/index/ai-master';
@@ -165,7 +166,18 @@ async function gracefulCleanup(): Promise<void> {
   }
   ptySessionsMap.clear();
 
-  // 7. Close chokidar file watcher
+  // 7. Shut down code-intelligence service (watchers, parsers, DB)
+  try {
+    const ciService = getCodeIntelligenceService();
+    if (ciService) {
+      ciService.shutdown();
+      log.info('Code-intelligence service shut down');
+    }
+  } catch (err) {
+    log.warn('Error shutting down code-intelligence service:', { err });
+  }
+
+  // 8. Close projects-watcher
   const watcher = getProjectsWatcher();
   if (watcher) {
     try {
@@ -175,13 +187,13 @@ async function gracefulCleanup(): Promise<void> {
     }
   }
 
-  // 8. Close WebSocket server
+  // 9. Close WebSocket server
   const wss = getWss();
   if (wss) {
     wss.close();
   }
 
-  // 9. Close HTTP server
+  // 10. Close HTTP server
   const server = getServer();
   if (server) {
     server.close();
