@@ -477,9 +477,18 @@ function wrapWriterWithAppSession(
         // Persist toolsSettings to database for send_message resume path
         if (wrapOptions?.toolsSettings && wrapOptions.projectPath) {
           try {
+            // Only persist permission-related fields, not UI cruft like projectSortOrder
+            const ts = wrapOptions.toolsSettings as Record<string, unknown>;
+            const cleanToolsSettings = {
+              allowedTools: (Array.isArray(ts.allowedTools) ? ts.allowedTools : []) as string[],
+              disallowedTools: (Array.isArray(ts.disallowedTools)
+                ? ts.disallowedTools
+                : []) as string[],
+              skipPermissions: Boolean(ts.skipPermissions),
+            };
             sessionMetadataDb.saveSessionMetadata(providerSessionId, wrapOptions.projectPath, {
               permissionPolicy: wrapOptions.permissionPolicy || null,
-              toolsSettings: wrapOptions.toolsSettings,
+              toolsSettings: cleanToolsSettings,
               model: wrapOptions.model || null,
             });
           } catch (err) {

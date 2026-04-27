@@ -57,6 +57,26 @@ interface OnboardingStatus {
   has_completed_onboarding?: number;
 }
 
+// Provider settings interface (matches ProviderSettings from shared/models/core/settings)
+interface ProviderSettingsData {
+  claude?: {
+    allowedTools?: string[];
+    disallowedTools?: string[];
+    skipPermissions?: boolean;
+    lastUpdated?: string;
+  };
+  cursor?: {
+    allowedCommands?: string[];
+    disallowedCommands?: string[];
+    skipPermissions?: boolean;
+    lastUpdated?: string;
+  };
+  codex?: {
+    permissionMode?: string;
+    lastUpdated?: string;
+  };
+}
+
 // User database operations
 const userDb = {
   // Check if any users exist
@@ -241,7 +261,24 @@ const userDb = {
       userId
     );
   },
+
+  getProviderSettings: (userId: number): ProviderSettingsData | null => {
+    const row = db.prepare('SELECT provider_settings FROM users WHERE id = ?').get(userId) as
+      | { provider_settings: string | null }
+      | undefined;
+    if (row && row.provider_settings) {
+      return JSON.parse(row.provider_settings);
+    }
+    return null;
+  },
+
+  saveProviderSettings: (userId: number, settings: ProviderSettingsData): void => {
+    db.prepare('UPDATE users SET provider_settings = ? WHERE id = ?').run(
+      JSON.stringify(settings),
+      userId
+    );
+  },
 };
 
 export { userDb };
-export type { User, GitConfig, NtfyConfig, DingTalkConfig };
+export type { User, GitConfig, NtfyConfig, DingTalkConfig, ProviderSettingsData };

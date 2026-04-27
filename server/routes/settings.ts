@@ -657,6 +657,41 @@ router.post('/dingtalk/stream/test-card', async (_req: Request, res: Response): 
 });
 
 // ===============================
+// Provider Permission Settings
+// ===============================
+
+// Get provider settings (permission rules for Claude, Cursor, Codex)
+router.get('/provider-settings', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const settings = userDb.getProviderSettings(user.id);
+    res.json({ settings: settings || null });
+  } catch (error) {
+    log.error('Error fetching provider settings', { err: error });
+    res.status(500).json({ error: 'Failed to fetch provider settings' });
+  }
+});
+
+// Save provider settings
+router.post('/provider-settings', async (req: Request, res: Response): Promise<void> => {
+  try {
+    const user = (req as Request & { user: UserInfo }).user;
+    const { settings } = req.body as { settings?: unknown };
+
+    if (!settings || typeof settings !== 'object') {
+      res.status(400).json({ error: 'Missing settings object in request body' });
+      return;
+    }
+
+    userDb.saveProviderSettings(user.id, settings as Record<string, unknown>);
+    res.json({ success: true, settings });
+  } catch (error) {
+    log.error('Error saving provider settings', { err: error });
+    res.status(500).json({ error: 'Failed to save provider settings' });
+  }
+});
+
+// ===============================
 // Knowledge Injection Config
 // ===============================
 

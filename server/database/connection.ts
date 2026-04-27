@@ -764,6 +764,16 @@ const runMigrations = (): void => {
       }
     }
 
+    // Migration: Add provider_settings column to users table (JSON blob for permission settings)
+    {
+      const userCols4 = db.pragma('table_info(users)') as ColumnInfo[];
+      const userColNames4 = userCols4.map((col) => col.name);
+      if (!userColNames4.includes('provider_settings')) {
+        log.info('Running migration: Adding provider_settings column to users');
+        db.exec(`ALTER TABLE users ADD COLUMN provider_settings TEXT`);
+      }
+    }
+
     // Migration: Remove leftover is_pinned/pinned_at columns from app_sessions (feature reverted)
     {
       const appSessionCols = db.pragma('table_info(app_sessions)') as ColumnInfo[];

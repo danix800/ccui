@@ -336,7 +336,13 @@ export function useMessageSubmit({
                 : 'claude-settings';
           const savedSettings = safeLocalStorage.getItem(settingsKey);
           if (savedSettings) {
-            return JSON.parse(savedSettings);
+            const parsed = JSON.parse(savedSettings);
+            // Only extract permission-related fields, not UI cruft like projectSortOrder
+            return {
+              allowedTools: parsed.allowedTools || parsed.allowedCommands || [],
+              disallowedTools: parsed.disallowedTools || parsed.disallowedCommands || [],
+              skipPermissions: parsed.skipPermissions || false,
+            };
           }
         } catch (error) {
           log.error('error loading tools settings', { err: error });

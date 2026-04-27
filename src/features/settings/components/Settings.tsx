@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import LoginModal from '@/components/LoginModal';
 import GitSettings from '@/features/git/components/GitSettings';
@@ -18,6 +18,7 @@ import TasksSettings from '@/features/taskmaster/components/TasksSettings';
 import { useAuthStatus } from '@/hooks/useAuthStatus';
 import { useCodeEditorSettings } from '@/hooks/useCodeEditor';
 import { useMcpServers, useCodexMcp, useCursorMcp } from '@/hooks/useMcpServers';
+import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 
 import type { MCPServerSettings as DomainMcpServer, ProjectViewModel } from '@shared/models';
@@ -143,6 +144,27 @@ const Settings: React.FC<SettingsProps> = ({
     closeLoginModal,
   } = useAuthStatus(projects.map((p) => ({ name: p.name, path: p.path || '' })));
 
+  // Debounced backend sync: coalesces rapid localStorage writes into a single POST
+  const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const syncProviderSettingsToBackend = useCallback(() => {
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    syncTimerRef.current = setTimeout(() => {
+      try {
+        const claude = JSON.parse(localStorage.getItem('claude-settings') || '{}');
+        const cursor = JSON.parse(localStorage.getItem('cursor-tools-settings') || '{}');
+        const codex = JSON.parse(localStorage.getItem('codex-settings') || '{}');
+        authenticatedFetch('/api/settings/provider-settings', {
+          method: 'POST',
+          body: JSON.stringify({ settings: { claude, cursor, codex } }),
+        }).catch((err) => {
+          log.warn('failed to sync provider settings to backend', { err });
+        });
+      } catch (_e) {
+        // Ignore JSON parse errors during sync
+      }
+    }, 1000);
+  }, []);
+
   // Instant-persist helpers: update localStorage immediately on every change
   const persistClaudeSettings = useCallback(
     (
@@ -160,11 +182,12 @@ const Settings: React.FC<SettingsProps> = ({
           'claude-settings',
           JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
         );
+        syncProviderSettingsToBackend();
       } catch (_e) {
         log.error('failed to persist claude settings', { err: _e });
       }
     },
-    []
+    [syncProviderSettingsToBackend]
   );
 
   const persistCursorSettings = useCallback(
@@ -182,25 +205,30 @@ const Settings: React.FC<SettingsProps> = ({
           'cursor-tools-settings',
           JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
         );
+        syncProviderSettingsToBackend();
       } catch (_e) {
         log.error('failed to persist cursor settings', { err: _e });
       }
     },
-    []
+    [syncProviderSettingsToBackend]
   );
 
-  const persistCodexSettings = useCallback((patch: Partial<{ permissionMode: string }>) => {
-    try {
-      const raw = localStorage.getItem('codex-settings');
-      const current = raw ? JSON.parse(raw) : {};
-      localStorage.setItem(
-        'codex-settings',
-        JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
-      );
-    } catch (_e) {
-      log.error('failed to persist codex settings', { err: _e });
-    }
-  }, []);
+  const persistCodexSettings = useCallback(
+    (patch: Partial<{ permissionMode: string }>) => {
+      try {
+        const raw = localStorage.getItem('codex-settings');
+        const current = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(
+          'codex-settings',
+          JSON.stringify({ ...current, ...patch, lastUpdated: new Date().toISOString() })
+        );
+        syncProviderSettingsToBackend();
+      } catch (_e) {
+        log.error('failed to persist codex settings', { err: _e });
+      }
+    },
+    [syncProviderSettingsToBackend]
+  );
 
   // Auto-persist wrapper setters for Claude
   const updateAllowedTools = useCallback(

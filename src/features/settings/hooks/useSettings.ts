@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from 'react';
 
 import useLocalStorage from '@/hooks/useLocalStorage';
+import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 
 import type { ClaudeSettings, CursorSettings, CodexSettings } from '@shared/models/core/settings';
@@ -225,17 +226,51 @@ interface UseSettingsPersistenceReturn {
 }
 
 /**
- * Custom hook for managing settings persistence to localStorage
- * Handles Claude, Cursor, and Codex permission settings
+ * Custom hook for managing settings persistence to localStorage + backend.
+ * Backend is authoritative: if it has settings, they win over localStorage.
+ * Falls back to localStorage if backend is unavailable (graceful degradation).
  */
 export function useSettingsPersistence(): UseSettingsPersistenceReturn {
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [saveStatus, setSaveStatus] = useState<'success' | 'error' | null>(null);
 
-  // Load settings from localStorage
+  // Load settings: try backend first, fall back to localStorage
   const loadSettings = useCallback(async (): Promise<AllSettings> => {
     try {
-      // Load Claude settings
+      // Try backend first (authoritative source)
+      const res = await authenticatedFetch('/api/settings/provider-settings');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.settings) {
+          const backendSettings = data.settings;
+          const claude: ClaudeSettings = backendSettings.claude || {
+            allowedTools: [],
+            disallowedTools: [],
+            skipPermissions: false,
+          };
+          const cursor: CursorSettings = backendSettings.cursor || {
+            allowedCommands: [],
+            disallowedCommands: [],
+            skipPermissions: false,
+          };
+          const codex: CodexSettings = backendSettings.codex || {
+            permissionMode: 'normal',
+          };
+
+          // Sync backend → localStorage (keep local cache fresh)
+          localStorage.setItem('claude-settings', JSON.stringify(claude));
+          localStorage.setItem('cursor-tools-settings', JSON.stringify(cursor));
+          localStorage.setItem('codex-settings', JSON.stringify(codex));
+
+          return { claude, cursor, codex };
+        }
+      }
+    } catch (err) {
+      log.debug('backend provider-settings unavailable, falling back to localStorage', { err });
+    }
+
+    // Fall back to localStorage
+    try {
       const savedClaudeSettings = localStorage.getItem('claude-settings');
       const claudeSettings: ClaudeSettings = savedClaudeSettings
         ? JSON.parse(savedClaudeSettings)
@@ -243,10 +278,8 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
             allowedTools: [],
             disallowedTools: [],
             skipPermissions: false,
-            projectSortOrder: 'name',
           };
 
-      // Load Cursor settings
       const savedCursorSettings = localStorage.getItem('cursor-tools-settings');
       const cursorSettings: CursorSettings = savedCursorSettings
         ? JSON.parse(savedCursorSettings)
@@ -256,13 +289,28 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
             skipPermissions: false,
           };
 
-      // Load Codex settings
       const savedCodexSettings = localStorage.getItem('codex-settings');
       const codexSettings: CodexSettings = savedCodexSettings
         ? JSON.parse(savedCodexSettings)
         : {
-            permissionMode: 'default',
+            permissionMode: 'normal',
           };
+
+      // First-time migration: if backend had no data, push localStorage to backend
+      try {
+        await authenticatedFetch('/api/settings/provider-settings', {
+          method: 'POST',
+          body: JSON.stringify({
+            settings: {
+              claude: claudeSettings,
+              cursor: cursorSettings,
+              codex: codexSettings,
+            },
+          }),
+        });
+      } catch (_migrationErr) {
+        // Best-effort migration, don't block on failure
+      }
 
       return {
         claude: claudeSettings,
@@ -271,54 +319,44 @@ export function useSettingsPersistence(): UseSettingsPersistenceReturn {
       };
     } catch (error) {
       log.error('failed to load settings', { err: error });
-      // Return default settings on error
       return {
-        claude: {
-          allowedTools: [],
-          disallowedTools: [],
-          skipPermissions: false,
-        },
-        cursor: {
-          allowedCommands: [],
-          disallowedCommands: [],
-          skipPermissions: false,
-        },
-        codex: {
-          permissionMode: 'normal',
-        },
+        claude: { allowedTools: [], disallowedTools: [], skipPermissions: false },
+        cursor: { allowedCommands: [], disallowedCommands: [], skipPermissions: false },
+        codex: { permissionMode: 'normal' },
       };
     }
   }, []);
 
-  // Save settings to localStorage
+  // Save settings to localStorage + backend
   const saveSettings = useCallback(
     (claudeData: ClaudeSettings, cursorData: CursorSettings, codexData: CodexSettings): boolean => {
       setIsSaving(true);
       setSaveStatus(null);
 
       try {
-        // Prepare Claude settings
-        const claudeSettings: ClaudeSettings = {
-          ...claudeData,
-          lastUpdated: new Date().toISOString(),
-        };
+        const now = new Date().toISOString();
+        const claudeSettings: ClaudeSettings = { ...claudeData, lastUpdated: now };
+        const cursorSettings: CursorSettings = { ...cursorData, lastUpdated: now };
+        const codexSettings: CodexSettings = { ...codexData, lastUpdated: now };
 
-        // Prepare Cursor settings
-        const cursorSettings: CursorSettings = {
-          ...cursorData,
-          lastUpdated: new Date().toISOString(),
-        };
-
-        // Prepare Codex settings
-        const codexSettings: CodexSettings = {
-          ...codexData,
-          lastUpdated: new Date().toISOString(),
-        };
-
-        // Save to localStorage
+        // Save to localStorage (immediate cache)
         localStorage.setItem('claude-settings', JSON.stringify(claudeSettings));
         localStorage.setItem('cursor-tools-settings', JSON.stringify(cursorSettings));
         localStorage.setItem('codex-settings', JSON.stringify(codexSettings));
+
+        // Sync to backend (fire-and-forget, don't block UI)
+        authenticatedFetch('/api/settings/provider-settings', {
+          method: 'POST',
+          body: JSON.stringify({
+            settings: {
+              claude: claudeSettings,
+              cursor: cursorSettings,
+              codex: codexSettings,
+            },
+          }),
+        }).catch((err) => {
+          log.warn('failed to sync provider settings to backend', { err });
+        });
 
         setSaveStatus('success');
         return true;
