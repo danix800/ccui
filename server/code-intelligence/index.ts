@@ -3,7 +3,10 @@ import path from 'path';
 import Database from 'better-sqlite3';
 
 import { Indexer } from '@server/code-intelligence/indexer';
+import { goParser } from '@server/code-intelligence/parsers/go';
+import { pythonParser } from '@server/code-intelligence/parsers/python';
 import { ParserRegistry } from '@server/code-intelligence/parsers/registry';
+import { rustParser } from '@server/code-intelligence/parsers/rust';
 import {
   typescriptParser,
   tsxParser,
@@ -65,6 +68,9 @@ export class CodeIntelligenceService {
       this.registry.register(typescriptParser);
       this.registry.register(tsxParser);
       this.registry.register(javascriptParser);
+      this.registry.register(goParser);
+      this.registry.register(pythonParser);
+      this.registry.register(rustParser);
 
       // 3. Initialize tree-sitter WASM runtime
       await this.registry.init();
