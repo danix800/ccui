@@ -240,7 +240,9 @@ async function handleClaudeCommand(
   options.appSessionId = appSessionId || undefined;
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider, {
     toolsSettings: options.toolsSettings as WrapWriterOptions['toolsSettings'],
-    permissionPolicy: options.permissionPolicy as WrapWriterOptions['permissionPolicy'],
+    permissionPolicy: options.permissionMode
+      ? ({ mode: options.permissionMode as string } as WrapWriterOptions['permissionPolicy'])
+      : (options.permissionPolicy as WrapWriterOptions['permissionPolicy']) || null,
     model: typeof options.model === 'string' ? options.model : null,
     projectPath: typeof projectPath === 'string' ? projectPath : null,
   });
