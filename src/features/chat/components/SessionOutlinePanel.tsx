@@ -1136,14 +1136,14 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                         key: 'features' as HarnessTab,
                         label: t('harness.features', 'Features'),
                       },
+                      {
+                        key: 'dependencies' as HarnessTab,
+                        label: t('harness.dependencies', 'Dependencies'),
+                      },
                       { key: 'reports' as HarnessTab, label: t('harness.reports', 'Reports') },
                       {
                         key: 'timeline' as HarnessTab,
                         label: t('harness.timeline', 'Timeline'),
-                      },
-                      {
-                        key: 'dependencies' as HarnessTab,
-                        label: t('harness.dependencies', 'Dependencies'),
                       },
                       { key: 'sessions' as HarnessTab, label: t('harness.sessions', 'Sessions') },
                     ] as const

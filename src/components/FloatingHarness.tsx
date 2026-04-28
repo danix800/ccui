@@ -907,9 +907,9 @@ function DetailPanel({
 
   const tabs: { key: HarnessTab; label: string }[] = [
     { key: 'features', label: t('harness.features', 'Features') },
+    { key: 'dependencies', label: t('harness.dependencies', 'Dependencies') },
     { key: 'reports', label: t('harness.reports', 'Reports') },
     { key: 'timeline', label: t('harness.timeline', 'Timeline') },
-    { key: 'dependencies', label: t('harness.dependencies', 'Dependencies') },
     { key: 'sessions', label: t('harness.sessions', 'Sessions') },
   ];
 
