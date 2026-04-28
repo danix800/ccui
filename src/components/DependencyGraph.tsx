@@ -1,7 +1,9 @@
 import {
   Background,
+  Handle,
   MarkerType,
   MiniMap,
+  Position,
   ReactFlow,
   useEdgesState,
   useNodesState,
@@ -67,7 +69,9 @@ function FeatureNode({ data }: NodeProps<Node<FeatureNodeData>>) {
       className={`rounded-md border-2 px-3 py-1.5 text-xs font-medium shadow-sm ${colors.bg} ${colors.border} ${colors.text}`}
       style={{ minWidth: 160, maxWidth: 220 }}
     >
+      <Handle type="target" position={Position.Top} style={{ visibility: 'hidden' }} />
       <div className="truncate">{data.label}</div>
+      <Handle type="source" position={Position.Bottom} style={{ visibility: 'hidden' }} />
     </div>
   );
 }
