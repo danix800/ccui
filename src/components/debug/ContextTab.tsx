@@ -329,6 +329,10 @@ const ContextTab: React.FC = () => {
                       tickFormatter={(v: number) => pct(v)}
                       width={44}
                     />
+                    {/* Hidden axis for avgMessagesPerSegment — prevents it from being
+                        crushed to near-zero when sharing the left axis with avgInputTokensPerTurn
+                        (which is ~350× larger in magnitude). */}
+                    <YAxis yAxisId="msgs" hide />
                     <Tooltip
                       contentStyle={{
                         background: isDarkMode ? '#1f2937' : '#ffffff',
@@ -339,7 +343,7 @@ const ContextTab: React.FC = () => {
                     />
                     <Legend wrapperStyle={{ fontSize: 10 }} />
                     <Line
-                      yAxisId="left"
+                      yAxisId="msgs"
                       type="monotone"
                       dataKey="avgMessagesPerSegment"
                       name={t('debug.context.msgsPerSegment')}
