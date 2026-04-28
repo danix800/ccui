@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DependencyGraph } from '@/components/DependencyGraph';
 import {
   FeaturesTab,
   ReportsTab,
@@ -429,6 +430,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
     reports,
     events,
     sessions: harnessSessions,
+    dependencies,
     isLoading: harnessLoading,
     hasData: harnessHasData,
     refresh: refreshHarness,
@@ -1139,6 +1141,10 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                         key: 'timeline' as HarnessTab,
                         label: t('harness.timeline', 'Timeline'),
                       },
+                      {
+                        key: 'dependencies' as HarnessTab,
+                        label: t('harness.dependencies', 'Dependencies'),
+                      },
                       { key: 'sessions' as HarnessTab, label: t('harness.sessions', 'Sessions') },
                     ] as const
                   ).map((tab) => (
@@ -1181,6 +1187,19 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                         />
                       )}
                       {harnessTab === 'timeline' && <TimelineTab events={events} />}
+                      {harnessTab === 'dependencies' && (
+                        <div className="h-64">
+                          <DependencyGraph
+                            items={selectedFL?.items ?? []}
+                            dependencies={dependencies}
+                            emptyMessage={t('harness.dependenciesEmpty', 'No dependencies defined')}
+                            emptyHint={t(
+                              'harness.dependenciesEmptyHint',
+                              'Dependencies are created by the Planner during PGE orchestration'
+                            )}
+                          />
+                        </div>
+                      )}
                       {harnessTab === 'sessions' && (
                         <SessionsTab
                           sessions={harnessSessions}

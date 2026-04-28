@@ -1,5 +1,6 @@
 import {
   Background,
+  MarkerType,
   MiniMap,
   ReactFlow,
   useEdgesState,
@@ -140,15 +141,18 @@ function buildGraphData(
       id: dep.id,
       source: dep.dependsOnId,
       target: dep.sourceId,
+      type: 'smoothstep',
       style: {
-        stroke: dep.status === 'pending' ? '#f97316' : '#9ca3af',
+        stroke: dep.status === 'pending' ? '#f97316' : '#6b7280',
         strokeDasharray: dep.status === 'pending' ? '5 5' : undefined,
         strokeWidth: 2,
       },
       animated: dep.status === 'pending',
       markerEnd: {
-        type: 'arrowclosed' as const,
-        color: dep.status === 'pending' ? '#f97316' : '#9ca3af',
+        type: MarkerType.ArrowClosed,
+        color: dep.status === 'pending' ? '#f97316' : '#6b7280',
+        width: 20,
+        height: 20,
       },
     }));
 
