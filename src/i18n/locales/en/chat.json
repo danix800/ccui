@@ -265,7 +265,12 @@
     "inProgress": "In Progress",
     "pending": "Pending",
     "blocked": "Blocked",
-    "skipped": "Skipped"
+    "skipped": "Skipped",
+    "dependencies": "Dependencies",
+    "dependenciesEmpty": "No dependencies defined",
+    "dependenciesEmptyHint": "Dependencies are created by the Planner during PGE orchestration",
+    "dependencyPending": "Pending",
+    "dependencyResolved": "Resolved"
   },
   "changedFiles": {
     "title": "Changed Files",

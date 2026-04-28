@@ -265,7 +265,12 @@
     "inProgress": "进行中",
     "pending": "待处理",
     "blocked": "已阻塞",
-    "skipped": "已跳过"
+    "skipped": "已跳过",
+    "dependencies": "依赖图",
+    "dependenciesEmpty": "暂无依赖关系",
+    "dependenciesEmptyHint": "依赖关系由 Planner 在 PGE 编排时创建",
+    "dependencyPending": "待解决",
+    "dependencyResolved": "已解决"
   },
   "changedFiles": {
     "title": "变更文件",
