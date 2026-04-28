@@ -385,6 +385,22 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   });
 
+  // GET dependencies for all items in a feature list
+  router.get(
+    '/harness/feature-lists/:featureListId/dependencies',
+    localhostOnly,
+    (req: Request, res: Response) => {
+      try {
+        const { featureListId } = req.params;
+        const dependencies = harnessDb.getDependenciesByFeatureList(featureListId);
+        res.json({ success: true, data: dependencies });
+      } catch (error) {
+        log.error('get feature list dependencies error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
   // ── Harness Reports ──
 
   // POST /harness/reports

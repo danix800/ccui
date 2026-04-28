@@ -1215,6 +1215,34 @@ export const harnessDb = {
     return rows.map(toDependency);
   },
 
+  /** Get all dependencies involving items in a feature list. */
+  getDependenciesByFeatureList(featureListId: string): HarnessDependency[] {
+    // Get all item IDs in this feature list
+    const itemRows = db
+      .prepare('SELECT id FROM feature_items WHERE feature_list_id = ? AND deleted_at IS NULL')
+      .all(featureListId) as { id: string }[];
+
+    if (itemRows.length === 0) return [];
+
+    const itemIds = itemRows.map((r) => r.id);
+    const placeholders = itemIds.map(() => '?').join(',');
+
+    // Find all dependencies where either source or target is in this feature list
+    const rows = db
+      .prepare(
+        `SELECT * FROM harness_dependencies
+         WHERE deleted_at IS NULL
+           AND (
+             (source_type = 'feature_item' AND source_id IN (${placeholders}))
+             OR (depends_on_type = 'feature_item' AND depends_on_id IN (${placeholders}))
+           )
+         ORDER BY created_at`
+      )
+      .all(...itemIds, ...itemIds) as DependencyRow[];
+
+    return rows.map(toDependency);
+  },
+
   /** Check if all dependencies for an entity are resolved. */
   checkDependenciesResolved(
     sourceType: DependencyEntityType,
