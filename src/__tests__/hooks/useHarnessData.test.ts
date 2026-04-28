@@ -22,6 +22,7 @@ vi.mock('@/utils/api', () => ({
       reportsByFeatureList: vi.fn(),
       featureListSummary: vi.fn(),
       sessionsByFeatureList: vi.fn(),
+      dependenciesByFeatureList: vi.fn(),
     },
   },
 }));
@@ -97,6 +98,7 @@ describe('useHarnessData', () => {
       mockApi.harness.reportsByFeatureList.mockReturnValue(makeOkResponse({ data: mockReports }));
       mockApi.harness.featureListSummary.mockReturnValue(makeOkResponse({ data: mockSummary }));
       mockApi.harness.sessionsByFeatureList.mockReturnValue(makeOkResponse({ data: mockSessions }));
+      mockApi.harness.dependenciesByFeatureList.mockReturnValue(makeOkResponse({ data: [] }));
     });
 
     it('fetches and sets all data', async () => {
@@ -204,6 +206,7 @@ describe('useHarnessData', () => {
       mockApi.harness.reportsByFeatureList.mockReturnValue(makeOkResponse({ data: mockReports }));
       mockApi.harness.featureListSummary.mockReturnValue(makeOkResponse({ data: mockSummary }));
       mockApi.harness.sessionsByFeatureList.mockReturnValue(makeOkResponse({ data: mockSessions }));
+      mockApi.harness.dependenciesByFeatureList.mockReturnValue(makeOkResponse({ data: [] }));
 
       const { result } = renderHook(() => useHarnessData('fl-test123'));
 
@@ -224,6 +227,7 @@ describe('useHarnessData', () => {
         Promise.reject(new Error('summary failed'))
       );
       mockApi.harness.sessionsByFeatureList.mockReturnValue(makeOkResponse({ data: mockSessions }));
+      mockApi.harness.dependenciesByFeatureList.mockReturnValue(makeOkResponse({ data: [] }));
 
       const { result } = renderHook(() => useHarnessData('fl-test123'));
 
@@ -243,6 +247,7 @@ describe('useHarnessData', () => {
       mockApi.harness.reportsByFeatureList.mockReturnValue(makeOkResponse({ data: mockReports }));
       mockApi.harness.featureListSummary.mockReturnValue(makeOkResponse({ data: mockSummary }));
       mockApi.harness.sessionsByFeatureList.mockReturnValue(makeOkResponse({ data: mockSessions }));
+      mockApi.harness.dependenciesByFeatureList.mockReturnValue(makeOkResponse({ data: [] }));
 
       const { result } = renderHook(() => useHarnessData('fl-test123'));
 

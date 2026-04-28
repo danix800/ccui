@@ -7,6 +7,7 @@ import type {
   CycleSummary,
   FeatureList,
   FeatureStats,
+  HarnessDependency,
   HarnessEvent,
   HarnessReport,
   HarnessSession,
@@ -21,6 +22,7 @@ interface UseHarnessDataReturn {
   reports: HarnessReport[];
   events: HarnessEvent[];
   sessions: HarnessSession[];
+  dependencies: HarnessDependency[];
   isLoading: boolean;
   error: string | null;
   hasData: boolean;
@@ -34,6 +36,7 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
   const [reports, setReports] = useState<HarnessReport[]>([]);
   const [events, setEvents] = useState<HarnessEvent[]>([]);
   const [sessions, setSessions] = useState<HarnessSession[]>([]);
+  const [dependencies, setDependencies] = useState<HarnessDependency[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -52,13 +55,15 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
         setFeatureList(list);
 
         // Fetch stats, events, reports, summary, and sessions in parallel
-        const [statsRes, eventsRes, reportsRes, summaryRes, sessionsRes] = await Promise.all([
-          api.harness.featureStats(featureListId),
-          api.harness.eventsByFeatureList(featureListId).catch(() => null),
-          api.harness.reportsByFeatureList(featureListId).catch(() => null),
-          api.harness.featureListSummary(featureListId).catch(() => null),
-          api.harness.sessionsByFeatureList(featureListId).catch(() => null),
-        ]);
+        const [statsRes, eventsRes, reportsRes, summaryRes, sessionsRes, depsRes] =
+          await Promise.all([
+            api.harness.featureStats(featureListId),
+            api.harness.eventsByFeatureList(featureListId).catch(() => null),
+            api.harness.reportsByFeatureList(featureListId).catch(() => null),
+            api.harness.featureListSummary(featureListId).catch(() => null),
+            api.harness.sessionsByFeatureList(featureListId).catch(() => null),
+            api.harness.dependenciesByFeatureList(featureListId).catch(() => null),
+          ]);
 
         if (statsRes.ok) {
           const statsData = (await statsRes.json()) as { data: FeatureStats };
@@ -92,6 +97,13 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
         } else {
           setSessions([]);
         }
+
+        if (depsRes?.ok) {
+          const depsData = (await depsRes.json()) as { data: HarnessDependency[] };
+          setDependencies(depsData.data);
+        } else {
+          setDependencies([]);
+        }
       } else if (listRes.status === 404) {
         setFeatureList(null);
         setFeatureStats(null);
@@ -99,6 +111,7 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
         setEvents([]);
         setReports([]);
         setSessions([]);
+        setDependencies([]);
       } else {
         log.warn('failed to fetch feature list', { status: listRes.status });
       }
@@ -124,6 +137,7 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
     reports,
     events,
     sessions,
+    dependencies,
     isLoading,
     error,
     hasData,
