@@ -135,24 +135,129 @@ Production data from JSONL analysis (133 sessions, 30.2 MB total):
 
 A single `Read` of a large file (91 KB) = **~23,000 tokens** = the same as **300 SK blocks** or **8 full MCP tool schemas**. This is the real driver of compaction acceleration.
 
-### Potential Optimizations (to be designed)
+### Detailed Design
 
-1. **Read result truncation with smart summarization**
-   - Files > N KB: return outline/structure + first/last sections
-   - Let model request specific line ranges instead of full file
+#### Key Discovery: API-Native `clear_tool_uses_20250919`
 
-2. **Bash result capping**
-   - Truncate stdout/stderr beyond N chars with "... (truncated, N more chars)"
-   - Already partially implemented by Claude Code itself
+The Anthropic API provides a zero-cost server-side mechanism for clearing old tool results:
 
-3. **Tool result compaction on context pressure**
-   - When approaching context limit, compress older tool results
-   - Replace full file contents with "File X was read (4.2KB, 120 lines)"
-   - Preserve recent results, summarize older ones
+```typescript
+context_management: {
+  edits: [
+    {
+      type: 'clear_tool_uses_20250919',
+      trigger: { type: 'input_tokens', value: 100000 }, // When context exceeds this
+      keep: { type: 'tool_uses', value: 3 }, // Keep last N tool results
+      exclude_tools: ['Read'], // Never clear specific tools
+      clear_at_least: { type: 'input_tokens', value: 5000 }, // Minimum tokens to free
+      clear_tool_inputs: true, // Also clear tool_input blocks
+    },
+  ];
+}
+```
 
-4. **MCP result size guidelines**
-   - CCUI MCP tools should return concise results
-   - Audit current response sizes and trim verbose outputs
+Effect: Replaces old `tool_result` content with `[cleared to save context]`, preserving `tool_use` blocks so model knows calls happened. Zero inference cost.
+
+**Current State**: Neither Claude Code CLI nor Agent SDK enables this feature. CLI only uses `clear_thinking_20251015` (keep: "all"). SDK Options type has NO `context_management` field.
+
+**Extension Points Found**:
+
+1. `PostToolUse` hook — SDK supports transforming results via `updatedMCPToolOutput` (MCP tools only)
+2. `extraArgs` in Options — can pass arbitrary CLI flags
+3. CLI internal: builds `context_management.edits` array but only populates clear_thinking
+
+#### Industry Research
+
+| Approach            | Source                                  | Effectiveness                                              |
+| ------------------- | --------------------------------------- | ---------------------------------------------------------- |
+| Observation Masking | JetBrains Research (SWE-bench Verified) | -52% cost, +2.6% accuracy                                  |
+| Cascading Pruning   | Atlassian Rovo Dev                      | Tool output → tool input → assistant response, tiered      |
+| Dual-phase Pruning  | OpenCode (sst)                          | 40K protection threshold, prune first, compact as fallback |
+| clear_tool_uses     | Anthropic API native                    | Zero inference cost, configurable trigger/keep/exclude     |
+
+JetBrains key finding: observation masking (replace old outputs with placeholders, keep full reasoning chain) outperforms LLM summarization which unexpectedly extends trajectories by ~15%.
+
+#### Layered Optimization Strategy
+
+| Layer | Approach                             | Extension Point                      | Expected Impact                            | Complexity            |
+| ----- | ------------------------------------ | ------------------------------------ | ------------------------------------------ | --------------------- |
+| **0** | Enable `clear_tool_uses_20250919`    | SDK extraArgs / wait for SDK support | Highest — automatic old result reclamation | Low (if SDK supports) |
+| **1** | PostToolUse Hook: smart truncation   | `Options.hooks.PostToolUse`          | High — intercept large Read results        | Medium                |
+| **2** | Guide model to use code_intelligence | System prompt + tool description     | Medium — reduce large Read frequency       | Low                   |
+| **3** | CCUI MCP tool result optimization    | MCP server response trimming         | Low-Medium                                 | Low                   |
+
+#### Layer 0: `clear_tool_uses_20250919` Configuration
+
+Proposed default config for CCUI sessions:
+
+```typescript
+{
+  type: 'clear_tool_uses_20250919',
+  trigger: { type: 'input_tokens', value: 120000 },  // 60% of 200K window
+  keep: { type: 'tool_uses', value: 5 },              // Keep last 5 tool results
+  clear_at_least: { type: 'input_tokens', value: 10000 },
+  clear_tool_inputs: ['Write', 'Edit'],                // Only clear large inputs
+  exclude_tools: []                                     // Don't exclude any
+}
+```
+
+**Blocker**: SDK `Options` doesn't expose `context_management`. Paths forward:
+
+1. Contribute upstream to Agent SDK to expose this
+2. Use `extraArgs` if CLI accepts a flag (needs investigation)
+3. Fork/patch SDK locally (last resort)
+
+#### Layer 1: PostToolUse Hook (Immediate, No SDK Changes Needed)
+
+```typescript
+// In CCUI session creation
+const options = {
+  hooks: {
+    PostToolUse: [
+      {
+        matcher: '*',
+        hooks: [
+          async (input) => {
+            if (input.tool_name === 'Read' && typeof input.tool_response === 'string') {
+              const size = input.tool_response.length;
+              if (size > 20000) {
+                // >20KB (~5K tokens)
+                // Return outline + first/last N lines
+                return {
+                  hookEventName: 'PostToolUse',
+                  updatedMCPToolOutput: truncateWithOutline(input.tool_response, 8000),
+                };
+              }
+            }
+            return { hookEventName: 'PostToolUse' };
+          },
+        ],
+        timeout: 5,
+      },
+    ],
+  },
+};
+```
+
+**IMPORTANT CAVEAT**: `updatedMCPToolOutput` only works for MCP tools, NOT built-in tools (Read/Bash). For built-in tools, we need Layer 0 or Layer 2.
+
+#### Layer 2: Model Guidance via System Prompt
+
+Add to session system prompt:
+
+```
+When investigating code, prefer code_intelligence tools (skeleton, outline, references, search)
+over full file reads. Only use Read for specific line ranges after identifying targets via
+outline/search. Never read files > 500 lines without first checking their outline.
+```
+
+Also modify Read tool descriptions in system-reminder to emphasize line-range usage.
+
+#### Layer 3: MCP Result Audit
+
+- Audit all 49 CCUI MCP tool response sizes
+- Identify verbose tools (>2KB typical response)
+- Trim unnecessary fields, add summary modes where applicable
 
 ---
 
