@@ -56,6 +56,10 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
   } | null>(null);
   const [zIndex, setZIndex] = useState(() => bringToFront());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    const stored = localStorage.getItem('floatingNotebookSidebarWidth');
+    return stored ? Number(stored) : 208;
+  });
   const [viewMode, setViewMode] = useState<ViewMode>('edit');
 
   useEffect(() => {
@@ -70,6 +74,8 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLDivElement>(null);
   const isScrollSyncing = useRef(false);
+  const isDraggingSidebar = useRef(false);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const handleScrollSync = useCallback(
     (source: 'textarea' | 'preview') => {
@@ -94,6 +100,36 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
     },
     [viewMode]
   );
+
+  const handleSidebarDragStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    isDraggingSidebar.current = true;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  }, []);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!isDraggingSidebar.current || !contentRef.current) return;
+      const rect = contentRef.current.getBoundingClientRect();
+      const newWidth = Math.min(Math.max(e.clientX - rect.left, 120), 400);
+      setSidebarWidth(newWidth);
+    };
+    const handleMouseUp = () => {
+      if (isDraggingSidebar.current) {
+        isDraggingSidebar.current = false;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+        localStorage.setItem('floatingNotebookSidebarWidth', String(sidebarWidth));
+      }
+    };
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [sidebarWidth]);
 
   const {
     notebooks,
@@ -291,10 +327,13 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
 
       {/* Content */}
       {!isMinimized && (
-        <div className="flex-1 min-h-0 flex overflow-hidden">
+        <div ref={contentRef} className="flex-1 min-h-0 flex overflow-hidden">
           {/* Sidebar */}
           {!sidebarCollapsed && (
-            <div className="w-52 flex-shrink-0 border-r border-gray-200 dark:border-gray-700 flex flex-col bg-gray-50 dark:bg-gray-800/50">
+            <div
+              className="flex-shrink-0 border-r border-gray-200 dark:border-gray-700 flex flex-col bg-gray-50 dark:bg-gray-800/50"
+              style={{ width: sidebarWidth + 'px' }}
+            >
               {/* Sidebar Header */}
               <div className="p-2 flex items-center justify-between border-b border-gray-200 dark:border-gray-700">
                 <span className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -387,6 +426,16 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* Sidebar drag handle */}
+          {!sidebarCollapsed && (
+            <div
+              className="w-1 cursor-col-resize flex-shrink-0 group hover:bg-blue-500/50"
+              onMouseDown={handleSidebarDragStart}
+            >
+              <div className="h-full w-full group-hover:bg-blue-500/30" />
             </div>
           )}
 
