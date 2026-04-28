@@ -15,6 +15,7 @@ import {
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { DependencyGraph } from '@/components/DependencyGraph';
 import { statusBadgeVariant, statusLabel } from '@/components/FloatingHarness.utils';
 import { Badge } from '@/components/ui/badge';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
@@ -37,7 +38,7 @@ import type {
 } from '@shared/types/harness';
 import type { CSSProperties } from 'react';
 
-export type HarnessTab = 'features' | 'reports' | 'timeline' | 'sessions';
+export type HarnessTab = 'features' | 'reports' | 'timeline' | 'dependencies' | 'sessions';
 type ListFilter = 'all' | 'active' | 'completed';
 
 interface Position {
@@ -888,6 +889,7 @@ function DetailPanel({
     reports,
     events,
     sessions,
+    dependencies,
     isLoading,
     hasData,
     refresh,
@@ -907,6 +909,7 @@ function DetailPanel({
     { key: 'features', label: t('harness.features', 'Features') },
     { key: 'reports', label: t('harness.reports', 'Reports') },
     { key: 'timeline', label: t('harness.timeline', 'Timeline') },
+    { key: 'dependencies', label: t('harness.dependencies', 'Dependencies') },
     { key: 'sessions', label: t('harness.sessions', 'Sessions') },
   ];
 
@@ -975,6 +978,19 @@ function DetailPanel({
               <ReportsTab reports={reports} cycleSummary={cycleSummary} sessions={sessions} />
             )}
             {activeTab === 'timeline' && <TimelineTab events={events} />}
+            {activeTab === 'dependencies' && (
+              <div className="h-full" style={{ minHeight: 300 }}>
+                <DependencyGraph
+                  items={featureList?.items ?? []}
+                  dependencies={dependencies}
+                  emptyMessage={t('harness.dependenciesEmpty', 'No dependencies defined')}
+                  emptyHint={t(
+                    'harness.dependenciesEmptyHint',
+                    'Dependencies are created by the Planner during PGE orchestration'
+                  )}
+                />
+              </div>
+            )}
             {activeTab === 'sessions' && (
               <SessionsTab sessions={sessions} onNavigateToSession={onNavigateToSession} />
             )}
