@@ -103,6 +103,14 @@ fact|title|tags|content
     expect(result).not.toContain('fact|title|tags|content');
   });
 
+  test('strips block that is the entire message (no preceding text)', () => {
+    const text = `<session_knowledge>
+fact|title|tags|content
+</session_knowledge>`;
+
+    expect(stripSessionKnowledgeBlocks(text)).toBe('');
+  });
+
   test('handles text with no session_knowledge at all', () => {
     const text = 'Simple response with no knowledge block.';
     expect(stripSessionKnowledgeBlocks(text)).toBe(text);
@@ -275,6 +283,26 @@ fact|real entry|real-tag|this should be extracted
     expect(result.savedCount).toBe(1);
     expect(result.strippedText).toContain('<session_knowledge> blocks');
     expect(result.strippedText).not.toContain('real entry');
+  });
+
+  test('extracts when session_knowledge block is the entire message (no preceding text)', () => {
+    const text = `<session_knowledge>
+decision|code review findings|code-review,cleanup|Branch has unrelated changes that should be reverted
+</session_knowledge>`;
+
+    const result = extractAndSaveSessionKnowledge(text, 'app-test-solo');
+
+    expect(result.savedCount).toBe(1);
+    expect(result.strippedText).toBe('');
+    expect(mockSave).toHaveBeenCalledWith(
+      'Branch has unrelated changes that should be reverted',
+      'decision',
+      expect.objectContaining({
+        title: 'code review findings',
+        tags: ['code-review', 'cleanup'],
+        scope: 'session:app-test-solo',
+      })
+    );
   });
 
   test('handles no session_knowledge block at all', () => {
