@@ -1188,7 +1188,7 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                       )}
                       {harnessTab === 'timeline' && <TimelineTab events={events} />}
                       {harnessTab === 'dependencies' && (
-                        <div className="h-64">
+                        <div className="h-full min-h-[300px]">
                           <DependencyGraph
                             items={selectedFL?.items ?? []}
                             dependencies={dependencies}
