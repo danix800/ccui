@@ -112,7 +112,7 @@ const FloatingNotebook: React.FC<FloatingNotebookProps> = ({ onClose, visible = 
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDraggingSidebar.current || !contentRef.current) return;
       const rect = contentRef.current.getBoundingClientRect();
-      const newWidth = Math.min(Math.max(e.clientX - rect.left, 120), 400);
+      const newWidth = Math.min(Math.max(e.clientX - rect.left, 120), 600);
       setSidebarWidth(newWidth);
     };
     const handleMouseUp = () => {
