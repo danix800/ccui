@@ -122,8 +122,7 @@ export default function createContextEfficiencyRouter(
       const rows = contextEfficiencyDb.getTrends(days);
 
       const timeline = rows.map((row) => {
-        const cacheHitRate =
-          row.total_input > 0 ? row.total_cache_read / (row.total_cache_read + row.total_input) : 0;
+        const cacheHitRate = row.total_input > 0 ? row.total_cache_read / row.total_input : 0;
         return {
           date: row.date,
           sessionCount: row.session_count,
@@ -148,7 +147,7 @@ export default function createContextEfficiencyRouter(
 
       const totalCacheRead = rows.reduce((sum, r) => sum + r.total_cache_read, 0);
       const totalInput = rows.reduce((sum, r) => sum + r.total_input, 0);
-      const avgCacheHitRate = totalInput > 0 ? totalCacheRead / (totalCacheRead + totalInput) : 0;
+      const avgCacheHitRate = totalInput > 0 ? totalCacheRead / totalInput : 0;
 
       const dayMetrics: DayMetric[] = timeline.map((t) => ({
         avgMessagesPerSegment: t.avgMessagesPerSegment,
@@ -186,8 +185,7 @@ export default function createContextEfficiencyRouter(
       const rows = contextEfficiencyDb.getSessions(days, limit);
 
       const sessions = rows.map((row) => {
-        const cacheHitRate =
-          row.total_input > 0 ? row.total_cache_read / (row.total_cache_read + row.total_input) : 0;
+        const cacheHitRate = row.total_input > 0 ? row.total_cache_read / row.total_input : 0;
         return {
           sessionId: row.session_id,
           projectPath: row.project_path || '',
