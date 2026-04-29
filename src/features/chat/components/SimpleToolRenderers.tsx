@@ -33,6 +33,125 @@ type CreateDiffFunction = (oldStr: string, newStr: string) => unknown;
 /** OnFileOpen callback type */
 type OnFileOpenCallback = (filePath: string, diffInfo?: unknown) => void;
 
+const IMAGE_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.gif',
+  '.svg',
+  '.webp',
+  '.bmp',
+  '.ico',
+]);
+const MAX_PREVIEW_LINES = 200;
+
+function isImageFile(filePath: string): boolean {
+  const ext = filePath.toLowerCase().match(/\.[^.]+$/)?.[0] ?? '';
+  return IMAGE_EXTENSIONS.has(ext);
+}
+
+const FILE_ICON_PATH =
+  'M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253';
+
+interface ReadToolCardProps {
+  filePath: string;
+  filename: string;
+  content: string | null;
+  autoExpandTools: boolean;
+  onFileOpen?: OnFileOpenCallback;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+function ReadToolCard({
+  filePath,
+  filename,
+  content,
+  autoExpandTools,
+  onFileOpen,
+}: ReadToolCardProps): JSX.Element {
+  const showToggle = content != null && content.length > 0 && !isImageFile(filePath);
+
+  let displayContent = content ?? '';
+  let truncated = false;
+  if (showToggle) {
+    const lines = displayContent.split('\n');
+    if (lines.length > MAX_PREVIEW_LINES) {
+      displayContent = lines.slice(0, MAX_PREVIEW_LINES).join('\n');
+      truncated = true;
+    }
+  }
+
+  if (!showToggle) {
+    // No collapsible content — render a simple static row
+    return (
+      <div className="bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-gray-400 dark:border-gray-500 pl-3 py-2 my-2">
+        <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
+          <svg
+            className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={FILE_ICON_PATH} />
+          </svg>
+          <span className="font-medium">Read</span>
+          <button
+            onClick={() => onFileOpen && onFileOpen(filePath)}
+            className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-mono transition-colors"
+            title={filePath}
+          >
+            {filename}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Collapsible content — use <details>/<summary> so the entire row is clickable
+  return (
+    <details
+      className="bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-gray-400 dark:border-gray-500 pl-3 py-2 my-2 group/read-details"
+      open={autoExpandTools}
+    >
+      <summary className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+        <svg
+          className="w-3 h-3 text-gray-500 dark:text-gray-400 transition-transform duration-200 group-open/read-details:rotate-90"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+        </svg>
+        <svg
+          className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={FILE_ICON_PATH} />
+        </svg>
+        <span className="font-medium">Read</span>
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onFileOpen) onFileOpen(filePath);
+          }}
+          className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-mono transition-colors"
+          title={filePath}
+        >
+          {filename}
+        </button>
+      </summary>
+      <div className="mt-2">
+        <pre className="text-xs font-mono bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 rounded p-2 overflow-x-auto whitespace-pre">
+          <code>{displayContent}</code>
+        </pre>
+        {truncated && <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">...</div>}
+      </div>
+    </details>
+  );
+}
+
 /**
  * Render simple Read tool display
  * @param {Object} tool - Tool object with name, input, output
@@ -47,7 +166,8 @@ export function renderReadTool(
   _createDiff?: CreateDiffFunction,
   onFileOpen?: OnFileOpenCallback,
   _selectedProject?: SelectedProject | null,
-  _t?: TranslationFunction
+  _t?: TranslationFunction,
+  autoExpandTools?: boolean
 ): JSX.Element {
   const getReadFilePath = (value: ToolObject['input'] | null): string | null => {
     if (!value) return null;
@@ -71,35 +191,23 @@ export function renderReadTool(
     }
   }
 
+  const output = tool.output as
+    | { isError?: boolean; content?: string; rawContent?: string }
+    | null
+    | undefined;
+  const fileContent = output?.content ?? output?.rawContent ?? null;
+
   const filePath = getReadFilePath(input);
   if (filePath) {
-    const filename = filePath.split('/').pop();
+    const filename = filePath.split('/').pop() ?? filePath;
     return (
-      <div className="bg-gray-50/50 dark:bg-gray-800/30 border-l-2 border-gray-400 dark:border-gray-500 pl-3 py-2 my-2">
-        <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400">
-          <svg
-            className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-            />
-          </svg>
-          <span className="font-medium">Read</span>
-          <button
-            onClick={() => onFileOpen && onFileOpen(filePath)}
-            className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-mono transition-colors"
-            title={filePath}
-          >
-            {filename}
-          </button>
-        </div>
-      </div>
+      <ReadToolCard
+        filePath={filePath}
+        filename={filename}
+        content={fileContent}
+        autoExpandTools={autoExpandTools ?? false}
+        onFileOpen={onFileOpen}
+      />
     );
   }
 
@@ -113,12 +221,7 @@ export function renderReadTool(
           stroke="currentColor"
           viewBox="0 0 24 24"
         >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-          />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={FILE_ICON_PATH} />
         </svg>
         <span className="font-medium">Read file</span>
       </div>

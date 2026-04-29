@@ -888,7 +888,10 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         return renderReadTool(
           { name: toolNameStr, input, output: toolResultObj },
           createDiff,
-          onFileOpenForReadTool
+          onFileOpenForReadTool,
+          undefined,
+          undefined,
+          autoExpandTools
         );
       }
       if (toolNameStr === 'TodoWrite') {
