@@ -503,7 +503,11 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     if rpt.get("recommendation"):
                         lines.append(f"  Recommendation: {rpt['recommendation']}")
                     lines.append(f"  Created: {rpt.get('createdAt', 'unknown')}")
-                    lines.append(f"  Payload: {json.dumps(rpt.get('payload', {}), indent=2)}")
+                    payload_str = json.dumps(rpt.get('payload', {}), ensure_ascii=False)
+                    # Cap payload output at 4KB to avoid bloating context
+                    if len(payload_str) > 4096:
+                        payload_str = payload_str[:4096] + "... [truncated]"
+                    lines.append(f"  Payload: {payload_str}")
                     lines.append("")
                 return "\n".join(lines)
         except Exception as e:
@@ -578,7 +582,13 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     etype = evt.get("eventType", "unknown")
                     sid = evt.get("sessionId", "—")
                     payload = evt.get("payload")
-                    payload_str = f" | {json.dumps(payload)}" if payload else ""
+                    payload_str = ""
+                    if payload:
+                        raw = json.dumps(payload, ensure_ascii=False)
+                        # Cap event payload to keep timeline compact
+                        if len(raw) > 200:
+                            raw = raw[:200] + "..."
+                        payload_str = f" | {raw}"
                     lines.append(f"  [{ts}] {etype} (session: {sid}){payload_str}")
                 return "\n".join(lines)
         except Exception as e:

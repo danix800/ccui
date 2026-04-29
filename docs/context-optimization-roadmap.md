@@ -52,9 +52,9 @@ Phased execution plan for Track B (tool result size optimization) with measureme
 
 ### Phase 5: Layer 3 — MCP Result Audit (1 day)
 
-- [ ] Audit all 49 CCUI MCP tool response sizes
-- [ ] Identify verbose tools (>2KB typical response)
-- [ ] Optimize: trim unnecessary fields, add summary modes
+- [x] Audit all 49 CCUI MCP tool response sizes
+- [x] Identify verbose tools (>2KB typical response)
+- [x] Optimize: trim unnecessary fields, add summary modes
 - [ ] Measure: per-tool response size reduction
 
 ---

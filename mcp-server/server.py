@@ -98,17 +98,16 @@ async def list_projects() -> str:
 
             if response.status_code == 200:
                 projects = response.json()
-                # Format output
+                # Format output — compact one-line per project
                 result = []
                 for p in projects:
                     name = p.get('displayName') or p.get('name', 'Unknown')
                     path = p.get('fullPath') or p.get('path', '')
                     session_count = len(p.get('sessions', []))
-                    encoded_name = p.get('name', '')
-                    result.append(f"- **{name}**\n  Path: {path}\n  Encoded Name: {encoded_name}\n  Sessions: {session_count}")
+                    result.append(f"- {name} ({path}) [{session_count} sessions]")
 
                 if result:
-                    return f"Found {len(projects)} projects:\n\n" + "\n\n".join(result)
+                    return f"Found {len(projects)} projects:\n" + "\n".join(result)
                 else:
                     return "No projects found."
             else:
@@ -143,11 +142,11 @@ async def list_sessions(project_path: str) -> str:
                     session_id = s.get('id', 'Unknown')
                     summary = s.get('summary', 'No summary')
                     created = s.get('createdAt', 'Unknown')
-                    # Return full session ID for use in other operations
-                    result.append(f"- **ID**: `{session_id}`\n  Summary: {summary}\n  Created: {created}")
+                    # Compact one-line format
+                    result.append(f"- `{session_id}` — {summary} ({created})")
 
                 if result:
-                    return f"Found {len(sessions)} sessions:\n\n" + "\n\n".join(result)
+                    return f"Found {len(sessions)} sessions:\n" + "\n".join(result)
                 else:
                     return f"No sessions found for project {project_name}."
             else:
@@ -187,9 +186,10 @@ async def get_active_sessions() -> str:
                     session_id = s.get('sessionId', '')
                     status = s.get('status', 'Unknown')
                     project = s.get('projectPath', 'Unknown')
-                    result.append(f"- **{key}**\n  Session ID: {session_id}\n  Status: {status}\n  Project: {project}")
+                    # Compact one-line format
+                    result.append(f"- [{status}] `{session_id}` ({key}) — {project}")
 
-                return f"Active sessions ({len(sessions)}):\n\n" + "\n\n".join(result)
+                return f"Active sessions ({len(sessions)}):\n" + "\n".join(result)
             else:
                 return f"Error fetching active sessions: HTTP {response.status_code}"
     except Exception as e:
@@ -789,7 +789,7 @@ _log("MCP server ready.")
 
 def _fmt_knowledge_entry(e: dict) -> dict:
     """Format a knowledge entry dict for structured JSON tool responses."""
-    return {
+    result = {
         "id": e.get("id", ""),
         "title": e.get("title") or "",
         "content": e.get("content", ""),
@@ -800,8 +800,12 @@ def _fmt_knowledge_entry(e: dict) -> dict:
         "status": e.get("status", ""),
         "updatedAt": (e.get("updatedAt") or "")[:10],
         "useCount": e.get("useCount", 0),
-        "evidence": e.get("evidence", []),
     }
+    # Only include evidence if non-empty
+    evidence = e.get("evidence", [])
+    if evidence:
+        result["evidence"] = evidence
+    return result
 
 
 def _fmt_knowledge_catalog_entry(e: dict) -> dict:
@@ -1087,7 +1091,8 @@ async def list_knowledge(
                     "count": len(entries),
                     "total": total,
                     "offset": offset,
-                    "entries": [_fmt_knowledge_entry(e) for e in entries],
+                    "entries": [_fmt_knowledge_catalog_entry(e) for e in entries],
+                    "hint": "Use get_knowledge(entry_ids=[...]) to read full content.",
                 })
             else:
                 return f"Error listing knowledge: HTTP {response.status_code} — {response.text[:200]}"
@@ -1417,7 +1422,7 @@ async def archaeology_get_pending_sessions(
 async def archaeology_get_unprocessed_messages(
     session_id: str,
     project_path: str,
-    limit: int | None = None,
+    limit: int | None = 20,
     offset: int | None = None,
 ) -> str:
     """
@@ -1471,8 +1476,8 @@ async def archaeology_get_unprocessed_messages(
                     content = msg.get("content", "")
                     cursor = msg.get("cursor", "")
                     # Truncate very long messages for readability
-                    if isinstance(content, str) and len(content) > 2000:
-                        content = content[:2000] + "... [truncated]"
+                    if isinstance(content, str) and len(content) > 1000:
+                        content = content[:1000] + "... [truncated]"
                     lines.append(f"[cursor:{cursor}][{role}]: {content}\n")
 
                 return "\n".join(lines)

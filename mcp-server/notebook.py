@@ -67,7 +67,12 @@ def register(mcp_instance, url, headers_fn, log_fn):
                 if response.status_code == 200:
                     data = response.json()
                     nb = data.get("notebook", {})
-                    return json.dumps(nb, indent=2, ensure_ascii=False)
+                    # Return compact JSON — content field may be large
+                    return json.dumps({
+                        "id": nb.get("id"),
+                        "title": nb.get("title", ""),
+                        "content": nb.get("content", ""),
+                    }, ensure_ascii=False)
                 elif response.status_code == 404:
                     return f"Notebook {notebook_id} not found."
                 else:
