@@ -1531,6 +1531,8 @@ export {
   deleteSession,
   deleteAllSessions,
   clearSessionSummaryCache,
+  extractToolUseIds,
+  cleanupPagedOutToolResults,
 };
 
 export type {
