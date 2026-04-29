@@ -759,6 +759,58 @@ async function getSessionMessages(
 }
 
 // Delete a session from a project
+/**
+ * Extract all tool_use_id values from JSONL content.
+ * Used to identify page-out files that should be cleaned up when a session is deleted.
+ */
+function extractToolUseIds(jsonlContent: string): string[] {
+  const ids: string[] = [];
+  for (const line of jsonlContent.split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const data = JSON.parse(line);
+      const content = data?.message?.content;
+      if (!Array.isArray(content)) continue;
+      for (const block of content) {
+        if (block.type === 'tool_use' && block.id) {
+          ids.push(block.id);
+        }
+      }
+    } catch {
+      // Skip unparseable lines
+    }
+  }
+  return ids;
+}
+
+/**
+ * Delete page-out tool result files for the given tool_use_ids.
+ * Files are stored in {projectRoot}/.claude-code-ui/tool-results/{id}.txt
+ * Failures are logged but not thrown — cleanup is best-effort.
+ */
+async function cleanupPagedOutToolResults(toolUseIds: string[]): Promise<number> {
+  if (toolUseIds.length === 0) return 0;
+
+  // Resolve project root from the server's working directory
+  const toolResultsDir = path.join(process.cwd(), '.claude-code-ui', 'tool-results');
+  let deleted = 0;
+
+  for (const id of toolUseIds) {
+    const filePath = path.join(toolResultsDir, `${id}.txt`);
+    try {
+      await fs.unlink(filePath);
+      deleted++;
+    } catch {
+      // File may not exist (not all tool results get paged out)
+    }
+  }
+
+  if (deleted > 0) {
+    log.debug(`Cleaned up ${deleted} paged-out tool result files`);
+  }
+  return deleted;
+}
+
 async function deleteSession(projectName: string, sessionId: string): Promise<boolean> {
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
 
@@ -787,6 +839,10 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
       });
 
       if (hasSession) {
+        // Clean up paged-out tool result files before deleting JSONL
+        const toolUseIds = extractToolUseIds(content);
+        await cleanupPagedOutToolResults(toolUseIds);
+
         // One JSONL file = one session. Delete the entire file.
         await fs.unlink(jsonlFile);
         clearSessionSummaryCache();
@@ -798,6 +854,10 @@ async function deleteSession(projectName: string, sessionId: string): Promise<bo
     const directFile = path.join(projectDir, `${sessionId}.jsonl`);
     try {
       await fs.access(directFile);
+      const content = await fs.readFile(directFile, 'utf8');
+      const toolUseIds = extractToolUseIds(content);
+      await cleanupPagedOutToolResults(toolUseIds);
+
       await fs.unlink(directFile);
       clearSessionSummaryCache();
       return true;
@@ -823,6 +883,14 @@ async function deleteAllSessions(projectName: string): Promise<boolean> {
 
     for (const file of jsonlFiles) {
       const jsonlFile = path.join(projectDir, file);
+      // Clean up paged-out tool results before deleting
+      try {
+        const content = await fs.readFile(jsonlFile, 'utf8');
+        const toolUseIds = extractToolUseIds(content);
+        await cleanupPagedOutToolResults(toolUseIds);
+      } catch {
+        // Best-effort cleanup
+      }
       await fs.unlink(jsonlFile);
     }
 
