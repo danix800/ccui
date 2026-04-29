@@ -44,6 +44,65 @@ _log(f"  CLAUDE_CODE_UI_URL: {CLAUDE_CODE_UI_URL}")
 AUTH_TOKEN = os.environ.get("CLAUDE_CODE_UI_TOKEN", "")
 _log(f"  AUTH_TOKEN: {'set (' + str(len(AUTH_TOKEN)) + ' chars)' if AUTH_TOKEN else 'NOT SET'}")
 
+# ---------------------------------------------------------------------------
+# Role-based tool filtering (Track A P0 — context optimization)
+#
+# When CCUI_SESSION_ROLE is set (e.g. "generator" or "evaluator"), only tools
+# in the corresponding inclusion set are registered. This saves ~8K tokens
+# of tool schema per deterministic session.
+# ---------------------------------------------------------------------------
+_SESSION_ROLE = os.environ.get("CCUI_SESSION_ROLE", "")
+_log(f"  CCUI_SESSION_ROLE: {_SESSION_ROLE or '(not set — all tools)'}")
+
+# Inclusion sets per role. Tools not listed here are only available in "all" (default) mode.
+_GENERATOR_TOOLS = frozenset({
+    # CORE
+    "save_knowledge", "query_knowledge", "get_knowledge", "reinforce_knowledge", "send_message",
+    # DEV
+    "code_intelligence_skeleton", "code_intelligence_outline",
+    "code_intelligence_references", "code_intelligence_dependencies", "code_intelligence_search",
+    # GENERATOR-specific
+    "update_feature", "submit_completion", "get_feature_list", "get_feature_stats",
+})
+
+_EVALUATOR_TOOLS = frozenset({
+    # CORE
+    "save_knowledge", "query_knowledge", "get_knowledge", "reinforce_knowledge", "send_message",
+    # DEV
+    "code_intelligence_skeleton", "code_intelligence_outline",
+    "code_intelligence_references", "code_intelligence_dependencies", "code_intelligence_search",
+    # EVALUATOR-specific
+    "submit_evaluation", "get_report", "get_feature_list", "get_feature_stats",
+})
+
+_ROLE_TOOLS: dict[str, frozenset[str] | None] = {
+    "generator": _GENERATOR_TOOLS,
+    "evaluator": _EVALUATOR_TOOLS,
+    # No role / unknown role → None → register all tools (existing behavior)
+}
+
+_ACTIVE_TOOL_SET: frozenset[str] | None = _ROLE_TOOLS.get(_SESSION_ROLE)
+
+
+def should_register(tool_name: str) -> bool:
+    """Return True if the given tool should be registered for the current session role."""
+    return _ACTIVE_TOOL_SET is None or tool_name in _ACTIVE_TOOL_SET
+
+
+def role_tool():
+    """Like @role_tool() but skips registration if the current role doesn't need this tool.
+
+    Usage:
+        @role_tool()
+        async def my_tool(...):
+            ...
+    """
+    def decorator(fn):
+        if should_register(fn.__name__):
+            return mcp.tool()(fn)
+        return fn
+    return decorator
+
 
 def get_headers():
     """Get headers for API calls"""
@@ -82,7 +141,7 @@ def path_to_project_name(project_path: str) -> str:
     return re.sub(r'[\\/:\s~_.]', '-', project_path)
 
 
-@mcp.tool()
+@role_tool()
 async def list_projects() -> str:
     """
     List all projects available in Claude Code UI.
@@ -116,7 +175,7 @@ async def list_projects() -> str:
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def list_sessions(project_path: str) -> str:
     """
     List all sessions for a specific project.
@@ -155,7 +214,7 @@ async def list_sessions(project_path: str) -> str:
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def get_active_sessions() -> str:
     """
     Get all currently active Claude Code sessions across all projects.
@@ -196,7 +255,7 @@ async def get_active_sessions() -> str:
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def create_session(
     project_path: str,
     initial_message: str,
@@ -329,7 +388,7 @@ async def create_session(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def get_session_by_request(request_id: str) -> str:
     """
     Get session information by request ID.
@@ -365,7 +424,7 @@ async def get_session_by_request(request_id: str) -> str:
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def send_message(
     project_path: str,
     session_id: str,
@@ -410,7 +469,7 @@ async def send_message(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def abort_session(session_id: str) -> str:
     """
     Abort a running Claude Code session.
@@ -438,7 +497,7 @@ async def abort_session(session_id: str) -> str:
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def get_session_messages(
     project_path: str,
     session_id: str,
@@ -520,7 +579,7 @@ async def get_session_messages(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def delete_session(project_path: str, session_id: str) -> str:
     """
     Delete a session from a project.
@@ -550,7 +609,7 @@ async def delete_session(project_path: str, session_id: str) -> str:
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def delete_project(project_path: str, force: bool = False) -> str:
     """
     Delete a project from Claude Code UI.
@@ -582,7 +641,7 @@ async def delete_project(project_path: str, force: bool = False) -> str:
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def add_project(project_path: str) -> str:
     """
     Add a new project to Claude Code UI by its path.
@@ -734,21 +793,21 @@ if _mcp_dir not in sys.path:
 _log("Importing notebook module...")
 try:
     import notebook  # noqa: F401, E402
-    notebook.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
+    notebook.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log, should_register)
 except Exception as _e:
     _log(f"FAILED to import/register notebook: {_e}")
 
 _log("Importing media module...")
 try:
     import media  # noqa: F401, E402
-    media.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
+    media.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log, should_register)
 except Exception as _e:
     _log(f"FAILED to import/register media: {_e}")
 
 _log("Importing harness_tools module...")
 try:
     import harness_tools  # noqa: F401, E402
-    harness_tools.register_harness_tools(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
+    harness_tools.register_harness_tools(mcp, CLAUDE_CODE_UI_URL, get_headers, _log, should_register)
 except Exception as _e:
     _log(f"FAILED to import/register harness_tools: {_e}")
 
@@ -821,7 +880,7 @@ def _fmt_knowledge_catalog_entry(e: dict) -> dict:
     }
 
 
-@mcp.tool()
+@role_tool()
 async def save_knowledge(
     title: str,
     content: str,
@@ -927,7 +986,7 @@ async def save_knowledge(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def query_knowledge(
     query: str = "",
     scope: Optional[str] = None,
@@ -1001,7 +1060,7 @@ async def query_knowledge(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def get_knowledge(
     entry_ids: list[str],
 ) -> str:
@@ -1044,7 +1103,7 @@ async def get_knowledge(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def list_knowledge(
     scope: Optional[str] = None,
     category: Optional[str] = None,
@@ -1100,7 +1159,7 @@ async def list_knowledge(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def link_knowledge(
     entry_id: str,
     action: str,
@@ -1166,7 +1225,7 @@ async def link_knowledge(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def link_sessions(
     source_session_id: str,
     target_session_id: str,
@@ -1210,7 +1269,7 @@ async def link_sessions(
         return f"Error: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def reinforce_knowledge(
     entry_id: str,
     confidence: Optional[float] = None,
@@ -1248,7 +1307,7 @@ async def reinforce_knowledge(
         return f"Error reinforcing knowledge: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def cleanup_knowledge() -> str:
     """
     Run knowledge store cleanup (safe, idempotent):
@@ -1279,7 +1338,7 @@ async def cleanup_knowledge() -> str:
         return f"Error running cleanup: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def delete_knowledge(entry_id: str) -> str:
     """
     Soft-delete a knowledge entry. No longer appears in queries.
@@ -1306,7 +1365,7 @@ async def delete_knowledge(entry_id: str) -> str:
         return f"Error deleting knowledge entry: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def knowledge_metrics(days: int = 7) -> str:
     """
     Get knowledge store metrics: inventory, activity, and lifecycle stats.
@@ -1374,7 +1433,7 @@ async def knowledge_metrics(days: int = 7) -> str:
 # ============================================================================
 
 
-@mcp.tool()
+@role_tool()
 async def archaeology_get_pending_sessions(
     project_path: str,
     limit: int = 20,
@@ -1418,7 +1477,7 @@ async def archaeology_get_pending_sessions(
         return f"Error fetching pending sessions: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def archaeology_get_unprocessed_messages(
     session_id: str,
     project_path: str,
@@ -1487,7 +1546,7 @@ async def archaeology_get_unprocessed_messages(
         return f"Error fetching unprocessed messages: {str(e)}"
 
 
-@mcp.tool()
+@role_tool()
 async def archaeology_mark_processed(
     session_id: str,
     project_path: str,
@@ -1535,7 +1594,7 @@ async def archaeology_mark_processed(
 # ============================================================================
 
 
-@mcp.tool()
+@role_tool()
 async def code_intelligence_skeleton(
     project_path: Optional[str] = None,
     token_budget: int = 2000,
@@ -1577,7 +1636,7 @@ async def code_intelligence_skeleton(
         return f"Code intelligence unavailable: {str(e)}. Use Glob to explore the project structure."
 
 
-@mcp.tool()
+@role_tool()
 async def code_intelligence_outline(
     path: str,
     project_path: Optional[str] = None,
@@ -1633,7 +1692,7 @@ async def code_intelligence_outline(
         return f"Code intelligence unavailable: {str(e)}. Use Read tool to view the file."
 
 
-@mcp.tool()
+@role_tool()
 async def code_intelligence_references(
     symbol: str,
     project_path: Optional[str] = None,
@@ -1683,7 +1742,7 @@ async def code_intelligence_references(
         return f"Code intelligence unavailable: {str(e)}. Use Grep to search for references."
 
 
-@mcp.tool()
+@role_tool()
 async def code_intelligence_dependencies(
     path: str,
     project_path: Optional[str] = None,
@@ -1735,7 +1794,7 @@ async def code_intelligence_dependencies(
         return f"Code intelligence unavailable: {str(e)}. Use Grep to search for imports."
 
 
-@mcp.tool()
+@role_tool()
 async def code_intelligence_search(
     query: str,
     project_path: Optional[str] = None,
