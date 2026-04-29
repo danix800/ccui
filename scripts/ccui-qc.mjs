@@ -22,7 +22,7 @@
  * message copy only. The JSONL transcript is never modified.
  */
 
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -31,6 +31,10 @@ const __dirname = dirname(__filename)
 
 // Append to server.log in the project root (one level above scripts/)
 const SERVER_LOG = resolve(__dirname, '..', 'server.log')
+
+// Tool result page-out directory (one level above scripts/, under .claude-code-ui/)
+const TOOL_RESULTS_DIR = resolve(__dirname, '..', '.claude-code-ui', 'tool-results')
+let _toolResultsDirReady = false
 
 // ---------------------------------------------------------------------------
 // Constants  (source: microCompact.ts)
@@ -131,9 +135,48 @@ function collectCompactableToolIds(messages) {
 }
 
 /**
+ * Serialize a tool_result block's content to a string for file storage.
+ *
+ * @param {*} content - The tool_result content (string, array, or other)
+ * @returns {string}
+ */
+function serializeContent(content) {
+  if (typeof content === 'string') return content
+  try {
+    return JSON.stringify(content, null, 2)
+  } catch {
+    return String(content)
+  }
+}
+
+/**
+ * Write a tool result to disk before clearing it from the conversation.
+ * Returns the file path on success, or null on failure.
+ *
+ * @param {string} toolUseId - The globally unique tool_use_id
+ * @param {*}      content   - The original tool_result content
+ * @returns {string|null} File path or null
+ */
+function pageOutToolResult(toolUseId, content) {
+  try {
+    if (!_toolResultsDirReady) {
+      mkdirSync(TOOL_RESULTS_DIR, { recursive: true })
+      _toolResultsDirReady = true
+    }
+    const filePath = resolve(TOOL_RESULTS_DIR, `${toolUseId}.txt`)
+    writeFileSync(filePath, serializeContent(content))
+    return filePath
+  } catch (err) {
+    writeLog([`WARN page-out failed for ${toolUseId}: ${err?.message || err}`])
+    return null
+  }
+}
+
+/**
  * Apply selective content-clearing: replace tool_result content for IDs in
- * clearSet with CLEARED_MESSAGE. Returns a new messages array; only messages
- * with cleared results are re-created — others are shared references.
+ * clearSet with a reference to the paged-out file. Returns a new messages
+ * array; only messages with cleared results are re-created — others are
+ * shared references.
  *
  * Source: inlined messages.map() logic in maybeTimeBasedMicrocompact.
  * Named here as clearToolResults (no original standalone name — it was inlined).
@@ -152,10 +195,15 @@ function clearToolResults(messages, clearSet) {
       if (
         block.type === 'tool_result' &&
         clearSet.has(block.tool_use_id) &&
-        block.content !== CLEARED_MESSAGE
+        block.content !== CLEARED_MESSAGE &&
+        !String(block.content).startsWith('[Old tool result content cleared')
       ) {
         touched = true
-        return { ...block, content: CLEARED_MESSAGE }
+        const filePath = pageOutToolResult(block.tool_use_id, block.content)
+        const replacement = filePath
+          ? `[Old tool result content cleared, stored at ${filePath}]`
+          : CLEARED_MESSAGE
+        return { ...block, content: replacement }
       }
       return block
     })
