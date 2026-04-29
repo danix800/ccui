@@ -246,7 +246,7 @@ export default function createCodeIntelligenceRouter(
 
 // ── Formatting helpers ──────────────────────────────────────────────────────
 
-interface OutlineSymbol {
+export interface OutlineSymbol {
   name: string;
   kind: string;
   signature: string | null;
@@ -256,7 +256,7 @@ interface OutlineSymbol {
   parentName: string | null;
 }
 
-function formatOutline(
+export function formatOutline(
   filePath: string,
   symbols: OutlineSymbol[],
   projectPath?: string,
