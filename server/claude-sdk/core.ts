@@ -245,12 +245,27 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
     log.info('Injecting user preferences into session context', { theme, language });
   }
 
+  // Context-efficiency guidance — injected into every session to reduce Read-heavy patterns.
+  // ~70 tokens; targets the biggest context consumer (Read = 48.7% of tool results).
+  const contextEfficiencyGuidance = [
+    '<context-efficiency>',
+    '- Prefer code_intelligence_outline over full Read when exploring unfamiliar files',
+    '- Use Read with offset/limit for specific sections, not entire large files',
+    '- Use code_intelligence_search to find symbols instead of grep/Read scanning',
+    '- For MCP tools with pagination (get_session_messages, list_knowledge), always set limit and max_chars',
+    '</context-efficiency>',
+  ].join('\n');
+
+  const appendParts: string[] = [];
+  if (sessionContextParts.length > 0) {
+    appendParts.push(`<session-context>\n${sessionContextParts.join('\n')}\n</session-context>`);
+  }
+  appendParts.push(contextEfficiencyGuidance);
+
   sdkOptions.systemPrompt = {
     type: 'preset',
     preset: 'claude_code', // Required to use CLAUDE.md
-    ...(sessionContextParts.length > 0 && {
-      append: `<session-context>\n${sessionContextParts.join('\n')}\n</session-context>`,
-    }),
+    append: appendParts.join('\n\n'),
   };
 
   // Map setting sources for CLAUDE.md loading

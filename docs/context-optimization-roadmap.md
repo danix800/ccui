@@ -16,9 +16,18 @@ Phased execution plan for Track B (tool result size optimization) with measureme
 
 ### Phase 1: Layer 2 — Model Guidance (Quick Win, 0.5 day)
 
-- [ ] Add code_intelligence preference to session system prompt
-- [ ] Modify AI Master template to emphasize outline-first reading
-- [ ] Measure: compare Read call frequency and size before/after
+- [x] Add context-efficiency guidance to session systemPrompt.append (`server/claude-sdk/core.ts`)
+  - Prefer `code_intelligence_outline` over full Read for exploration
+  - Use Read with `offset`/`limit` for specific sections
+  - Use `code_intelligence_search` over grep/Read scanning
+  - Always use pagination params (limit, max_chars) on MCP tools
+  - ~70 tokens overhead per session — negligible vs. savings
+- [x] Existing AGENT.md already has "prefer code_intelligence tools" guidance (reinforced, not duplicated)
+- [ ] Measure: compare Read call frequency, avg Read size, and code_intelligence usage before/after
+  - **Metric 1**: `Read` calls/session (baseline: 54.3 calls/session, 4.1 KB avg)
+  - **Metric 2**: `code_intelligence_*` calls/session (baseline: near 0 in non-CCUI projects)
+  - **Metric 3**: Avg Read result size (target: < 2.5 KB effective via offset/limit usage)
+  - **Method**: Compare 7-day rolling averages from turn_metrics after deployment
 
 ### Phase 2: Layer 0 — Investigate clear_tool_uses Enablement (1 day)
 
@@ -27,11 +36,11 @@ Phased execution plan for Track B (tool result size optimization) with measureme
 - [ ] If accessible: configure and test with conservative settings
 - [ ] Track: context_management_events for clearing activity
 
-### Phase 3: Layer 1 — PostToolUse Hook (if Layer 0 blocked) (2 days)
+### Phase 3: Layer 1 — Per-Tool Page-Out Strategy (redesigned after revert) (2 days)
 
-- [ ] Implement PostToolUse hook for MCP tool result truncation
-- [ ] Smart truncation: outline + first/last lines for large results
-- [ ] Configure: threshold (20KB default), keep strategies
+- [ ] Implement per-tool page-out: `get_notebook`/`get_report` → always page-out to disk
+- [ ] Whitelist tools that pass through without truncation (e.g., `get_knowledge`)
+- [ ] Extreme safety net: >50KB generic threshold for any unclassified tool
 - [ ] Measure: MCP result size reduction, model behavior changes
 
 ### Phase 4: Dashboard + Comparison (1 day)
