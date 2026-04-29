@@ -16,6 +16,7 @@ import {
   handleQueryError,
 } from '@server/claude-sdk/message-loop';
 import { closePersistentQuery } from '@server/claude-sdk/persistent-queries';
+import { createPostToolUseHookMatchers } from '@server/claude-sdk/post-tool-truncation';
 import {
   addSession,
   getSession,
@@ -107,6 +108,8 @@ export interface SDKOptions {
   canUseTool?: unknown;
   skipWebFetchPreflight?: boolean;
   enableFileCheckpointing?: boolean;
+  // PostToolUse hooks for L1 context optimization (MCP result truncation)
+  hooks?: Record<string, unknown>;
 }
 
 /**
@@ -277,6 +280,11 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   // Enable file checkpointing so SDK sessions generate file-history-snapshot
   // entries in the JSONL, enabling the Files tab to show changed files.
   sdkOptions.enableFileCheckpointing = true;
+
+  // L1 context optimization: PostToolUse hook for MCP result truncation + page-out
+  sdkOptions.hooks = {
+    PostToolUse: createPostToolUseHookMatchers(),
+  };
 
   return sdkOptions;
 }

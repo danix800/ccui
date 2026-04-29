@@ -20,18 +20,22 @@ Phased execution plan for Track B (tool result size optimization) with measureme
 - [ ] Modify AI Master template to emphasize outline-first reading
 - [ ] Measure: compare Read call frequency and size before/after
 
-### Phase 2: Layer 0 — Investigate clear_tool_uses Enablement (1 day)
+### Phase 2: Layer 0 — Client-Side Microcompact (Done)
 
-- [ ] Test if `extraArgs` can pass context_management config
-- [ ] If not, file upstream SDK issue for context_management Options support
-- [ ] If accessible: configure and test with conservative settings
-- [ ] Track: context_management_events for clearing activity
+- [x] ~~Test if `extraArgs` can pass context_management config~~ (blocked: USER_TYPE=ant gate)
+- [x] Implemented client-side microcompact via cli.js patch (`scripts/ccui-qc.mjs`)
+- [x] Page-out: tool results written to `.claude-code-ui/tool-results/{tool_use_id}.txt` before clearing
+- [x] LLM can Read paged-out files to recover full content when needed
+- [x] Configurable via `CCUI_PATCHED_TOOL_USE_CLEAN_*` env vars
 
-### Phase 3: Layer 1 — PostToolUse Hook (if Layer 0 blocked) (2 days)
+### Phase 3: Layer 1 — PostToolUse Hook (Done)
 
-- [ ] Implement PostToolUse hook for MCP tool result truncation
-- [ ] Smart truncation: outline + first/last lines for large results
-- [ ] Configure: threshold (20KB default), keep strategies
+- [x] Implement PostToolUse hook for MCP tool result truncation (`server/claude-sdk/post-tool-truncation.ts`)
+- [x] Smart truncation: JSON arrays (keep first N + count), objects (preserve structure), text (head + tail lines)
+- [x] Page-out: full results stored to disk, truncated output includes file path reference
+- [x] `additionalContext` notifies LLM of truncation + how to access full result
+- [x] Configure: threshold via `CCUI_POST_TOOL_USE_TRUNCATE_THRESHOLD` (default 20KB)
+- [x] Unit tests: 19 tests covering all truncation strategies
 - [ ] Measure: MCP result size reduction, model behavior changes
 
 ### Phase 4: Dashboard + Comparison (1 day)
