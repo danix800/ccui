@@ -179,6 +179,11 @@ function computeStats(records: ToolCallRecord[]): ToolStats[] {
   return stats;
 }
 
+// ── Exports for testing ───────────────────────────────────────────────────
+
+export { computeStats, percentile, extractMcpToolCalls, getAllJsonlFiles };
+export type { ToolCallRecord, ToolStats };
+
 // ── Router ─────────────────────────────────────────────────────────────────
 
 export default function createMcpToolsRouter(dependencies: McpToolsDependencies): Router {
