@@ -550,7 +550,8 @@
       "stress": "压力测试",
       "costs": "开销",
       "dev": "开发",
-      "context": "上下文"
+      "context": "上下文",
+      "mcpTools": "MCP 工具"
     },
     "window": {
       "expand": "展开",
@@ -694,6 +695,26 @@
       "noSegments": "无段数据",
       "fileRead": "文件读取",
       "agentCall": "Agent 调用"
+    },
+    "mcpTools": {
+      "title": "MCP 工具使用统计",
+      "calls": "次调用",
+      "tools": "个工具",
+      "loading": "扫描会话中...",
+      "noData": "未发现 MCP 工具调用",
+      "ranges": {
+        "today": "今天",
+        "7d": "7 天",
+        "30d": "30 天",
+        "all": "全部"
+      },
+      "colTool": "工具",
+      "colCalls": "调用次数",
+      "colAvg": "平均",
+      "colMedian": "中位数",
+      "colP90": "P90",
+      "colMax": "最大",
+      "colTotal": "总计"
     }
   },
   "turnReview": {

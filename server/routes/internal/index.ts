@@ -8,6 +8,7 @@ import createArchiveRouter from '@server/routes/internal/archive';
 import createCodeIntelligenceRouter from '@server/routes/internal/code-intelligence';
 import createContextEfficiencyRouter from '@server/routes/internal/context-efficiency';
 import createKnowledgeRouter from '@server/routes/internal/knowledge';
+import createMcpToolsRouter from '@server/routes/internal/mcp-tools';
 import createMessagesRouter from '@server/routes/internal/messages';
 import createNotebooksRouter from '@server/routes/internal/notebooks';
 import createOrchestrationRouter from '@server/routes/internal/orchestration';
@@ -57,6 +58,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const harnessRouter = createHarnessRouter(authDeps);
   const contextEfficiencyRouter = createContextEfficiencyRouter(authDeps);
   const codeIntelligenceRouter = createCodeIntelligenceRouter(authDeps);
+  const mcpToolsRouter = createMcpToolsRouter(authDeps);
 
   // Use the routers
   router.use('/', projectsRouter);
@@ -72,6 +74,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', harnessRouter);
   router.use('/', contextEfficiencyRouter);
   router.use('/', codeIntelligenceRouter);
+  router.use('/', mcpToolsRouter);
 
   return router;
 }

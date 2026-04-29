@@ -550,7 +550,8 @@
       "stress": "Stress",
       "costs": "Costs",
       "dev": "Dev",
-      "context": "Context"
+      "context": "Context",
+      "mcpTools": "MCP Tools"
     },
     "window": {
       "expand": "Expand",
@@ -694,6 +695,26 @@
       "noSegments": "No segment data",
       "fileRead": "File Read",
       "agentCall": "Agent Call"
+    },
+    "mcpTools": {
+      "title": "MCP TOOL USAGE",
+      "calls": "calls",
+      "tools": "tools",
+      "loading": "Scanning sessions...",
+      "noData": "No MCP tool calls found",
+      "ranges": {
+        "today": "Today",
+        "7d": "7 Days",
+        "30d": "30 Days",
+        "all": "All"
+      },
+      "colTool": "Tool",
+      "colCalls": "Calls",
+      "colAvg": "Avg",
+      "colMedian": "Median",
+      "colP90": "P90",
+      "colMax": "Max",
+      "colTotal": "Total"
     }
   },
   "turnReview": {
