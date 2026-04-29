@@ -115,7 +115,7 @@ const InjectionEntryRow: React.FC<{
     <div
       className={`flex items-center gap-2 px-3 py-1.5 text-sm overflow-hidden ${isInactive ? 'opacity-50' : ''}`}
     >
-      <span className="flex-shrink-0 w-3 text-left text-[10px] text-gray-400 tabular-nums">
+      <span className="flex-shrink-0 w-5 text-left text-[10px] text-gray-400 tabular-nums">
         {index}
       </span>
       <ContentPopover content={entry.content} alwaysShow={!!entry.title} entryId={entry.id}>
