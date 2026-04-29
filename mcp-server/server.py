@@ -1614,9 +1614,10 @@ async def code_intelligence_outline(
                     for s in symbols:
                         export_tag = "export " if s.get("exported") else ""
                         line_range = f"L{s['lineStart']}" if s['lineStart'] == s['lineEnd'] else f"L{s['lineStart']}-L{s['lineEnd']}"
+                        read_hint = f"[read: offset={s['lineStart']}, limit={s['lineEnd'] - s['lineStart'] + 1}]"
                         indent = "  " if s.get("parentName") else ""
                         sig = s.get("signature") or f"{s['kind']} {s['name']}"
-                        lines.append(f"{indent}{export_tag}{sig}  // {line_range}")
+                        lines.append(f"{indent}{export_tag}{sig}  // {line_range}  {read_hint}")
                     return "\n".join(lines)
                 return data.get("hint", "File not indexed yet. Use Read tool to view the file.")
             elif response.status_code == 503:
@@ -1773,7 +1774,8 @@ async def code_intelligence_search(
                     for r in results:
                         export_tag = "export " if r.get("exported") else ""
                         sig = r.get("signature") or f"{r['kind']} {r['name']}"
-                        lines.append(f"  {r['file']}:{r['lineStart']}  {export_tag}{sig}")
+                        read_hint = f"[read: offset={r['lineStart']}, limit={r['lineEnd'] - r['lineStart'] + 1}]"
+                        lines.append(f"  {r['file']}:{r['lineStart']}  {export_tag}{sig}  {read_hint}")
                     return "\n".join(lines)
                 return data.get("hint", f"No results for '{query}'. Use Grep to search.")
             elif response.status_code == 503:

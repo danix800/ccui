@@ -283,6 +283,7 @@ function formatOutline(
     const exportTag = sym.exported ? 'export ' : '';
     const lineRange =
       sym.lineStart === sym.lineEnd ? `L${sym.lineStart}` : `L${sym.lineStart}-L${sym.lineEnd}`;
+    const readHint = `[read: offset=${sym.lineStart}, limit=${sym.lineEnd - sym.lineStart + 1}]`;
 
     if (sym.parentName && sym.parentName !== currentParent) {
       currentParent = sym.parentName;
@@ -290,9 +291,9 @@ function formatOutline(
 
     const indent = sym.parentName ? '  ' : '';
     if (sym.signature) {
-      lines.push(`${indent}${exportTag}${sym.signature}  // ${lineRange}`);
+      lines.push(`${indent}${exportTag}${sym.signature}  // ${lineRange}  ${readHint}`);
     } else {
-      lines.push(`${indent}${exportTag}${sym.kind} ${sym.name}  // ${lineRange}`);
+      lines.push(`${indent}${exportTag}${sym.kind} ${sym.name}  // ${lineRange}  ${readHint}`);
     }
 
     // Add body preview for functions/methods (first 3 lines after declaration)
