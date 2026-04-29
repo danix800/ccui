@@ -1,0 +1,277 @@
+/**
+ * CCUI Microcompact — size-aware tool result clearing
+ *
+ * Loaded dynamically by the stub injected into cli.js by patch-clear-tool-uses.js.
+ * Implements a variant of Claude Code's maybeTimeBasedMicrocompact that clears
+ * old tool results based on token size rather than a time gap.
+ *
+ * Original source: claude-code/src/services/compact/microCompact.ts
+ * All function and constant names below match their originals in that file.
+ *
+ * Configuration (env vars — "PATHCHED" spelling is intentional):
+ *   CCUI_PATHCHED_TOOL_USE_CLEAN_TRIGGER_THRESHOLD  (default 40)
+ *     Start clearing when this many compactable tool results exist.
+ *   CCUI_PATHCHED_TOOL_USE_CLEAN_KEEP_RECENT        (default 30)
+ *     Always preserve this many most-recent results, regardless of size.
+ *   CCUI_PATHCHED_TOOL_USE_CLEAN_MIN_TOKENS         (default 2000)
+ *     Only clear results exceeding this estimated token count.
+ *   CCUI_PATHCHED_TOOL_USE_CLEAN_DEBUG              (if set to any value)
+ *     Write per-call debug log to /tmp/ccui-patched-cc-debug-<pid>.log
+ *
+ * Effect: replaces tool_result content with CLEARED_MESSAGE in the API-bound
+ * message copy only. The JSONL transcript is never modified.
+ */
+
+import { appendFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const __filename = fileURLToPath(import.meta.url)
+const __dirname = dirname(__filename)
+
+// Append to server.log in the project root (one level above scripts/)
+const SERVER_LOG = resolve(__dirname, '..', 'server.log')
+
+// ---------------------------------------------------------------------------
+// Constants  (source: microCompact.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Replacement string for cleared tool results.
+ * Source: TIME_BASED_MC_CLEARED_MESSAGE / TOOL_RESULT_CLEARED_MESSAGE
+ */
+const CLEARED_MESSAGE = '[Old tool result content cleared]'
+
+/**
+ * Approximate token size assigned to image and document blocks.
+ * Source: IMAGE_MAX_TOKEN_SIZE
+ */
+const IMAGE_TOKEN_SIZE = 2000
+
+/**
+ * Tool names whose results are eligible for clearing.
+ * Source: COMPACTABLE_TOOLS in microCompact.ts
+ * Extended at runtime by CCUI_PATHCHED_TOOL_USE_CLEAN_EXTRA_TOOLS (comma-separated).
+ */
+const COMPACTABLE_TOOLS = new Set([
+  'Read',       // FILE_READ_TOOL_NAME
+  'Bash',       // BASH_TOOL_NAME  (part of SHELL_TOOL_NAMES)
+  'PowerShell', // POWERSHELL_TOOL_NAME  (part of SHELL_TOOL_NAMES)
+  'Grep',       // GREP_TOOL_NAME
+  'Glob',       // GLOB_TOOL_NAME
+  'WebSearch',  // WEB_SEARCH_TOOL_NAME
+  'WebFetch',   // WEB_FETCH_TOOL_NAME
+  'Edit',       // FILE_EDIT_TOOL_NAME
+  'Write',      // FILE_WRITE_TOOL_NAME
+])
+
+if (process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_EXTRA_TOOLS) {
+  for (const name of process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_EXTRA_TOOLS.split(',')) {
+    const trimmed = name.trim()
+    if (trimmed) COMPACTABLE_TOOLS.add(trimmed)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Token estimation  (source: tokenEstimation.ts, microCompact.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Rough token count from string length.
+ * Source: roughTokenCountEstimation(content, bytesPerToken=4)
+ */
+function roughTokenCountEstimation(text) {
+  return Math.round(text.length / 4)
+}
+
+/**
+ * Estimate the token cost of a single tool_result block.
+ * Source: calculateToolResultTokens in microCompact.ts
+ *
+ * @param {object} block - A tool_result content block
+ * @returns {number} Estimated token count
+ */
+function calculateToolResultTokens(block) {
+  if (!block.content) return 0
+  if (typeof block.content === 'string') {
+    return roughTokenCountEstimation(block.content)
+  }
+  // Array of TextBlockParam | ImageBlockParam | DocumentBlockParam
+  return block.content.reduce((sum, item) => {
+    if (item.type === 'text') return sum + roughTokenCountEstimation(item.text)
+    if (item.type === 'image' || item.type === 'document') return sum + IMAGE_TOKEN_SIZE
+    return sum
+  }, 0)
+}
+
+// ---------------------------------------------------------------------------
+// Core microcompact logic  (source: microCompact.ts)
+// ---------------------------------------------------------------------------
+
+/**
+ * Walk messages and collect tool_use IDs whose tool name is in COMPACTABLE_TOOLS,
+ * in encounter order (oldest first).
+ * Source: collectCompactableToolIds in microCompact.ts
+ *
+ * @param {object[]} messages
+ * @returns {string[]} Ordered array of compactable tool_use IDs
+ */
+function collectCompactableToolIds(messages) {
+  const ids = []
+  for (const message of messages) {
+    if (message.type === 'assistant' && Array.isArray(message.message.content)) {
+      for (const block of message.message.content) {
+        if (block.type === 'tool_use' && COMPACTABLE_TOOLS.has(block.name)) {
+          ids.push(block.id)
+        }
+      }
+    }
+  }
+  return ids
+}
+
+/**
+ * Apply selective content-clearing: replace tool_result content for IDs in
+ * clearSet with CLEARED_MESSAGE. Returns a new messages array; only messages
+ * with cleared results are re-created — others are shared references.
+ *
+ * Source: inlined messages.map() logic in maybeTimeBasedMicrocompact.
+ * Named here as clearToolResults (no original standalone name — it was inlined).
+ *
+ * @param {object[]} messages
+ * @param {Set<string>} clearSet - tool_use IDs to clear
+ * @returns {object[]} New messages array with cleared results
+ */
+function clearToolResults(messages, clearSet) {
+  return messages.map(message => {
+    if (message.type !== 'user' || !Array.isArray(message.message.content)) {
+      return message
+    }
+    let touched = false
+    const newContent = message.message.content.map(block => {
+      if (
+        block.type === 'tool_result' &&
+        clearSet.has(block.tool_use_id) &&
+        block.content !== CLEARED_MESSAGE
+      ) {
+        touched = true
+        return { ...block, content: CLEARED_MESSAGE }
+      }
+      return block
+    })
+    if (!touched) return message
+    return { ...message, message: { ...message.message, content: newContent } }
+  })
+}
+
+// ---------------------------------------------------------------------------
+// Debug logging
+// ---------------------------------------------------------------------------
+
+// Match server.log format: [ISO] \x1b[2m[DEBUG]\x1b[0m [module] message
+const LOG_MODULE = 'ccui-microcompact'
+const LOG_PREFIX_DEBUG = '\x1b[2m[DEBUG]\x1b[0m'
+
+function writeLog(lines) {
+  try {
+    const ts = new Date().toISOString()
+    const entry = lines
+      .map(line => `[${ts}] ${LOG_PREFIX_DEBUG} [${LOG_MODULE}] ${line}\n`)
+      .join('')
+    appendFileSync(SERVER_LOG, entry)
+  } catch {
+    // Logging must never break the query — swallow silently
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Main export
+// ---------------------------------------------------------------------------
+
+/**
+ * Size-aware microcompact: clears large old tool results before each API call.
+ *
+ * Corresponds to microcompactMessages (qc in the bundle). pW4() (the original
+ * pre-flight call inside qc) is invoked by the stub in cli.js before delegating
+ * here, so this function does not need to call it.
+ *
+ * @param {object[]} messages - Full conversation messages (API format)
+ * @param {object}   _toolUseContext - Unused; forwarded for signature compat
+ * @param {string}   _querySource    - Unused; forwarded for signature compat
+ * @returns {{ messages: object[] }}
+ */
+export default function microcompact(messages, _toolUseContext, _querySource) {
+  const triggerThreshold = Number(
+    process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_TRIGGER_THRESHOLD ?? 40,
+  )
+  const keepRecent = Number(
+    process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_KEEP_RECENT ?? 30,
+  )
+  const minTokens = Number(
+    process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_MIN_TOKENS ?? 2000,
+  )
+  const debug = Boolean(process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_DEBUG)
+
+  const compactableIds = collectCompactableToolIds(messages)
+
+  // --- Below threshold: nothing to do ---
+  if (compactableIds.length <= triggerThreshold) {
+    if (debug) {
+      writeLog([
+        `pid=${process.pid} compactable=${compactableIds.length}/${triggerThreshold} → below threshold, skip`,
+      ])
+    }
+    return { messages }
+  }
+
+  // --- Above threshold: determine what to clear ---
+
+  // The most recent keepRecent IDs are always preserved regardless of size
+  const keepSet = new Set(compactableIds.slice(-keepRecent))
+
+  // Build id → tool_result block map for token estimation
+  const resultMap = new Map()
+  for (const message of messages) {
+    if (message.type === 'user' && Array.isArray(message.message.content)) {
+      for (const block of message.message.content) {
+        if (block.type === 'tool_result') {
+          resultMap.set(block.tool_use_id, block)
+        }
+      }
+    }
+  }
+
+  // Collect IDs to clear: old (not in keepSet) AND large (> minTokens)
+  const clearSet = new Set()
+  for (const id of compactableIds) {
+    if (!keepSet.has(id)) {
+      const block = resultMap.get(id)
+      if (block && calculateToolResultTokens(block) > minTokens) {
+        clearSet.add(id)
+      }
+    }
+  }
+
+  // --- Debug log ---
+  if (debug) {
+    const lines = [
+      `pid=${process.pid} compactable=${compactableIds.length}` +
+        ` threshold=${triggerThreshold} keep=${keepRecent} min=${minTokens}t` +
+        ` cleared=${clearSet.size}`,
+    ]
+    let totalTokensSaved = 0
+    for (const id of clearSet) {
+      const tokens = calculateToolResultTokens(resultMap.get(id))
+      totalTokensSaved += tokens
+      lines.push(`  CLEAR ${id} ${tokens}t`)
+    }
+    if (clearSet.size > 0) lines.push(`  tokens_saved=${totalTokensSaved}`)
+    writeLog(lines)
+  }
+
+  if (clearSet.size === 0) {
+    return { messages }
+  }
+
+  return { messages: clearToolResults(messages, clearSet) }
+}
