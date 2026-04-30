@@ -150,6 +150,12 @@ const RawMcpView: React.FC<{
           <thead>
             <tr style={{ backgroundColor: colors.headerBg }}>
               <th
+                className="text-right px-2 py-1.5 font-medium w-8"
+                style={{ borderBottom: `1px solid ${colors.border}` }}
+              >
+                #
+              </th>
+              <th
                 className="text-left px-2 py-1.5 font-medium"
                 style={{ borderBottom: `1px solid ${colors.border}` }}
               >
@@ -194,8 +200,17 @@ const RawMcpView: React.FC<{
             </tr>
           </thead>
           <tbody>
-            {data.stats.map((tool) => (
+            {data.stats.map((tool, idx) => (
               <tr key={tool.toolName} className="hover:bg-gray-800/30 transition-colors">
+                <td
+                  className="text-right px-2 py-1.5 tabular-nums w-8"
+                  style={{
+                    borderBottom: `1px solid ${colors.border}`,
+                    color: colors.textSecondary,
+                  }}
+                >
+                  {idx + 1}
+                </td>
                 <td
                   className="px-2 py-1.5 font-mono truncate max-w-[200px]"
                   style={{ borderBottom: `1px solid ${colors.border}` }}
@@ -308,6 +323,12 @@ const CcuiActionView: React.FC<{
           <thead>
             <tr style={{ backgroundColor: colors.headerBg }}>
               <th
+                className="text-right px-2 py-1.5 font-medium w-8"
+                style={{ borderBottom: `1px solid ${colors.border}` }}
+              >
+                #
+              </th>
+              <th
                 className="text-left px-2 py-1.5 font-medium"
                 style={{ borderBottom: `1px solid ${colors.border}` }}
               >
@@ -364,8 +385,17 @@ const CcuiActionView: React.FC<{
             </tr>
           </thead>
           <tbody>
-            {data.stats.map((item) => (
+            {data.stats.map((item, idx) => (
               <tr key={item.action} className="hover:bg-gray-800/30 transition-colors">
+                <td
+                  className="text-right px-2 py-1.5 tabular-nums w-8"
+                  style={{
+                    borderBottom: `1px solid ${colors.border}`,
+                    color: colors.textSecondary,
+                  }}
+                >
+                  {idx + 1}
+                </td>
                 <td
                   className="px-2 py-1.5 font-mono truncate max-w-[200px]"
                   style={{ borderBottom: `1px solid ${colors.border}` }}
