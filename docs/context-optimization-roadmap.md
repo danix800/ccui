@@ -1,10 +1,29 @@
 # Context Optimization — Implementation Roadmap
 
-Phased execution plan for Track B (tool result size optimization) with measurement gates.
+Phased execution plan with measurement gates. Updated 2026-04-30 to reflect actual implementation status.
 
 ---
 
-## Implementation Phases
+## Track A: MCP Tool Injection Reduction — ✅ COMPLETED
+
+**Final approach: Pure Facade Pattern** (P0 role-based filtering and P1 lazy expansion were implemented then reverted in favor of a simpler design.)
+
+- [x] 56 independent MCP tools → 1 `ccui_action(action, params)` facade tool
+- [x] Dynamic docstring generation: `_build_docstring(high_freq)` lists top-N high-frequency action full signatures + remaining actions as compact table
+- [x] `action_call_log` DB table: records every call (action, bytes, error) for usage-based ranking
+- [x] Dynamic high-frequency action ordering from usage metrics at startup
+- [x] MCP server split into 7 modules: `session_tools`, `knowledge_tools`, `archaeology_tools`, `code_intelligence_tools`, `harness_tools`, `notebook`, `media`
+- [x] Frontend adapted: MessageComponent, permission-approval, McpToolsTab dual view, MediaRenderer
+- [x] All old MCP tool name references updated to new short names across codebase
+
+**Abandoned approaches:**
+
+- ~~P0: Role-based tool filtering~~ — Reverted (`74673745`)
+- ~~P1: Facade + `notifications/tools/list_changed` lazy expansion~~ — Reverted (`74673745`)
+
+---
+
+## Track B: Tool Result Size Optimization — Phases
 
 ### Phase 0: Measurement Foundation (1-2 days)
 
@@ -14,7 +33,7 @@ Phased execution plan for Track B (tool result size optimization) with measureme
 - [ ] Add context_management_events table
 - [ ] Create baseline snapshot script
 
-### Phase 1: Layer 2 — Model Guidance (Quick Win, 0.5 day)
+### Phase 1: Layer 2 — Model Guidance (Quick Win, 0.5 day) — ✅ COMPLETED
 
 - [x] Add context-efficiency guidance to session systemPrompt.append (`server/claude-sdk/core.ts`)
   - Prefer `code_intelligence_outline` over full Read for exploration
@@ -50,9 +69,9 @@ Phased execution plan for Track B (tool result size optimization) with measureme
 - [ ] Implement before/after comparison API
 - [ ] Experiment selector UI
 
-### Phase 5: Layer 3 — MCP Result Audit (1 day)
+### Phase 5: Layer 3 — MCP Result Audit (1 day) — ✅ COMPLETED
 
-- [x] Audit all 49 CCUI MCP tool response sizes
+- [x] Audit all 56 CCUI MCP actions (post-facade rename)
 - [x] Identify verbose tools (>2KB typical response)
 - [x] Optimize: trim unnecessary fields, add summary modes
 - [ ] Measure: per-tool response size reduction
@@ -71,21 +90,20 @@ Phased execution plan for Track B (tool result size optimization) with measureme
 
 ---
 
-## Dependencies
+## Dependencies (Track B remaining phases)
 
 - **Phase 0** has no dependencies — start immediately
-- **Phase 1** requires no code changes to SDK — can run in parallel with Phase 0
 - **Phase 2** depends on Phase 0 (need metrics to measure impact)
 - **Phase 3** is a fallback if Phase 2 is blocked by SDK limitations
 - **Phase 4** depends on Phase 0 (needs new metrics tables)
-- **Phase 5** can run in parallel with any phase
 
 ```mermaid
 %%{init: {'theme': 'dark'}}%%
 graph LR
+    TA["Track A: Facade ✅"] -.->|"done"| TA
+    P1["Phase 1: Model Guidance ✅"] -.->|"done"| P1
+    P5["Phase 5: MCP Audit ✅"] -.->|"done"| P5
     P0["Phase 0: Metrics"] --> P2["Phase 2: clear_tool_uses"]
     P0 --> P4["Phase 4: Dashboard"]
-    P1["Phase 1: Model Guidance"] -.->|"parallel"| P0
     P2 -->|"if blocked"| P3["Phase 3: PostToolUse Hook"]
-    P5["Phase 5: MCP Audit"] -.->|"parallel"| P0
 ```

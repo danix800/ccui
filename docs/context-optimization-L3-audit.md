@@ -1,16 +1,23 @@
-# L3 — MCP Tool Response Audit & Optimization
+# L3 — MCP Action Response Audit & Optimization
 
 ## Audit Date: 2026-04-29
 
 ## Methodology
 
-Reviewed all MCP tool implementations in:
+Reviewed all MCP action implementations across the modular MCP server:
 
-- `mcp-server/server.py` (44 tool definitions)
+- `mcp-server/server.py` (entry point + core actions)
+- `mcp-server/session_tools.py` (session management)
+- `mcp-server/knowledge_tools.py` (knowledge CRUD + queries)
+- `mcp-server/archaeology_tools.py` (session archaeology)
+- `mcp-server/code_intelligence_tools.py` (code analysis)
 - `mcp-server/harness_tools.py` (feature list/report management)
 - `mcp-server/notebook.py` (notebook CRUD)
+- `mcp-server/media.py` (image/video generation)
 
-Assessed each tool's typical response payload size, format efficiency, and optimization opportunity.
+All 56 actions are exposed via a single `ccui_action(action, params)` facade tool.
+
+Assessed each action's typical response payload size, format efficiency, and optimization opportunity.
 
 ---
 
@@ -69,7 +76,7 @@ Assessed each tool's typical response payload size, format efficiency, and optim
 
 ## Summary of Changes
 
-### `mcp-server/server.py`
+### `mcp-server/server.py` + `mcp-server/knowledge_tools.py` + `mcp-server/session_tools.py` + `mcp-server/archaeology_tools.py`
 
 1. **`list_knowledge`** — switched from `_fmt_knowledge_entry` to `_fmt_knowledge_catalog_entry` + added hint for `get_knowledge()` follow-up
 2. **`list_projects`** — one-line format, dropped internal `encodedName`
