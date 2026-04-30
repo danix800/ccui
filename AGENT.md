@@ -36,8 +36,8 @@ See `docs/superpowers-dev-workflow.md` for the full workflow: brainstorming → 
 ### Steps
 
 1. **Create worktree**: `npm run worktree:create <feature-name>` — wait for completion, verify with `ls -la .worktrees/<feature-name>`
-2. **Register project**: `add_project({ project_path: '/Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>' })`
-3. **Create session** in the worktree (NOT main) via `create_session`, with `model: 'claude-opus-4-6'`, `permission_mode: 'bypass_all'`. Pass `parent_session_id`/`parent_project_path` if you want the child to reply.
+2. **Register project**: `add_proj({ project_path: '/Users/dingfei/Sources/claudecodeui/.worktrees/<feature-name>' })`
+3. **Create session** in the worktree (NOT main) via `new_session`, with `model: 'claude-opus-4-6'`, `permission_mode: 'bypass_all'`. Pass `parent_app_session_id`/`parent_project_path` if you want the child to reply.
 4. **Report back** to user. Do NOT merge until user explicitly approves.
 
 ### Merge (only after explicit user approval)

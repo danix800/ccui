@@ -73,7 +73,7 @@ npm run worktree:create <feature-name>
 然后注册为项目（如果使用 CCUI）：
 
 ```javascript
-add_project({ project_path: '.worktrees/<feature-name>' });
+add_proj({ project_path: '.worktrees/<feature-name>' });
 ```
 
 ### 阶段 4：writing-plans（worktree 内）
@@ -94,10 +94,10 @@ add_project({ project_path: '.worktrees/<feature-name>' });
 
 PGE 工作流由主会话（Planner）编排：
 
-1. `create_feature_list()` 创建功能清单
-2. `create_session()` 启动 Generator 子会话（`<role>generator</role>`），传入 plan 文件路径和 feature list ID
+1. `fl_create()` 创建功能清单
+2. `new_session()` 启动 Generator 子会话（`<role>generator</role>`），传入 plan 文件路径和 feature list ID
 3. Generator 完成后回调，Planner 通过 `get_report()` 获取交付报告
-4. `create_session()` 启动 Evaluator 子会话（`<role>evaluator</role>`），审查 Generator 的工作
+4. `new_session()` 启动 Evaluator 子会话（`<role>evaluator</role>`），审查 Generator 的工作
 5. 根据 Evaluator 的 recommendation（approve / require_fix / human_review）决定下一步
 
 详细流程参考知识库中的 "Harness Engineering: PGE Workflow" 条目。

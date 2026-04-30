@@ -110,18 +110,6 @@ Run: pnpm test  // Correct command from CLAUDE.md
 | ---------- | ---------------------------------------------------- |
 | `send_msg` | Send message to any session (parent, child, or peer) |
 
-Legacy tools (`report_to_master`, `get_pending_reports`, `mark_report_handled`, `send_to_ai_master`, `get_message_stats`) still exist but are superseded by the callback pattern below.
-
-### Task Orchestration
-
-| Tool                        | Description                |
-| --------------------------- | -------------------------- |
-| `create_orchestration_task` | Create a task for tracking |
-| `update_orchestration_task` | Update task status         |
-| `list_orchestration_tasks`  | List tasks with filters    |
-| `get_ready_tasks`           | Get tasks ready to execute |
-| `get_orchestration_stats`   | Get task statistics        |
-
 ## Project Paths
 
 **Default path**: `/Users/dingfei/Sources/${PROJECT_NAME}`
