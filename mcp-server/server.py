@@ -301,84 +301,132 @@ def _action_help(name: str) -> str:
 
 
 # ============================================================================
+# Action grouping & docstring generation
+# ============================================================================
+
+# Module → group name mapping (order determines display order)
+_MODULE_GROUPS: list[tuple[str, str]] = [
+    ("session_tools", "Sessions"),
+    ("knowledge_tools", "Knowledge"),
+    ("archaeology_tools", "Archaeology"),
+    ("code_intelligence_tools", "Code Intelligence"),
+    ("harness_tools", "Harness"),
+    ("notebook", "Notebooks"),
+    ("media", "Media"),
+]
+
+# High-frequency actions shown with full signatures in the docstring.
+# All others are listed by name only, grouped by module.
+_HIGH_FREQ_ACTIONS: list[str] = [
+    "create_session",
+    "send_message",
+    "get_session_messages",
+    "get_active_sessions",
+    "list_sessions",
+    "create_feature_list",
+    "update_feature",
+    "get_feature_list",
+    "get_feature_stats",
+    "create_generator",
+    "create_evaluator",
+    "save_knowledge",
+    "query_knowledge",
+    "get_knowledge",
+    "code_intelligence_outline",
+]
+
+
+def _derive_action_groups() -> dict[str, list[str]]:
+    """Derive {group_name: [action_names]} from loaded modules."""
+    groups: dict[str, list[str]] = {}
+
+    # Assign each action to its group by checking which module defined it
+    assigned: set[str] = set()
+    for mod_name, group_name in _MODULE_GROUPS:
+        mod = sys.modules.get(mod_name)
+        if not mod or not hasattr(mod, "get_tools"):
+            groups[group_name] = []
+            continue
+        # Get the set of action names this module provides
+        try:
+            if mod_name == "session_tools":
+                keys = set(mod.get_tools(CLAUDE_CODE_UI_URL, get_headers, _log, FROM_PROJECT_PATH).keys())
+            else:
+                keys = set(mod.get_tools(CLAUDE_CODE_UI_URL, get_headers, _log).keys())
+        except Exception:
+            keys = set()
+        # Only include actions that are actually in _ACTIONS
+        module_actions = [k for k in keys if k in _ACTIONS and k not in assigned]
+        groups[group_name] = sorted(module_actions)
+        assigned.update(module_actions)
+
+    # Any unassigned actions go into an "Other" group
+    unassigned = sorted(set(_ACTIONS.keys()) - assigned)
+    if unassigned:
+        groups["Other"] = unassigned
+
+    return groups
+
+
+# Cache the group mapping (computed once at module load)
+_ACTION_GROUPS: dict[str, list[str]] = _derive_action_groups()
+
+
+def _build_docstring() -> str:
+    """Generate ccui_action docstring dynamically from _ACTIONS registry."""
+    high_freq_set = set(_HIGH_FREQ_ACTIONS)
+
+    lines = [
+        "Unified Claude Code UI action dispatcher. All CCUI operations go through this tool.",
+        "",
+        f"## High-frequency actions ({len(_HIGH_FREQ_ACTIONS)} with full signatures):",
+        "",
+    ]
+
+    # Full signatures for high-frequency actions
+    for name in _HIGH_FREQ_ACTIONS:
+        if name in _ACTIONS:
+            lines.append(_action_signature(name))
+
+    # Grouped remaining actions (name only)
+    lines.append("")
+    lines.append("## Other actions by group:")
+    lines.append("")
+    for _, group_name in _MODULE_GROUPS:
+        names = _ACTION_GROUPS.get(group_name, [])
+        other_names = [n for n in names if n not in high_freq_set]
+        if other_names:
+            lines.append(f"{group_name}: {', '.join(other_names)}")
+
+    # Usage
+    lines.append("")
+    lines.append("## Usage:")
+    lines.append('  action="help"                         → list all actions')
+    lines.append('  action="help", params={"name": "X"}   → full signature + docs for action X')
+    lines.append('  action="create_session", params={...} → execute action with given params')
+
+    return "\n".join(lines)
+
+
+# ============================================================================
 # The single facade tool
 # ============================================================================
 
 @mcp.tool()
 async def ccui_action(action: str, params: dict = {}) -> str:
-    """
-    Unified Claude Code UI action dispatcher. All CCUI operations go through this tool.
-
-    ## High-frequency actions (full signatures):
-
-    create_session(project_path: str, initial_message: str, model: str = 'claude-sonnet-4-6', provider: str = 'claude', permission_mode: str = 'auto_safe', enable_permission_hook: bool = False, wait_for_session_id: bool = True, parent_session_id: str = None, parent_project_path: str = None)
-    send_message(project_path: str, session_id: str, message: str, permission_mode: str = None)
-    get_session_messages(project_path: str, session_id: str, limit: int = 10, offset: int = 0, max_chars: int = 1000, direction: str = 'desc', conversation_only: bool = True)
-    get_active_sessions()
-    list_sessions(project_path: str)
-    create_feature_list(session_id: str, name: str, features: list, description: str = None, brief: str = None, scope_files: list = None, project_path: str = None)
-    update_feature(feature_id: str, status: str, notes: str = None, session_id: str = None)
-    get_feature_list(session_id: str = None, status: str = None, feature_list_id: str = None)
-    get_feature_stats(session_id: str = None, feature_list_id: str = None)
-    create_generator(feature_list_id: str, task: str, assigned_items: list = None, project_path: str = None, model: str = 'claude-opus-4-6', permission_mode: str = 'bypass_all', parent_session_id: str = None, parent_project_path: str = None)
-    create_evaluator(feature_list_id: str, generator_session_id: str, task: str = None, project_path: str = None, model: str = 'claude-opus-4-6', permission_mode: str = 'bypass_all', parent_session_id: str = None, parent_project_path: str = None)
-    save_knowledge(title: str, content: str, category: str, scope: str, tags: list = [], confidence: float = 0.7, evidence: list = [], supersedes: list = [], project_id: str = None, branch: str = None, source_type: str = 'session', source_tool: str = None, source_id: str = None)
-    query_knowledge(query: str = '', scope: str = None, project_id: str = None, category: str = None, tags: list = [], min_confidence: float = 0.3, limit: int = 20, include_deprecated: bool = False)
-    get_knowledge(entry_ids: list)
-    code_intelligence_outline(path: str, project_path: str = None, include_private: bool = False, include_body_preview: bool = False)
-
-    ## Other actions by group:
-
-    Sessions: list_projects, get_session_by_request, abort_session, delete_session, delete_project, add_project
-    Knowledge: list_knowledge, link_knowledge, link_sessions, reinforce_knowledge, cleanup_knowledge, delete_knowledge, knowledge_metrics
-    Archaeology: archaeology_get_pending_sessions, archaeology_get_unprocessed_messages, archaeology_mark_processed
-    Code Intelligence: code_intelligence_skeleton, code_intelligence_references, code_intelligence_dependencies, code_intelligence_search
-    Harness: submit_completion, submit_evaluation, get_report, query_observability, get_harness_timeline, delete_feature_list, delete_harness_report, delete_harness_session, estimate_scope, set_budget_class, add_dependency, get_dependencies, validate_decomposition, get_pge_summary
-    Notebooks: list_notebooks, get_notebook, create_notebook, update_notebook, delete_notebook
-    Media: generate_image, generate_video
-
-    ## Usage:
-      action="help"                         → list all actions
-      action="help", params={"name": "X"}   → full signature + docs for action X
-      action="create_session", params={...} → execute action with given params
-    """
+    """Placeholder — replaced dynamically below."""
     # --- Meta: help action ---
     if action == "help":
         name = params.get("name") if params else None
         if name:
             return _action_help(name)
-        # Full list grouped
-        groups = {
-            "Sessions": ["list_projects", "list_sessions", "get_active_sessions",
-                         "create_session", "get_session_by_request", "send_message",
-                         "abort_session", "get_session_messages", "delete_session",
-                         "delete_project", "add_project"],
-            "Knowledge": ["save_knowledge", "query_knowledge", "get_knowledge",
-                          "list_knowledge", "link_knowledge", "link_sessions",
-                          "reinforce_knowledge", "cleanup_knowledge",
-                          "delete_knowledge", "knowledge_metrics"],
-            "Archaeology": ["archaeology_get_pending_sessions",
-                            "archaeology_get_unprocessed_messages",
-                            "archaeology_mark_processed"],
-            "Code Intelligence": ["code_intelligence_skeleton",
-                                  "code_intelligence_outline",
-                                  "code_intelligence_references",
-                                  "code_intelligence_dependencies",
-                                  "code_intelligence_search"],
-            "Harness": ["create_feature_list", "update_feature", "get_feature_list",
-                        "get_feature_stats", "submit_completion", "submit_evaluation",
-                        "get_report", "query_observability", "get_harness_timeline",
-                        "delete_feature_list", "delete_harness_report",
-                        "delete_harness_session", "estimate_scope", "set_budget_class",
-                        "add_dependency", "get_dependencies", "validate_decomposition",
-                        "create_generator", "create_evaluator", "get_pge_summary"],
-            "Notebooks": ["list_notebooks", "get_notebook", "create_notebook",
-                          "update_notebook", "delete_notebook"],
-            "Media": ["generate_image", "generate_video"],
-        }
+        # Full list grouped (uses cached _ACTION_GROUPS)
         lines = [f"Available actions ({len(_ACTIONS)} total):\n"]
-        for group, names in groups.items():
-            lines.append(f"\n## {group}")
+        for _, group_name in _MODULE_GROUPS:
+            names = _ACTION_GROUPS.get(group_name, [])
+            if not names:
+                continue
+            lines.append(f"\n## {group_name}")
             for n in names:
                 lines.append(f"  {_action_signature(n)}")
         return "\n".join(lines)
@@ -406,6 +454,12 @@ async def ccui_action(action: str, params: dict = {}) -> str:
         return result
     except Exception as e:
         return f"Error executing '{action}': {type(e).__name__}: {e}"
+
+
+# Dynamically assign the docstring AFTER decoration — FastMCP reads __doc__
+# at list_tools() time, not at decoration time, so this works.
+ccui_action.__doc__ = _build_docstring()
+_log(f"ccui_action docstring generated ({len(ccui_action.__doc__)} chars)")
 
 
 # ============================================================================
