@@ -313,6 +313,21 @@ def _derive_action_groups() -> dict[str, list[str]]:
 _ACTION_GROUPS: dict[str, list[str]] = _derive_action_groups()
 
 
+def _action_brief(name: str) -> str:
+    """Return the first non-empty line of an action's docstring, or ''."""
+    fn = _ACTIONS.get(name)
+    if not fn:
+        return ""
+    doc = inspect.getdoc(fn)
+    if not doc:
+        return ""
+    for line in doc.splitlines():
+        stripped = line.strip()
+        if stripped:
+            return stripped
+    return ""
+
+
 def _build_docstring(high_freq: list[str]) -> str:
     """Generate ccui_action docstring. Pure function — no side effects."""
     high_freq_set = set(high_freq)
@@ -322,29 +337,40 @@ def _build_docstring(high_freq: list[str]) -> str:
         "",
     ]
 
-    # Full signatures for high-frequency actions (only if we have data)
+    # Full signatures + one-line description for high-frequency actions
     if high_freq_set:
-        lines.append(f"## High-frequency actions ({len(high_freq_set)} with full signatures):")
+        lines.append(f"## Top actions (full signatures):")
         lines.append("")
         for name in high_freq:
             if name in _ACTIONS:
-                lines.append(_action_signature(name))
+                brief = _action_brief(name)
+                sig = _action_signature(name)
+                if brief:
+                    lines.append(f"{sig}")
+                    lines.append(f"  {brief}")
+                else:
+                    lines.append(sig)
         lines.append("")
 
-    # Grouped actions (name only, excluding high-freq ones)
-    lines.append("## Actions by group:")
+    # Grouped actions with brief descriptions
+    lines.append("## All actions by group:")
     lines.append("")
     for _, group_name in _MODULE_GROUPS:
         names = _ACTION_GROUPS.get(group_name, [])
         other_names = [n for n in names if n not in high_freq_set]
         if other_names:
-            lines.append(f"{group_name}: {', '.join(other_names)}")
+            lines.append(f"### {group_name}")
+            for n in other_names:
+                brief = _action_brief(n)
+                if brief:
+                    lines.append(f"  {n} — {brief}")
+                else:
+                    lines.append(f"  {n}")
+            lines.append("")
 
     # Usage
-    lines.append("")
     lines.append("## Usage:")
-    lines.append('  action="help"                         → list all actions')
-    lines.append('  action="help", params={"name": "X"}   → full signature + docs for action X')
+    lines.append('  action="help", params={"name": "X"}   → full docs for action X')
     lines.append('  action="new_session", params={...}    → execute action with given params')
 
     return "\n".join(lines)
