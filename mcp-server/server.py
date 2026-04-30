@@ -60,6 +60,11 @@ _log(f"  CLAUDE_CODE_UI_URL: {CLAUDE_CODE_UI_URL}")
 AUTH_TOKEN = os.environ.get("CLAUDE_CODE_UI_TOKEN", "")
 _log(f"  AUTH_TOKEN: {'set (' + str(len(AUTH_TOKEN)) + ' chars)' if AUTH_TOKEN else 'NOT SET'}")
 
+# Dynamic top-N configuration for docstring generation
+CCUI_MCP_TOOLS_TOP_N = int(os.environ.get("CCUI_MCP_TOOLS_TOP_N", "15"))
+CCUI_MCP_TOOLS_FLUSH_INTERVAL = int(os.environ.get("CCUI_MCP_TOOLS_FLUSH_INTERVAL", "20"))
+_log(f"  CCUI_MCP_TOOLS_TOP_N: {CCUI_MCP_TOOLS_TOP_N}, CCUI_MCP_TOOLS_FLUSH_INTERVAL: {CCUI_MCP_TOOLS_FLUSH_INTERVAL}")
+
 
 def get_headers():
     """Get headers for API calls"""
@@ -309,6 +314,63 @@ def _action_help(name: str) -> str:
 
 
 # ============================================================================
+# Usage tracking — in-memory counts flushed to backend periodically
+# ============================================================================
+
+_usage_counts: dict[str, int] = {}
+_usage_total_calls: int = 0
+
+
+def _flush_usage_counts():
+    """POST accumulated counts to backend and reset. Best-effort, non-blocking."""
+    global _usage_counts, _usage_total_calls
+    if not _usage_counts:
+        return
+    import urllib.request
+    import urllib.error
+
+    batch = [{"action": k, "count": v} for k, v in _usage_counts.items()]
+    _usage_counts = {}
+    _usage_total_calls = 0
+
+    url = f"{CLAUDE_CODE_UI_URL}/api/internal/action-usage/record"
+    body = json.dumps({"batch": batch}).encode("utf-8")
+    try:
+        req = urllib.request.Request(url, data=body, method="POST", headers={
+            "Content-Type": "application/json",
+            **({("Authorization"): f"Bearer {AUTH_TOKEN}"} if AUTH_TOKEN else {}),
+        })
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            resp.read()
+        _log(f"Flushed {len(batch)} action counts to backend")
+    except Exception as e:
+        _log(f"Failed to flush usage counts: {e}")
+        # Put them back so we don't lose data
+        for item in batch:
+            _usage_counts[item["action"]] = _usage_counts.get(item["action"], 0) + item["count"]
+
+
+def _load_top_actions(n: int) -> list[str]:
+    """Load top-N action names from backend. Returns [] on failure."""
+    import urllib.request
+    import urllib.error
+
+    url = f"{CLAUDE_CODE_UI_URL}/api/internal/action-usage/top?n={n}&days=30"
+    try:
+        req = urllib.request.Request(url, method="GET", headers={
+            **({("Authorization"): f"Bearer {AUTH_TOKEN}"} if AUTH_TOKEN else {}),
+        })
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            data = json.loads(resp.read().decode())
+            actions = [item["name"] for item in data.get("actions", []) if item["name"] in _ACTIONS]
+            _log(f"Loaded top-{n} actions from backend: {actions}")
+            return actions
+    except Exception as e:
+        _log(f"Failed to load top actions: {e}")
+        return []
+
+
+# ============================================================================
 # Action grouping & docstring generation
 # ============================================================================
 
@@ -321,26 +383,6 @@ _MODULE_GROUPS: list[tuple[str, str]] = [
     ("harness_tools", "Harness"),
     ("notebook", "Notebooks"),
     ("media", "Media"),
-]
-
-# High-frequency actions shown with full signatures in the docstring.
-# All others are listed by name only, grouped by module.
-_HIGH_FREQ_ACTIONS: list[str] = [
-    "new_session",
-    "send_msg",
-    "session_msgs",
-    "active_sessions",
-    "sessions",
-    "fl_create",
-    "fl_update",
-    "fl_get",
-    "fl_stats",
-    "new_generator",
-    "new_evaluator",
-    "mem_save",
-    "mem_query",
-    "mem_get",
-    "code_outline",
 ]
 
 
@@ -380,25 +422,26 @@ def _derive_action_groups() -> dict[str, list[str]]:
 _ACTION_GROUPS: dict[str, list[str]] = _derive_action_groups()
 
 
-def _build_docstring() -> str:
-    """Generate ccui_action docstring dynamically from _ACTIONS registry."""
-    high_freq_set = set(_HIGH_FREQ_ACTIONS)
+def _build_docstring(high_freq: list[str]) -> str:
+    """Generate ccui_action docstring. Pure function — no side effects."""
+    high_freq_set = set(high_freq)
 
     lines = [
         "Unified Claude Code UI action dispatcher. All CCUI operations go through this tool.",
         "",
-        f"## High-frequency actions ({len(_HIGH_FREQ_ACTIONS)} with full signatures):",
-        "",
     ]
 
-    # Full signatures for high-frequency actions
-    for name in _HIGH_FREQ_ACTIONS:
-        if name in _ACTIONS:
-            lines.append(_action_signature(name))
+    # Full signatures for high-frequency actions (only if we have data)
+    if high_freq_set:
+        lines.append(f"## High-frequency actions ({len(high_freq_set)} with full signatures):")
+        lines.append("")
+        for name in high_freq:
+            if name in _ACTIONS:
+                lines.append(_action_signature(name))
+        lines.append("")
 
-    # Grouped remaining actions (name only)
-    lines.append("")
-    lines.append("## Other actions by group:")
+    # Grouped actions (name only, excluding high-freq ones)
+    lines.append("## Actions by group:")
     lines.append("")
     for _, group_name in _MODULE_GROUPS:
         names = _ACTION_GROUPS.get(group_name, [])
@@ -411,10 +454,9 @@ def _build_docstring() -> str:
     lines.append("## Usage:")
     lines.append('  action="help"                         → list all actions')
     lines.append('  action="help", params={"name": "X"}   → full signature + docs for action X')
-    lines.append('  action="create_session", params={...} → execute action with given params')
+    lines.append('  action="new_session", params={...}    → execute action with given params')
 
     return "\n".join(lines)
-
 
 # ============================================================================
 # The single facade tool
@@ -459,15 +501,15 @@ async def ccui_action(action: str, params: dict = {}) -> str:
     # Execute
     try:
         result = await fn(*bound.args, **bound.kwargs)
+        # Track usage (best-effort)
+        global _usage_total_calls
+        _usage_counts[action] = _usage_counts.get(action, 0) + 1
+        _usage_total_calls += 1
+        if _usage_total_calls >= CCUI_MCP_TOOLS_FLUSH_INTERVAL:
+            _flush_usage_counts()
         return result
     except Exception as e:
         return f"Error executing '{action}': {type(e).__name__}: {e}"
-
-
-# Dynamically assign the docstring AFTER decoration — FastMCP reads __doc__
-# at list_tools() time, not at decoration time, so this works.
-ccui_action.__doc__ = _build_docstring()
-_log(f"ccui_action docstring generated ({len(ccui_action.__doc__)} chars)")
 
 
 # ============================================================================
@@ -493,9 +535,16 @@ def _startup_health_check():
 
 
 _startup_health_check()
-_log("MCP server ready — facade mode (1 tool: ccui_action).")
 
+# Generate docstring: load top-N from backend, fall back to empty (groups only)
+_top_actions = _load_top_actions(CCUI_MCP_TOOLS_TOP_N)
+ccui_action.__doc__ = _build_docstring(_top_actions)
+_log(f"ccui_action docstring: {len(ccui_action.__doc__)} chars, "
+     f"top-{len(_top_actions)} from {'backend' if _top_actions else 'fallback (empty)'}")
+
+_log("MCP server ready — facade mode (1 tool: ccui_action).")
 
 if __name__ == "__main__":
     _log("Starting MCP server via mcp.run()...")
+    _log("===")
     mcp.run()

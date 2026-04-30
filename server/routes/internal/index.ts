@@ -2,6 +2,7 @@ import express from 'express';
 
 import createHarnessRouter from '@server/harness/routes/harness';
 import { authenticateToken } from '@server/middleware/auth';
+import createActionUsageRouter from '@server/routes/internal/action-usage';
 import createAiMasterRouter from '@server/routes/internal/ai-master';
 import createArchaeologyRouter from '@server/routes/internal/archaeology';
 import createArchiveRouter from '@server/routes/internal/archive';
@@ -59,6 +60,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const contextEfficiencyRouter = createContextEfficiencyRouter(authDeps);
   const codeIntelligenceRouter = createCodeIntelligenceRouter(authDeps);
   const mcpToolsRouter = createMcpToolsRouter(authDeps);
+  const actionUsageRouter = createActionUsageRouter(authDeps);
 
   // Use the routers
   router.use('/', projectsRouter);
@@ -75,6 +77,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', contextEfficiencyRouter);
   router.use('/', codeIntelligenceRouter);
   router.use('/', mcpToolsRouter);
+  router.use('/', actionUsageRouter);
 
   return router;
 }

@@ -1235,6 +1235,27 @@ const runMigrations = (): void => {
         `);
       }
     }
+
+    // Migration: Create action_usage table (MCP facade action frequency tracking)
+    {
+      const actionUsageTables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='action_usage'")
+        .all() as TableInfo[];
+      if (actionUsageTables.length === 0) {
+        log.info('Running migration: Creating action_usage table');
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS action_usage (
+            action_name TEXT NOT NULL,
+            date TEXT NOT NULL DEFAULT (date('now')),
+            call_count INTEGER DEFAULT 0,
+            error_count INTEGER DEFAULT 0,
+            UNIQUE(action_name, date)
+          );
+          CREATE INDEX IF NOT EXISTS idx_action_usage_action ON action_usage(action_name);
+          CREATE INDEX IF NOT EXISTS idx_action_usage_date ON action_usage(date);
+        `);
+      }
+    }
   } catch (error) {
     const err = error as Error;
     log.error('Error running migrations', { err });
