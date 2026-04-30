@@ -923,6 +923,15 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         }
       }
 
+      // Readable display name: show action for ccui_action facade
+      const displayToolName =
+        toolNameStr === 'mcp__claude-code-ui__ccui_action' &&
+        input &&
+        typeof input === 'object' &&
+        typeof (input as Record<string, unknown>).action === 'string'
+          ? `mcp__claude-code-ui__ccui_action(action: ${(input as Record<string, unknown>).action})`
+          : toolNameStr;
+
       // Handle simple tool renderers that don't need the card wrapper
       if (toolNameStr === 'Read' || toolNameStr === 'read_file') {
         // Register image paths for navigation (mirrors v1-baseline behavior)
@@ -988,7 +997,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                       d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
                     />
                   </svg>
-                  <span className="font-medium flex-shrink-0">{toolNameStr}</span>
+                  <span className="font-medium flex-shrink-0">{displayToolName}</span>
                   <span className="text-gray-400 dark:text-gray-500 flex-shrink-0">•</span>
                   {toolInputStr &&
                     (() => {
@@ -1120,7 +1129,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 </div>
                 <div className="flex flex-col">
                   <span className="font-semibold text-gray-900 dark:text-white text-sm">
-                    {toolNameStr}
+                    {displayToolName}
                   </span>
                   {subtitle && (
                     <span className="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[400px]">
@@ -1305,7 +1314,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 </div>
                 <div className="flex flex-col">
                   <span className="font-semibold text-gray-900 dark:text-white text-sm flex items-center">
-                    {toolNameStr}
+                    {displayToolName}
                     {toolNameStr === 'Bash' && message.cwd && <BashInfoPopover cwd={message.cwd} />}
                   </span>
                 </div>
