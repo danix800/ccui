@@ -27,10 +27,18 @@ from typing import Optional
 from mcp.server.fastmcp import FastMCP
 
 
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_LOG_DIR = os.path.join(_PROJECT_ROOT, ".claude-code-ui")
+_LOG_FILE = os.path.join(_LOG_DIR, "mcp-server.log")
+os.makedirs(_LOG_DIR, exist_ok=True)
+_log_fh = open(_LOG_FILE, "a", encoding="utf-8")
+
+
 def _log(msg: str):
     ts = _time.strftime("%Y-%m-%d %H:%M:%S")
-    line = f"[{ts}] [MCP] {msg}"
-    print(line, file=_sys.stderr, flush=True)
+    line = f"[{ts}] [MCP] {msg}\n"
+    _log_fh.write(line)
+    _log_fh.flush()
 
 
 _log(f"server.py loading (pid={os.getpid()})...")
