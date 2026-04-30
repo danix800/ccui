@@ -16,6 +16,21 @@ interface KnowledgeDependencies {
 
 const VALID_CATEGORIES = ['pattern', 'decision', 'gotcha', 'preference', 'fact'] as const;
 
+/**
+ * Resolve an entry ID that may be a short prefix (< 36 chars) to a full UUID.
+ * Returns { id } on success, or { error, status } on failure.
+ */
+function resolveEntryId(idOrPrefix: string): { id: string } | { error: string; status: number } {
+  if (idOrPrefix.length >= 36) return { id: idOrPrefix };
+  const matches = knowledgeDb.getByIds([idOrPrefix]);
+  if (matches.length === 1) return { id: matches[0].id };
+  if (matches.length === 0) return { error: 'Entry not found', status: 404 };
+  return {
+    error: `Ambiguous prefix '${idOrPrefix}', matches ${matches.length} entries`,
+    status: 400,
+  };
+}
+
 function isValidScope(scope: unknown): scope is KnowledgeScope {
   if (typeof scope !== 'string') return false;
   return (
@@ -285,9 +300,14 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     express.json(),
     (req: Request, res: Response): void => {
       try {
+        const resolved = resolveEntryId(req.params.id);
+        if ('error' in resolved) {
+          res.status(resolved.status).json({ error: resolved.error });
+          return;
+        }
         const { confidence } = (req.body as Record<string, unknown>) ?? {};
         const result = knowledgeRepo.reinforce(
-          req.params.id,
+          resolved.id,
           typeof confidence === 'number' ? confidence : undefined
         );
         if (!result.success) {
@@ -486,10 +506,13 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
   // DELETE /api/internal/knowledge/:id — delete entry
   // ============================================================================
   router.delete('/knowledge/:id', localhostOnly, (req: Request, res: Response): void => {
-    const { id } = req.params;
-
     try {
-      const deleted = knowledgeRepo.delete(id);
+      const resolved = resolveEntryId(req.params.id);
+      if ('error' in resolved) {
+        res.status(resolved.status).json({ error: resolved.error });
+        return;
+      }
+      const deleted = knowledgeRepo.delete(resolved.id);
       if (!deleted) {
         res.status(404).json({ error: 'Knowledge entry not found' });
         return;
@@ -509,7 +532,11 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
     localhostOnly,
     express.json(),
     (req: Request, res: Response): void => {
-      const { id } = req.params;
+      const resolved = resolveEntryId(req.params.id);
+      if ('error' in resolved) {
+        res.status(resolved.status).json({ error: resolved.error });
+        return;
+      }
       const { action, targetId, reason } = req.body as Record<string, unknown>;
 
       const validActions = ['supersede', 'deprecate', 'contest'];
@@ -518,11 +545,22 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
         return;
       }
 
+      // Also resolve targetId if it's a short prefix
+      let resolvedTargetId = (targetId as string) ?? null;
+      if (resolvedTargetId && resolvedTargetId.length < 36) {
+        const targetResolved = resolveEntryId(resolvedTargetId);
+        if ('error' in targetResolved) {
+          res.status(targetResolved.status).json({ error: `target: ${targetResolved.error}` });
+          return;
+        }
+        resolvedTargetId = targetResolved.id;
+      }
+
       try {
         const result = knowledgeRepo.link(
-          id,
+          resolved.id,
           action as 'supersede' | 'deprecate' | 'contest',
-          (targetId as string) ?? null,
+          resolvedTargetId,
           reason as string | undefined
         );
         if (!result.success) {
