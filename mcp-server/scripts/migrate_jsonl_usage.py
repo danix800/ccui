@@ -77,6 +77,24 @@ _OLD_TO_NEW: dict[str, str] = {
     "delete_notebook": "del_note",
     "generate_image": "gen_img",
     "generate_video": "gen_vid",
+    # Facade meta-action aliases
+    "list_actions": "help",
+}
+
+# Tools that existed historically but have been removed from the codebase.
+# These are skipped during migration to keep stats clean.
+_DELETED_ACTIONS: set[str] = {
+    "open_preview",
+    "close_preview",
+    "get_archived_session",
+    "list_archived_sessions",
+    "search_archives",
+    "get_message_stats",
+    "get_orchestration_stats",
+    "list_orchestration_tasks",
+    "get_pending_permissions",
+    "list_organizations",
+    "list_tools",
 }
 
 # MCP tool name prefix used by Claude Code UI
@@ -99,10 +117,20 @@ def extract_action_from_tool_call(tool_name: str, tool_input: dict) -> str | Non
 
     if action_part == "ccui_action":
         # Facade style: action is in input params
-        return tool_input.get("action")
+        action = tool_input.get("action")
+        if not action:
+            return None
+        # Apply same mapping and filtering to facade calls
+        action = _OLD_TO_NEW.get(action, action)
+        if action in _DELETED_ACTIONS:
+            return None
+        return action
     else:
         # Pre-facade: tool name IS the action (needs mapping)
-        return _OLD_TO_NEW.get(action_part, action_part)
+        mapped = _OLD_TO_NEW.get(action_part, action_part)
+        if mapped in _DELETED_ACTIONS:
+            return None
+        return mapped
 
 
 @dataclass
