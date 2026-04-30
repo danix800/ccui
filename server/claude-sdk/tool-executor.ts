@@ -88,47 +88,22 @@ function toPermissionToolInput(input: unknown): ToolInput | string {
 }
 
 /**
- * Harness engineering tools that are auto-allowed for all sessions
- * These allow Generator/Evaluator sessions to track features and submit reports
+ * Harness engineering tools that are auto-allowed for all sessions.
+ * Note: Since the facade tool (ccui_action) is auto-allowed by the
+ * permission evaluator, this list is kept for defense-in-depth only.
  */
-const HARNESS_SESSION_TOOLS = [
-  'mcp__claude-code-ui__create_feature_list',
-  'mcp__claude-code-ui__update_feature',
-  'mcp__claude-code-ui__get_feature_list',
-  'mcp__claude-code-ui__get_feature_stats',
-  'mcp__claude-code-ui__submit_completion',
-  'mcp__claude-code-ui__submit_evaluation',
-  'mcp__claude-code-ui__get_report',
-  'mcp__claude-code-ui__query_observability',
-];
+const HARNESS_SESSION_TOOLS = ['mcp__claude-code-ui__ccui_action'];
 
 /**
- * AI Master orchestration tools that are auto-allowed
- * These tools allow AI Master to manage sessions without circular permission dependencies
+ * AI Master orchestration tools that are auto-allowed.
+ * The ccui_action facade covers all CCUI actions; non-MCP tools
+ * (ListMcpResourcesTool, ReadMcpResourceTool) are listed explicitly.
  */
 const AI_MASTER_ORCHESTRATION_TOOLS = [
-  // Project and session management
-  'mcp__claude-code-ui__list_projects',
-  'mcp__claude-code-ui__add_project',
-  'mcp__claude-code-ui__delete_project',
-  'mcp__claude-code-ui__list_sessions',
-  'mcp__claude-code-ui__get_session_messages',
-  'mcp__claude-code-ui__get_active_sessions',
-  'mcp__claude-code-ui__create_session',
-  'mcp__claude-code-ui__send_message',
-  'mcp__claude-code-ui__abort_session',
-  'mcp__claude-code-ui__delete_session',
+  'mcp__claude-code-ui__ccui_action',
   // MCP resource reading (safe read-only operations)
   'ListMcpResourcesTool',
   'ReadMcpResourceTool',
-  // Notebook management
-  'mcp__claude-code-ui__list_notebooks',
-  'mcp__claude-code-ui__get_notebook',
-  'mcp__claude-code-ui__create_notebook',
-  'mcp__claude-code-ui__update_notebook',
-  'mcp__claude-code-ui__delete_notebook',
-  // Harness engineering tools
-  ...HARNESS_SESSION_TOOLS,
 ];
 
 /**
