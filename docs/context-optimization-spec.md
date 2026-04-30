@@ -263,12 +263,12 @@ Also modify Read tool descriptions in system-reminder to emphasize line-range us
 
 ## Implementation Priority
 
-| Phase  | Track | Action                                                                  | Impact                             |
-| ------ | ----- | ----------------------------------------------------------------------- | ---------------------------------- |
-| **P0** | A     | Role-based tool groups for deterministic sessions (Generator/Evaluator) | -68% MCP tokens for child sessions |
-| **P1** | A     | Facade tool + list_changed for regular sessions                         | -71% MCP tokens for dev sessions   |
-| **P2** | B     | Audit and optimize MCP tool result sizes                                | Medium                             |
-| **P3** | B     | Read result smart truncation (requires CC SDK changes or wrapper)       | High but complex                   |
+| Phase  | Track | Action                                                                  | Impact                             | Status |
+| ------ | ----- | ----------------------------------------------------------------------- | ---------------------------------- | ------ |
+| **P0** | A     | Role-based tool groups for deterministic sessions (Generator/Evaluator) | -68% MCP tokens for child sessions | Done   |
+| **P1** | A     | Facade tool + list_changed for regular sessions                         | -71% MCP tokens for dev sessions   | Done   |
+| **P2** | B     | Audit and optimize MCP tool result sizes                                | Medium                             |        |
+| **P3** | B     | Read result smart truncation (requires CC SDK changes or wrapper)       | High but complex                   |        |
 
 ---
 

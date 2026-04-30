@@ -122,7 +122,7 @@ VIDEO_MODELS = {
 # register() — called by server.py
 # ---------------------------------------------------------------------------
 
-def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None):
+def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, register_or_defer_fn=None):
     """Called by server.py after its own globals are ready."""
     log_fn("media.py registering media tools...")
 
@@ -130,208 +130,214 @@ def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None):
         return should_register_fn is None or should_register_fn(name)
 
     registered_count = 0
+    deferred_count = 0
 
     # ------------------------------------------------------------------
     # generate_image
     # ------------------------------------------------------------------
-    if _reg("generate_image"):
-        registered_count += 1
+    async def generate_image(
+        prompt: str,
+        model: str = "wan2.6-t2i",
+        aspect_ratio: str = "1:1",
+        resolution: str = "1K",
+        negative_prompt: Optional[str] = None,
+    ) -> str:
+        """
+        Generate images using MuleRouter API.
 
-        @mcp_instance.tool()
-        async def generate_image(
-            prompt: str,
-            model: str = "wan2.6-t2i",
-            aspect_ratio: str = "1:1",
-            resolution: str = "1K",
-            negative_prompt: Optional[str] = None,
-        ) -> str:
-            """
-            Generate images using MuleRouter API.
+        Args:
+            prompt: Text description of the image to generate.
+            model: Model to use. Options: wan2.6-t2i (default), wan2.1-t2i, flux-schnell.
+            aspect_ratio: Aspect ratio, e.g. "1:1", "16:9", "9:16", "4:3", "5:4". Default "1:1".
+            resolution: Image resolution, e.g. "1K", "2K". Default "1K".
+            negative_prompt: Things to avoid in the image (optional).
+        """
+        model_info = IMAGE_MODELS.get(model)
+        if not model_info:
+            return f"Error: Unknown model '{model}'. Available: {', '.join(IMAGE_MODELS.keys())}"
 
-            Args:
-                prompt: Text description of the image to generate.
-                model: Model to use. Options: wan2.6-t2i (default), wan2.1-t2i, flux-schnell.
-                aspect_ratio: Aspect ratio, e.g. "1:1", "16:9", "9:16", "4:3", "5:4". Default "1:1".
-                resolution: Image resolution, e.g. "1K", "2K". Default "1K".
-                negative_prompt: Things to avoid in the image (optional).
-            """
-            model_info = IMAGE_MODELS.get(model)
-            if not model_info:
-                return f"Error: Unknown model '{model}'. Available: {', '.join(IMAGE_MODELS.keys())}"
+        headers = _mulerouter_headers()
+        body: dict = {
+            "prompt": prompt,
+            "aspect_ratio": aspect_ratio,
+            "resolution": resolution,
+        }
+        if negative_prompt:
+            body["negative_prompt"] = negative_prompt
 
-            headers = _mulerouter_headers()
-            body: dict = {
-                "prompt": prompt,
-                "aspect_ratio": aspect_ratio,
-                "resolution": resolution,
-            }
-            if negative_prompt:
-                body["negative_prompt"] = negative_prompt
+        endpoint = model_info["endpoint"]
+        api_url = f"{MULEROUTER_BASE_URL}{endpoint}"
+        log_fn(f"generate_image: model={model} ({model_info['description']})")
+        log_fn(f"  prompt: {prompt[:100]}")
+        log_fn(f"  aspect_ratio={aspect_ratio}, resolution={resolution}, endpoint={endpoint}")
 
-            endpoint = model_info["endpoint"]
-            api_url = f"{MULEROUTER_BASE_URL}{endpoint}"
-            log_fn(f"generate_image: model={model} ({model_info['description']})")
-            log_fn(f"  prompt: {prompt[:100]}")
-            log_fn(f"  aspect_ratio={aspect_ratio}, resolution={resolution}, endpoint={endpoint}")
+        try:
+            async with httpx.AsyncClient() as client:
+                # Step 1: Submit task
+                log_fn(f"  submitting task to {api_url}...")
+                resp = await client.post(
+                    api_url,
+                    headers=headers,
+                    json=body,
+                    timeout=30.0,
+                )
+                resp.raise_for_status()
+                submit_data = resp.json()
+                log_fn(f"  submit response: {json.dumps(submit_data)}")
 
-            try:
-                async with httpx.AsyncClient() as client:
-                    # Step 1: Submit task
-                    log_fn(f"  submitting task to {api_url}...")
-                    resp = await client.post(
-                        api_url,
-                        headers=headers,
-                        json=body,
-                        timeout=30.0,
-                    )
-                    resp.raise_for_status()
-                    submit_data = resp.json()
-                    log_fn(f"  submit response: {json.dumps(submit_data)}")
+                task_info = submit_data.get("task_info", {})
+                task_id = task_info.get("id", "")
+                if not task_id:
+                    return f"Error: No task id in response: {json.dumps(submit_data)}"
 
-                    task_info = submit_data.get("task_info", {})
-                    task_id = task_info.get("id", "")
-                    if not task_id:
-                        return f"Error: No task id in response: {json.dumps(submit_data)}"
+                log_fn(f"  task submitted: id={task_id}, status={task_info.get('status', '?')}")
 
-                    log_fn(f"  task submitted: id={task_id}, status={task_info.get('status', '?')}")
+                # Step 2: Poll for completion
+                task_url = f"{api_url}/{task_id}"
+                result, elapsed_sec, poll_count = await _poll_task(
+                    client, task_url, headers, log_fn=log_fn
+                )
 
-                    # Step 2: Poll for completion
-                    task_url = f"{api_url}/{task_id}"
-                    result, elapsed_sec, poll_count = await _poll_task(
-                        client, task_url, headers, log_fn=log_fn
-                    )
+                # Step 3: Extract image URLs (flat string array)
+                images = result.get("images", [])
+                if not images:
+                    return f"Task completed but no images returned: {json.dumps(result)}"
 
-                    # Step 3: Extract image URLs (flat string array)
-                    images = result.get("images", [])
-                    if not images:
-                        return f"Task completed but no images returned: {json.dumps(result)}"
+                urls = [str(img) for img in images]
 
-                    urls = [str(img) for img in images]
+                log_fn(f"  done: {len(urls)} image(s) in {elapsed_sec:.1f}s")
 
-                    log_fn(f"  done: {len(urls)} image(s) in {elapsed_sec:.1f}s")
+                result_obj = {
+                    "status": "success",
+                    "model": model,
+                    "model_description": model_info["description"],
+                    "images": [{"url": u} for u in urls],
+                    "prompt": prompt,
+                    "parameters": {"aspect_ratio": aspect_ratio, "resolution": resolution},
+                    "task_id": task_id,
+                    "elapsed_seconds": round(elapsed_sec, 1),
+                    "poll_count": poll_count,
+                }
+                if negative_prompt:
+                    result_obj["negative_prompt"] = negative_prompt
+                return json.dumps(result_obj, ensure_ascii=False)
 
-                    result_obj = {
-                        "status": "success",
-                        "model": model,
-                        "model_description": model_info["description"],
-                        "images": [{"url": u} for u in urls],
-                        "prompt": prompt,
-                        "parameters": {"aspect_ratio": aspect_ratio, "resolution": resolution},
-                        "task_id": task_id,
-                        "elapsed_seconds": round(elapsed_sec, 1),
-                        "poll_count": poll_count,
-                    }
-                    if negative_prompt:
-                        result_obj["negative_prompt"] = negative_prompt
-                    return json.dumps(result_obj, ensure_ascii=False)
-
-            except Exception as e:
-                log_fn(f"  ERROR: {e}")
-                return f"Error generating image: {e}"
+        except Exception as e:
+            log_fn(f"  ERROR: {e}")
+            return f"Error generating image: {e}"
 
     # ------------------------------------------------------------------
     # generate_video
     # ------------------------------------------------------------------
-    if _reg("generate_video"):
-        registered_count += 1
+    async def generate_video(
+        prompt: str,
+        model: str = "wan2.6-t2v",
+        aspect_ratio: str = "16:9",
+        resolution: str = "1K",
+        duration: Optional[str] = None,
+        image_url: Optional[str] = None,
+    ) -> str:
+        """
+        Generate videos using MuleRouter API.
 
-        @mcp_instance.tool()
-        async def generate_video(
-            prompt: str,
-            model: str = "wan2.6-t2v",
-            aspect_ratio: str = "16:9",
-            resolution: str = "1K",
-            duration: Optional[str] = None,
-            image_url: Optional[str] = None,
-        ) -> str:
-            """
-            Generate videos using MuleRouter API.
+        Args:
+            prompt: Text description of the video to generate.
+            model: Model to use. Options: wan2.6-t2v (default), wan2.6-i2v, kling-v3-t2v.
+            aspect_ratio: Aspect ratio, e.g. "16:9", "9:16", "1:1", "4:3". Default "16:9".
+            resolution: Video resolution, e.g. "1K", "2K". Default "1K".
+            duration: Video duration hint (e.g. "5" for 5 seconds). Optional.
+            image_url: Reference image URL for image-to-video models (wan2.6-i2v). Optional.
+        """
+        model_info = VIDEO_MODELS.get(model)
+        if not model_info:
+            return f"Error: Unknown model '{model}'. Available: {', '.join(VIDEO_MODELS.keys())}"
 
-            Args:
-                prompt: Text description of the video to generate.
-                model: Model to use. Options: wan2.6-t2v (default), wan2.6-i2v, kling-v3-t2v.
-                aspect_ratio: Aspect ratio, e.g. "16:9", "9:16", "1:1", "4:3". Default "16:9".
-                resolution: Video resolution, e.g. "1K", "2K". Default "1K".
-                duration: Video duration hint (e.g. "5" for 5 seconds). Optional.
-                image_url: Reference image URL for image-to-video models (wan2.6-i2v). Optional.
-            """
-            model_info = VIDEO_MODELS.get(model)
-            if not model_info:
-                return f"Error: Unknown model '{model}'. Available: {', '.join(VIDEO_MODELS.keys())}"
+        headers = _mulerouter_headers()
+        body: dict = {
+            "prompt": prompt,
+            "aspect_ratio": aspect_ratio,
+            "resolution": resolution,
+        }
+        if duration:
+            body["duration"] = duration
+        if image_url:
+            body["image_url"] = image_url
 
-            headers = _mulerouter_headers()
-            body: dict = {
-                "prompt": prompt,
-                "aspect_ratio": aspect_ratio,
-                "resolution": resolution,
-            }
-            if duration:
-                body["duration"] = duration
-            if image_url:
-                body["image_url"] = image_url
+        endpoint = model_info["endpoint"]
+        api_url = f"{MULEROUTER_BASE_URL}{endpoint}"
+        log_fn(f"generate_video: model={model} ({model_info['description']})")
+        log_fn(f"  prompt: {prompt[:100]}")
+        log_fn(f"  aspect_ratio={aspect_ratio}, resolution={resolution}, duration={duration}, endpoint={endpoint}")
 
-            endpoint = model_info["endpoint"]
-            api_url = f"{MULEROUTER_BASE_URL}{endpoint}"
-            log_fn(f"generate_video: model={model} ({model_info['description']})")
-            log_fn(f"  prompt: {prompt[:100]}")
-            log_fn(f"  aspect_ratio={aspect_ratio}, resolution={resolution}, duration={duration}, endpoint={endpoint}")
+        try:
+            async with httpx.AsyncClient() as client:
+                # Step 1: Submit task
+                log_fn(f"  submitting task to {api_url}...")
+                resp = await client.post(
+                    api_url,
+                    headers=headers,
+                    json=body,
+                    timeout=30.0,
+                )
+                resp.raise_for_status()
+                submit_data = resp.json()
+                log_fn(f"  submit response: {json.dumps(submit_data)}")
 
-            try:
-                async with httpx.AsyncClient() as client:
-                    # Step 1: Submit task
-                    log_fn(f"  submitting task to {api_url}...")
-                    resp = await client.post(
-                        api_url,
-                        headers=headers,
-                        json=body,
-                        timeout=30.0,
-                    )
-                    resp.raise_for_status()
-                    submit_data = resp.json()
-                    log_fn(f"  submit response: {json.dumps(submit_data)}")
+                task_info = submit_data.get("task_info", {})
+                task_id = task_info.get("id", "")
+                if not task_id:
+                    return f"Error: No task id in response: {json.dumps(submit_data)}"
 
-                    task_info = submit_data.get("task_info", {})
-                    task_id = task_info.get("id", "")
-                    if not task_id:
-                        return f"Error: No task id in response: {json.dumps(submit_data)}"
+                log_fn(f"  task submitted: id={task_id}, status={task_info.get('status', '?')}")
 
-                    log_fn(f"  task submitted: id={task_id}, status={task_info.get('status', '?')}")
+                # Step 2: Poll for completion (videos take longer)
+                task_url = f"{api_url}/{task_id}"
+                result, elapsed_sec, poll_count = await _poll_task(
+                    client, task_url, headers, timeout_sec=900, poll_interval=10.0, log_fn=log_fn
+                )
 
-                    # Step 2: Poll for completion (videos take longer)
-                    task_url = f"{api_url}/{task_id}"
-                    result, elapsed_sec, poll_count = await _poll_task(
-                        client, task_url, headers, timeout_sec=900, poll_interval=10.0, log_fn=log_fn
-                    )
+                # Step 3: Extract video URLs (flat string array)
+                videos = result.get("videos", [])
+                if not videos:
+                    return f"Task completed but no videos returned: {json.dumps(result)}"
 
-                    # Step 3: Extract video URLs (flat string array)
-                    videos = result.get("videos", [])
-                    if not videos:
-                        return f"Task completed but no videos returned: {json.dumps(result)}"
+                urls = [str(vid) for vid in videos]
 
-                    urls = [str(vid) for vid in videos]
+                log_fn(f"  done: {len(urls)} video(s) in {elapsed_sec:.1f}s")
 
-                    log_fn(f"  done: {len(urls)} video(s) in {elapsed_sec:.1f}s")
+                result_obj = {
+                    "status": "success",
+                    "model": model,
+                    "model_description": model_info["description"],
+                    "videos": [{"url": u} for u in urls],
+                    "prompt": prompt,
+                    "parameters": {"aspect_ratio": aspect_ratio, "resolution": resolution, "duration": duration},
+                    "task_id": task_id,
+                    "elapsed_seconds": round(elapsed_sec, 1),
+                    "poll_count": poll_count,
+                }
+                if image_url:
+                    result_obj["image_url"] = image_url
+                return json.dumps(result_obj, ensure_ascii=False)
 
-                    result_obj = {
-                        "status": "success",
-                        "model": model,
-                        "model_description": model_info["description"],
-                        "videos": [{"url": u} for u in urls],
-                        "prompt": prompt,
-                        "parameters": {"aspect_ratio": aspect_ratio, "resolution": resolution, "duration": duration},
-                        "task_id": task_id,
-                        "elapsed_seconds": round(elapsed_sec, 1),
-                        "poll_count": poll_count,
-                    }
-                    if image_url:
-                        result_obj["image_url"] = image_url
-                    return json.dumps(result_obj, ensure_ascii=False)
+        except Exception as e:
+            log_fn(f"  ERROR: {e}")
+            return f"Error generating video: {e}"
 
-            except Exception as e:
-                log_fn(f"  ERROR: {e}")
-                return f"Error generating video: {e}"
+    # Register or defer each tool
+    _tools = [generate_image, generate_video]
+    for fn in _tools:
+        name = fn.__name__
+        if register_or_defer_fn:
+            if register_or_defer_fn(name, fn):
+                registered_count += 1
+            else:
+                deferred_count += 1
+        elif _reg(name):
+            mcp_instance.tool()(fn)
+            registered_count += 1
 
-    log_fn(f"media.py done — {registered_count} media tools registered")
+    log_fn(f"media.py done — {registered_count} registered, {deferred_count} deferred")
 
 
 # ---------------------------------------------------------------------------

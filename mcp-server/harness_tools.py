@@ -10,7 +10,7 @@ from typing import Optional
 import httpx
 
 
-def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, should_register_fn=None):
+def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, should_register_fn=None, register_or_defer_fn=None):
     """Register all harness MCP tools on the given MCP server instance."""
 
     log("Registering harness tools...")
@@ -19,9 +19,11 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         return should_register_fn is None or should_register_fn(name)
 
     def _tool_if(name: str):
-        """Conditional @mcp.tool() — only registers if role allows this tool."""
+        """Conditional @mcp.tool() — registers, defers, or skips based on role/lazy mode."""
         def decorator(fn):
-            if _reg(name):
+            if register_or_defer_fn:
+                register_or_defer_fn(name, fn)
+            elif _reg(name):
                 return mcp.tool()(fn)
             return fn
         return decorator
