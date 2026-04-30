@@ -1,5 +1,5 @@
 import { Loader2, Mic, MicOff, Paperclip, X } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useSpeechRecognition } from '@/hooks/useSpeechRecognition';
@@ -63,6 +63,45 @@ const InputControls: React.FC<InputControlsProps> = ({
       startListening();
     }
   };
+
+  // Double-tap Ctrl to toggle voice input (active whenever this component is mounted = chat page)
+  const lastCtrlUp = useRef(0);
+  const ctrlAlone = useRef(true);
+  const toggleRef = useRef(toggleListening);
+  toggleRef.current = toggleListening;
+
+  useEffect(() => {
+    if (!isSupported) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Control') {
+        ctrlAlone.current = true;
+      } else if (e.ctrlKey || e.metaKey) {
+        // Another key pressed while Ctrl held → it's a combo, not a solo tap
+        ctrlAlone.current = false;
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== 'Control') return;
+      if (!ctrlAlone.current) return;
+
+      const now = Date.now();
+      if (now - lastCtrlUp.current < 300) {
+        toggleRef.current();
+        lastCtrlUp.current = 0; // reset to avoid triple-tap re-trigger
+      } else {
+        lastCtrlUp.current = now;
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+    };
+  }, [isSupported]);
 
   const isBusy = isListening || isTranscribing;
   const hasError = error !== 'none';
