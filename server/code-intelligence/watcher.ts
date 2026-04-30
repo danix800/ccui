@@ -22,7 +22,6 @@ const IGNORED_DIRS = new Set([
   '__pycache__',
   '.next',
   '.nuxt',
-  'coverage',
   // P0-3: Additional ignored directories
   '.history',
   '.tmp',

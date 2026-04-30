@@ -2,7 +2,6 @@
 # Ignore artifacts
 dist/
 build/
-coverage/
 
 # Ignore dependencies
 node_modules/

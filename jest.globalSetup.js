@@ -207,13 +207,13 @@ export async function teardown() {
         if (coverageFiles.length > 0) {
           console.log(`Converting V8 coverage from ${v8CoverageDir} (${coverageFiles.length} files)...`);
           execSync(
-            `npx c8 report --temp-directory="${v8CoverageDir}" --reporter=lcov --reports-dir=coverage-server --include='server/**'`,
+            `npx c8 report --temp-directory="${v8CoverageDir}" --reporter=lcov --reports-dir=.claude-code-ui/coverage/server --include='server/**'`,
             { cwd: __dirname, encoding: 'utf-8', timeout: 30000 }
           );
-          const lcovPath = path.join(__dirname, 'coverage-server', 'lcov.info');
+          const lcovPath = path.join(__dirname, '.claude-code-ui/coverage/server', 'lcov.info');
           if (fs.existsSync(lcovPath)) {
             const lcovSize = fs.statSync(lcovPath).size;
-            console.log(`Server V8 coverage written to coverage-server/lcov.info (${lcovSize} bytes)`);
+            console.log(`Server V8 coverage written to .claude-code-ui/coverage/server/lcov.info (${lcovSize} bytes)`);
           }
         } else {
           console.log('No V8 coverage data files found — skipping conversion');

@@ -14,7 +14,7 @@ export default {
     '!server/__tests__/**',
     '!server/node_modules/**'
   ],
-  coverageDirectory: 'coverage',
+  coverageDirectory: '.claude-code-ui/coverage/jest-backend',
   coverageReporters: ['text', 'lcov', 'html'],
   verbose: true,
   forceExit: true,

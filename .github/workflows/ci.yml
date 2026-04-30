@@ -58,8 +58,9 @@ jobs:
         with:
           name: coverage-reports
           path: |
-            coverage/
-            coverage-frontend/
+            .claude-code-ui/coverage/jest-backend
+            .claude-code-ui/coverage/frontend
+            .claude-code-ui/coverage/server
           retention-days: 14
 
   e2e:

@@ -44,9 +44,9 @@ const VERBOSE = args.includes('--verbose') || args.includes('-v');
 
 // Coverage report paths (relative to project root)
 const COVERAGE_PATHS = [
-  'coverage-frontend/lcov.info',  // Vitest frontend
-  'coverage/lcov.info',           // Jest backend
-  'coverage-server/lcov.info',    // Server process V8 coverage
+  '.claude-code-ui/coverage/frontend/lcov.info',  // Vitest frontend
+  '.claude-code-ui/coverage/jest-backend/lcov.info',           // Jest backend
+  '.claude-code-ui/coverage/server/lcov.info',    // Server process V8 coverage
 ];
 
 // ── LCOV parser ─────────────────────────────────────────────────────────────

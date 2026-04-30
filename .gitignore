@@ -45,12 +45,6 @@ pids
 *.seed
 *.pid.lock
 
-# Coverage directory used by tools like istanbul
-coverage/
-coverage-frontend/
-coverage-server/
-*.lcov
-
 # nyc test coverage
 .nyc_output
 

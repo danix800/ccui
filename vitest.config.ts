@@ -27,7 +27,7 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.test.*', 'src/__tests__/**', 'src/vite-env.d.ts'],
       reporter: ['text', 'lcov', 'html'],
-      reportsDirectory: 'coverage-frontend',
+      reportsDirectory: '.claude-code-ui/coverage/frontend',
     },
   },
 });
