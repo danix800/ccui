@@ -322,6 +322,36 @@ function matchesToolPermission(entry: string, toolName: string, input: unknown):
     return true;
   }
 
+  // Facade tool: match against the action name inside input
+  // Entry format: "ccui_action(action_name)" or legacy full tool name
+  if (toolName === 'mcp__claude-code-ui__ccui_action') {
+    // Parse action from input
+    let actionName = '';
+    if (isPlainRecord(input) && typeof input.action === 'string') {
+      actionName = input.action;
+    }
+    if (!actionName) return false;
+
+    // Match entry like "ccui_action(new_session)" or "ccui_action(mem_*)"
+    const facadeMatch = entry.match(/^ccui_action\((.+)\)$/);
+    if (facadeMatch) {
+      const pattern = facadeMatch[1];
+      if (pattern.endsWith('*')) {
+        return actionName.startsWith(pattern.slice(0, -1));
+      }
+      return actionName === pattern;
+    }
+
+    // Also match legacy full tool names mapped to facade actions
+    // e.g. entry "mcp__claude-code-ui__create_session" matches action "new_session"
+    if (entry.startsWith('mcp__claude-code-ui__')) {
+      const legacyAction = entry.slice('mcp__claude-code-ui__'.length);
+      return actionName === legacyAction;
+    }
+
+    return false;
+  }
+
   const bashMatch = entry.match(/^Bash\((.+):\*\)$/);
   if (toolName === 'Bash' && bashMatch) {
     const allowedPrefix = bashMatch[1];

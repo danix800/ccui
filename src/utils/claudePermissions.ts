@@ -106,6 +106,16 @@ export function buildClaudeToolPermissionEntry(
   toolInput?: string | ToolInput
 ): string | null {
   if (!toolName) return null;
+
+  // Facade tool: generate action-specific permission entry
+  if (toolName === 'mcp__claude-code-ui__ccui_action') {
+    const parsed =
+      typeof toolInput === 'string' ? (parseJsonOrNull(toolInput) as ToolInput | null) : toolInput;
+    const action = typeof parsed?.action === 'string' ? parsed.action : '';
+    if (!action) return toolName;
+    return `ccui_action(${action})`;
+  }
+
   if (toolName !== 'Bash') return toolName;
 
   const parsed =

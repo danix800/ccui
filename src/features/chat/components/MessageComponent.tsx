@@ -360,17 +360,75 @@ function toKnowledgeEntry(e: KnowledgeToolEntry): KnowledgeEntry {
   };
 }
 
+/**
+ * Extract the effective action name and params from a tool call.
+ * Supports both legacy individual tools (mcp__claude-code-ui__<action>)
+ * and the new facade tool (mcp__claude-code-ui__ccui_action with input.action).
+ */
+function extractCcuiAction(
+  toolName: unknown,
+  toolInput: unknown
+): { action: string; params: Record<string, unknown> } | null {
+  if (typeof toolName !== 'string') return null;
+
+  // Facade pattern: single tool with action in input
+  if (toolName === 'mcp__claude-code-ui__ccui_action') {
+    let parsed: Record<string, unknown> | null = null;
+    if (typeof toolInput === 'string') {
+      try {
+        parsed = JSON.parse(toolInput) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+    } else if (toolInput && typeof toolInput === 'object') {
+      parsed = toolInput as Record<string, unknown>;
+    }
+    if (!parsed || typeof parsed.action !== 'string') return null;
+    const params = (parsed.params as Record<string, unknown>) ?? parsed;
+    return { action: parsed.action, params };
+  }
+
+  // Legacy individual tools: mcp__claude-code-ui__<action_name>
+  if (toolName.startsWith('mcp__claude-code-ui__')) {
+    const action = toolName.slice('mcp__claude-code-ui__'.length);
+    let params: Record<string, unknown> = {};
+    if (typeof toolInput === 'string') {
+      try {
+        params = JSON.parse(toolInput) as Record<string, unknown>;
+      } catch {
+        /* empty */
+      }
+    } else if (toolInput && typeof toolInput === 'object') {
+      params = toolInput as Record<string, unknown>;
+    }
+    return { action, params };
+  }
+
+  return null;
+}
+
+/** Actions that create a new session (facade short names + legacy long names) */
+const SESSION_CREATE_ACTIONS = new Set([
+  'new_session',
+  'new_generator',
+  'new_evaluator',
+  'create_session',
+  'create_generator',
+  'create_evaluator',
+]);
+
+/** Actions that send a message to another session */
+const SEND_MSG_ACTIONS = new Set(['send_msg', 'send_message']);
+
 function extractJumpSessionId(
   toolName: unknown,
   toolResult: unknown,
   toolInput: unknown
 ): string | null {
-  // Handle create_session / create_generator / create_evaluator: extract session ID from result
-  if (
-    toolName === 'mcp__claude-code-ui__create_session' ||
-    toolName === 'mcp__claude-code-ui__create_generator' ||
-    toolName === 'mcp__claude-code-ui__create_evaluator'
-  ) {
+  const ccui = extractCcuiAction(toolName, toolInput);
+
+  // Handle create_session / create_generator / create_evaluator
+  if (ccui && SESSION_CREATE_ACTIONS.has(ccui.action)) {
     const result = toolResult as { isError?: boolean; content?: string } | undefined;
     if (!result || result.isError === true || !result.content) return null;
 
@@ -397,21 +455,11 @@ function extractJumpSessionId(
   }
 
   // Handle send_message: extract target session ID from input
-  if (toolName === 'mcp__claude-code-ui__send_message') {
+  if (ccui && SEND_MSG_ACTIONS.has(ccui.action)) {
     const result = toolResult as { isError?: boolean } | undefined;
     if (!result || result.isError === true) return null;
 
-    // session_id is in the tool input
-    let input = toolInput;
-    if (typeof input === 'string') {
-      try {
-        input = JSON.parse(input);
-      } catch {
-        return null;
-      }
-    }
-    const inputRecord = input as Record<string, unknown> | null;
-    const sessionId = inputRecord?.session_id;
+    const sessionId = ccui.params.session_id;
     return typeof sessionId === 'string' ? sessionId : null;
   }
 
@@ -1305,20 +1353,25 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
           {/* Knowledge ref badges — placed OUTSIDE the tool card to avoid hover overlay */}
           {(() => {
-            const CATALOG_TOOLS = [
-              'mcp__claude-code-ui__query_knowledge',
-              'mcp__claude-code-ui__list_knowledge',
-            ];
-            const REF_TOOLS = [
-              'mcp__claude-code-ui__get_knowledge',
-              'mcp__claude-code-ui__reinforce_knowledge',
-            ];
-            const SAVE_TOOLS = [
-              'mcp__claude-code-ui__save_knowledge',
-              'mcp__claude-code-ui__update_knowledge',
-            ];
+            const CATALOG_ACTIONS = new Set([
+              'mem_query',
+              'mem_list',
+              'query_knowledge',
+              'list_knowledge',
+            ]);
+            const REF_ACTIONS = new Set([
+              'mem_get',
+              'mem_reinforce',
+              'get_knowledge',
+              'reinforce_knowledge',
+            ]);
+            const SAVE_ACTIONS = new Set(['mem_save', 'save_knowledge', 'update_knowledge']);
+
             if (toolResultObj && onKnowledgeFeedback) {
-              if (CATALOG_TOOLS.includes(toolNameStr)) {
+              const ccui = extractCcuiAction(toolNameStr, toolInputStr);
+              const actionName = ccui?.action ?? '';
+
+              if (CATALOG_ACTIONS.has(actionName)) {
                 const toolEntries = parseKnowledgeToolResult(toolResultObj);
                 if (toolEntries.length > 0) {
                   const catalogEntries = toolEntries.map(toKnowledgeEntry);
@@ -1340,9 +1393,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
               let entries: KnowledgeToolEntry[] = [];
               let variant: 'query' | 'save' = 'query';
-              if (REF_TOOLS.includes(toolNameStr)) {
+              if (REF_ACTIONS.has(actionName)) {
                 entries = parseKnowledgeToolResult(toolResultObj);
-              } else if (SAVE_TOOLS.includes(toolNameStr)) {
+              } else if (SAVE_ACTIONS.has(actionName)) {
                 entries = parseSaveKnowledgeResult(toolResultObj, input);
                 variant = 'save';
               }

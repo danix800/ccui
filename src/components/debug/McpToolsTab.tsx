@@ -50,8 +50,13 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Strip 'mcp__' prefix and convert double-underscore to slash for display */
+/** Strip 'mcp__' prefix and convert double-underscore to slash for display.
+ * Special-case the facade tool to show a friendlier name. */
 function shortToolName(name: string): string {
+  // Facade tool: show as "ccui (facade)" since all actions are aggregated
+  if (name === 'mcp__claude-code-ui__ccui_action') {
+    return 'claude-code-ui (facade)';
+  }
   const stripped = name.replace(/^mcp__/, '');
   return stripped.replace(/__/g, '/');
 }
