@@ -668,9 +668,9 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           typeof fromSessionId === 'string' &&
           fromSessionId.startsWith('app-')
         ) {
-          knowledgeRepo.insertSessionLink(fromSessionId, rawSessionId, 'send_msg');
-          knowledgeRepo.insertSessionLink(rawSessionId, fromSessionId, 'send_msg');
-          log.debug('Session link created (send_msg)', {
+          knowledgeRepo.insertSessionLink(fromSessionId, rawSessionId, 'send_message');
+          knowledgeRepo.insertSessionLink(rawSessionId, fromSessionId, 'send_message');
+          log.debug('Session link created (send_message)', {
             sender: fromSessionId.slice(0, 16),
             target: rawSessionId.slice(0, 16),
           });
