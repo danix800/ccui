@@ -29,11 +29,9 @@ def _path_to_project_name(project_path: str) -> str:
     return re.sub(r'[\\/:\s~_.]', '-', project_path)
 
 
-def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
-    """Called by server.py after its own globals are ready."""
-    log_fn("session_tools.py registering session management tools...")
+def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
+    """Return {name: async_fn} without MCP registration."""
 
-    @mcp_instance.tool()
     async def list_projects() -> str:
         """
         List all projects available in Claude Code UI.
@@ -66,7 +64,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def list_sessions(project_path: str) -> str:
         """
         List all sessions for a specific project.
@@ -104,7 +101,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def get_active_sessions() -> str:
         """
         Get all currently active Claude Code sessions across all projects.
@@ -144,7 +140,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def create_session(
         project_path: str,
         initial_message: str,
@@ -162,8 +157,8 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         IMPORTANT — parent-child callback: to let the child session reply back
         via send_message, you MUST pass parent_session_id and parent_project_path.
         Get YOUR values from <session-context> in your system prompt:
-          parent_session_id  ← <app-session-id>
-          parent_project_path ← <project-path>
+          parent_session_id  <- <app-session-id>
+          parent_project_path <- <project-path>
 
         Args:
             project_path: Full path to the project directory for the NEW session
@@ -268,13 +263,12 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
                         if session_id:
                             return f"Session created successfully!\n\nSession ID: {session_id}\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nStatus: {status}\nInitial message sent: {initial_message[:100]}..."
 
-                # Timeout - return with pending status
-                return f"Session creation in progress (timeout waiting for sessionId).\n\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nUse get_session_by_request to check status later.\nInitial message sent: {initial_message[:100]}..."
+            # Timeout - return with pending status
+            return f"Session creation in progress (timeout waiting for sessionId).\n\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nUse get_session_by_request to check status later.\nInitial message sent: {initial_message[:100]}..."
 
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def get_session_by_request(request_id: str) -> str:
         """
         Get session information by request ID.
@@ -309,7 +303,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def send_message(
         project_path: str,
         session_id: str,
@@ -353,7 +346,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def abort_session(session_id: str) -> str:
         """
         Abort a running Claude Code session.
@@ -380,7 +372,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def get_session_messages(
         project_path: str,
         session_id: str,
@@ -461,7 +452,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def delete_session(project_path: str, session_id: str) -> str:
         """
         Delete a session from a project.
@@ -490,7 +480,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def delete_project(project_path: str, force: bool = False) -> str:
         """
         Delete a project from Claude Code UI.
@@ -521,7 +510,6 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def add_project(project_path: str) -> str:
         """
         Add a new project to Claude Code UI by its path.
@@ -551,4 +539,25 @@ def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
         except Exception as e:
             return f"Error: {str(e)}"
 
+    return {
+        "list_projects": list_projects,
+        "list_sessions": list_sessions,
+        "get_active_sessions": get_active_sessions,
+        "create_session": create_session,
+        "get_session_by_request": get_session_by_request,
+        "send_message": send_message,
+        "abort_session": abort_session,
+        "get_session_messages": get_session_messages,
+        "delete_session": delete_session,
+        "delete_project": delete_project,
+        "add_project": add_project,
+    }
+
+
+def register(mcp_instance, url, headers_fn, log_fn, from_project_path: str):
+    """Backward compat: register tools with MCP."""
+    log_fn("session_tools.py registering session management tools...")
+    tools = get_tools(url, headers_fn, log_fn, from_project_path)
+    for fn in tools.values():
+        mcp_instance.tool()(fn)
     log_fn("session_tools.py done — 11 session management tools registered")

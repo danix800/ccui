@@ -69,11 +69,9 @@ def _fmt_knowledge_catalog_entry(e: dict) -> dict:
     }
 
 
-def register(mcp_instance, url, headers_fn, log_fn):
-    """Called by server.py after its own globals are ready."""
-    log_fn("knowledge_tools.py registering knowledge store tools...")
+def get_tools(url, headers_fn, log_fn) -> dict:
+    """Return {name: async_fn} without MCP registration."""
 
-    @mcp_instance.tool()
     async def save_knowledge(
         title: str,
         content: str,
@@ -178,7 +176,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def query_knowledge(
         query: str = "",
         scope: Optional[str] = None,
@@ -251,7 +248,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def get_knowledge(
         entry_ids: list[str],
     ) -> str:
@@ -293,7 +289,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def list_knowledge(
         scope: Optional[str] = None,
         category: Optional[str] = None,
@@ -348,7 +343,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def link_knowledge(
         entry_id: str,
         action: str,
@@ -413,7 +407,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def link_sessions(
         source_session_id: str,
         target_session_id: str,
@@ -456,7 +449,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def reinforce_knowledge(
         entry_id: str,
         confidence: Optional[float] = None,
@@ -493,14 +485,13 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error reinforcing knowledge: {str(e)}"
 
-    @mcp_instance.tool()
     async def cleanup_knowledge() -> str:
         """
         Run knowledge store cleanup (safe, idempotent):
-        1. Decay: not used in 24h → -0.01 confidence/day (floor 0.1)
-        2. Deprecate: confidence < 0.3 → auto-deprecated
+        1. Decay: not used in 24h -> -0.01 confidence/day (floor 0.1)
+        2. Deprecate: confidence < 0.3 -> auto-deprecated
         3. Resolve: contested entries with gap > 0.3 after 7+ days
-        4. Purge: deprecated 90+ days → permanently deleted
+        4. Purge: deprecated 90+ days -> permanently deleted
         """
         try:
             async with httpx.AsyncClient() as client:
@@ -523,7 +514,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error running cleanup: {str(e)}"
 
-    @mcp_instance.tool()
     async def delete_knowledge(entry_id: str) -> str:
         """
         Soft-delete a knowledge entry. No longer appears in queries.
@@ -549,7 +539,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error deleting knowledge entry: {str(e)}"
 
-    @mcp_instance.tool()
     async def knowledge_metrics(days: int = 7) -> str:
         """
         Get knowledge store metrics: inventory, activity, and lifecycle stats.
@@ -610,3 +599,24 @@ def register(mcp_instance, url, headers_fn, log_fn):
                     return f"Error: HTTP {response.status_code} — {response.text[:200]}"
         except Exception as e:
             return f"Error fetching metrics: {str(e)}"
+
+    return {
+        "save_knowledge": save_knowledge,
+        "query_knowledge": query_knowledge,
+        "get_knowledge": get_knowledge,
+        "list_knowledge": list_knowledge,
+        "link_knowledge": link_knowledge,
+        "link_sessions": link_sessions,
+        "reinforce_knowledge": reinforce_knowledge,
+        "cleanup_knowledge": cleanup_knowledge,
+        "delete_knowledge": delete_knowledge,
+        "knowledge_metrics": knowledge_metrics,
+    }
+
+
+def register(mcp_instance, url, headers_fn, log_fn):
+    """Backward compat: register tools with MCP."""
+    log_fn("knowledge_tools.py registering knowledge store tools...")
+    tools = get_tools(url, headers_fn, log_fn)
+    for fn in tools.values():
+        mcp_instance.tool()(fn)

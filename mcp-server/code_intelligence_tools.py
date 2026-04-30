@@ -15,9 +15,8 @@ import httpx
 from typing import Optional
 
 
-def register(mcp_instance, url, headers_fn, log_fn):
-    """Called by server.py after its own globals are ready."""
-    log_fn("code_intelligence_tools.py registering code intelligence tools...")
+def get_tools(url, headers_fn, log_fn) -> dict:
+    """Return {name: async_fn} without MCP registration."""
 
     # Code intelligence service runs on port 3002
     ci_url = url.replace(":3001", ":3002").replace(":3000", ":3002")
@@ -25,7 +24,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
     # Fallback project path (same as FROM_PROJECT_PATH in server.py)
     from_project_path = os.getcwd()
 
-    @mcp_instance.tool()
     async def code_intelligence_skeleton(
         project_path: Optional[str] = None,
         token_budget: int = 2000,
@@ -66,7 +64,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Code intelligence unavailable: {str(e)}. Use Glob to explore the project structure."
 
-    @mcp_instance.tool()
     async def code_intelligence_outline(
         path: str,
         project_path: Optional[str] = None,
@@ -121,7 +118,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Code intelligence unavailable: {str(e)}. Use Read tool to view the file."
 
-    @mcp_instance.tool()
     async def code_intelligence_references(
         symbol: str,
         project_path: Optional[str] = None,
@@ -170,7 +166,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Code intelligence unavailable: {str(e)}. Use Grep to search for references."
 
-    @mcp_instance.tool()
     async def code_intelligence_dependencies(
         path: str,
         project_path: Optional[str] = None,
@@ -221,7 +216,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Code intelligence unavailable: {str(e)}. Use Grep to search for imports."
 
-    @mcp_instance.tool()
     async def code_intelligence_search(
         query: str,
         project_path: Optional[str] = None,
@@ -276,4 +270,19 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Code intelligence unavailable: {str(e)}. Use Grep to search for symbols."
 
+    return {
+        "code_intelligence_skeleton": code_intelligence_skeleton,
+        "code_intelligence_outline": code_intelligence_outline,
+        "code_intelligence_references": code_intelligence_references,
+        "code_intelligence_dependencies": code_intelligence_dependencies,
+        "code_intelligence_search": code_intelligence_search,
+    }
+
+
+def register(mcp_instance, url, headers_fn, log_fn):
+    """Backward compat: register tools with MCP."""
+    log_fn("code_intelligence_tools.py registering code intelligence tools...")
+    tools = get_tools(url, headers_fn, log_fn)
+    for fn in tools.values():
+        mcp_instance.tool()(fn)
     log_fn("code_intelligence_tools.py done — 5 code intelligence tools registered")

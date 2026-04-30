@@ -14,11 +14,9 @@ import httpx
 from typing import Optional
 
 
-def register(mcp_instance, url, headers_fn, log_fn):
-    """Called by server.py after its own globals are ready."""
-    log_fn("notebook.py registering notebook tools...")
+def get_tools(url, headers_fn, log_fn) -> dict:
+    """Return {name: async_fn} without MCP registration."""
 
-    @mcp_instance.tool()
     async def list_notebooks() -> str:
         """
         List all notebooks for the current user.
@@ -48,7 +46,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def get_notebook(notebook_id: int) -> str:
         """
         Get a notebook's full content by ID.
@@ -80,7 +77,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def create_notebook(
         title: str = "Untitled",
         content: str = "",
@@ -110,7 +106,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def update_notebook(
         notebook_id: int,
         title: Optional[str] = None,
@@ -153,7 +148,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp_instance.tool()
     async def delete_notebook(notebook_id: int) -> str:
         """
         Delete a notebook by ID.
@@ -178,4 +172,19 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error: {str(e)}"
 
+    return {
+        "list_notebooks": list_notebooks,
+        "get_notebook": get_notebook,
+        "create_notebook": create_notebook,
+        "update_notebook": update_notebook,
+        "delete_notebook": delete_notebook,
+    }
+
+
+def register(mcp_instance, url, headers_fn, log_fn):
+    """Backward compat: register tools with MCP."""
+    log_fn("notebook.py registering notebook tools...")
+    tools = get_tools(url, headers_fn, log_fn)
+    for fn in tools.values():
+        mcp_instance.tool()(fn)
     log_fn("notebook.py done — 5 notebook tools registered")

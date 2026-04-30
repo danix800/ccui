@@ -26,11 +26,9 @@ def _path_to_project_name(project_path: str) -> str:
     return re.sub(r'[\\/:\s~_.]', '-', project_path)
 
 
-def register(mcp_instance, url, headers_fn, log_fn):
-    """Called by server.py after its own globals are ready."""
-    log_fn("archaeology_tools.py registering archaeology tools...")
+def get_tools(url, headers_fn, log_fn) -> dict:
+    """Return {name: async_fn} without MCP registration."""
 
-    @mcp_instance.tool()
     async def archaeology_get_pending_sessions(
         project_path: str,
         limit: int = 20,
@@ -73,7 +71,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error fetching pending sessions: {str(e)}"
 
-    @mcp_instance.tool()
     async def archaeology_get_unprocessed_messages(
         session_id: str,
         project_path: str,
@@ -141,7 +138,6 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error fetching unprocessed messages: {str(e)}"
 
-    @mcp_instance.tool()
     async def archaeology_mark_processed(
         session_id: str,
         project_path: str,
@@ -183,4 +179,17 @@ def register(mcp_instance, url, headers_fn, log_fn):
         except Exception as e:
             return f"Error marking progress: {str(e)}"
 
+    return {
+        "archaeology_get_pending_sessions": archaeology_get_pending_sessions,
+        "archaeology_get_unprocessed_messages": archaeology_get_unprocessed_messages,
+        "archaeology_mark_processed": archaeology_mark_processed,
+    }
+
+
+def register(mcp_instance, url, headers_fn, log_fn):
+    """Backward compat: register tools with MCP."""
+    log_fn("archaeology_tools.py registering archaeology tools...")
+    tools = get_tools(url, headers_fn, log_fn)
+    for fn in tools.values():
+        mcp_instance.tool()(fn)
     log_fn("archaeology_tools.py done — 3 archaeology tools registered")

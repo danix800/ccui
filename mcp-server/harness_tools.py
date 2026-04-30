@@ -10,10 +10,8 @@ from typing import Optional
 import httpx
 
 
-def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
-    """Register all harness MCP tools on the given MCP server instance."""
-
-    log("Registering harness tools...")
+def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
+    """Return {name: async_fn} without MCP registration."""
 
     async def _send_with_retry(
         client: httpx.AsyncClient,
@@ -96,7 +94,138 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 "Planner can use get_report() to check status."
             )
 
-    @mcp.tool()
+    async def _validate_feature_list(feature_list_id: str) -> str | None:
+        """Validate that a feature list exists. Returns error message or None."""
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if resp.status_code == 404:
+                    return f"Error: feature list '{feature_list_id}' not found."
+                if resp.status_code != 200:
+                    return f"Error: failed to validate feature list (HTTP {resp.status_code})."
+                return None
+        except Exception as e:
+            return f"Error: failed to validate feature list ({e})."
+
+    async def _get_feature_list_data(feature_list_id: str) -> dict | None:
+        """Fetch full feature list data. Returns dict or None on failure."""
+        try:
+            async with httpx.AsyncClient() as client:
+                resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if resp.status_code == 200:
+                    return resp.json().get("data")
+                return None
+        except Exception:
+            return None
+
+    async def _get_feature_item_data(feature_item_id: str) -> dict | None:
+        """Fetch feature item data by finding its parent FL. Returns item dict or None."""
+        parts = feature_item_id.rsplit("-", 1)
+        if len(parts) < 2:
+            return None
+        feature_list_id = parts[0]
+        fl_data = await _get_feature_list_data(feature_list_id)
+        if not fl_data:
+            return None
+        for item in fl_data.get("items", []):
+            if item.get("id") == feature_item_id:
+                return item
+        return None
+
+    def _estimate_tokens_from_files(
+        file_paths: list[str], project_path: str | None = None
+    ) -> dict:
+        """Estimate token count from a list of file paths (supports glob patterns)."""
+        base_dir = Path(project_path) if project_path else Path.cwd()
+        resolved_files: list[dict] = []
+        total_bytes = 0
+
+        for pattern in file_paths:
+            p = Path(pattern)
+            if p.is_absolute():
+                if "*" in pattern or "?" in pattern or "[" in pattern:
+                    for match in Path(p.anchor).glob(str(p.relative_to(p.anchor))):
+                        if match.is_file():
+                            size = match.stat().st_size
+                            resolved_files.append({"path": str(match), "bytes": size})
+                            total_bytes += size
+                elif p.is_file():
+                    size = p.stat().st_size
+                    resolved_files.append({"path": str(p), "bytes": size})
+                    total_bytes += size
+            else:
+                if "*" in pattern or "?" in pattern or "[" in pattern:
+                    for match in base_dir.glob(pattern):
+                        if match.is_file():
+                            size = match.stat().st_size
+                            resolved_files.append({"path": str(match), "bytes": size})
+                            total_bytes += size
+                else:
+                    resolved = base_dir / pattern
+                    if resolved.is_file():
+                        size = resolved.stat().st_size
+                        resolved_files.append({"path": str(resolved), "bytes": size})
+                        total_bytes += size
+
+        estimated_tokens = int(total_bytes / 3.5) + 30_000
+
+        if estimated_tokens < 40_000:
+            budget_class = "XS"
+            suggestion = "Fits comfortably in a single context window."
+        elif estimated_tokens < 80_000:
+            budget_class = "S"
+            suggestion = "Fits in a single context window with room for reasoning."
+        elif estimated_tokens < 150_000:
+            budget_class = "M"
+            suggestion = "Fills most of a context window. Consider splitting if possible."
+        else:
+            budget_class = "L"
+            suggestion = "Exceeds safe context budget. Must be split into smaller sub-tasks."
+
+        return {
+            "files": resolved_files,
+            "fileCount": len(resolved_files),
+            "totalBytes": total_bytes,
+            "estimatedTokens": estimated_tokens,
+            "budgetClass": budget_class,
+            "suggestion": suggestion,
+        }
+
+    async def _poll_session_id(
+        client: httpx.AsyncClient, request_id: str, max_wait: int = 90, interval: int = 2
+    ) -> str | None:
+        """Poll for sessionId after session creation. Returns session_id or None."""
+        waited = 0
+        while waited < max_wait:
+            await asyncio.sleep(interval)
+            waited += interval
+            try:
+                status_response = await client.get(
+                    f"{claude_code_ui_url}/api/internal/sessions/request/{request_id}",
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if status_response.status_code == 200:
+                    status_data = status_response.json()
+                    session_id = status_data.get("sessionId")
+                    if session_id:
+                        return session_id
+            except Exception:
+                pass  # Keep polling
+        return None
+
+    # -------------------------------------------------------------------------
+    # Public tool functions
+    # -------------------------------------------------------------------------
+
     async def create_feature_list(
         session_id: str,
         name: str,
@@ -108,7 +237,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
     ) -> str:
         """
         Create a feature list to track implementation progress.
-        Each feature becomes a trackable item (pending → in_progress → completed).
+        Each feature becomes a trackable item (pending -> in_progress -> completed).
 
         Args:
             session_id: YOUR (Planner's) session ID, not the Generator's.
@@ -121,7 +250,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         """
         try:
             list_id = f"fl-{uuid.uuid4().hex[:12]}"
-            # Convert feature dicts from Python snake_case to JS camelCase
             converted_features = []
             for f in features:
                 cf = {"name": f.get("name", "")}
@@ -171,7 +299,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def update_feature(
         feature_id: str,
         status: str,
@@ -209,7 +336,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def get_feature_list(
         session_id: Optional[str] = None,
         status: Optional[str] = None,
@@ -228,10 +354,10 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         try:
             async with httpx.AsyncClient() as client:
                 if feature_list_id:
-                    url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}"
+                    req_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}"
                 else:
-                    url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
-                response = await client.get(url, headers=get_headers(), timeout=30.0)
+                    req_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
+                response = await client.get(req_url, headers=get_headers(), timeout=30.0)
                 if response.status_code == 404:
                     lookup = feature_list_id or session_id
                     return f"No feature list found for {lookup}."
@@ -245,8 +371,8 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
 
                 lines = [f"Feature List: {data.get('id', 'unknown')} ({len(items)} items)"]
                 for item in items:
-                    marker = {"completed": "✓", "in_progress": "→", "blocked": "✗", "skipped": "−"}.get(
-                        item["status"], "○"
+                    marker = {"completed": "\u2713", "in_progress": "\u2192", "blocked": "\u2717", "skipped": "\u2212"}.get(
+                        item["status"], "\u25cb"
                     )
                     lines.append(f"  {marker} [{item['id']}] {item['name']} ({item['status']})")
                     if item.get("notes"):
@@ -255,7 +381,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def get_feature_stats(
         session_id: Optional[str] = None,
         feature_list_id: Optional[str] = None,
@@ -273,7 +398,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             async with httpx.AsyncClient() as client:
                 list_id = feature_list_id
                 if not list_id:
-                    # Resolve session → list ID
                     list_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
                     list_resp = await client.get(list_url, headers=get_headers(), timeout=30.0)
                     if list_resp.status_code == 404:
@@ -302,7 +426,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def submit_completion(
         session_id: str,
         payload: dict,
@@ -317,7 +440,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_list_id: Optional associated feature list ID
         """
         try:
-            # Auto-resolve feature_list_id from session if not provided
             if not feature_list_id:
                 try:
                     async with httpx.AsyncClient() as client:
@@ -330,7 +452,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                             session_data = session_resp.json().get("data", {})
                             feature_list_id = session_data.get("featureListId")
                 except Exception:
-                    pass  # Best-effort; validation below handles the None case
+                    pass
 
             feature_verification = None
             if feature_list_id:
@@ -379,7 +501,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 if response.status_code == 201:
                     result_msg = f"Completion submitted!\n\nReport ID: {report_id}\nSession: {session_id}"
 
-                    # Callback to Planner with retry
                     callback_note = ""
                     if feature_list_id:
                         callback_note = await _callback_planner(
@@ -395,7 +516,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def submit_evaluation(
         session_id: str,
         related_session_id: str,
@@ -414,7 +534,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             feature_list_id: Optional feature list ID verified
         """
         try:
-            # Auto-resolve feature_list_id from session if not provided
             if not feature_list_id:
                 try:
                     async with httpx.AsyncClient() as client:
@@ -427,7 +546,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                             session_data = session_resp.json().get("data", {})
                             feature_list_id = session_data.get("featureListId")
                 except Exception:
-                    pass  # Best-effort
+                    pass
 
             report_id = f"rpt-{uuid.uuid4().hex[:12]}"
             async with httpx.AsyncClient() as client:
@@ -452,7 +571,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                         f"Generator Session: {related_session_id}"
                     )
 
-                    # Callback to Planner with retry
                     callback_note = ""
                     if feature_list_id:
                         callback_note = await _callback_planner(
@@ -469,7 +587,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def get_report(
         session_id: str,
         type: Optional[str] = None,
@@ -483,12 +600,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         """
         try:
             async with httpx.AsyncClient() as client:
-                url = f"{claude_code_ui_url}/api/internal/harness/reports/by-session/{session_id}"
+                req_url = f"{claude_code_ui_url}/api/internal/harness/reports/by-session/{session_id}"
                 params = {}
                 if type:
                     params["type"] = type
                 response = await client.get(
-                    url, headers=get_headers(), params=params, timeout=30.0
+                    req_url, headers=get_headers(), params=params, timeout=30.0
                 )
                 if response.status_code != 200:
                     return f"Error: HTTP {response.status_code} - {response.text}"
@@ -504,7 +621,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                         lines.append(f"  Recommendation: {rpt['recommendation']}")
                     lines.append(f"  Created: {rpt.get('createdAt', 'unknown')}")
                     payload_str = json.dumps(rpt.get('payload', {}), ensure_ascii=False)
-                    # Cap payload output at 4KB to avoid bloating context
                     if len(payload_str) > 4096:
                         payload_str = payload_str[:4096] + "... [truncated]"
                     lines.append(f"  Payload: {payload_str}")
@@ -513,7 +629,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def query_observability(
         query_type: str,
         query: str,
@@ -550,7 +665,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def get_harness_timeline(
         feature_list_id: str,
     ) -> str:
@@ -580,12 +694,11 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 for evt in events:
                     ts = evt.get("createdAt", "unknown")
                     etype = evt.get("eventType", "unknown")
-                    sid = evt.get("sessionId", "—")
-                    payload = evt.get("payload")
+                    sid = evt.get("sessionId", "\u2014")
+                    evt_payload = evt.get("payload")
                     payload_str = ""
-                    if payload:
-                        raw = json.dumps(payload, ensure_ascii=False)
-                        # Cap event payload to keep timeline compact
+                    if evt_payload:
+                        raw = json.dumps(evt_payload, ensure_ascii=False)
                         if len(raw) > 200:
                             raw = raw[:200] + "..."
                         payload_str = f" | {raw}"
@@ -594,13 +707,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def delete_feature_list(
         feature_list_id: str,
     ) -> str:
         """
         Soft-delete a feature list and all associated data (items, reports, events, sessions).
-        Data is not permanently removed — it is marked as deleted and excluded from queries.
+        Data is not permanently removed -- it is marked as deleted and excluded from queries.
 
         Args:
             feature_list_id: The feature list ID to delete (e.g. 'fl-abc123def456')
@@ -623,13 +735,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def delete_harness_report(
         report_id: str,
     ) -> str:
         """
         Soft-delete a harness report.
-        Data is not permanently removed — it is marked as deleted and excluded from queries.
+        Data is not permanently removed -- it is marked as deleted and excluded from queries.
 
         Args:
             report_id: The report ID to delete
@@ -650,13 +761,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def delete_harness_session(
         session_id: str,
     ) -> str:
         """
         Soft-delete a harness session record.
-        Data is not permanently removed — it is marked as deleted and excluded from queries.
+        Data is not permanently removed -- it is marked as deleted and excluded from queries.
 
         Args:
             session_id: The harness session ID to delete
@@ -677,120 +787,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    async def _validate_feature_list(feature_list_id: str) -> str | None:
-        """Validate that a feature list exists. Returns error message or None."""
-        try:
-            async with httpx.AsyncClient() as client:
-                resp = await client.get(
-                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
-                    headers=get_headers(),
-                    timeout=10.0,
-                )
-                if resp.status_code == 404:
-                    return f"Error: feature list '{feature_list_id}' not found."
-                if resp.status_code != 200:
-                    return f"Error: failed to validate feature list (HTTP {resp.status_code})."
-                return None
-        except Exception as e:
-            return f"Error: failed to validate feature list ({e})."
-
-    async def _get_feature_list_data(feature_list_id: str) -> dict | None:
-        """Fetch full feature list data. Returns dict or None on failure."""
-        try:
-            async with httpx.AsyncClient() as client:
-                resp = await client.get(
-                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
-                    headers=get_headers(),
-                    timeout=10.0,
-                )
-                if resp.status_code == 200:
-                    return resp.json().get("data")
-                return None
-        except Exception:
-            return None
-
-    async def _get_feature_item_data(feature_item_id: str) -> dict | None:
-        """Fetch feature item data by finding its parent FL. Returns item dict or None."""
-        # Item IDs are formatted as fl-<hex>-<seq>, so the FL ID is everything before the last dash
-        parts = feature_item_id.rsplit("-", 1)
-        if len(parts) < 2:
-            return None
-        feature_list_id = parts[0]
-        fl_data = await _get_feature_list_data(feature_list_id)
-        if not fl_data:
-            return None
-        for item in fl_data.get("items", []):
-            if item.get("id") == feature_item_id:
-                return item
-        return None
-
-    def _estimate_tokens_from_files(
-        file_paths: list[str], project_path: str | None = None
-    ) -> dict:
-        """
-        Estimate token count from a list of file paths (supports glob patterns).
-        Returns dict with files, totalBytes, estimatedTokens, budgetClass, suggestions.
-        """
-        base_dir = Path(project_path) if project_path else Path.cwd()
-        resolved_files: list[dict] = []
-        total_bytes = 0
-
-        for pattern in file_paths:
-            p = Path(pattern)
-            if p.is_absolute():
-                # Absolute path — use directly or glob
-                if "*" in pattern or "?" in pattern or "[" in pattern:
-                    for match in Path(p.anchor).glob(str(p.relative_to(p.anchor))):
-                        if match.is_file():
-                            size = match.stat().st_size
-                            resolved_files.append({"path": str(match), "bytes": size})
-                            total_bytes += size
-                elif p.is_file():
-                    size = p.stat().st_size
-                    resolved_files.append({"path": str(p), "bytes": size})
-                    total_bytes += size
-            else:
-                # Relative path — resolve against base_dir
-                if "*" in pattern or "?" in pattern or "[" in pattern:
-                    for match in base_dir.glob(pattern):
-                        if match.is_file():
-                            size = match.stat().st_size
-                            resolved_files.append({"path": str(match), "bytes": size})
-                            total_bytes += size
-                else:
-                    resolved = base_dir / pattern
-                    if resolved.is_file():
-                        size = resolved.stat().st_size
-                        resolved_files.append({"path": str(resolved), "bytes": size})
-                        total_bytes += size
-
-        # ~3.5 chars/token, +30K system overhead
-        estimated_tokens = int(total_bytes / 3.5) + 30_000
-
-        # T-shirt sizing
-        if estimated_tokens < 40_000:
-            budget_class = "XS"
-            suggestion = "Fits comfortably in a single context window."
-        elif estimated_tokens < 80_000:
-            budget_class = "S"
-            suggestion = "Fits in a single context window with room for reasoning."
-        elif estimated_tokens < 150_000:
-            budget_class = "M"
-            suggestion = "Fills most of a context window. Consider splitting if possible."
-        else:
-            budget_class = "L"
-            suggestion = "Exceeds safe context budget. Must be split into smaller sub-tasks."
-
-        return {
-            "files": resolved_files,
-            "fileCount": len(resolved_files),
-            "totalBytes": total_bytes,
-            "estimatedTokens": estimated_tokens,
-            "budgetClass": budget_class,
-            "suggestion": suggestion,
-        }
-
-    @mcp.tool()
     async def estimate_scope(
         file_paths: Optional[list[str]] = None,
         feature_list_id: Optional[str] = None,
@@ -841,14 +837,13 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             "",
             "Files:",
         ]
-        for f in result["files"][:20]:  # Cap display at 20 files
+        for f in result["files"][:20]:
             lines.append(f"  {f['path']} ({f['bytes']:,} bytes)")
         if result["fileCount"] > 20:
             lines.append(f"  ... and {result['fileCount'] - 20} more")
 
         return "\n".join(lines)
 
-    @mcp.tool()
     async def set_budget_class(
         budget_class: str,
         feature_list_id: Optional[str] = None,
@@ -901,7 +896,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def add_dependency(
         source_type: str,
         source_id: str,
@@ -910,12 +904,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
     ) -> str:
         """
         Declare a dependency between two entities (feature lists or feature items).
-        The source entity depends on the target entity — it should not start until the target is done.
+        The source entity depends on the target entity -- it should not start until the target is done.
 
         Args:
-            source_type: 'feature_list' or 'feature_item' — the entity that has the dependency.
+            source_type: 'feature_list' or 'feature_item' -- the entity that has the dependency.
             source_id: ID of the source entity (e.g. 'fl-abc123' or 'fl-abc123-1').
-            depends_on_type: 'feature_list' or 'feature_item' — the entity being depended upon.
+            depends_on_type: 'feature_list' or 'feature_item' -- the entity being depended upon.
             depends_on_id: ID of the target entity.
         """
         valid_types = {"feature_list", "feature_item"}
@@ -953,7 +947,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def get_dependencies(
         source_type: str,
         source_id: str,
@@ -989,21 +982,20 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
 
                 lines = [f"Dependencies for {source_type} '{source_id}' ({len(deps)} total):"]
                 for d in deps:
-                    marker = "✓" if d["status"] == "resolved" else "○"
+                    marker = "\u2713" if d["status"] == "resolved" else "\u25cb"
                     lines.append(
                         f"  {marker} depends on {d['dependsOnType']} '{d['dependsOnId']}' ({d['status']})"
                     )
                 lines.append(f"\nSummary: {len(resolved)} resolved, {len(pending)} pending")
                 if pending:
-                    lines.append("⚠ Unresolved dependencies exist — blocked from starting.")
+                    lines.append("\u26a0 Unresolved dependencies exist \u2014 blocked from starting.")
                 else:
-                    lines.append("✓ All dependencies resolved — ready to proceed.")
+                    lines.append("\u2713 All dependencies resolved \u2014 ready to proceed.")
 
                 return "\n".join(lines)
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def validate_decomposition(
         feature_list_id: str,
         project_path: Optional[str] = None,
@@ -1028,7 +1020,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         warnings: list[str] = []
         infos: list[str] = []
 
-        # Build dependency graph: item_id → set of item_ids it depends on
         dep_map: dict[str, set[str]] = {}
         try:
             async with httpx.AsyncClient() as client:
@@ -1056,14 +1047,10 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception:
             dep_map = {item["id"]: set() for item in items}
 
-        # Build transitive dependency sets for conflict detection
-        item_ids = {item["id"] for item in items}
-
         def has_dependency_relation(a_id: str, b_id: str) -> bool:
-            """Check if a depends on b, or b depends on a (direct only)."""
             return b_id in dep_map.get(a_id, set()) or a_id in dep_map.get(b_id, set())
 
-        # 1. File conflict check: parallel items with overlapping scopeFiles
+        # 1. File conflict check
         items_with_scope = [
             (item["id"], item["name"], set(item.get("scopeFiles") or []))
             for item in items
@@ -1073,7 +1060,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             for j in range(i + 1, len(items_with_scope)):
                 a_id, a_name, a_files = items_with_scope[i]
                 b_id, b_name, b_files = items_with_scope[j]
-                # Only check parallel items (no dependency between them)
                 if not has_dependency_relation(a_id, b_id):
                     overlap = a_files & b_files
                     if overlap:
@@ -1085,12 +1071,12 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                             f"share scope files: {overlap_str}"
                         )
 
-        # 2. Interface contract completeness: dependent items should have contracts in briefs
+        # 2. Interface contract completeness
         for item in items:
             item_deps = dep_map.get(item["id"], set())
             if item_deps:
                 brief = (item.get("brief") or "").lower()
-                if "interface contract" not in brief and "接口契约" not in brief:
+                if "interface contract" not in brief and "\u63a5\u53e3\u5951\u7ea6" not in brief:
                     dep_names = []
                     for dep_id in item_deps:
                         dep_item = next((it for it in items if it["id"] == dep_id), None)
@@ -1100,21 +1086,21 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                         f"{', '.join(dep_names)} but its brief doesn't mention 'Interface Contract'"
                     )
 
-        # 3. Budget fitness: L → error, M → warning
+        # 3. Budget fitness
         for item in items:
             bc = item.get("budgetClass")
             if bc == "L":
                 errors.append(
-                    f"Budget oversize: '{item['name']}' ({item['id']}) has budget_class=L — "
+                    f"Budget oversize: '{item['name']}' ({item['id']}) has budget_class=L \u2014 "
                     f"must be split into smaller sub-tasks"
                 )
             elif bc == "M":
                 warnings.append(
-                    f"Budget caution: '{item['name']}' ({item['id']}) has budget_class=M — "
+                    f"Budget caution: '{item['name']}' ({item['id']}) has budget_class=M \u2014 "
                     f"consider splitting if context gets tight"
                 )
 
-        # 4. Assignment coverage: if any item is assigned, check all are
+        # 4. Assignment coverage
         assigned = [it for it in items if it.get("assignedSessionId")]
         unassigned = [it for it in items if not it.get("assignedSessionId")]
         if assigned and unassigned:
@@ -1134,56 +1120,31 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         if errors:
             lines.append(f"ERRORS ({len(errors)}):")
             for e in errors:
-                lines.append(f"  ✗ {e}")
+                lines.append(f"  \u2717 {e}")
             lines.append("")
 
         if warnings:
             lines.append(f"WARNINGS ({len(warnings)}):")
             for w in warnings:
-                lines.append(f"  ⚠ {w}")
+                lines.append(f"  \u26a0 {w}")
             lines.append("")
 
         if infos:
             lines.append(f"INFO ({len(infos)}):")
             for info in infos:
-                lines.append(f"  ℹ {info}")
+                lines.append(f"  \u2139 {info}")
             lines.append("")
 
-        # Overall verdict
         if errors:
-            verdict = "FAIL — fix errors before dispatching Generators"
+            verdict = "FAIL \u2014 fix errors before dispatching Generators"
         elif warnings:
-            verdict = "WARN — review warnings; proceed with caution"
+            verdict = "WARN \u2014 review warnings; proceed with caution"
         else:
-            verdict = "PASS — decomposition looks good"
+            verdict = "PASS \u2014 decomposition looks good"
 
         lines.append(f"Result: {verdict}")
         return "\n".join(lines)
 
-    async def _poll_session_id(
-        client: httpx.AsyncClient, request_id: str, max_wait: int = 90, interval: int = 2
-    ) -> str | None:
-        """Poll for sessionId after session creation. Returns session_id or None."""
-        waited = 0
-        while waited < max_wait:
-            await asyncio.sleep(interval)
-            waited += interval
-            try:
-                status_response = await client.get(
-                    f"{claude_code_ui_url}/api/internal/sessions/request/{request_id}",
-                    headers=get_headers(),
-                    timeout=10.0,
-                )
-                if status_response.status_code == 200:
-                    status_data = status_response.json()
-                    session_id = status_data.get("sessionId")
-                    if session_id:
-                        return session_id
-            except Exception:
-                pass  # Keep polling
-        return None
-
-    @mcp.tool()
     async def create_generator(
         feature_list_id: str,
         task: str,
@@ -1196,7 +1157,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
     ) -> str:
         """
         Create a Generator session with automatic role and feature-list injection.
-        Wraps create_session — the Generator receives the full role template automatically.
+        Wraps create_session -- the Generator receives the full role template automatically.
 
         Args:
             feature_list_id: Required. The feature list ID to bind (e.g. 'fl-abc123').
@@ -1208,18 +1169,15 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             parent_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
         """
-        # Validate feature_list_id exists
         validation_err = await _validate_feature_list(feature_list_id)
         if validation_err:
             return validation_err
 
         resolved_project_path = project_path or os.getcwd()
 
-        # Check FL-level and item-level dependencies (soft check — warning only)
         dep_warnings: list[str] = []
         try:
             async with httpx.AsyncClient() as client:
-                # Check FL-level dependencies
                 fl_deps_resp = await client.get(
                     f"{claude_code_ui_url}/api/internal/harness/dependencies",
                     params={"sourceType": "feature_list", "sourceId": feature_list_id},
@@ -1232,10 +1190,9 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                     if pending_fl:
                         targets = ", ".join(d["dependsOnId"] for d in pending_fl)
                         dep_warnings.append(
-                            f"⚠ FL '{feature_list_id}' has {len(pending_fl)} unresolved FL-level dependency(ies): {targets}"
+                            f"\u26a0 FL '{feature_list_id}' has {len(pending_fl)} unresolved FL-level dependency(ies): {targets}"
                         )
 
-                # Check item-level dependencies for assigned items
                 if assigned_items:
                     for item_id in assigned_items:
                         item_deps_resp = await client.get(
@@ -1250,15 +1207,13 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                             if pending_items:
                                 targets = ", ".join(d["dependsOnId"] for d in pending_items)
                                 dep_warnings.append(
-                                    f"⚠ Item '{item_id}' has {len(pending_items)} unresolved dependency(ies): {targets}"
+                                    f"\u26a0 Item '{item_id}' has {len(pending_items)} unresolved dependency(ies): {targets}"
                                 )
         except Exception as e:
             log(f"Warning: dependency check failed: {e}")
 
-        # Fetch FL data for brief injection
         fl_brief = ""
         item_briefs = []
-        assigned_items_tag = ""
         try:
             async with httpx.AsyncClient() as client:
                 fl_resp = await client.get(
@@ -1277,7 +1232,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             log(f"Warning: failed to fetch FL data for brief injection: {e}")
 
-        # Build brief injection
         combined_brief = fl_brief
         if item_briefs:
             combined_brief += "\n\n## Item-Specific Context\n" + "\n\n".join(item_briefs)
@@ -1286,11 +1240,10 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         if combined_brief.strip():
             brief_text = f"\n<task-brief>\n{combined_brief.strip()}\n</task-brief>\n"
 
-        # Build assigned-items tag
+        assigned_items_tag = ""
         if assigned_items:
             assigned_items_tag = f"\n<assigned-items>{', '.join(assigned_items)}</assigned-items>\n"
 
-        # Construct initial_message with role tags
         initial_message = (
             f"<role>generator</role>\n"
             f"<feature-list>{feature_list_id}</feature-list>\n"
@@ -1299,7 +1252,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             f"{task}"
         )
 
-        # Append parent context if provided
         if parent_session_id and parent_project_path:
             initial_message += (
                 "\n<system-reminder>\n"
@@ -1332,11 +1284,9 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 request_id = data.get("requestId")
                 session_id = data.get("sessionId")
 
-                # Poll for session ID if not immediately available
                 if not session_id and request_id:
                     session_id = await _poll_session_id(client, request_id)
 
-                # Assign items to this Generator session (best-effort)
                 if session_id and assigned_items:
                     for item_id in assigned_items:
                         try:
@@ -1347,7 +1297,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                                 timeout=10.0,
                             )
                         except Exception:
-                            pass  # Best-effort assignment
+                            pass
 
                 assigned_info = ""
                 if assigned_items:
@@ -1370,7 +1320,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def create_evaluator(
         feature_list_id: str,
         generator_session_id: str,
@@ -1383,7 +1332,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
     ) -> str:
         """
         Create an Evaluator session with automatic role, feature-list, and generator-session injection.
-        Wraps create_session — the Evaluator receives the full role template automatically.
+        Wraps create_session -- the Evaluator receives the full role template automatically.
 
         Args:
             feature_list_id: Required. The feature list ID to bind (e.g. 'fl-abc123').
@@ -1395,15 +1344,13 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             parent_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
         """
-        # Validate feature_list_id exists
         validation_err = await _validate_feature_list(feature_list_id)
         if validation_err:
             return validation_err
 
         resolved_project_path = project_path or os.getcwd()
-        resolved_task = task or "请评审 Generator 的实现。"
+        resolved_task = task or "\u8bf7\u8bc4\u5ba1 Generator \u7684\u5b9e\u73b0\u3002"
 
-        # Construct initial_message with role tags
         initial_message = (
             f"<role>evaluator</role>\n"
             f"<feature-list>{feature_list_id}</feature-list>\n"
@@ -1411,7 +1358,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
             f"{resolved_task}"
         )
 
-        # Append parent context if provided
         if parent_session_id and parent_project_path:
             initial_message += (
                 "\n<system-reminder>\n"
@@ -1444,7 +1390,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 request_id = data.get("requestId")
                 session_id = data.get("sessionId")
 
-                # Poll for session ID if not immediately available
                 if not session_id and request_id:
                     session_id = await _poll_session_id(client, request_id)
 
@@ -1460,7 +1405,6 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @mcp.tool()
     async def get_pge_summary(
         feature_list_id: str,
     ) -> str:
@@ -1485,11 +1429,9 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
 
                 data = response.json().get("data", {})
 
-                # Check if cycle is still in progress
                 if not data.get("cycleEndedAt"):
                     return "PGE cycle is still in progress."
 
-                # Format duration
                 duration_ms = data.get("cycleDurationMs")
                 if duration_ms is not None:
                     total_secs = int(duration_ms / 1000)
@@ -1509,8 +1451,8 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
                 fs = data.get("featureStats", {})
                 ei = data.get("evaluatorIssues", {})
 
-                outcome_icon = {"approve": "✅", "require_fix": "⚠️", "human_review": "👁"}.get(
-                    outcome, "—"
+                outcome_icon = {"approve": "\u2705", "require_fix": "\u26a0\ufe0f", "human_review": "\U0001f441"}.get(
+                    outcome, "\u2014"
                 )
 
                 return (
@@ -1523,4 +1465,34 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
         except Exception as e:
             return f"Error: {str(e)}"
 
+    return {
+        "create_feature_list": create_feature_list,
+        "update_feature": update_feature,
+        "get_feature_list": get_feature_list,
+        "get_feature_stats": get_feature_stats,
+        "submit_completion": submit_completion,
+        "submit_evaluation": submit_evaluation,
+        "get_report": get_report,
+        "query_observability": query_observability,
+        "get_harness_timeline": get_harness_timeline,
+        "delete_feature_list": delete_feature_list,
+        "delete_harness_report": delete_harness_report,
+        "delete_harness_session": delete_harness_session,
+        "estimate_scope": estimate_scope,
+        "set_budget_class": set_budget_class,
+        "add_dependency": add_dependency,
+        "get_dependencies": get_dependencies,
+        "validate_decomposition": validate_decomposition,
+        "create_generator": create_generator,
+        "create_evaluator": create_evaluator,
+        "get_pge_summary": get_pge_summary,
+    }
+
+
+def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
+    """Backward compat: register all harness tools with MCP."""
+    log("Registering harness tools...")
+    tools = get_tools(claude_code_ui_url, get_headers, log)
+    for fn in tools.values():
+        mcp.tool()(fn)
     log("Harness tools registered successfully")
