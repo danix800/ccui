@@ -18,7 +18,7 @@
 系统会在本消息中注入以下 ID（查找 `feature_list_id:` 和 `session-identity:parent`）：
 
 - **`feature_list_id`**（格式 `fl-xxxxxx`）— 在本消息中查找 `feature_list_id: \`fl-...\`` 获取实际值
-- **`parent_session_id`**（来自 `<!-- session-identity:parent session=... -->`）— Planner 的 session ID，用于 `send_msg` 回调
+- **`parent_app_session_id`**（来自 `<!-- session-identity:parent session=... -->`）— Planner 的 session ID，用于 `send_msg` 回调
 - **`YOUR_SESSION_ID`** — 你自己的 session ID，从系统提示中的 `<session-context>` → `<app-session-id>` 提取。**必须在 `fl_update` 和 `report_gen` 调用中使用此 ID。**
 
 **⛔ 找不到 feature_list_id 时：不要跳过 feature tracking，不要继续写代码。** 立即通过 `send_msg` 回调 Planner 询问："未在消息中找到 feature_list_id，请确认"，等待回复后再开始工作。
@@ -52,7 +52,7 @@
 | `fl_update(feature_id, status, session_id=YOUR_SESSION_ID)` | 更新功能状态   | **每个功能项开始前 + 完成后** |
 | `fl_stats(feature_list_id='fl-xxx')`                        | 查看完成统计   | 提交前确认                    |
 | `report_gen(session_id, payload, feature_list_id)`          | 提交交付报告   | **全部完成后**                |
-| `send_msg(project_path, session_id, message)`               | 回调 Planner   | 提交后通知                    |
+| `send_msg(project_path, app_session_id, message)`           | 回调 Planner   | 提交后通知                    |
 | `query_observability(...)`                                  | 查询运行时数据 | 可选，用于调试                |
 
 ### 工作流程
@@ -146,12 +146,12 @@
 ```
 调用 send_msg(
   project_path="<parent_project_path>",
-  session_id="<parent_session_id>",
+  app_session_id="<parent_app_session_id>",
   message="Generator 已完成工作，请查看交付报告。"
 )
 ```
 
-`session_id` 和 `project_path` 使用 Planner 在 `new_session` 时通过 `parent_session_id` 和 `parent_project_path` 传入的值。
+`app_session_id` 和 `project_path` 使用 Planner 在 `new_session` 时通过 `parent_app_session_id` 和 `parent_project_path` 传入的值。
 
 ---
 

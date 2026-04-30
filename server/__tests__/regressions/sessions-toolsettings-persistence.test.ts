@@ -2,7 +2,7 @@
  * Regression tests for toolsSettings persistence in session_metadata.
  *
  * Covers commit f729a66f which added the `tools_settings` column to
- * `session_metadata` so that `send_message` resume can restore user
+ * `session_metadata` so that `send_msg` resume can restore user
  * permission rules (allowedTools, disallowedTools, skipPermissions).
  *
  * Tests the DB layer directly via better-sqlite3 against the test database
@@ -194,7 +194,7 @@ describe('Regression: toolsSettings persistence in session_metadata (f729a66f)',
     void token;
   });
 
-  // Note: Integration test for send_message resume path loading toolsSettings
+  // Note: Integration test for send_msg resume path loading toolsSettings
   // is not included here because it requires a live Claude Code CLI session.
   // The DB-level tests above verify the persistence layer that the resume path
   // relies on (sessionMetadataDb.getToolsSettings at sessions.ts:815).
@@ -297,7 +297,7 @@ describe('Regression: user-level provider_settings persistence (38070ee3)', () =
         user!.id
       );
 
-      // Simulate the send_message resolution logic:
+      // Simulate the send_msg resolution logic:
       // 1. Try user-level first
       const userRow = db
         .prepare('SELECT provider_settings FROM users WHERE id = ?')
@@ -362,7 +362,7 @@ describe('Regression: user-level provider_settings persistence (38070ee3)', () =
          VALUES (?, ?, ?, ?, ?)`
       ).run(sessionId, projectPath, null, JSON.stringify(sessionToolsSettings), null);
 
-      // Simulate send_message resolution: user-level is null → fallback
+      // Simulate send_msg resolution: user-level is null → fallback
       const userRow = db
         .prepare('SELECT provider_settings FROM users WHERE id = ?')
         .get(user!.id) as { provider_settings: string | null };

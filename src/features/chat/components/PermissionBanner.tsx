@@ -115,7 +115,7 @@ function grantClaudeToolPermission(entry: string): {
     };
     localStorage.setItem('claude-settings', JSON.stringify(updatedSettings));
 
-    // Sync to backend so send_message resume and cross-browser sessions
+    // Sync to backend so send_msg resume and cross-browser sessions
     // pick up the latest allowedTools (fire-and-forget, don't block UI)
     try {
       const cursor = JSON.parse(localStorage.getItem('cursor-tools-settings') || '{}');

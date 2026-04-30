@@ -103,7 +103,7 @@ CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_session ON orchestration_task
 CREATE INDEX IF NOT EXISTS idx_orchestration_tasks_priority ON orchestration_tasks(priority);
 
 -- Session metadata table for storing session-level settings (permissionPolicy, etc.)
--- This persists across memory restarts, allowing send_message to recover permissionPolicy
+-- This persists across memory restarts, allowing send_msg to recover permissionPolicy
 CREATE TABLE IF NOT EXISTS session_metadata (
     session_id TEXT PRIMARY KEY,              -- Claude Code session ID
     project_path TEXT NOT NULL,               -- Project path for this session

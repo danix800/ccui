@@ -47,7 +47,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         feature_list_id: str,
         message: str,
     ) -> str:
-        """Attempt to callback Planner via send_message. Returns a status note string."""
+        """Attempt to callback Planner via send_msg. Returns a status note string."""
         try:
             fl_resp = await client.get(
                 f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
@@ -1152,7 +1152,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         project_path: Optional[str] = None,
         model: str = "claude-opus-4-6",
         permission_mode: str = "bypass_all",
-        parent_session_id: Optional[str] = None,
+        parent_app_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
     ) -> str:
         """
@@ -1166,7 +1166,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             project_path: Project path. Defaults to current working directory.
             model: Model to use. Default: claude-opus-4-6.
             permission_mode: Permission mode. Default: bypass_all.
-            parent_session_id: Caller's session ID (for callback). From <session-context>.
+            parent_app_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
         """
         validation_err = await _validate_feature_list(feature_list_id)
@@ -1252,12 +1252,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             f"{task}"
         )
 
-        if parent_session_id and parent_project_path:
+        if parent_app_session_id and parent_project_path:
             initial_message += (
                 "\n<system-reminder>\n"
-                f"<!-- session-identity:parent session={parent_session_id} project={parent_project_path} -->\n"
-                f"When done, reply via send_message(project_path=\"{parent_project_path}\", "
-                f"session_id=\"{parent_session_id}\", message=<summary>).\n"
+                f"<!-- session-identity:parent session={parent_app_session_id} project={parent_project_path} -->\n"
+                f"When done, reply via send_msg(project_path=\"{parent_project_path}\", "
+                f"app_session_id=\"{parent_app_session_id}\", message=<summary>).\n"
                 "<!-- sender-type:session -->\n"
                 "</system-reminder>"
             )
@@ -1327,7 +1327,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         project_path: Optional[str] = None,
         model: str = "claude-opus-4-6",
         permission_mode: str = "bypass_all",
-        parent_session_id: Optional[str] = None,
+        parent_app_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
     ) -> str:
         """
@@ -1341,7 +1341,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             project_path: Project path. Defaults to current working directory.
             model: Model to use. Default: claude-opus-4-6.
             permission_mode: Permission mode. Default: bypass_all (Evaluator has full access).
-            parent_session_id: Caller's session ID (for callback). From <session-context>.
+            parent_app_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
         """
         validation_err = await _validate_feature_list(feature_list_id)
@@ -1358,12 +1358,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             f"{resolved_task}"
         )
 
-        if parent_session_id and parent_project_path:
+        if parent_app_session_id and parent_project_path:
             initial_message += (
                 "\n<system-reminder>\n"
-                f"<!-- session-identity:parent session={parent_session_id} project={parent_project_path} -->\n"
-                f"When done, reply via send_message(project_path=\"{parent_project_path}\", "
-                f"session_id=\"{parent_session_id}\", message=<summary>).\n"
+                f"<!-- session-identity:parent session={parent_app_session_id} project={parent_project_path} -->\n"
+                f"When done, reply via send_msg(project_path=\"{parent_project_path}\", "
+                f"app_session_id=\"{parent_app_session_id}\", message=<summary>).\n"
                 "<!-- sender-type:session -->\n"
                 "</system-reminder>"
             )

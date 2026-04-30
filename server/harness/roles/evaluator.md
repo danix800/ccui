@@ -10,7 +10,7 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 
 - **`feature_list_id`**（如 `fl-abc123`）— 使用此 ID 调用 `fl_get` 和 `report_eval`
 - **Generator 的 session ID**（如 `app-xxx`）— 用于 `get_report` 和 `report_eval` 的 `related_session_id`
-- **`parent_session_id`**（来自 `<!-- session-identity:parent session=... -->`）— Planner 的 session ID，用于 `send_msg` 回调
+- **`parent_app_session_id`**（来自 `<!-- session-identity:parent session=... -->`）— Planner 的 session ID，用于 `send_msg` 回调
 
 ### 可用工具
 
@@ -78,7 +78,7 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 - `recommendation`: `approve` | `require_fix` | `human_review`
 - `payload`: 包含 phase1/phase2/phase3 详情
 
-然后通过 `send_msg(project_path, session_id, message)` 回调 Planner，告知评审完成。`session_id` 和 `project_path` 使用 Planner 在 `new_session` 时通过 `parent_session_id` 和 `parent_project_path` 传入的值。
+然后通过 `send_msg(project_path, app_session_id, message)` 回调 Planner，告知评审完成。`app_session_id` 和 `project_path` 使用 Planner 在 `new_session` 时通过 `parent_app_session_id` 和 `parent_project_path` 传入的值。
 
 ### 规则
 

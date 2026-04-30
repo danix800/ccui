@@ -148,16 +148,16 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
         permission_mode: Optional[str] = "auto_safe",
         enable_permission_hook: Optional[bool] = False,
         wait_for_session_id: Optional[bool] = True,
-        parent_session_id: Optional[str] = None,
+        parent_app_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None
     ) -> str:
         """
         Create a new Claude Code session and send an initial message.
 
         IMPORTANT — parent-child callback: to let the child session reply back
-        via send_message, you MUST pass parent_session_id and parent_project_path.
+        via send_msg, you MUST pass parent_app_session_id and parent_project_path.
         Get YOUR values from <session-context> in your system prompt:
-          parent_session_id  <- <app-session-id>
+          parent_app_session_id  <- <app-session-id>
           parent_project_path <- <project-path>
 
         Args:
@@ -168,21 +168,21 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
             permission_mode: 'auto_safe' (default) | 'manual' | 'bypass_all'
             enable_permission_hook: Enable PermissionRequest hook (default: False)
             wait_for_session_id: Poll until sessionId is available (default: True)
-            parent_session_id: YOUR app-session-id (from <session-context>). Required for child to reply.
+            parent_app_session_id: YOUR app-session-id (from <session-context>). Required for child to reply.
             parent_project_path: YOUR project-path (from <session-context>). Required for child to reply.
         """
         try:
             # Append parent session context and reply instructions to initial_message
             final_message = initial_message
-            if parent_session_id and parent_project_path:
-                # Validate parent_session_id: must start with "app-" followed by alphanumeric/hyphen chars
+            if parent_app_session_id and parent_project_path:
+                # Validate parent_app_session_id: must start with "app-" followed by alphanumeric/hyphen chars
                 # Accepts multiple ID formats: app-{uuid}, app-{timestamp}-{random}, app-{hex}
                 if not re.match(
                     r'^app-[a-z0-9-]+$',
-                    parent_session_id,
-                ) or len(parent_session_id) < 10 or len(parent_session_id) > 80:
+                    parent_app_session_id,
+                ) or len(parent_app_session_id) < 10 or len(parent_app_session_id) > 80:
                     raise ValueError(
-                        f"Invalid parent_session_id format: {parent_session_id}. Expected: app-<identifier>"
+                        f"Invalid parent_app_session_id format: {parent_app_session_id}. Expected: app-<identifier>"
                     )
 
                 # Sanitize parent_project_path: strip newlines, reject markdown/HTML injection
@@ -194,8 +194,8 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
                 parent_context = (
                     "\n<system-reminder>\n"
-                    f"<!-- session-identity:parent session={parent_session_id} project={parent_project_path} -->\n"
-                    f"When done, reply via send_message(project_path=\"{parent_project_path}\", session_id=\"{parent_session_id}\", message=<summary>).\n"
+                    f"<!-- session-identity:parent session={parent_app_session_id} project={parent_project_path} -->\n"
+                    f"When done, reply via send_msg(project_path=\"{parent_project_path}\", app_session_id=\"{parent_app_session_id}\", message=<summary>).\n"
                     "</system-reminder>"
                 )
                 final_message = initial_message + parent_context
@@ -213,7 +213,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
                         "permissionPolicy": {"mode": permission_mode},
                         "enablePermissionHook": enable_permission_hook,
                         "fromProjectPath": from_project_path,
-                        "parentSessionId": parent_session_id or None,
+                        "parentSessionId": parent_app_session_id or None,
                         "fromSessionId": os.environ.get("APP_SESSION_ID", "") or None,
                     },
                     timeout=30.0
@@ -305,19 +305,19 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
     async def send_message(
         project_path: str,
-        session_id: str,
+        app_session_id: str,
         message: str,
         permission_mode: Optional[str] = None
     ) -> str:
         """
         Send a message to an existing session.
 
-        Common use: child sessions reply to their parent using the session_id
+        Common use: child sessions reply to their parent using the app_session_id
         and project_path from the parent identity injected in the initial message.
 
         Args:
             project_path: Target session's project path
-            session_id: Target session's app-session-id
+            app_session_id: Target session's app-session-id
             message: The message to send
             permission_mode: Optional override: auto_safe | manual | bypass_all
         """
@@ -333,30 +333,30 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
                     payload["permissionMode"] = permission_mode
 
                 response = await client.post(
-                    f"{url}/api/internal/sessions/{session_id}/message",
+                    f"{url}/api/internal/sessions/{app_session_id}/message",
                     headers=headers_fn(),
                     json=payload,
                     timeout=60.0
                 )
 
                 if response.status_code == 200:
-                    return f"Message sent to session {session_id[:12]}..."
+                    return f"Message sent to session {app_session_id[:12]}..."
                 else:
                     return f"Error sending message: HTTP {response.status_code} - {response.text}"
         except Exception as e:
             return f"Error: {str(e)}"
 
-    async def abort_session(session_id: str) -> str:
+    async def abort_session(app_session_id: str) -> str:
         """
         Abort a running Claude Code session.
 
         Args:
-            session_id: The session ID to abort
+            app_session_id: The app session ID to abort
         """
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.post(
-                    f"{url}/api/internal/sessions/{session_id}/abort",
+                    f"{url}/api/internal/sessions/{app_session_id}/abort",
                     headers=headers_fn(),
                     timeout=30.0
                 )
@@ -364,9 +364,9 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
                 if response.status_code == 200:
                     data = response.json()
                     if data.get('success'):
-                        return f"Session {session_id[:12]}... aborted successfully."
+                        return f"Session {app_session_id[:12]}... aborted successfully."
                     else:
-                        return f"Session {session_id[:12]}... not found or already completed."
+                        return f"Session {app_session_id[:12]}... not found or already completed."
                 else:
                     return f"Error aborting session: HTTP {response.status_code}"
         except Exception as e:
@@ -374,7 +374,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
     async def get_session_messages(
         project_path: str,
-        session_id: str,
+        app_session_id: str,
         limit: int = 10,
         offset: int = 0,
         max_chars: int = 1000,
@@ -386,7 +386,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
         Args:
             project_path: The full path to the project directory
-            session_id: The session ID
+            app_session_id: The app session ID
             limit: Maximum number of messages to return (default: 10)
             offset: Number of messages to skip from the end (default: 0, most recent)
             max_chars: Maximum characters per message (default: 1000, 0 for no truncation)
@@ -397,7 +397,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
-                    f"{url}/api/internal/projects/{project_name}/sessions/{session_id}/messages",
+                    f"{url}/api/internal/projects/{project_name}/sessions/{app_session_id}/messages",
                     headers=headers_fn(),
                     params={"limit": limit, "offset": offset, "direction": direction, "conversationOnly": str(conversation_only).lower()},
                     timeout=30.0

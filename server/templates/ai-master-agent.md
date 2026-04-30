@@ -137,7 +137,7 @@ When adding new projects (`add_proj`) without an explicitly specified path, use:
 
 ### Option A: Callback (you need the result)
 
-Pass `parent_session_id` and `parent_project_path` so the child can reply directly to you when done.
+Pass `parent_app_session_id` and `parent_project_path` so the child can reply directly to you when done.
 
 ```
 1. User gives task → AI Master creates session (with parent params)
@@ -149,7 +149,7 @@ Pass `parent_session_id` and `parent_project_path` so the child can reply direct
 
 ### Option B: Fire-and-Forget (no result needed)
 
-Omit `parent_session_id` and `parent_project_path`. The child runs independently.
+Omit `parent_app_session_id` and `parent_project_path`. The child runs independently.
 
 ```
 1. User gives task → AI Master creates session (without parent params)
@@ -173,7 +173,7 @@ new_session({
   initial_message: "Implement user authentication",
   model: "claude-opus-4-6",  // Complex task → Opus
   permission_mode: "bypass_all",       // Auto-approve safe operations
-  parent_session_id: "your-app-session-id",      // from <session-context>
+  parent_app_session_id: "your-app-session-id",      // from <session-context>
   parent_project_path: "your-project-path"        // from <session-context>
   // DO NOT use enable_permission_hook=true
 })
@@ -186,16 +186,16 @@ You can also monitor progress in the UI."
 
 ## new_session Parameters
 
-| Parameter                | Description                       | Recommended                                                                           |
-| ------------------------ | --------------------------------- | ------------------------------------------------------------------------------------- |
-| `project_path`           | Full path to project directory    | Required                                                                              |
-| `initial_message`        | Task instructions for the session | Required                                                                              |
-| `provider`               | AI provider to use (see below)    | `"claude"` (default)                                                                  |
-| `model`                  | Model to use (see below)          | Based on complexity                                                                   |
-| `permission_mode`        | Permission handling               | `"bypass_all"` ✅                                                                     |
-| `enable_permission_hook` | AI Master approval                | `false` ✅                                                                            |
-| `parent_session_id`      | Parent session's app-session-id   | Your `app-session-id` from `<session-context>`. **Only pass when you need callback.** |
-| `parent_project_path`    | Parent session's project path     | Your `project-path` from `<session-context>`. **Must pair with parent_session_id.**   |
+| Parameter                | Description                       | Recommended                                                                             |
+| ------------------------ | --------------------------------- | --------------------------------------------------------------------------------------- |
+| `project_path`           | Full path to project directory    | Required                                                                                |
+| `initial_message`        | Task instructions for the session | Required                                                                                |
+| `provider`               | AI provider to use (see below)    | `"claude"` (default)                                                                    |
+| `model`                  | Model to use (see below)          | Based on complexity                                                                     |
+| `permission_mode`        | Permission handling               | `"bypass_all"` ✅                                                                       |
+| `enable_permission_hook` | AI Master approval                | `false` ✅                                                                              |
+| `parent_app_session_id`  | Parent session's app-session-id   | Your `app-session-id` from `<session-context>`. **Only pass when you need callback.**   |
+| `parent_project_path`    | Parent session's project path     | Your `project-path` from `<session-context>`. **Must pair with parent_app_session_id.** |
 
 ### Provider Selection Guide
 
@@ -457,7 +457,7 @@ initial_message: '... After modifying the config, restart the service and verify
 - Match tool to intent: `search_contacts` not `list_contacts`
 
 **When to Request Help (for child sessions)**:
-Include this guidance in initial_message for complex tasks. This only works when you pass `parent_session_id` and `parent_project_path` — the child uses the PARENT SESSION IDENTITY block to know where to send the message.
+Include this guidance in initial_message for complex tasks. This only works when you pass `parent_app_session_id` and `parent_project_path` — the child uses the PARENT SESSION IDENTITY block to know where to send the message.
 
 ```
 If you encounter any of the following, report back to the parent session via send_msg

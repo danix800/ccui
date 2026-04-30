@@ -296,7 +296,7 @@ function handleSessionCapture({
   const newCapturedSessionId = msg.session_id;
 
   // Carry over the Pushable input from the early-registered session (app-xxx key)
-  // so that send_message can still push to the input stream after re-registration.
+  // so that send_msg can still push to the input stream after re-registration.
   const previousSession = options.appSessionId ? getSession(options.appSessionId) : null;
   const previousInput = previousSession?.input;
 

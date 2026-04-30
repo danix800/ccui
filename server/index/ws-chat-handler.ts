@@ -474,7 +474,7 @@ function wrapWriterWithAppSession(
           provider,
         });
 
-        // Persist toolsSettings to database for send_message resume path
+        // Persist toolsSettings to database for send_msg resume path
         if (wrapOptions?.toolsSettings && wrapOptions.projectPath) {
           try {
             // Only persist permission-related fields, not UI cruft like projectSortOrder

@@ -668,9 +668,9 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           typeof fromSessionId === 'string' &&
           fromSessionId.startsWith('app-')
         ) {
-          knowledgeRepo.insertSessionLink(fromSessionId, rawSessionId, 'send_message');
-          knowledgeRepo.insertSessionLink(rawSessionId, fromSessionId, 'send_message');
-          log.debug('Session link created (send_message)', {
+          knowledgeRepo.insertSessionLink(fromSessionId, rawSessionId, 'send_msg');
+          knowledgeRepo.insertSessionLink(rawSessionId, fromSessionId, 'send_msg');
+          log.debug('Session link created (send_msg)', {
             sender: fromSessionId.slice(0, 16),
             target: rawSessionId.slice(0, 16),
           });
@@ -720,7 +720,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             const type = isPlainRecord(data) ? data.type : undefined;
 
             if (type === 'error' || type === 'claude-error') {
-              log.error('error from send_message query', {
+              log.error('error from send_msg query', {
                 error: (data as { error?: string }).error,
               });
             }
@@ -791,18 +791,15 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
           const appSession = await appSessionService.getAppSessionById(rawSessionId);
           if (appSession?.project_path) {
             if (appSession.project_path !== projectPath) {
-              log.warn(
-                'send_message: caller projectPath differs from session cwd, using DB value',
-                {
-                  callerProjectPath: projectPath,
-                  sessionCwd: appSession.project_path,
-                }
-              );
+              log.warn('send_msg: caller projectPath differs from session cwd, using DB value', {
+                callerProjectPath: projectPath,
+                sessionCwd: appSession.project_path,
+              });
             }
             resolvedCwd = appSession.project_path;
           }
         } catch (err) {
-          log.warn('send_message: failed to resolve session cwd from DB, using caller value', {
+          log.warn('send_msg: failed to resolve session cwd from DB, using caller value', {
             err,
           });
         }
@@ -823,20 +820,20 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
                   : [],
                 skipPermissions: Boolean(claude.skipPermissions),
               };
-              log.debug('send_message: loaded toolsSettings from user provider_settings', {
+              log.debug('send_msg: loaded toolsSettings from user provider_settings', {
                 sessionId,
                 allowedCount: (toolsSettings.allowedTools as string[]).length,
               });
             }
           }
         } catch (err) {
-          log.warn('send_message: failed to load user provider_settings, falling back to session', {
+          log.warn('send_msg: failed to load user provider_settings, falling back to session', {
             err,
           });
         }
         if (!toolsSettings) {
           toolsSettings = sessionMetadataDb.getToolsSettings(sessionId) || undefined;
-          log.debug('send_message: using session-level toolsSettings fallback', {
+          log.debug('send_msg: using session-level toolsSettings fallback', {
             sessionId,
             hasSettings: !!toolsSettings,
           });
