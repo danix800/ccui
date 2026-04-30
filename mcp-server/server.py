@@ -464,8 +464,8 @@ def _build_docstring(high_freq: list[str]) -> str:
 @mcp.tool()
 async def ccui_action(action: str, params: dict = {}) -> str:
     """Placeholder — replaced dynamically below."""
-    # --- Meta: help action ---
-    if action == "help":
+    # --- Meta: help action (also accepts "list_actions" as alias) ---
+    if action in ("help", "list_actions"):
         name = params.get("name") if params else None
         if name:
             return _action_help(name)
