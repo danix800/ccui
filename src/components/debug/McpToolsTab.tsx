@@ -609,7 +609,7 @@ const McpToolsTab: React.FC = () => {
   const { t } = useTranslation('chat');
   const colors = useColors();
   const [range, setRange] = useState<TimeRange>('7d');
-  const [subTab, setSubTab] = useState<SubTab>('raw');
+  const [subTab, setSubTab] = useState<SubTab>('ccui');
 
   const ranges: { label: string; value: TimeRange }[] = [
     { label: t('debug.mcpTools.ranges.today'), value: 'today' },
@@ -619,8 +619,8 @@ const McpToolsTab: React.FC = () => {
   ];
 
   const subTabs: { label: string; value: SubTab }[] = [
-    { label: t('debug.mcpTools.tabRawMcp'), value: 'raw' },
     { label: t('debug.mcpTools.tabCcuiAction'), value: 'ccui' },
+    { label: t('debug.mcpTools.tabRawMcp'), value: 'raw' },
   ];
 
   return (
@@ -628,12 +628,6 @@ const McpToolsTab: React.FC = () => {
       {/* Header with sub-tab selector and range selector */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <span
-            className="text-[10px] uppercase tracking-wider font-semibold"
-            style={{ color: colors.textSecondary }}
-          >
-            {t('debug.mcpTools.title')}
-          </span>
           {/* Sub-tab switcher */}
           <div className="flex gap-0.5 rounded bg-gray-800/40 p-0.5">
             {subTabs.map((tab) => (
