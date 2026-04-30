@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
 One-time migration: scan JSONL session transcripts for MCP tool calls,
-extract action names, map old long names → new short names, and POST
-aggregated counts to the action-usage backend endpoint.
+extract action names, map old long names -> new short names, and POST
+individual call records to the action_call_log backend endpoint.
 
 Usage:
     CLAUDE_CODE_UI_URL=http://localhost:3001 python migrate_jsonl_usage.py [--dry-run]
@@ -18,7 +18,7 @@ import urllib.request
 from pathlib import Path
 from collections import Counter
 
-# Old long name → new short name mapping (for pre-facade historical data)
+# Old long name -> new short name mapping (for pre-facade historical data)
 _OLD_TO_NEW: dict[str, str] = {
     "list_projects": "list_projs",
     "list_sessions": "sessions",
@@ -80,6 +80,8 @@ _OLD_TO_NEW: dict[str, str] = {
 
 # MCP tool name prefix used by Claude Code UI
 MCP_PREFIX = "mcp__claude-code-ui__"
+
+BATCH_SIZE = 500
 
 
 def extract_action_from_tool_call(tool_name: str, tool_input: dict) -> str | None:
@@ -155,22 +157,38 @@ def scan_jsonl_files() -> Counter:
 
 
 def post_to_backend(counts: Counter, base_url: str, token: str = "") -> None:
-    """POST aggregated counts to backend."""
-    batch = [{"action": action, "count": count} for action, count in counts.most_common()]
-    if not batch:
+    """POST individual call records to backend in batches."""
+    # Expand counts into individual records (no bytes info for historical data)
+    all_records = [
+        {"action": action, "bytes": 0, "error": False}
+        for action, count in counts.most_common()
+        for _ in range(count)
+    ]
+
+    if not all_records:
         print("Nothing to post.")
         return
 
+    total = len(all_records)
+    print(f"Posting {total} records in batches of {BATCH_SIZE}...")
+
     url = f"{base_url}/api/internal/action-usage/record"
-    body = json.dumps({"batch": batch}).encode("utf-8")
     headers = {"Content-Type": "application/json"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
 
-    req = urllib.request.Request(url, data=body, method="POST", headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        result = json.loads(resp.read().decode())
-        print(f"Posted {len(batch)} actions to backend: {result}")
+    posted = 0
+    for i in range(0, total, BATCH_SIZE):
+        batch = all_records[i : i + BATCH_SIZE]
+        body = json.dumps({"batch": batch}).encode("utf-8")
+
+        req = urllib.request.Request(url, data=body, method="POST", headers=headers)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            result = json.loads(resp.read().decode())
+            posted += len(batch)
+            print(f"  batch {i // BATCH_SIZE + 1}: posted {len(batch)} records ({posted}/{total}) — {result}")
+
+    print(f"Done! Posted {posted} total records.")
 
 
 def main():

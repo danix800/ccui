@@ -314,23 +314,23 @@ def _action_help(name: str) -> str:
 
 
 # ============================================================================
-# Usage tracking — in-memory counts flushed to backend periodically
+# Usage tracking — per-call buffer flushed to backend periodically
 # ============================================================================
 
-_usage_counts: dict[str, int] = {}
+_usage_buffer: list[dict] = []
 _usage_total_calls: int = 0
 
 
-def _flush_usage_counts():
-    """POST accumulated counts to backend and reset. Best-effort, non-blocking."""
-    global _usage_counts, _usage_total_calls
-    if not _usage_counts:
+def _flush_usage_buffer():
+    """POST buffered call records to backend and reset. Best-effort."""
+    global _usage_buffer, _usage_total_calls
+    if not _usage_buffer:
         return
     import urllib.request
     import urllib.error
 
-    batch = [{"action": k, "count": v} for k, v in _usage_counts.items()]
-    _usage_counts = {}
+    batch = _usage_buffer[:]
+    _usage_buffer = []
     _usage_total_calls = 0
 
     url = f"{CLAUDE_CODE_UI_URL}/api/internal/action-usage/record"
@@ -342,12 +342,11 @@ def _flush_usage_counts():
         })
         with urllib.request.urlopen(req, timeout=5) as resp:
             resp.read()
-        _log(f"Flushed {len(batch)} action counts to backend")
+        _log(f"Flushed {len(batch)} action call records to backend")
     except Exception as e:
-        _log(f"Failed to flush usage counts: {e}")
+        _log(f"Failed to flush usage buffer: {e}")
         # Put them back so we don't lose data
-        for item in batch:
-            _usage_counts[item["action"]] = _usage_counts.get(item["action"], 0) + item["count"]
+        _usage_buffer = batch + _usage_buffer
 
 
 def _load_top_actions(n: int) -> list[str]:
@@ -501,14 +500,31 @@ async def ccui_action(action: str, params: dict = {}) -> str:
     # Execute
     try:
         result = await fn(*bound.args, **bound.kwargs)
+        # Measure response bytes
+        response_bytes = 0
+        if result is not None:
+            try:
+                response_bytes = len(json.dumps(result, ensure_ascii=False).encode("utf-8"))
+            except (TypeError, ValueError):
+                response_bytes = len(str(result).encode("utf-8"))
         # Track usage (best-effort)
         global _usage_total_calls
-        _usage_counts[action] = _usage_counts.get(action, 0) + 1
+        _usage_buffer.append({"action": action, "bytes": response_bytes, "error": False})
         _usage_total_calls += 1
         if _usage_total_calls >= CCUI_MCP_TOOLS_FLUSH_INTERVAL:
-            _flush_usage_counts()
+            _flush_usage_buffer()
         return result
     except Exception as e:
+        # Track error call
+        _usage_buffer.append({
+            "action": action,
+            "bytes": 0,
+            "error": True,
+            "error_message": f"{type(e).__name__}: {e}",
+        })
+        _usage_total_calls += 1
+        if _usage_total_calls >= CCUI_MCP_TOOLS_FLUSH_INTERVAL:
+            _flush_usage_buffer()
         return f"Error executing '{action}': {type(e).__name__}: {e}"
 
 

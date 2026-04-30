@@ -700,8 +700,11 @@
       "title": "MCP TOOL USAGE",
       "calls": "calls",
       "tools": "tools",
+      "actions": "actions",
       "loading": "Scanning sessions...",
       "noData": "No MCP tool calls found",
+      "tabRawMcp": "Raw MCP Calls",
+      "tabCcuiAction": "CCUI Action",
       "ranges": {
         "today": "Today",
         "7d": "7 Days",
@@ -709,7 +712,10 @@
         "all": "All"
       },
       "colTool": "Tool",
+      "colAction": "Action",
       "colCalls": "Calls",
+      "colErrors": "Errors",
+      "colErrorRate": "Error%",
       "colAvg": "Avg",
       "colMedian": "Median",
       "colP90": "P90",

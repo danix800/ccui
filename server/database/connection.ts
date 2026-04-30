@@ -1236,24 +1236,41 @@ const runMigrations = (): void => {
       }
     }
 
-    // Migration: Create action_usage table (MCP facade action frequency tracking)
+    // Migration: Replace action_usage with action_call_log (per-call recording)
     {
-      const actionUsageTables = db
-        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='action_usage'")
-        .all() as TableInfo[];
-      if (actionUsageTables.length === 0) {
-        log.info('Running migration: Creating action_usage table');
+      const hasOldTable =
+        (
+          db
+            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='action_usage'")
+            .all() as TableInfo[]
+        ).length > 0;
+
+      const hasNewTable =
+        (
+          db
+            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='action_call_log'")
+            .all() as TableInfo[]
+        ).length > 0;
+
+      if (!hasNewTable) {
+        log.info('Running migration: Creating action_call_log table');
         db.exec(`
-          CREATE TABLE IF NOT EXISTS action_usage (
+          CREATE TABLE IF NOT EXISTS action_call_log (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
             action_name TEXT NOT NULL,
-            date TEXT NOT NULL DEFAULT (date('now')),
-            call_count INTEGER DEFAULT 0,
-            error_count INTEGER DEFAULT 0,
-            UNIQUE(action_name, date)
+            response_bytes INTEGER NOT NULL DEFAULT 0,
+            is_error INTEGER NOT NULL DEFAULT 0,
+            error_message TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
           );
-          CREATE INDEX IF NOT EXISTS idx_action_usage_action ON action_usage(action_name);
-          CREATE INDEX IF NOT EXISTS idx_action_usage_date ON action_usage(date);
+          CREATE INDEX IF NOT EXISTS idx_acl_action ON action_call_log(action_name);
+          CREATE INDEX IF NOT EXISTS idx_acl_created ON action_call_log(created_at);
         `);
+      }
+
+      if (hasOldTable) {
+        log.info('Dropping legacy action_usage table');
+        db.exec('DROP TABLE action_usage');
       }
     }
   } catch (error) {
