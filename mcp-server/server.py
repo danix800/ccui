@@ -62,8 +62,7 @@ _log(f"  AUTH_TOKEN: {'set (' + str(len(AUTH_TOKEN)) + ' chars)' if AUTH_TOKEN e
 
 # Dynamic top-N configuration for docstring generation
 CCUI_MCP_TOOLS_TOP_N = int(os.environ.get("CCUI_MCP_TOOLS_TOP_N", "15"))
-CCUI_MCP_TOOLS_FLUSH_INTERVAL = int(os.environ.get("CCUI_MCP_TOOLS_FLUSH_INTERVAL", "20"))
-_log(f"  CCUI_MCP_TOOLS_TOP_N: {CCUI_MCP_TOOLS_TOP_N}, CCUI_MCP_TOOLS_FLUSH_INTERVAL: {CCUI_MCP_TOOLS_FLUSH_INTERVAL}")
+_log(f"  CCUI_MCP_TOOLS_TOP_N: {CCUI_MCP_TOOLS_TOP_N}")
 
 
 def get_headers():
@@ -425,12 +424,11 @@ async def ccui_action(action: str, params: dict = {}) -> str:
                 response_bytes = len(json.dumps(result, ensure_ascii=False).encode("utf-8"))
             except (TypeError, ValueError):
                 response_bytes = len(str(result).encode("utf-8"))
-        # Track usage (best-effort)
+        # Track usage (best-effort, flush every call for real-time visibility)
         global _usage_total_calls
         _usage_buffer.append({"action": action, "bytes": response_bytes, "error": False})
         _usage_total_calls += 1
-        if _usage_total_calls >= CCUI_MCP_TOOLS_FLUSH_INTERVAL:
-            _flush_usage_buffer()
+        _flush_usage_buffer()
         return result
     except Exception as e:
         # Track error call
@@ -441,8 +439,7 @@ async def ccui_action(action: str, params: dict = {}) -> str:
             "error_message": f"{type(e).__name__}: {e}",
         })
         _usage_total_calls += 1
-        if _usage_total_calls >= CCUI_MCP_TOOLS_FLUSH_INTERVAL:
-            _flush_usage_buffer()
+        _flush_usage_buffer()
         return f"Error executing '{action}': {type(e).__name__}: {e}"
 
 
