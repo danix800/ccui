@@ -540,17 +540,17 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
             return f"Error: {str(e)}"
 
     return {
-        "list_projects": list_projects,
-        "list_sessions": list_sessions,
-        "get_active_sessions": get_active_sessions,
-        "create_session": create_session,
-        "get_session_by_request": get_session_by_request,
-        "send_message": send_message,
-        "abort_session": abort_session,
-        "get_session_messages": get_session_messages,
-        "delete_session": delete_session,
-        "delete_project": delete_project,
-        "add_project": add_project,
+        "list_projs": list_projects,
+        "sessions": list_sessions,
+        "active_sessions": get_active_sessions,
+        "new_session": create_session,
+        "session_by_req": get_session_by_request,
+        "send_msg": send_message,
+        "abort": abort_session,
+        "session_msgs": get_session_messages,
+        "del_session": delete_session,
+        "del_proj": delete_project,
+        "add_proj": add_project,
     }
 
 

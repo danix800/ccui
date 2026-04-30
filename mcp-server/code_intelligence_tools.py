@@ -271,11 +271,11 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             return f"Code intelligence unavailable: {str(e)}. Use Grep to search for symbols."
 
     return {
-        "code_intelligence_skeleton": code_intelligence_skeleton,
-        "code_intelligence_outline": code_intelligence_outline,
-        "code_intelligence_references": code_intelligence_references,
-        "code_intelligence_dependencies": code_intelligence_dependencies,
-        "code_intelligence_search": code_intelligence_search,
+        "code_skeleton": code_intelligence_skeleton,
+        "code_outline": code_intelligence_outline,
+        "code_refs": code_intelligence_references,
+        "code_deps": code_intelligence_dependencies,
+        "code_search": code_intelligence_search,
     }
 
 

@@ -173,11 +173,11 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             return f"Error: {str(e)}"
 
     return {
-        "list_notebooks": list_notebooks,
-        "get_notebook": get_notebook,
-        "create_notebook": create_notebook,
-        "update_notebook": update_notebook,
-        "delete_notebook": delete_notebook,
+        "list_notes": list_notebooks,
+        "get_note": get_notebook,
+        "new_note": create_notebook,
+        "update_note": update_notebook,
+        "del_note": delete_notebook,
     }
 
 

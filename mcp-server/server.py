@@ -326,21 +326,21 @@ _MODULE_GROUPS: list[tuple[str, str]] = [
 # High-frequency actions shown with full signatures in the docstring.
 # All others are listed by name only, grouped by module.
 _HIGH_FREQ_ACTIONS: list[str] = [
-    "create_session",
-    "send_message",
-    "get_session_messages",
-    "get_active_sessions",
-    "list_sessions",
-    "create_feature_list",
-    "update_feature",
-    "get_feature_list",
-    "get_feature_stats",
-    "create_generator",
-    "create_evaluator",
-    "save_knowledge",
-    "query_knowledge",
-    "get_knowledge",
-    "code_intelligence_outline",
+    "new_session",
+    "send_msg",
+    "session_msgs",
+    "active_sessions",
+    "sessions",
+    "fl_create",
+    "fl_update",
+    "fl_get",
+    "fl_stats",
+    "new_generator",
+    "new_evaluator",
+    "mem_save",
+    "mem_query",
+    "mem_get",
+    "code_outline",
 ]
 
 

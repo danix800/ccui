@@ -601,16 +601,16 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             return f"Error fetching metrics: {str(e)}"
 
     return {
-        "save_knowledge": save_knowledge,
-        "query_knowledge": query_knowledge,
-        "get_knowledge": get_knowledge,
-        "list_knowledge": list_knowledge,
-        "link_knowledge": link_knowledge,
-        "link_sessions": link_sessions,
-        "reinforce_knowledge": reinforce_knowledge,
-        "cleanup_knowledge": cleanup_knowledge,
-        "delete_knowledge": delete_knowledge,
-        "knowledge_metrics": knowledge_metrics,
+        "mem_save": save_knowledge,
+        "mem_query": query_knowledge,
+        "mem_get": get_knowledge,
+        "mem_list": list_knowledge,
+        "mem_link": link_knowledge,
+        "mem_link_sessions": link_sessions,
+        "mem_reinforce": reinforce_knowledge,
+        "mem_cleanup": cleanup_knowledge,
+        "mem_delete": delete_knowledge,
+        "mem_metrics": knowledge_metrics,
     }
 
 

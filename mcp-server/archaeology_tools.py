@@ -180,9 +180,9 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             return f"Error marking progress: {str(e)}"
 
     return {
-        "archaeology_get_pending_sessions": archaeology_get_pending_sessions,
-        "archaeology_get_unprocessed_messages": archaeology_get_unprocessed_messages,
-        "archaeology_mark_processed": archaeology_mark_processed,
+        "arch_pending": archaeology_get_pending_sessions,
+        "arch_msgs": archaeology_get_unprocessed_messages,
+        "arch_mark": archaeology_mark_processed,
     }
 
 

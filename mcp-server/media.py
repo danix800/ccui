@@ -312,8 +312,8 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             return f"Error generating video: {e}"
 
     return {
-        "generate_image": generate_image,
-        "generate_video": generate_video,
+        "gen_img": generate_image,
+        "gen_vid": generate_video,
     }
 
 
