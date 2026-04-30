@@ -16,6 +16,7 @@ import {
 import dagre from 'dagre';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { useTheme } from '@/contexts/useTheme';
 import { createLogger } from '@/utils/logger';
 
 import type { FeatureItem, HarnessDependency } from '@shared/types/harness';
@@ -179,6 +180,7 @@ function DependencyGraphInner({
   emptyHint,
 }: DependencyGraphInnerProps) {
   const { fitView } = useReactFlow();
+  const { isDarkMode } = useTheme();
   const graphData = useMemo(() => buildGraphData(items, dependencies), [items, dependencies]);
 
   const [nodes, setNodes, onNodesChange] = useNodesState(graphData.nodes);
@@ -309,7 +311,28 @@ function DependencyGraphInner({
       proOptions={{ hideAttribution: true }}
     >
       <Background gap={16} size={1} />
-      <MiniMap nodeStrokeWidth={3} pannable zoomable style={{ height: 80, width: 120 }} />
+      <MiniMap
+        nodeStrokeWidth={3}
+        pannable
+        zoomable
+        nodeColor={(node) => {
+          const status = (node.data as FeatureNodeData | undefined)?.status ?? 'pending';
+          const map: Record<string, string> = {
+            completed: '#22c55e',
+            in_progress: '#3b82f6',
+            blocked: '#ef4444',
+            pending: '#6b7280',
+            skipped: '#eab308',
+          };
+          return map[status] ?? '#6b7280';
+        }}
+        maskColor={isDarkMode ? 'rgba(0, 0, 0, 0.6)' : 'rgba(0, 0, 0, 0.15)'}
+        style={{
+          height: 80,
+          width: 120,
+          backgroundColor: isDarkMode ? '#1e293b' : '#f1f5f9',
+        }}
+      />
     </ReactFlow>
   );
 }
