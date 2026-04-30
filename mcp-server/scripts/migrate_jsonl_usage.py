@@ -112,6 +112,7 @@ class CallRecord:
     action: str
     response_bytes: int = 0
     is_error: bool = False
+    created_at: str | None = None  # ISO timestamp from JSONL
 
 
 def scan_jsonl_files() -> list[CallRecord]:
@@ -134,6 +135,7 @@ def scan_jsonl_files() -> list[CallRecord]:
             tool_uses: dict[str, str] = {}  # tool_use_id -> action_name
             tool_results: dict[str, int] = {}  # tool_use_id -> response_bytes
             error_results: set[str] = set()  # tool_use_ids with errors
+            tool_timestamps: dict[str, str] = {}  # tool_use_id -> ISO timestamp
 
             with open(filepath, "r", encoding="utf-8", errors="replace") as f:
                 for line in f:
@@ -150,6 +152,8 @@ def scan_jsonl_files() -> list[CallRecord]:
                     content = inner.get("content", [])
                     if not isinstance(content, list):
                         continue
+                    # Extract line-level timestamp for tool_use id assignment
+                    line_timestamp = msg.get("timestamp") or inner.get("timestamp")
                     for block in content:
                         if not isinstance(block, dict):
                             continue
@@ -164,6 +168,8 @@ def scan_jsonl_files() -> list[CallRecord]:
                                 tool_use_id = block.get("id", "")
                                 if tool_use_id:
                                     tool_uses[tool_use_id] = action
+                                    if line_timestamp:
+                                        tool_timestamps[tool_use_id] = line_timestamp
 
                         elif block_type == "tool_result":
                             tool_use_id = block.get("tool_use_id", "")
@@ -188,7 +194,8 @@ def scan_jsonl_files() -> list[CallRecord]:
             for tool_use_id, action in tool_uses.items():
                 response_bytes = tool_results.get(tool_use_id, 0)
                 is_error = tool_use_id in error_results
-                all_records.append(CallRecord(action, response_bytes, is_error))
+                created_at = tool_timestamps.get(tool_use_id)
+                all_records.append(CallRecord(action, response_bytes, is_error, created_at))
 
             processed += 1
             if processed % 50 == 0:
@@ -203,7 +210,7 @@ def scan_jsonl_files() -> list[CallRecord]:
 def post_to_backend(records: list[CallRecord], base_url: str, token: str = "") -> None:
     """POST individual call records to backend in batches."""
     all_records = [
-        {"action": r.action, "bytes": r.response_bytes, "error": r.is_error}
+        {"action": r.action, "bytes": r.response_bytes, "error": r.is_error, "created_at": r.created_at}
         for r in records
     ]
 

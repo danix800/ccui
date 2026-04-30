@@ -24,6 +24,7 @@ interface CallRecord {
   bytes?: number;
   error?: boolean;
   error_message?: string;
+  created_at?: string; // ISO timestamp for historical imports; defaults to now
 }
 
 export default function createActionUsageRouter(dependencies: ActionUsageDependencies): Router {
@@ -40,14 +41,15 @@ export default function createActionUsageRouter(dependencies: ActionUsageDepende
         bytes,
         error: isError,
         error_message,
+        created_at,
         batch,
       } = req.body as CallRecord & {
         batch?: CallRecord[];
       };
 
       const insert = db.prepare(`
-        INSERT INTO action_call_log (action_name, response_bytes, is_error, error_message)
-        VALUES (?, ?, ?, ?)
+        INSERT INTO action_call_log (action_name, response_bytes, is_error, error_message, created_at)
+        VALUES (?, ?, ?, ?, COALESCE(?, datetime('now')))
       `);
 
       if (batch && Array.isArray(batch)) {
@@ -58,7 +60,8 @@ export default function createActionUsageRouter(dependencies: ActionUsageDepende
                 item.action,
                 item.bytes ?? 0,
                 item.error ? 1 : 0,
-                item.error_message ?? null
+                item.error_message ?? null,
+                item.created_at ?? null
               );
             }
           }
@@ -66,7 +69,7 @@ export default function createActionUsageRouter(dependencies: ActionUsageDepende
         tx();
         res.json({ ok: true, recorded: batch.length });
       } else if (action) {
-        insert.run(action, bytes ?? 0, isError ? 1 : 0, error_message ?? null);
+        insert.run(action, bytes ?? 0, isError ? 1 : 0, error_message ?? null, created_at ?? null);
         res.json({ ok: true, action });
       } else {
         res.status(400).json({ error: 'Missing "action" or "batch" field' });
