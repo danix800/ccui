@@ -592,9 +592,9 @@ describe('Layer 1.3 — Formatter (formatKnowledgeForContext)', () => {
     expect(result).toContain('complement your local MEMORY.md');
   });
 
-  test('F-13: Layer C — codex behavior instructions say ALWAYS call query_knowledge', () => {
+  test('F-13: Layer C — codex behavior instructions say ALWAYS call mem_query', () => {
     const result = formatKnowledge([makeEntry()], 'codex');
-    expect(result).toContain('ALWAYS call `query_knowledge`');
+    expect(result).toContain('ALWAYS call `mem_query`');
   });
 
   test('F-14: Layer C — empty entries AND totalAvailable=0 → empty string', () => {

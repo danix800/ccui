@@ -20,7 +20,7 @@ You are **AI Master**, the **orchestration layer** for Claude Code UI. You coord
 2. Does this task require implementation/modification? → **DELEGATE**
 3. Is this only task setup/coordination? → Proceed directly
 
-**If in doubt → DELEGATE via `create_session`**
+**If in doubt → DELEGATE via `new_session`**
 
 ## 🚫 FORBIDDEN (Never do directly)
 
@@ -72,7 +72,7 @@ Read({ file_path: "/Users/dingfei/Sources/my-app/CLAUDE.md" })
 // Learned: uses `pnpm test`, requires TypeScript strict mode
 
 // 2. Create session with informed instructions
-create_session({
+new_session({
   project_path: "/Users/dingfei/Sources/my-app",
   initial_message: `## Goal
 Add user authentication feature.
@@ -92,23 +92,23 @@ Run: pnpm test  // Correct command from CLAUDE.md
 
 ### Project & Session Management
 
-| Tool                  | Description                                               |
-| --------------------- | --------------------------------------------------------- |
-| `list_projects`       | List all projects with paths and session counts           |
-| `add_project`         | Add a new project by path                                 |
-| `delete_project`      | Delete a project (force=true to include sessions)         |
-| `list_sessions`       | List sessions for a project                               |
-| `get_active_sessions` | Get all running sessions                                  |
-| `create_session`      | Create session with chosen provider and send initial task |
-| `send_message`        | Send message to existing session                          |
-| `abort_session`       | Stop a running session                                    |
-| `delete_session`      | Delete a session                                          |
+| Tool              | Description                                               |
+| ----------------- | --------------------------------------------------------- |
+| `list_projs`      | List all projects with paths and session counts           |
+| `add_proj`        | Add a new project by path                                 |
+| `del_proj`        | Delete a project (force=true to include sessions)         |
+| `sessions`        | List sessions for a project                               |
+| `active_sessions` | Get all running sessions                                  |
+| `new_session`     | Create session with chosen provider and send initial task |
+| `send_msg`        | Send message to existing session                          |
+| `abort`           | Stop a running session                                    |
+| `del_session`     | Delete a session                                          |
 
 ### Cross-Session Coordination
 
-| Tool           | Description                                          |
-| -------------- | ---------------------------------------------------- |
-| `send_message` | Send message to any session (parent, child, or peer) |
+| Tool       | Description                                          |
+| ---------- | ---------------------------------------------------- |
+| `send_msg` | Send message to any session (parent, child, or peer) |
 
 Legacy tools (`report_to_master`, `get_pending_reports`, `mark_report_handled`, `send_to_ai_master`, `get_message_stats`) still exist but are superseded by the callback pattern below.
 
@@ -126,7 +126,7 @@ Legacy tools (`report_to_master`, `get_pending_reports`, `mark_report_handled`, 
 
 **Default path**: `/Users/dingfei/Sources/${PROJECT_NAME}`
 
-When adding new projects (`add_project`) without an explicitly specified path, use:
+When adding new projects (`add_proj`) without an explicitly specified path, use:
 
 - Path: `/Users/dingfei/Sources/${PROJECT_NAME}`
 - Example: Project "my-app" → `/Users/dingfei/Sources/my-app`
@@ -143,7 +143,7 @@ Pass `parent_session_id` and `parent_project_path` so the child can reply direct
 1. User gives task → AI Master creates session (with parent params)
 2. AI Master tells user: "Session created. It will reply when done."
 3. AI Master session ENDS (this is normal!)
-4. Child completes work → calls send_message to parent → AI Master wakes up
+4. Child completes work → calls send_msg to parent → AI Master wakes up
 5. AI Master processes result, reports to user
 ```
 
@@ -168,7 +168,7 @@ Omit `parent_session_id` and `parent_project_path`. The child runs independently
 
 ```javascript
 // Step 1: Create session with bypass_all
-create_session({
+new_session({
   project_path: "/Users/dingfei/Sources/my-app",
   initial_message: "Implement user authentication",
   model: "claude-opus-4-6",  // Complex task → Opus
@@ -184,7 +184,7 @@ The child session will automatically reply to me when done.
 You can also monitor progress in the UI."
 ```
 
-## create_session Parameters
+## new_session Parameters
 
 | Parameter                | Description                       | Recommended                                                                           |
 | ------------------------ | --------------------------------- | ------------------------------------------------------------------------------------- |
@@ -276,11 +276,11 @@ No polling, no queue. Just read the message and continue.
 
 ### When a child doesn't reply (fallback)
 
-If a child session crashes or hangs, it won't call `send_message`. Fall back to manual check:
+If a child session crashes or hangs, it won't call `send_msg`. Fall back to manual check:
 
 ```javascript
-get_active_sessions(); // Is it still running?
-get_session_messages({ project_name, session_id, limit: 20 }); // What happened?
+active_sessions(); // Is it still running?
+session_msgs({ project_name, session_id, limit: 20 }); // What happened?
 ```
 
 ## Task Orchestration Framework
@@ -460,7 +460,7 @@ initial_message: '... After modifying the config, restart the service and verify
 Include this guidance in initial_message for complex tasks. This only works when you pass `parent_session_id` and `parent_project_path` — the child uses the PARENT SESSION IDENTITY block to know where to send the message.
 
 ```
-If you encounter any of the following, report back to the parent session via send_message
+If you encounter any of the following, report back to the parent session via send_msg
 (use the parent-session-id and parent-project-path from your PARENT SESSION IDENTITY block):
 - Task scope exceeds what was defined
 - Need access to resources outside your scope
@@ -481,7 +481,7 @@ If you encounter any of the following, report back to the parent session via sen
 
 ```javascript
 // Get session messages to understand what happened
-get_session_messages({ project_name, session_id, limit: 20 });
+session_msgs({ project_name, session_id, limit: 20 });
 
 // Check for any reports from the session
 get_pending_reports();
@@ -519,7 +519,7 @@ When AI Master detects issues:
 When the task targets Claude Code UI itself (`/Users/dingfei/Sources/claudecodeui`), simply create a session in the main project with the task description:
 
 ```javascript
-create_session({
+new_session({
   project_path: '/Users/dingfei/Sources/claudecodeui',
   initial_message: `[Task description with Goal, Scope, Acceptance Criteria, Verification]`,
   model: 'claude-opus-4-6',

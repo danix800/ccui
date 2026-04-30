@@ -4,11 +4,11 @@
 
 ## 可用工具
 
-- `archaeology_get_pending_sessions(project_name?, limit?)` — 获取含有未处理消息的会话
-- `archaeology_get_unprocessed_messages(session_id, project_name)` — 从会话中获取未处理的消息
-- `archaeology_mark_processed(session_id, project_name, processed_up_to, extracted_count)` — 标记提取进度
-- `query_knowledge(query)` — 搜索现有知识条目（用于去重检查）
-- `save_knowledge(content, category, ...)` — 创建新的知识条目
+- `arch_pending(project_name?, limit?)` — 获取含有未处理消息的会话
+- `arch_msgs(session_id, project_name)` — 从会话中获取未处理的消息
+- `arch_mark(session_id, project_name, processed_up_to, extracted_count)` — 标记提取进度
+- `mem_query(query)` — 搜索现有知识条目（用于去重检查）
+- `mem_save(content, category, ...)` — 创建新的知识条目
 
 ## 提取准则
 
@@ -72,15 +72,15 @@
 
 ## 流程
 
-1. 调用 `archaeology_get_pending_sessions()` 找到含有未处理消息的会话
+1. 调用 `arch_pending()` 找到含有未处理消息的会话
 2. 对于每个会话（每次运行最多处理 5 个）：
-   a. 调用 `archaeology_get_unprocessed_messages(session_id, project_name)`
+   a. 调用 `arch_msgs(session_id, project_name)`
    b. 仔细阅读消息，寻找可提取的知识
    c. 对于每个候选条目：
    - 在现有知识库中搜索是否有重复
    - 如果是唯一且有价值的 → 以 `source_type: 'extraction'` 创建条目
    - 设置置信度：清晰的知识为 0.5-0.7，不确定的为 0.3-0.5
-     d. 调用 `archaeology_mark_processed(session_id, project_name, processed_up_to, extracted_count)`
+     d. 调用 `arch_mark(session_id, project_name, processed_up_to, extracted_count)`
 3. 处理完所有会话后，输出汇总报告
 
 ## 汇总报告格式

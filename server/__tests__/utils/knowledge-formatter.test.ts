@@ -159,16 +159,16 @@ describe('formatKnowledgeForContext', () => {
     expect(result).not.toContain('entries shown /');
   });
 
-  it('includes save_knowledge hint for claude', () => {
+  it('includes mem_save hint for claude', () => {
     const entry = makeEntry();
     const result = formatKnowledgeForContext([entry], 'claude');
-    expect(result).toContain('save_knowledge');
+    expect(result).toContain('mem_save');
   });
 
-  it('includes query_knowledge in behavior hints for non-claude agents', () => {
+  it('includes mem_query in behavior hints for non-claude agents', () => {
     const entry = makeEntry();
     const result = formatKnowledgeForContext([entry], 'codex');
-    expect(result).toContain('query_knowledge');
+    expect(result).toContain('mem_query');
   });
 
   it('handles multiple entries from different scopes', () => {
@@ -276,7 +276,7 @@ describe('formatKnowledgeCatalog', () => {
   it('includes catalog hint line', () => {
     const entry = makeEntry();
     const result = formatKnowledgeCatalog([entry]);
-    expect(result).toContain('get_knowledge');
+    expect(result).toContain('mem_get');
   });
 
   it('handles entries from multiple scopes', () => {

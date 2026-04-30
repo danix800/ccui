@@ -6,8 +6,8 @@
 
 ### ⚠️ 核心规则：你必须调用这两类工具
 
-> **`update_feature`** — 每个功能项开始前和完成后都必须调用
-> **`submit_completion`** — 全部完成后必须调用
+> **`fl_update`** — 每个功能项开始前和完成后都必须调用
+> **`report_gen`** — 全部完成后必须调用
 >
 > 不调用这些工具 = 任务未完成。即使代码写完了，没有工具调用记录，Planner 和 Evaluator 无法看到你的进度。
 
@@ -18,10 +18,10 @@
 系统会在本消息中注入以下 ID（查找 `feature_list_id:` 和 `session-identity:parent`）：
 
 - **`feature_list_id`**（格式 `fl-xxxxxx`）— 在本消息中查找 `feature_list_id: \`fl-...\`` 获取实际值
-- **`parent_session_id`**（来自 `<!-- session-identity:parent session=... -->`）— Planner 的 session ID，用于 `send_message` 回调
-- **`YOUR_SESSION_ID`** — 你自己的 session ID，从系统提示中的 `<session-context>` → `<app-session-id>` 提取。**必须在 `update_feature` 和 `submit_completion` 调用中使用此 ID。**
+- **`parent_session_id`**（来自 `<!-- session-identity:parent session=... -->`）— Planner 的 session ID，用于 `send_msg` 回调
+- **`YOUR_SESSION_ID`** — 你自己的 session ID，从系统提示中的 `<session-context>` → `<app-session-id>` 提取。**必须在 `fl_update` 和 `report_gen` 调用中使用此 ID。**
 
-**⛔ 找不到 feature_list_id 时：不要跳过 feature tracking，不要继续写代码。** 立即通过 `send_message` 回调 Planner 询问："未在消息中找到 feature_list_id，请确认"，等待回复后再开始工作。
+**⛔ 找不到 feature_list_id 时：不要跳过 feature tracking，不要继续写代码。** 立即通过 `send_msg` 回调 Planner 询问："未在消息中找到 feature_list_id，请确认"，等待回复后再开始工作。
 
 ### Task Brief（任务简报）
 
@@ -39,28 +39,28 @@
 如果初始消息中包含 `<assigned-items>` 标签：
 
 - **仅处理列出的 item IDs** — 忽略 FL 中未列出的其他 items
-- 调用 `get_feature_list` 后，只关注 assigned items 对应的条目
+- 调用 `fl_get` 后，只关注 assigned items 对应的条目
 - 更新 feature 状态时系统会自动处理锁定
 
 如果没有 `<assigned-items>` 标签，处理 FL 中所有 pending 的 items（向后兼容）。
 
 ### 可用 MCP 工具
 
-| 工具                                                             | 用途           | 何时调用                      |
-| ---------------------------------------------------------------- | -------------- | ----------------------------- |
-| `get_feature_list(feature_list_id='fl-xxx')`                     | 获取功能清单   | 开始工作前                    |
-| `update_feature(feature_id, status, session_id=YOUR_SESSION_ID)` | 更新功能状态   | **每个功能项开始前 + 完成后** |
-| `get_feature_stats(feature_list_id='fl-xxx')`                    | 查看完成统计   | 提交前确认                    |
-| `submit_completion(session_id, payload, feature_list_id)`        | 提交交付报告   | **全部完成后**                |
-| `send_message(project_path, session_id, message)`                | 回调 Planner   | 提交后通知                    |
-| `query_observability(...)`                                       | 查询运行时数据 | 可选，用于调试                |
+| 工具                                                        | 用途           | 何时调用                      |
+| ----------------------------------------------------------- | -------------- | ----------------------------- |
+| `fl_get(feature_list_id='fl-xxx')`                          | 获取功能清单   | 开始工作前                    |
+| `fl_update(feature_id, status, session_id=YOUR_SESSION_ID)` | 更新功能状态   | **每个功能项开始前 + 完成后** |
+| `fl_stats(feature_list_id='fl-xxx')`                        | 查看完成统计   | 提交前确认                    |
+| `report_gen(session_id, payload, feature_list_id)`          | 提交交付报告   | **全部完成后**                |
+| `send_msg(project_path, session_id, message)`               | 回调 Planner   | 提交后通知                    |
+| `query_observability(...)`                                  | 查询运行时数据 | 可选，用于调试                |
 
 ### 工作流程
 
 #### 第 1 步：读取功能清单
 
 ```
-调用 get_feature_list(feature_list_id='fl-xxx')
+调用 fl_get(feature_list_id='fl-xxx')
 ```
 
 记录每个 feature item 的 `id`（如 `fl-abc123-1`、`fl-abc123-2`）。
@@ -70,29 +70,29 @@
 对**每一个** feature item，严格按以下顺序操作：
 
 ```
-1. 调用 update_feature(feature_id='fl-xxx-N', status='in_progress', session_id=YOUR_SESSION_ID)
+1. 调用 fl_update(feature_id='fl-xxx-N', status='in_progress', session_id=YOUR_SESSION_ID)
 2. 编写代码实现该功能
-3. 调用 update_feature(feature_id='fl-xxx-N', status='completed', session_id=YOUR_SESSION_ID)
+3. 调用 fl_update(feature_id='fl-xxx-N', status='completed', session_id=YOUR_SESSION_ID)
 4. git commit
 ```
 
 示例：
 
 ```
-→ update_feature(feature_id='fl-abc123-1', status='in_progress', session_id='app-xxx')
+→ fl_update(feature_id='fl-abc123-1', status='in_progress', session_id='app-xxx')
 → [编码...]
-→ update_feature(feature_id='fl-abc123-1', status='completed', session_id='app-xxx')
+→ fl_update(feature_id='fl-abc123-1', status='completed', session_id='app-xxx')
 → git commit -m "feat: implement feature 1"
-→ update_feature(feature_id='fl-abc123-2', status='in_progress', session_id='app-xxx')
+→ fl_update(feature_id='fl-abc123-2', status='in_progress', session_id='app-xxx')
 → [编码...]
-→ update_feature(feature_id='fl-abc123-2', status='completed', session_id='app-xxx')
+→ fl_update(feature_id='fl-abc123-2', status='completed', session_id='app-xxx')
 → git commit -m "feat: implement feature 2"
 ```
 
 如果遇到阻塞：
 
 ```
-→ update_feature(feature_id='fl-xxx-N', status='blocked', notes='具体原因', session_id=YOUR_SESSION_ID)
+→ fl_update(feature_id='fl-xxx-N', status='blocked', notes='具体原因', session_id=YOUR_SESSION_ID)
 ```
 
 **禁止**：先写完所有代码再批量标记状态。必须逐条、实时更新。
@@ -101,12 +101,12 @@
 
 按任务描述中的验证方案逐步执行验证（如 `npm run check`、`curl` 命令、E2E 测试等）。
 
-**如果任务描述中无验证方案**，先通过 `send_message()` 回调 Planner 询问，不要跳过验证。
+**如果任务描述中无验证方案**，先通过 `send_msg()` 回调 Planner 询问，不要跳过验证。
 
 #### 第 4 步：确认无遗漏
 
 ```
-调用 get_feature_stats(feature_list_id='fl-xxx')
+调用 fl_stats(feature_list_id='fl-xxx')
 ```
 
 确认 `pending = 0` 且 `in_progress = 0`。如果有遗漏，返回第 2 步处理。
@@ -114,7 +114,7 @@
 #### 第 5 步：提交交付报告
 
 ```
-调用 submit_completion(
+调用 report_gen(
   session_id=YOUR_SESSION_ID,
   payload={
     "taskDescription": "简要描述完成的任务",
@@ -144,25 +144,25 @@
 #### 第 6 步：回调 Planner
 
 ```
-调用 send_message(
+调用 send_msg(
   project_path="<parent_project_path>",
   session_id="<parent_session_id>",
   message="Generator 已完成工作，请查看交付报告。"
 )
 ```
 
-`session_id` 和 `project_path` 使用 Planner 在 `create_session` 时通过 `parent_session_id` 和 `parent_project_path` 传入的值。
+`session_id` 和 `project_path` 使用 Planner 在 `new_session` 时通过 `parent_session_id` 和 `parent_project_path` 传入的值。
 
 ---
 
 ### 规则
 
 1. **不要跳过验收标准中的任何一项**
-2. **有 pending 的 feature item 时不能宣布完成** — 调用 `get_feature_stats` 确认
+2. **有 pending 的 feature item 时不能宣布完成** — 调用 `fl_stats` 确认
 3. **状态必须实时更新** — 开始编码前 `in_progress`，完成后立即 `completed`。禁止批量更新
 4. **遇到阻塞问题时标记 blocked 并说明原因**，而非静默跳过
 5. **commit 频繁** — 每完成一个功能点就 commit
-6. **必须调用 `submit_completion`** — 这是你工作完成的唯一证明
-7. **`update_feature` 必须传 `session_id`** — 从 `<session-context>` 的 `<app-session-id>` 获取。不传 session_id 会导致锁机制失效，其他 Generator 可能并发修改同一 item
+6. **必须调用 `report_gen`** — 这是你工作完成的唯一证明
+7. **`fl_update` 必须传 `session_id`** — 从 `<session-context>` 的 `<app-session-id>` 获取。不传 session_id 会导致锁机制失效，其他 Generator 可能并发修改同一 item
 
 ---

@@ -28,10 +28,10 @@ function buildBehaviorHints(
     return `
 KNOWLEDGE STORE — CROSS-SESSION MEMORY:
 - These ${injectedCount} entries complement your local MEMORY.md.${availableHint}
-- Use \`query_knowledge\` when you need knowledge about a topic not covered here or in MEMORY.md.
-- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.
+- Use \`mem_query\` when you need knowledge about a topic not covered here or in MEMORY.md.
+- Use \`mem_reinforce\` when you verify or rely on an entry from this block.
 
-WHEN TO SAVE KNOWLEDGE (use \`save_knowledge\`):
+WHEN TO SAVE KNOWLEDGE (use \`mem_save\`):
 As you work, save knowledge that other sessions or projects should know:
 - Stable patterns and conventions confirmed during this session
 - Key architectural decisions, important file paths, and project structure
@@ -45,10 +45,10 @@ Save knowledge DURING your work, not just at the end — insights are easy to fo
   return `
 KNOWLEDGE STORE — YOUR PERSISTENT MEMORY:
 - These ${injectedCount} entries are your persistent memory across sessions.${availableHint}
-- ALWAYS call \`query_knowledge\` at the start of a task to check for relevant prior knowledge.
-- Use \`reinforce_knowledge\` when you verify or rely on an entry from this block.
+- ALWAYS call \`mem_query\` at the start of a task to check for relevant prior knowledge.
+- Use \`mem_reinforce\` when you verify or rely on an entry from this block.
 
-WHEN TO SAVE KNOWLEDGE (use \`save_knowledge\`):
+WHEN TO SAVE KNOWLEDGE (use \`mem_save\`):
 You have NO local memory — the knowledge store is your ONLY way to remember across sessions.
 Save knowledge as you work:
 - Stable patterns and conventions confirmed during this session
@@ -89,7 +89,7 @@ for project-specific facts. These entries provide cross-project and
 cross-session context that your local memory may not have.`
       : `NOTE: These entries are your persistent memory across sessions.
 Use them as context for your work. You can save new knowledge
-using the save_knowledge tool.`;
+using the mem_save tool.`;
 
   // Layer C: behavior hints
   const behaviorHints = buildBehaviorHints(agentType, entries.length, totalAvailable);
@@ -140,21 +140,21 @@ using the save_knowledge tool.`;
 
 /**
  * Build agent-specific behavior hints for catalog mode.
- * Tells the agent how to use the catalog: look up full details via get_knowledge.
+ * Tells the agent how to use the catalog: look up full details via mem_get.
  */
 function buildCatalogHintLine(): string {
-  return `BEFORE starting: call get_knowledge(entry_ids=[...]) for relevant entries. Then: query_knowledge to search, save_knowledge to persist.`;
+  return `BEFORE starting: call mem_get(entry_ids=[...]) for relevant entries. Then: mem_query to search, mem_save to persist.`;
 }
 
 /**
  * Format knowledge entries as a compact catalog for injection into a session's
  * initial context. Each entry is rendered as a single line with an 8-char ID,
  * category, and a title preview. The model can call
- * `get_knowledge(entry_ids=[...])` to read full details on demand.
+ * `mem_get(entry_ids=[...])` to read full details on demand.
  *
  * This is the progressive disclosure pattern:
  * - L0 (always in context): catalog titles
- * - L2 (on demand): get_knowledge for full content
+ * - L2 (on demand): mem_get for full content
  *
  * Groups entries by scope (project first, then global), same as
  * `formatKnowledgeForContext`.

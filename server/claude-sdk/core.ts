@@ -182,7 +182,7 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
     sdkOptions.permissionMode = 'bypassPermissions';
   }
 
-  // Handle permissionPolicy.mode === 'bypass_all' from MCP create_session
+  // Handle permissionPolicy.mode === 'bypass_all' from MCP new_session
   // This allows child sessions to bypass all permission checks when requested
   if (permissionPolicy?.mode === 'bypass_all') {
     sdkOptions.permissionMode = 'bypassPermissions';
@@ -226,7 +226,7 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
 
   // Map system prompt configuration
   // When appSessionId is available, inject session context so the session
-  // knows its own IDs and can pass them to child sessions via create_session.
+  // knows its own IDs and can pass them to child sessions via new_session.
   const sessionContextParts: string[] = [];
   if (options.appSessionId) {
     sessionContextParts.push(`<app-session-id>${options.appSessionId}</app-session-id>`);
@@ -249,10 +249,10 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   // ~70 tokens; targets the biggest context consumer (Read = 48.7% of tool results).
   const contextEfficiencyGuidance = [
     '<context-efficiency>',
-    '- Prefer code_intelligence_outline over full Read when exploring unfamiliar files',
+    '- Prefer code_outline over full Read when exploring unfamiliar files',
     '- Use Read with offset/limit for specific sections, not entire large files',
-    '- Use code_intelligence_search to find symbols instead of grep/Read scanning',
-    '- For MCP tools with pagination (get_session_messages, list_knowledge), always set limit and max_chars',
+    '- Use code_search to find symbols instead of grep/Read scanning',
+    '- For MCP tools with pagination (session_msgs, mem_list), always set limit and max_chars',
     '</context-efficiency>',
   ].join('\n');
 
@@ -604,7 +604,7 @@ async function queryClaudeSDK(
     let sessionInput: unknown = null;
     let tempSessionKey: string | null = null;
 
-    // All regular messages use Pushable-based persistent Query so that send_message
+    // All regular messages use Pushable-based persistent Query so that send_msg
     // can inject messages via input.push() without creating a new Query instance.
     // (Slash commands are handled earlier — see "Early slash command handling" above.)
     {
@@ -632,7 +632,7 @@ async function queryClaudeSDK(
 
         // Update the live sdkOptions in-place so the canUseTool closure
         // (which captured this object by reference) sees the latest permissions.
-        // This is critical for send_message resume: the caller may supply
+        // This is critical for send_msg resume: the caller may supply
         // updated toolsSettings from user-level provider_settings.
         if (persistentWrapper) {
           const liveOpts = persistentWrapper.options;

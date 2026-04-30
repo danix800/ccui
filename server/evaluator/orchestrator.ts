@@ -51,7 +51,7 @@ export async function parseEvaluatorReport(worktreePath: string): Promise<Evalua
 
 /**
  * Helper for AI Master to build the evaluator session creation parameters
- * AI Master should call create_session MCP tool with these parameters
+ * AI Master should call new_session MCP tool with these parameters
  */
 export function buildCreateEvaluatorSessionParams(
   worktreePath: string,
@@ -74,8 +74,8 @@ export function buildCreateEvaluatorSessionParams(
  * Full orchestration function - for reference only
  * AI Master should implement this logic using MCP tools directly:
  * 1. Read completion.json
- * 2. Call create_session with params from buildCreateEvaluatorSessionParams
- * 3. Poll get_session_by_request until completed
+ * 2. Call new_session with params from buildCreateEvaluatorSessionParams
+ * 3. Poll session_by_req until completed
  * 4. Call parseEvaluatorReport
  * 5. Act on the result
  */
@@ -85,7 +85,7 @@ export async function evaluateGeneratorResult(
 ): Promise<EvaluatorResult> {
   throw new Error(
     'evaluateGeneratorResult should be implemented by AI Master using MCP tools. ' +
-      'Use buildCreateEvaluatorSessionParams to get session params, then call create_session MCP tool, ' +
-      'poll get_session_by_request, and finally call parseEvaluatorReport.'
+      'Use buildCreateEvaluatorSessionParams to get session params, then call new_session MCP tool, ' +
+      'poll session_by_req, and finally call parseEvaluatorReport.'
   );
 }

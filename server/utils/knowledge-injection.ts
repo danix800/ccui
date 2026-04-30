@@ -258,7 +258,7 @@ export interface BuildKnowledgeBlockOptions {
 /**
  * Build knowledge injection block for a given project path.
  * Queries the knowledge store for relevant entries and formats them as a
- * compact catalog. The model can call `query_knowledge(entry_ids=[...])` to
+ * compact catalog. The model can call `mem_get(entry_ids=[...])` to
  * read full details on demand (progressive disclosure pattern).
  *
  * Layers:

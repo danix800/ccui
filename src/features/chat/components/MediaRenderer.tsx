@@ -168,11 +168,11 @@ export function MediaRenderer({
   content,
   onPreviewImage,
 }: MediaRendererProps): React.ReactNode {
-  // Only handle our media tools
-  const isGenerateImage = toolName === 'generate_image';
-  const isGenerateVideo = toolName === 'generate_video';
+  // Only handle our media tools — match legacy names, new short names, and facade 'ccui_action'
+  let isGenerateImage = toolName === 'generate_image' || toolName === 'gen_img';
+  let isGenerateVideo = toolName === 'generate_video' || toolName === 'gen_vid';
 
-  if (!isGenerateImage && !isGenerateVideo) {
+  if (!isGenerateImage && !isGenerateVideo && toolName !== 'ccui_action') {
     return null;
   }
 
@@ -196,6 +196,18 @@ export function MediaRenderer({
   }
 
   if (!parsed || typeof parsed !== 'object') return null;
+
+  // For facade 'ccui_action' calls, detect media type from content structure
+  if (toolName === 'ccui_action') {
+    const obj = parsed as Record<string, unknown>;
+    if (Array.isArray(obj.images)) {
+      isGenerateImage = true;
+    } else if (Array.isArray(obj.videos)) {
+      isGenerateVideo = true;
+    } else {
+      return null;
+    }
+  }
 
   // --- generate_image ---
   if (isGenerateImage) {
