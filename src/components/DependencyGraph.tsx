@@ -80,13 +80,13 @@ const nodeTypes = { feature: FeatureNode };
 
 // --- Layout with dagre ---
 
-const NODE_WIDTH = 180;
+const NODE_WIDTH = 220;
 const NODE_HEIGHT = 44;
 
 function layoutGraph(nodes: Node[], edges: Edge[]): { nodes: Node[]; edges: Edge[] } {
   const g = new dagre.graphlib.Graph();
   g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: 'TB', ranksep: 50, nodesep: 30 });
+  g.setGraph({ rankdir: 'TB', ranksep: 50, nodesep: 50 });
 
   for (const node of nodes) {
     g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
