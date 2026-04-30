@@ -336,12 +336,30 @@ def _build_docstring(high_freq: list[str]) -> str:
         "",
     ]
 
-    # Full signatures + one-line description for high-frequency actions
+    # Full signatures + one-line description for high-frequency actions, grouped
     if high_freq_set:
-        lines.append(f"## Top actions (full signatures):")
-        lines.append("")
+        # Build reverse lookup: action_name → group_name
+        action_to_group: dict[str, str] = {}
+        for _, gname in _MODULE_GROUPS:
+            for aname in _ACTION_GROUPS.get(gname, []):
+                action_to_group[aname] = gname
+
+        # Group high-freq actions by their module group (preserve group order)
+        hf_by_group: dict[str, list[str]] = {}
         for name in high_freq:
             if name in _ACTIONS:
+                g = action_to_group.get(name, "Other")
+                hf_by_group.setdefault(g, []).append(name)
+
+        lines.append("## Top actions (full signatures):")
+        lines.append("")
+        for _, gname in _MODULE_GROUPS:
+            group_hf = hf_by_group.get(gname)
+            if not group_hf:
+                continue
+            lines.append(f"### {gname}")
+            lines.append("")
+            for name in group_hf:
                 brief = _action_brief(name)
                 sig = _action_signature(name)
                 if brief:
@@ -349,6 +367,16 @@ def _build_docstring(high_freq: list[str]) -> str:
                     lines.append(f"  {brief}")
                 else:
                     lines.append(sig)
+            lines.append("")
+        # "Other" group if any
+        if "Other" in hf_by_group:
+            lines.append("### Other")
+            for name in hf_by_group["Other"]:
+                brief = _action_brief(name)
+                sig = _action_signature(name)
+                lines.append(f"{sig}")
+                if brief:
+                    lines.append(f"  {brief}")
         lines.append("")
 
     # Grouped actions with brief descriptions
