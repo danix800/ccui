@@ -89,18 +89,26 @@ function toPermissionToolInput(input: unknown): ToolInput | string {
 
 /**
  * Harness engineering tools that are auto-allowed for all sessions.
- * Note: Since the facade tool (ccui_action) is auto-allowed by the
- * permission evaluator, this list is kept for defense-in-depth only.
+ * Uses ccui_action(action) format for action-level permission matching.
  */
-const HARNESS_SESSION_TOOLS = ['mcp__claude-code-ui__ccui_action'];
+const HARNESS_SESSION_TOOLS = [
+  'ccui_action(fl_create)',
+  'ccui_action(fl_update)',
+  'ccui_action(fl_get)',
+  'ccui_action(fl_stats)',
+  'ccui_action(report_gen)',
+  'ccui_action(report_eval)',
+  'ccui_action(get_report)',
+  'ccui_action(obs_query)',
+];
 
 /**
  * AI Master orchestration tools that are auto-allowed.
- * The ccui_action facade covers all CCUI actions; non-MCP tools
- * (ListMcpResourcesTool, ReadMcpResourceTool) are listed explicitly.
+ * Uses ccui_action(action) format + wildcard patterns for groups.
  */
 const AI_MASTER_ORCHESTRATION_TOOLS = [
-  'mcp__claude-code-ui__ccui_action',
+  // All CCUI actions are allowed for AI Master
+  'ccui_action(*)',
   // MCP resource reading (safe read-only operations)
   'ListMcpResourcesTool',
   'ReadMcpResourceTool',

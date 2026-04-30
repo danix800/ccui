@@ -378,12 +378,14 @@ export class PermissionEvaluator {
    * @private
    */
   private _evaluateMcpTool(toolName: string, _toolInput: ToolInput | string): PermissionDecision {
-    // Claude Code UI facade tool — always allow (individual action authorization
-    // is handled by the MCP server itself, not the permission evaluator)
+    // Claude Code UI facade tool — action-level permission is handled by
+    // allowedTools matching via ccui_action(action_name) entries.
+    // Do NOT blanket-allow here; fall through to ask_user so that
+    // canUseTool checks allowedTools first.
     if (toolName === 'mcp__claude-code-ui__ccui_action') {
       return {
-        decision: 'allow',
-        reason: `CCUI facade tool auto-allowed — action-level auth is handled server-side`,
+        decision: 'ask_user',
+        reason: `CCUI action — checking allowedTools for action-level permission`,
       };
     }
 
