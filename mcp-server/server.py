@@ -555,7 +555,9 @@ _startup_health_check()
 # Generate docstring: load top-N from backend, fall back to empty (groups only)
 _top_actions = _load_top_actions(CCUI_MCP_TOOLS_TOP_N)
 ccui_action.__doc__ = _build_docstring(_top_actions)
-_log(f"ccui_action docstring: {len(ccui_action.__doc__)} chars, "
+_docstring = ccui_action.__doc__
+_log(f"=== ccui_action docstring started ===\n{_docstring}\n=== ccui_action docstring ended ===")
+_log(f"ccui_action docstring: {len(_docstring)} chars (~ {len(_docstring) // 4} tokens), "
      f"top-{len(_top_actions)} from {'backend' if _top_actions else 'fallback (empty)'}")
 
 _log("MCP server ready — facade mode (1 tool: ccui_action).")
