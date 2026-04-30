@@ -15,6 +15,7 @@ import os
 import sys
 import glob
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 from collections import Counter
 
@@ -104,22 +105,36 @@ def extract_action_from_tool_call(tool_name: str, tool_input: dict) -> str | Non
         return _OLD_TO_NEW.get(action_part, action_part)
 
 
-def scan_jsonl_files() -> Counter:
-    """Scan all JSONL files and count action usage."""
+@dataclass
+class CallRecord:
+    """A single MCP tool call with response size."""
+
+    action: str
+    response_bytes: int = 0
+    is_error: bool = False
+
+
+def scan_jsonl_files() -> list[CallRecord]:
+    """Scan all JSONL files and extract action calls with response bytes."""
     claude_projects = Path.home() / ".claude" / "projects"
     if not claude_projects.exists():
         print(f"WARNING: {claude_projects} does not exist")
-        return Counter()
+        return []
 
     pattern = str(claude_projects / "*" / "*.jsonl")
     files = glob.glob(pattern)
     print(f"Found {len(files)} JSONL files to scan")
 
-    counts: Counter = Counter()
+    all_records: list[CallRecord] = []
     processed = 0
 
     for filepath in files:
         try:
+            # Two-pass per file: collect tool_use ids, then match tool_results
+            tool_uses: dict[str, str] = {}  # tool_use_id -> action_name
+            tool_results: dict[str, int] = {}  # tool_use_id -> response_bytes
+            error_results: set[str] = set()  # tool_use_ids with errors
+
             with open(filepath, "r", encoding="utf-8", errors="replace") as f:
                 for line in f:
                     line = line.strip()
@@ -138,13 +153,42 @@ def scan_jsonl_files() -> Counter:
                     for block in content:
                         if not isinstance(block, dict):
                             continue
-                        if block.get("type") != "tool_use":
-                            continue
-                        tool_name = block.get("name", "")
-                        tool_input = block.get("input", {})
-                        action = extract_action_from_tool_call(tool_name, tool_input)
-                        if action:
-                            counts[action] += 1
+
+                        block_type = block.get("type")
+
+                        if block_type == "tool_use":
+                            tool_name = block.get("name", "")
+                            tool_input = block.get("input", {})
+                            action = extract_action_from_tool_call(tool_name, tool_input)
+                            if action:
+                                tool_use_id = block.get("id", "")
+                                if tool_use_id:
+                                    tool_uses[tool_use_id] = action
+
+                        elif block_type == "tool_result":
+                            tool_use_id = block.get("tool_use_id", "")
+                            if tool_use_id and tool_use_id in tool_uses:
+                                result_content = block.get("content", "")
+                                if isinstance(result_content, str):
+                                    response_bytes = len(result_content.encode("utf-8"))
+                                elif isinstance(result_content, list):
+                                    # content can be list of {type, text} blocks
+                                    text_parts = []
+                                    for part in result_content:
+                                        if isinstance(part, dict):
+                                            text_parts.append(part.get("text", ""))
+                                    response_bytes = len("".join(text_parts).encode("utf-8"))
+                                else:
+                                    response_bytes = 0
+                                tool_results[tool_use_id] = response_bytes
+                                if block.get("is_error"):
+                                    error_results.add(tool_use_id)
+
+            # Build records from collected data
+            for tool_use_id, action in tool_uses.items():
+                response_bytes = tool_results.get(tool_use_id, 0)
+                is_error = tool_use_id in error_results
+                all_records.append(CallRecord(action, response_bytes, is_error))
 
             processed += 1
             if processed % 50 == 0:
@@ -152,17 +196,15 @@ def scan_jsonl_files() -> Counter:
         except Exception as e:
             print(f"  ERROR reading {filepath}: {e}")
 
-    print(f"Processed {processed} files, found {sum(counts.values())} total action calls")
-    return counts
+    print(f"Processed {processed} files, found {len(all_records)} total action calls")
+    return all_records
 
 
-def post_to_backend(counts: Counter, base_url: str, token: str = "") -> None:
+def post_to_backend(records: list[CallRecord], base_url: str, token: str = "") -> None:
     """POST individual call records to backend in batches."""
-    # Expand counts into individual records (no bytes info for historical data)
     all_records = [
-        {"action": action, "bytes": 0, "error": False}
-        for action, count in counts.most_common()
-        for _ in range(count)
+        {"action": r.action, "bytes": r.response_bytes, "error": r.is_error}
+        for r in records
     ]
 
     if not all_records:
@@ -205,10 +247,23 @@ def main():
         print("No action calls found. Nothing to do.")
         return
 
+    # Aggregate for display
+    action_counts: Counter = Counter()
+    action_bytes: dict[str, int] = {}
+    action_errors: dict[str, int] = {}
+    for r in counts:
+        action_counts[r.action] += 1
+        action_bytes[r.action] = action_bytes.get(r.action, 0) + r.response_bytes
+        if r.is_error:
+            action_errors[r.action] = action_errors.get(r.action, 0) + 1
+
     print(f"\nTop 20 actions by usage:")
-    for action, count in counts.most_common(20):
-        print(f"  {action:30s} {count:6d}")
-    print(f"\n  ... ({len(counts)} unique actions, {sum(counts.values())} total calls)")
+    for action, count in action_counts.most_common(20):
+        avg_bytes = action_bytes.get(action, 0) // max(count, 1)
+        errors = action_errors.get(action, 0)
+        err_str = f" err={errors}" if errors else ""
+        print(f"  {action:30s} {count:6d}  avg={avg_bytes:>6d}B{err_str}")
+    print(f"\n  ... ({len(action_counts)} unique actions, {len(counts)} total calls)")
 
     if dry_run:
         print("\n[DRY RUN] Would post to backend. Re-run without --dry-run to execute.")
