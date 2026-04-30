@@ -44,143 +44,6 @@ _log(f"  CLAUDE_CODE_UI_URL: {CLAUDE_CODE_UI_URL}")
 AUTH_TOKEN = os.environ.get("CLAUDE_CODE_UI_TOKEN", "")
 _log(f"  AUTH_TOKEN: {'set (' + str(len(AUTH_TOKEN)) + ' chars)' if AUTH_TOKEN else 'NOT SET'}")
 
-# ---------------------------------------------------------------------------
-# Role-based tool filtering (Track A P0 — context optimization)
-#
-# When CCUI_SESSION_ROLE is set (e.g. "generator" or "evaluator"), only tools
-# in the corresponding inclusion set are registered. This saves ~8K tokens
-# of tool schema per deterministic session.
-# ---------------------------------------------------------------------------
-_SESSION_ROLE = os.environ.get("CCUI_SESSION_ROLE", "")
-_log(f"  CCUI_SESSION_ROLE: {_SESSION_ROLE or '(not set — all tools)'}")
-
-# Inclusion sets per role. Tools not listed here are only available in "all" (default) mode.
-_GENERATOR_TOOLS = frozenset({
-    # CORE
-    "save_knowledge", "query_knowledge", "get_knowledge", "reinforce_knowledge", "send_message",
-    # DEV
-    "code_intelligence_skeleton", "code_intelligence_outline",
-    "code_intelligence_references", "code_intelligence_dependencies", "code_intelligence_search",
-    # GENERATOR-specific
-    "update_feature", "submit_completion", "get_feature_list", "get_feature_stats",
-})
-
-_EVALUATOR_TOOLS = frozenset({
-    # CORE
-    "save_knowledge", "query_knowledge", "get_knowledge", "reinforce_knowledge", "send_message",
-    # DEV
-    "code_intelligence_skeleton", "code_intelligence_outline",
-    "code_intelligence_references", "code_intelligence_dependencies", "code_intelligence_search",
-    # EVALUATOR-specific
-    "submit_evaluation", "get_report", "get_feature_list", "get_feature_stats",
-})
-
-_ROLE_TOOLS: dict[str, frozenset[str] | None] = {
-    "generator": _GENERATOR_TOOLS,
-    "evaluator": _EVALUATOR_TOOLS,
-    # No role / unknown role → None → handled by lazy mode below
-}
-
-# ---------------------------------------------------------------------------
-# Track A P1 — Lazy tool registration for regular sessions
-#
-# When no CCUI_SESSION_ROLE is set, we start with only CORE + DEV + ccui_action
-# facade tool (11 tools). Other tools are registered on-demand when the model
-# calls ccui_action(), which triggers dynamic expansion + tools/list_changed.
-# ---------------------------------------------------------------------------
-_CORE_TOOLS = frozenset({
-    "save_knowledge", "query_knowledge", "get_knowledge", "reinforce_knowledge", "send_message",
-})
-
-_DEV_TOOLS = frozenset({
-    "code_intelligence_skeleton", "code_intelligence_outline",
-    "code_intelligence_references", "code_intelligence_dependencies", "code_intelligence_search",
-})
-
-_PLANNER_TOOLS = frozenset({
-    # Session management
-    "list_projects", "list_sessions", "get_active_sessions", "create_session",
-    "get_session_by_request", "abort_session", "get_session_messages", "add_project",
-    # Harness / Feature list
-    "create_feature_list", "update_feature", "get_feature_list", "get_feature_stats",
-    "submit_completion", "submit_evaluation", "get_report",
-    # PGE orchestration
-    "create_generator", "create_evaluator", "get_pge_summary", "get_harness_timeline",
-    "estimate_scope", "set_budget_class", "add_dependency", "get_dependencies",
-    "validate_decomposition",
-    # Knowledge & notebook admin (planner-level)
-    "list_knowledge", "link_knowledge", "link_sessions",
-    # Notebook
-    "list_notebooks", "get_notebook", "create_notebook", "update_notebook", "delete_notebook",
-    # Media
-    "generate_image", "generate_video",
-})
-
-_ADMIN_TOOLS = frozenset({
-    "cleanup_knowledge", "delete_knowledge", "knowledge_metrics",
-    "archaeology_get_pending_sessions", "archaeology_get_unprocessed_messages",
-    "archaeology_mark_processed",
-    "delete_session", "delete_project",
-    "delete_feature_list", "delete_harness_report", "delete_harness_session",
-    "query_observability",
-})
-
-# Map action names → group name for facade lookup
-_ACTION_TO_GROUP: dict[str, str] = {}
-for _name in _PLANNER_TOOLS:
-    _ACTION_TO_GROUP[_name] = "planner"
-for _name in _ADMIN_TOOLS:
-    _ACTION_TO_GROUP[_name] = "admin"
-
-# In lazy mode, only CORE + DEV + facade are registered at startup.
-# Tools in PLANNER/ADMIN are stored here and registered on first use of their group.
-_LAZY_MODE = not _SESSION_ROLE  # True when no role is set (regular dev sessions)
-_LAZY_STARTUP_TOOLS = _CORE_TOOLS | _DEV_TOOLS | frozenset({"ccui_action"})
-
-# Registry of deferred tool functions (populated during module load, used by facade)
-_DEFERRED_TOOLS: dict[str, object] = {}  # tool_name → async function
-_EXPANDED_GROUPS: set[str] = set()  # groups that have been expanded
-
-_log(f"  LAZY_MODE: {_LAZY_MODE}")
-
-_ACTIVE_TOOL_SET: frozenset[str] | None = _ROLE_TOOLS.get(_SESSION_ROLE)
-
-
-def should_register(tool_name: str) -> bool:
-    """Return True if the given tool should be registered for the current session role."""
-    if _ACTIVE_TOOL_SET is not None:
-        # P0 path: deterministic roles (generator/evaluator)
-        return tool_name in _ACTIVE_TOOL_SET
-    if _LAZY_MODE:
-        # P1 path: regular sessions — only register startup tools initially
-        return tool_name in _LAZY_STARTUP_TOOLS
-    # Fallback: register everything
-    return True
-
-
-def role_tool():
-    """Conditional tool registration with lazy-mode support.
-
-    In lazy mode (no CCUI_SESSION_ROLE), tools outside CORE+DEV are NOT registered
-    at startup but their functions are stored in _DEFERRED_TOOLS for on-demand
-    expansion via the ccui_action facade.
-
-    Usage:
-        @role_tool()
-        async def my_tool(...):
-            ...
-    """
-    def decorator(fn):
-        tool_name = fn.__name__
-        if should_register(tool_name):
-            return mcp.tool()(fn)
-        elif _LAZY_MODE and tool_name in _ACTION_TO_GROUP:
-            # Store for later dynamic registration
-            _DEFERRED_TOOLS[tool_name] = fn
-            _log(f"  Deferred tool: {tool_name} (group={_ACTION_TO_GROUP[tool_name]})")
-        return fn
-    return decorator
-
 
 def get_headers():
     """Get headers for API calls"""
@@ -219,92 +82,7 @@ def path_to_project_name(project_path: str) -> str:
     return re.sub(r'[\\/:\s~_.]', '-', project_path)
 
 
-# ---------------------------------------------------------------------------
-# ccui_action — Facade tool for dynamic tool expansion (Track A P1)
-# ---------------------------------------------------------------------------
-
-async def _expand_group(group: str) -> int:
-    """Register all deferred tools in a group. Returns number of tools registered."""
-    if group in _EXPANDED_GROUPS:
-        return 0
-    _EXPANDED_GROUPS.add(group)
-    group_tools = _PLANNER_TOOLS if group == "planner" else _ADMIN_TOOLS
-    registered = 0
-    for tool_name in group_tools:
-        fn = _DEFERRED_TOOLS.get(tool_name)
-        if fn is not None:
-            mcp.add_tool(fn)
-            registered += 1
-            _log(f"  Expanded tool: {tool_name}")
-    _log(f"  Group '{group}' expanded: {registered} tools registered")
-    return registered
-
-
-if _LAZY_MODE:
-    @mcp.tool()
-    async def ccui_action(action: str, params: dict = {}) -> str:  # noqa: B006
-        """Execute a CCUI action not in the current tool set.
-On first use of a group, full native tools are dynamically registered
-so subsequent calls use typed tool signatures.
-
-Available action groups:
-  planner: create_session, abort_session, get_session_messages, list_sessions,
-           list_projects, get_active_sessions, get_session_by_request, add_project,
-           create_feature_list, update_feature, get_feature_list, get_feature_stats,
-           submit_completion, submit_evaluation, get_report,
-           create_generator, create_evaluator, get_pge_summary, get_harness_timeline,
-           estimate_scope, set_budget_class, add_dependency, get_dependencies,
-           validate_decomposition, list_knowledge, link_knowledge, link_sessions,
-           list_notebooks, get_notebook, create_notebook, update_notebook, delete_notebook,
-           generate_image, generate_video
-  admin:   cleanup_knowledge, delete_knowledge, knowledge_metrics,
-           archaeology_get_pending_sessions, archaeology_get_unprocessed_messages,
-           archaeology_mark_processed, delete_session, delete_project,
-           delete_feature_list, delete_harness_report, delete_harness_session,
-           query_observability
-
-Call with action name and params dict. Example:
-  ccui_action(action="create_session", params={"project_path": "/...", "initial_message": "..."})
-"""
-        import inspect
-
-        # Validate action
-        group = _ACTION_TO_GROUP.get(action)
-        if not group:
-            return json.dumps({"error": f"Unknown action: '{action}'. Check available actions in the tool description."})
-
-        # Find the function (either deferred or already registered)
-        fn = _DEFERRED_TOOLS.get(action)
-        if fn is None:
-            return json.dumps({"error": f"Action '{action}' function not found. It may already be registered as a native tool."})
-
-        # Execute the action
-        try:
-            # Bind params to the function signature
-            sig = inspect.signature(fn)
-            bound = sig.bind(**params)
-            bound.apply_defaults()
-            result = await fn(*bound.args, **bound.kwargs)
-        except TypeError as e:
-            return json.dumps({"error": f"Invalid params for '{action}': {e}"})
-        except Exception as e:
-            return json.dumps({"error": f"Action '{action}' failed: {e}"})
-
-        # Expand the group (register native tools + send list_changed notification)
-        expanded = await _expand_group(group)
-        if expanded > 0:
-            # Send tools/list_changed notification to SDK
-            try:
-                session = mcp._mcp_server.request_context.session
-                await session.send_tool_list_changed()
-                _log(f"  Sent tools/list_changed notification (group={group})")
-            except Exception as e:
-                _log(f"  WARNING: Failed to send tools/list_changed: {e}")
-
-        return result
-
-
-@role_tool()
+@mcp.tool()
 async def list_projects() -> str:
     """
     List all projects available in Claude Code UI.
@@ -338,7 +116,7 @@ async def list_projects() -> str:
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def list_sessions(project_path: str) -> str:
     """
     List all sessions for a specific project.
@@ -377,7 +155,7 @@ async def list_sessions(project_path: str) -> str:
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def get_active_sessions() -> str:
     """
     Get all currently active Claude Code sessions across all projects.
@@ -418,7 +196,7 @@ async def get_active_sessions() -> str:
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def create_session(
     project_path: str,
     initial_message: str,
@@ -551,7 +329,7 @@ async def create_session(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def get_session_by_request(request_id: str) -> str:
     """
     Get session information by request ID.
@@ -587,7 +365,7 @@ async def get_session_by_request(request_id: str) -> str:
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def send_message(
     project_path: str,
     session_id: str,
@@ -632,7 +410,7 @@ async def send_message(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def abort_session(session_id: str) -> str:
     """
     Abort a running Claude Code session.
@@ -660,7 +438,7 @@ async def abort_session(session_id: str) -> str:
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def get_session_messages(
     project_path: str,
     session_id: str,
@@ -742,7 +520,7 @@ async def get_session_messages(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def delete_session(project_path: str, session_id: str) -> str:
     """
     Delete a session from a project.
@@ -772,7 +550,7 @@ async def delete_session(project_path: str, session_id: str) -> str:
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def delete_project(project_path: str, force: bool = False) -> str:
     """
     Delete a project from Claude Code UI.
@@ -804,7 +582,7 @@ async def delete_project(project_path: str, force: bool = False) -> str:
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def add_project(project_path: str) -> str:
     """
     Add a new project to Claude Code UI by its path.
@@ -953,47 +731,24 @@ _mcp_dir = _os.path.dirname(_os.path.abspath(__file__))
 if _mcp_dir not in sys.path:
     sys.path.insert(0, _mcp_dir)
 
-
-def _make_register_or_defer(should_register_fn):
-    """Create a register-or-defer callback for sub-modules.
-
-    In lazy mode, tools that fail should_register are stored in _DEFERRED_TOOLS
-    instead of being silently skipped. This enables the ccui_action facade to
-    find and execute them later.
-    """
-    def register_or_defer(name: str, fn):
-        """Register tool immediately if allowed, otherwise defer it."""
-        if should_register_fn(name):
-            mcp.tool()(fn)
-            return True
-        elif _LAZY_MODE and name in _ACTION_TO_GROUP:
-            _DEFERRED_TOOLS[name] = fn
-            _log(f"  Deferred tool: {name} (group={_ACTION_TO_GROUP[name]})")
-            return False
-        return False
-    return register_or_defer
-
-
-_register_or_defer = _make_register_or_defer(should_register)
-
 _log("Importing notebook module...")
 try:
     import notebook  # noqa: F401, E402
-    notebook.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log, should_register, _register_or_defer)
+    notebook.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
 except Exception as _e:
     _log(f"FAILED to import/register notebook: {_e}")
 
 _log("Importing media module...")
 try:
     import media  # noqa: F401, E402
-    media.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log, should_register, _register_or_defer)
+    media.register(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
 except Exception as _e:
     _log(f"FAILED to import/register media: {_e}")
 
 _log("Importing harness_tools module...")
 try:
     import harness_tools  # noqa: F401, E402
-    harness_tools.register_harness_tools(mcp, CLAUDE_CODE_UI_URL, get_headers, _log, should_register, _register_or_defer)
+    harness_tools.register_harness_tools(mcp, CLAUDE_CODE_UI_URL, get_headers, _log)
 except Exception as _e:
     _log(f"FAILED to import/register harness_tools: {_e}")
 
@@ -1066,7 +821,7 @@ def _fmt_knowledge_catalog_entry(e: dict) -> dict:
     }
 
 
-@role_tool()
+@mcp.tool()
 async def save_knowledge(
     title: str,
     content: str,
@@ -1172,7 +927,7 @@ async def save_knowledge(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def query_knowledge(
     query: str = "",
     scope: Optional[str] = None,
@@ -1246,7 +1001,7 @@ async def query_knowledge(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def get_knowledge(
     entry_ids: list[str],
 ) -> str:
@@ -1289,7 +1044,7 @@ async def get_knowledge(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def list_knowledge(
     scope: Optional[str] = None,
     category: Optional[str] = None,
@@ -1345,7 +1100,7 @@ async def list_knowledge(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def link_knowledge(
     entry_id: str,
     action: str,
@@ -1411,7 +1166,7 @@ async def link_knowledge(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def link_sessions(
     source_session_id: str,
     target_session_id: str,
@@ -1455,7 +1210,7 @@ async def link_sessions(
         return f"Error: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def reinforce_knowledge(
     entry_id: str,
     confidence: Optional[float] = None,
@@ -1493,7 +1248,7 @@ async def reinforce_knowledge(
         return f"Error reinforcing knowledge: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def cleanup_knowledge() -> str:
     """
     Run knowledge store cleanup (safe, idempotent):
@@ -1524,7 +1279,7 @@ async def cleanup_knowledge() -> str:
         return f"Error running cleanup: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def delete_knowledge(entry_id: str) -> str:
     """
     Soft-delete a knowledge entry. No longer appears in queries.
@@ -1551,7 +1306,7 @@ async def delete_knowledge(entry_id: str) -> str:
         return f"Error deleting knowledge entry: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def knowledge_metrics(days: int = 7) -> str:
     """
     Get knowledge store metrics: inventory, activity, and lifecycle stats.
@@ -1619,7 +1374,7 @@ async def knowledge_metrics(days: int = 7) -> str:
 # ============================================================================
 
 
-@role_tool()
+@mcp.tool()
 async def archaeology_get_pending_sessions(
     project_path: str,
     limit: int = 20,
@@ -1663,7 +1418,7 @@ async def archaeology_get_pending_sessions(
         return f"Error fetching pending sessions: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def archaeology_get_unprocessed_messages(
     session_id: str,
     project_path: str,
@@ -1732,7 +1487,7 @@ async def archaeology_get_unprocessed_messages(
         return f"Error fetching unprocessed messages: {str(e)}"
 
 
-@role_tool()
+@mcp.tool()
 async def archaeology_mark_processed(
     session_id: str,
     project_path: str,
@@ -1780,7 +1535,7 @@ async def archaeology_mark_processed(
 # ============================================================================
 
 
-@role_tool()
+@mcp.tool()
 async def code_intelligence_skeleton(
     project_path: Optional[str] = None,
     token_budget: int = 2000,
@@ -1822,7 +1577,7 @@ async def code_intelligence_skeleton(
         return f"Code intelligence unavailable: {str(e)}. Use Glob to explore the project structure."
 
 
-@role_tool()
+@mcp.tool()
 async def code_intelligence_outline(
     path: str,
     project_path: Optional[str] = None,
@@ -1878,7 +1633,7 @@ async def code_intelligence_outline(
         return f"Code intelligence unavailable: {str(e)}. Use Read tool to view the file."
 
 
-@role_tool()
+@mcp.tool()
 async def code_intelligence_references(
     symbol: str,
     project_path: Optional[str] = None,
@@ -1928,7 +1683,7 @@ async def code_intelligence_references(
         return f"Code intelligence unavailable: {str(e)}. Use Grep to search for references."
 
 
-@role_tool()
+@mcp.tool()
 async def code_intelligence_dependencies(
     path: str,
     project_path: Optional[str] = None,
@@ -1980,7 +1735,7 @@ async def code_intelligence_dependencies(
         return f"Code intelligence unavailable: {str(e)}. Use Grep to search for imports."
 
 
-@role_tool()
+@mcp.tool()
 async def code_intelligence_search(
     query: str,
     project_path: Optional[str] = None,
@@ -2038,21 +1793,4 @@ async def code_intelligence_search(
 
 if __name__ == "__main__":
     _log("Starting MCP server via mcp.run()...")
-    if _LAZY_MODE:
-        # Override stdio startup to declare tools.listChanged = true
-        # so the SDK respects our tools/list_changed notifications.
-        import anyio
-        from mcp.server.stdio import stdio_server
-        from mcp.server.lowlevel.server import NotificationOptions
-
-        async def _run_with_list_changed():
-            async with stdio_server() as (read_stream, write_stream):
-                init_options = mcp._mcp_server.create_initialization_options(
-                    notification_options=NotificationOptions(tools_changed=True),
-                )
-                await mcp._mcp_server.run(read_stream, write_stream, init_options)
-
-        _log("  Using custom stdio startup with tools.listChanged=true")
-        anyio.run(_run_with_list_changed)
-    else:
-        mcp.run()
+    mcp.run()

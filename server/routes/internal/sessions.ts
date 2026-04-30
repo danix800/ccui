@@ -532,8 +532,6 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             featureListId: harnessFeatureListId,
             parentSessionId: harnessParentSessionId,
           });
-          // Thread role into options for MCP env injection (CCUI_SESSION_ROLE)
-          (options as Record<string, unknown>).sessionRole = harnessRole;
           // Persist role + parent-child relationship
           try {
             harnessDb.createHarnessSession({

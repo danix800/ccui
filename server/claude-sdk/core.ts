@@ -81,7 +81,6 @@ export interface ClaudeOptions {
   resumeSessionAt?: string;
   senderType?: string;
   senderIdentity?: { role: string; sessionId: string; projectPath: string };
-  sessionRole?: 'generator' | 'evaluator' | 'planner' | 'admin';
   userPreferences?: {
     theme?: string;
     language?: string;
@@ -565,12 +564,11 @@ async function queryClaudeSDK(
     // Load MCP configuration
     const mcpServers = await loadMcpConfig(options.cwd);
     if (mcpServers) {
-      // Inject APP_SESSION_ID and CCUI_SESSION_ROLE into claude-code-ui MCP server env
-      if (mcpServers['claude-code-ui']) {
+      // Inject APP_SESSION_ID into claude-code-ui MCP so it can track session refs
+      if (mcpServers['claude-code-ui'] && options.appSessionId) {
         mcpServers['claude-code-ui'].env = {
           ...mcpServers['claude-code-ui'].env,
-          ...(options.appSessionId && { APP_SESSION_ID: options.appSessionId }),
-          ...(options.sessionRole && { CCUI_SESSION_ROLE: options.sessionRole }),
+          APP_SESSION_ID: options.appSessionId,
         };
       }
       sdkOptions.mcpServers = mcpServers;

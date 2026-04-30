@@ -14,17 +14,11 @@ import httpx
 from typing import Optional
 
 
-def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, register_or_defer_fn=None):
+def register(mcp_instance, url, headers_fn, log_fn):
     """Called by server.py after its own globals are ready."""
     log_fn("notebook.py registering notebook tools...")
 
-    def _reg(name: str) -> bool:
-        return should_register_fn is None or should_register_fn(name)
-
-    registered_count = 0
-    deferred_count = 0
-
-    # Define all tool functions unconditionally, then register or defer
+    @mcp_instance.tool()
     async def list_notebooks() -> str:
         """
         List all notebooks for the current user.
@@ -54,6 +48,7 @@ def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, reg
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp_instance.tool()
     async def get_notebook(notebook_id: int) -> str:
         """
         Get a notebook's full content by ID.
@@ -85,6 +80,7 @@ def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, reg
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp_instance.tool()
     async def create_notebook(
         title: str = "Untitled",
         content: str = "",
@@ -114,6 +110,7 @@ def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, reg
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp_instance.tool()
     async def update_notebook(
         notebook_id: int,
         title: Optional[str] = None,
@@ -156,6 +153,7 @@ def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, reg
         except Exception as e:
             return f"Error: {str(e)}"
 
+    @mcp_instance.tool()
     async def delete_notebook(notebook_id: int) -> str:
         """
         Delete a notebook by ID.
@@ -180,17 +178,4 @@ def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, reg
         except Exception as e:
             return f"Error: {str(e)}"
 
-    # Register or defer each tool
-    _tools = [list_notebooks, get_notebook, create_notebook, update_notebook, delete_notebook]
-    for fn in _tools:
-        name = fn.__name__
-        if register_or_defer_fn:
-            if register_or_defer_fn(name, fn):
-                registered_count += 1
-            else:
-                deferred_count += 1
-        elif _reg(name):
-            mcp_instance.tool()(fn)
-            registered_count += 1
-
-    log_fn(f"notebook.py done — {registered_count} registered, {deferred_count} deferred")
+    log_fn("notebook.py done — 5 notebook tools registered")

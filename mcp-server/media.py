@@ -122,19 +122,14 @@ VIDEO_MODELS = {
 # register() — called by server.py
 # ---------------------------------------------------------------------------
 
-def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, register_or_defer_fn=None):
+def register(mcp_instance, url, headers_fn, log_fn):
     """Called by server.py after its own globals are ready."""
     log_fn("media.py registering media tools...")
-
-    def _reg(name: str) -> bool:
-        return should_register_fn is None or should_register_fn(name)
-
-    registered_count = 0
-    deferred_count = 0
 
     # ------------------------------------------------------------------
     # generate_image
     # ------------------------------------------------------------------
+    @mcp_instance.tool()
     async def generate_image(
         prompt: str,
         model: str = "wan2.6-t2i",
@@ -229,6 +224,7 @@ def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, reg
     # ------------------------------------------------------------------
     # generate_video
     # ------------------------------------------------------------------
+    @mcp_instance.tool()
     async def generate_video(
         prompt: str,
         model: str = "wan2.6-t2v",
@@ -324,20 +320,7 @@ def register(mcp_instance, url, headers_fn, log_fn, should_register_fn=None, reg
             log_fn(f"  ERROR: {e}")
             return f"Error generating video: {e}"
 
-    # Register or defer each tool
-    _tools = [generate_image, generate_video]
-    for fn in _tools:
-        name = fn.__name__
-        if register_or_defer_fn:
-            if register_or_defer_fn(name, fn):
-                registered_count += 1
-            else:
-                deferred_count += 1
-        elif _reg(name):
-            mcp_instance.tool()(fn)
-            registered_count += 1
-
-    log_fn(f"media.py done — {registered_count} registered, {deferred_count} deferred")
+    log_fn("media.py done — 2 media tools registered")
 
 
 # ---------------------------------------------------------------------------

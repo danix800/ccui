@@ -10,23 +10,10 @@ from typing import Optional
 import httpx
 
 
-def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, should_register_fn=None, register_or_defer_fn=None):
+def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log):
     """Register all harness MCP tools on the given MCP server instance."""
 
     log("Registering harness tools...")
-
-    def _reg(name: str) -> bool:
-        return should_register_fn is None or should_register_fn(name)
-
-    def _tool_if(name: str):
-        """Conditional @mcp.tool() — registers, defers, or skips based on role/lazy mode."""
-        def decorator(fn):
-            if register_or_defer_fn:
-                register_or_defer_fn(name, fn)
-            elif _reg(name):
-                return mcp.tool()(fn)
-            return fn
-        return decorator
 
     async def _send_with_retry(
         client: httpx.AsyncClient,
@@ -109,7 +96,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
                 "Planner can use get_report() to check status."
             )
 
-    @_tool_if("create_feature_list")
+    @mcp.tool()
     async def create_feature_list(
         session_id: str,
         name: str,
@@ -184,7 +171,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("update_feature")
+    @mcp.tool()
     async def update_feature(
         feature_id: str,
         status: str,
@@ -222,7 +209,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("get_feature_list")
+    @mcp.tool()
     async def get_feature_list(
         session_id: Optional[str] = None,
         status: Optional[str] = None,
@@ -268,7 +255,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("get_feature_stats")
+    @mcp.tool()
     async def get_feature_stats(
         session_id: Optional[str] = None,
         feature_list_id: Optional[str] = None,
@@ -315,7 +302,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("submit_completion")
+    @mcp.tool()
     async def submit_completion(
         session_id: str,
         payload: dict,
@@ -408,7 +395,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("submit_evaluation")
+    @mcp.tool()
     async def submit_evaluation(
         session_id: str,
         related_session_id: str,
@@ -482,7 +469,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("get_report")
+    @mcp.tool()
     async def get_report(
         session_id: str,
         type: Optional[str] = None,
@@ -526,7 +513,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("query_observability")
+    @mcp.tool()
     async def query_observability(
         query_type: str,
         query: str,
@@ -563,7 +550,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("get_harness_timeline")
+    @mcp.tool()
     async def get_harness_timeline(
         feature_list_id: str,
     ) -> str:
@@ -607,7 +594,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("delete_feature_list")
+    @mcp.tool()
     async def delete_feature_list(
         feature_list_id: str,
     ) -> str:
@@ -636,7 +623,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("delete_harness_report")
+    @mcp.tool()
     async def delete_harness_report(
         report_id: str,
     ) -> str:
@@ -663,7 +650,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("delete_harness_session")
+    @mcp.tool()
     async def delete_harness_session(
         session_id: str,
     ) -> str:
@@ -803,7 +790,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
             "suggestion": suggestion,
         }
 
-    @_tool_if("estimate_scope")
+    @mcp.tool()
     async def estimate_scope(
         file_paths: Optional[list[str]] = None,
         feature_list_id: Optional[str] = None,
@@ -861,7 +848,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
 
         return "\n".join(lines)
 
-    @_tool_if("set_budget_class")
+    @mcp.tool()
     async def set_budget_class(
         budget_class: str,
         feature_list_id: Optional[str] = None,
@@ -914,7 +901,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("add_dependency")
+    @mcp.tool()
     async def add_dependency(
         source_type: str,
         source_id: str,
@@ -966,7 +953,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("get_dependencies")
+    @mcp.tool()
     async def get_dependencies(
         source_type: str,
         source_id: str,
@@ -1016,7 +1003,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("validate_decomposition")
+    @mcp.tool()
     async def validate_decomposition(
         feature_list_id: str,
         project_path: Optional[str] = None,
@@ -1196,7 +1183,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
                 pass  # Keep polling
         return None
 
-    @_tool_if("create_generator")
+    @mcp.tool()
     async def create_generator(
         feature_list_id: str,
         task: str,
@@ -1383,7 +1370,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("create_evaluator")
+    @mcp.tool()
     async def create_evaluator(
         feature_list_id: str,
         generator_session_id: str,
@@ -1473,7 +1460,7 @@ def register_harness_tools(mcp, claude_code_ui_url: str, get_headers, log, shoul
         except Exception as e:
             return f"Error: {str(e)}"
 
-    @_tool_if("get_pge_summary")
+    @mcp.tool()
     async def get_pge_summary(
         feature_list_id: str,
     ) -> str:
