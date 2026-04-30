@@ -21,8 +21,8 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..');
-const STATE_FILE = path.join(PROJECT_ROOT, '.dev-server.json');
-const LOG_FILE = path.join(PROJECT_ROOT, 'server.log');
+const STATE_FILE = path.join(PROJECT_ROOT, '.claude-code-ui', 'dev-server.json');
+const LOG_FILE = path.join(PROJECT_ROOT, '.claude-code-ui', 'server.log');
 
 // Port ranges
 const SERVER_PORT_START = 3000;
@@ -396,7 +396,7 @@ async function start({ prod = false } = {}) {
       command: prod ? 'npm run start' : 'npm run dev',
       mode,
       commitSha: startCommitSha,
-      log: path.join(PROJECT_ROOT, 'server.log'),
+      log: path.join(PROJECT_ROOT, '.claude-code-ui', 'server.log'),
     },
     env: {
       WORKTREE_NAME: worktreeName,
@@ -518,7 +518,7 @@ async function status() {
 
   if (!state) {
     console.log('Status: Not running');
-    console.log('\nNo .dev-server.json found.');
+    console.log('\nNo .claude-code-ui/dev-server.json found.');
     return;
   }
 

@@ -21,11 +21,13 @@ This document describes the **AI Master-orchestrated** visual regression testing
 3. **Review the Completed Fixes Log** section below to understand what has been done
 
 **Why this is mandatory**: Context compression loses detailed execution state. Without re-reading this document, the AI will:
+
 - Forget the testing methodology and tool locations
 - Not know which batches have been completed
 - Potentially duplicate work or skip important steps
 
 **For conversation summaries**: When generating a context summary for compression, include:
+
 - "MUST re-read `/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring/docs/visual-regression-testing.md` before continuing"
 - Current batch number and completion status
 - Any in-progress fixes not yet committed
@@ -35,6 +37,7 @@ This document describes the **AI Master-orchestrated** visual regression testing
 ## Role Definitions
 
 ### AI Master (Orchestrator)
+
 - **Identity**: The coordinating AI session running in `.claude-code-ui/ai-master`
 - **Responsibilities**:
   - Plan and decompose testing tasks
@@ -46,6 +49,7 @@ This document describes the **AI Master-orchestrated** visual regression testing
   - Commit successful fixes atomically
 
 ### Child Session (Worker)
+
 - **Identity**: Sessions created via `create_session` in the refactoring worktree
 - **Responsibilities**:
   - Execute specific analysis or fix tasks
@@ -83,10 +87,11 @@ This document describes the **AI Master-orchestrated** visual regression testing
 ### Environment Setup
 
 1. **Two worktrees running**:
-   - `v1-baseline` - Reference version (check `.dev-server.json` for port, typically 5175)
-   - `refactoring` - Version being fixed (check `.dev-server.json` for port, typically 5174)
+   - `v1-baseline` - Reference version (check `.claude-code-ui/dev-server.json` for port, typically 5175)
+   - `refactoring` - Version being fixed (check `.claude-code-ui/dev-server.json` for port, typically 5174)
 
 2. **Browser sessions ready**:
+
    ```bash
    agent-browser open http://localhost:5175 --headed --viewport null --session baseline
    agent-browser open http://localhost:5174 --headed --viewport null --session refactoring
@@ -96,11 +101,11 @@ This document describes the **AI Master-orchestrated** visual regression testing
 
 ### Tool Scripts
 
-| Script | Location | Purpose |
-|--------|----------|---------|
+| Script                  | Location                     | Purpose                            |
+| ----------------------- | ---------------------------- | ---------------------------------- |
 | `extract-dom-inline.sh` | `scripts/visual-regression/` | Extract DOM structure from browser |
-| `compare-dom.cjs` | `scripts/visual-regression/` | Compare two DOM structures |
-| `run-test.sh` | `scripts/visual-regression/` | Automated extraction + comparison |
+| `compare-dom.cjs`       | `scripts/visual-regression/` | Compare two DOM structures         |
+| `run-test.sh`           | `scripts/visual-regression/` | Automated extraction + comparison  |
 
 ---
 
@@ -111,6 +116,7 @@ This document describes the **AI Master-orchestrated** visual regression testing
 **Key Issue**: The comparison algorithm uses **index-based child matching**. If refactoring inserts a node, all subsequent siblings will be misreported as different.
 
 **Example**:
+
 ```
 Baseline:    [A, B, C]
 Refactoring: [A, X, B, C]  (X inserted)
@@ -118,6 +124,7 @@ Report:      A=A✓, X≠B✗, B≠C✗, C=missing✗  (3 false positives!)
 ```
 
 **Correct Interpretation**:
+
 1. Focus on **lowest-level differences** first - these are often root causes
 2. Large numbers of ADDED/REMOVED at consecutive levels usually indicate **layer shift**
 3. After fixing a root cause, many "differences" will disappear automatically
@@ -132,19 +139,19 @@ Report:      A=A✓, X≠B✗, B≠C✗, C=missing✗  (3 false positives!)
 
 #### Test Pages to Cover
 
-| Batch | Page | Navigation Steps | Priority |
-|-------|------|------------------|----------|
-| 1 | Session Detail (Chat) | Login → Select project → Click session | Critical |
-| 2 | Project List | Login only | High |
-| 3 | Empty Session | Login → Select project → New session | Medium |
-| 4 | Settings Modal | Login → Click settings | Medium |
-| 5 | Login Page | No login needed | Low |
+| Batch | Page                  | Navigation Steps                       | Priority |
+| ----- | --------------------- | -------------------------------------- | -------- |
+| 1     | Session Detail (Chat) | Login → Select project → Click session | Critical |
+| 2     | Project List          | Login only                             | High     |
+| 3     | Empty Session         | Login → Select project → New session   | Medium   |
+| 4     | Settings Modal        | Login → Click settings                 | Medium   |
+| 5     | Login Page            | No login needed                        | Low      |
 
 #### Analysis Task Template
 
 ```javascript
 create_session({
-  project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring",
+  project_path: '/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring',
   initial_message: `## DOM Analysis Task
 
 ### Objective
@@ -179,9 +186,9 @@ Use report_to_master with:
     criticalDifferences: [...],  // Top 10 most important
     suggestedFixes: [...]
   }`,
-  model: "claude-sonnet-4-20250514",
-  permission_mode: "bypass_all"
-})
+  model: 'claude-sonnet-4-20250514',
+  permission_mode: 'bypass_all',
+});
 ```
 
 ### Phase 2: Difference Aggregation
@@ -190,20 +197,20 @@ Use report_to_master with:
 
 ```javascript
 // Get all pending reports
-get_pending_reports()
+get_pending_reports();
 
 // For each report, mark as handled after processing
-mark_report_handled(message_id, "ai-master-session-id")
+mark_report_handled(message_id, 'ai-master-session-id');
 ```
 
 #### Difference Categories
 
-| Category | Characteristics | Action |
-|----------|-----------------|--------|
-| **Root Cause** | Lowest level, CLASS_CHANGED or STYLE_CHANGED | Fix first |
-| **Cascade Effect** | Higher levels, follows a root cause fix | Will resolve automatically |
-| **Structural Shift** | CHILD_COUNT_CHANGED at container level | Investigate wrapper layers |
-| **Intentional** | New features, improved structure | Document and skip |
+| Category             | Characteristics                              | Action                     |
+| -------------------- | -------------------------------------------- | -------------------------- |
+| **Root Cause**       | Lowest level, CLASS_CHANGED or STYLE_CHANGED | Fix first                  |
+| **Cascade Effect**   | Higher levels, follows a root cause fix      | Will resolve automatically |
+| **Structural Shift** | CHILD_COUNT_CHANGED at container level       | Investigate wrapper layers |
+| **Intentional**      | New features, improved structure             | Document and skip          |
 
 ### Phase 3: Fix Planning
 
@@ -235,7 +242,7 @@ Batch 2 (depends on Batch 1):
 
 ```javascript
 create_session({
-  project_path: "/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring",
+  project_path: '/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring',
   initial_message: `## Visual Regression Fix
 
 ### Issue
@@ -265,9 +272,9 @@ Check: /Users/dingfei/Sources/claudecodeui/.worktrees/v1-baseline/src/[path]
 - Do NOT modify other files
 - Do NOT refactor or "improve" - just match baseline
 - If fix requires structural changes, report back for guidance`,
-  model: "claude-sonnet-4-20250514",
-  permission_mode: "bypass_all"
-})
+  model: 'claude-sonnet-4-20250514',
+  permission_mode: 'bypass_all',
+});
 ```
 
 ### Phase 5: Verification & Commit
@@ -277,6 +284,7 @@ After each fix batch:
 1. **Re-run analysis** for affected pages
 2. **Verify difference count decreased**
 3. **Commit successful fixes**:
+
    ```bash
    git add [fixed files]
    git commit -m "fix: [component] restore baseline visual parity"
@@ -310,33 +318,33 @@ When user says "继续视觉回归测试" or similar:
 
 ## Completed Fixes Log
 
-| Date | Component | Issue | Commit |
-|------|-----------|-------|--------|
-| 2026-02-09 | MessageComponent.tsx | Claude icon size (w-6→w-8), missing classes | Earlier |
-| 2026-02-09 | TodoList.tsx | Priority badge conditional rendering | Earlier |
-| 2026-02-09 | ContentPanels.tsx | Closing tag fix (`</div>` → `</>`) | e5254d6 |
-| 2026-02-09 | SessionsList.tsx | Mobile button styling | e5254d6 |
-| 2026-02-09 | MessageComponent.tsx | DOM structure: messageType logic, w-full group wrapper | d11630d |
-| 2026-02-09 | MessageComponent.tsx | Remove tool output space-y-2 wrapper | bc4d570 |
-| 2026-02-09 | ChatInput/TextareaWithHighlight.tsx | Restructure: overlay outside z-10, children prop | 2e94583 |
-| 2026-02-09 | ChatInput/index.tsx | Pass InputControls as children | 2e94583 |
-| 2026-02-09 | LoginForm.tsx | Input border transparent→visible (border-gray-300) | 55c962e |
-| 2026-02-09 | SessionItem.tsx | Blue pulse indicator, proper styling | 32bf63a |
-| 2026-02-09 | GitHistoryView.tsx | Empty check, tailwindcss-animate plugin | 32bf63a |
-| 2026-02-09 | Toolbar buttons | Icons and proper styling for source control | e52cecd |
-| 2026-02-09 | GitPanel.tsx | File Status Guide in History tab | c7d3c80 |
-| 2026-02-09 | useCommandHandling.ts | Restore slash commands badge via API fetch | 90cc5db |
-| 2026-02-09 | MessageComponent.tsx | Grep/Glob details structure, permissionSuggestion position | 29a2ffa |
+| Date       | Component                           | Issue                                                      | Commit  |
+| ---------- | ----------------------------------- | ---------------------------------------------------------- | ------- |
+| 2026-02-09 | MessageComponent.tsx                | Claude icon size (w-6→w-8), missing classes                | Earlier |
+| 2026-02-09 | TodoList.tsx                        | Priority badge conditional rendering                       | Earlier |
+| 2026-02-09 | ContentPanels.tsx                   | Closing tag fix (`</div>` → `</>`)                         | e5254d6 |
+| 2026-02-09 | SessionsList.tsx                    | Mobile button styling                                      | e5254d6 |
+| 2026-02-09 | MessageComponent.tsx                | DOM structure: messageType logic, w-full group wrapper     | d11630d |
+| 2026-02-09 | MessageComponent.tsx                | Remove tool output space-y-2 wrapper                       | bc4d570 |
+| 2026-02-09 | ChatInput/TextareaWithHighlight.tsx | Restructure: overlay outside z-10, children prop           | 2e94583 |
+| 2026-02-09 | ChatInput/index.tsx                 | Pass InputControls as children                             | 2e94583 |
+| 2026-02-09 | LoginForm.tsx                       | Input border transparent→visible (border-gray-300)         | 55c962e |
+| 2026-02-09 | SessionItem.tsx                     | Blue pulse indicator, proper styling                       | 32bf63a |
+| 2026-02-09 | GitHistoryView.tsx                  | Empty check, tailwindcss-animate plugin                    | 32bf63a |
+| 2026-02-09 | Toolbar buttons                     | Icons and proper styling for source control                | e52cecd |
+| 2026-02-09 | GitPanel.tsx                        | File Status Guide in History tab                           | c7d3c80 |
+| 2026-02-09 | useCommandHandling.ts               | Restore slash commands badge via API fetch                 | 90cc5db |
+| 2026-02-09 | MessageComponent.tsx                | Grep/Glob details structure, permissionSuggestion position | 29a2ffa |
 
 ### Batch Completion Status
 
-| Batch | Page | Differences | Status |
-|-------|------|-------------|--------|
-| 1 | Session Detail (Chat) | 145 → 1 | ✅ Complete (1 remaining is runtime state: chat-input-expanded class) |
-| 2 | Project List | 0 | ✅ Complete |
-| 3 | Empty Session | 3 structural | ✅ Complete (2 intentional, 1 minor - see notes) |
-| 4 | Settings Modal | 0 | ✅ Complete |
-| 5 | Login Page | 1 → 0 | ✅ Complete (fixed in 55c962e) |
+| Batch | Page                  | Differences  | Status                                                                |
+| ----- | --------------------- | ------------ | --------------------------------------------------------------------- |
+| 1     | Session Detail (Chat) | 145 → 1      | ✅ Complete (1 remaining is runtime state: chat-input-expanded class) |
+| 2     | Project List          | 0            | ✅ Complete                                                           |
+| 3     | Empty Session         | 3 structural | ✅ Complete (2 intentional, 1 minor - see notes)                      |
+| 4     | Settings Modal        | 0            | ✅ Complete                                                           |
+| 5     | Login Page            | 1 → 0        | ✅ Complete (fixed in 55c962e)                                        |
 
 ---
 
@@ -346,6 +354,7 @@ When user says "继续视觉回归测试" or similar:
 
 **Cause**: Index-based comparison cascades errors
 **Workaround**:
+
 1. Make structural fix
 2. Re-extract DOM
 3. Re-compare to get accurate count
@@ -360,22 +369,25 @@ When user says "继续视觉回归测试" or similar:
 
 **Symptom**: All elements show border color difference: `rgb(226, 232, 240)` vs `rgb(229, 231, 235)`
 **Cause**: Tailwind CSS compiles `border-border` differently between builds despite identical source
-**Resolution**: Filter these differences when analyzing - focus on CHILD_COUNT_CHANGED, CLASS_CHANGED, REMOVED_* types
+**Resolution**: Filter these differences when analyzing - focus on CHILD*COUNT_CHANGED, CLASS_CHANGED, REMOVED*\* types
 
 ---
 
 ## Appendix: File Locations
 
 ### Worktrees
+
 - Baseline: `/Users/dingfei/Sources/claudecodeui/.worktrees/v1-baseline`
 - Refactoring: `/Users/dingfei/Sources/claudecodeui/.worktrees/refactoring`
 
 ### Key Directories
+
 - Chat components: `src/features/chat/components/`
 - Shared components: `src/components/`
 - Scripts: `scripts/visual-regression/`
 
 ### Baseline References (for comparison)
+
 - ChatInterface: `.worktrees/v1-baseline/src/components/ChatInterface.jsx`
 - MainContent: `.worktrees/v1-baseline/src/components/MainContent.jsx`
 
@@ -383,10 +395,10 @@ When user says "继续视觉回归测试" or similar:
 
 ## Version History
 
-| Date | Author | Changes |
-|------|--------|---------|
-| 2026-02-09 | AI Master | Added CRITICAL context compression recovery section |
-| 2026-02-09 | AI Master | Updated Completed Fixes Log with all commits, added Batch Completion Status |
+| Date       | Author    | Changes                                                                        |
+| ---------- | --------- | ------------------------------------------------------------------------------ |
+| 2026-02-09 | AI Master | Added CRITICAL context compression recovery section                            |
+| 2026-02-09 | AI Master | Updated Completed Fixes Log with all commits, added Batch Completion Status    |
 | 2026-02-09 | AI Master | Complete rewrite with orchestration workflow, role definitions, task templates |
-| 2026-02-09 | AI Master | Added script limitations section, fix planning methodology |
-| 2026-02-08 | AI Master | Initial methodology document |
+| 2026-02-09 | AI Master | Added script limitations section, fix planning methodology                     |
+| 2026-02-08 | AI Master | Initial methodology document                                                   |

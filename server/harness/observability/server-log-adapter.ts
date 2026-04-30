@@ -72,28 +72,31 @@ function extractDirectives(query: string): {
 }
 
 /**
- * Resolve the path to the CCUI server.log file.
- * Reads .dev-server.json for the project root if available,
+ * Resolve the path to the CCUI .claude-code-ui/server.log file.
+ * Reads .claude-code-ui/dev-server.json for the project root if available,
  * otherwise falls back to the current working directory.
  */
 function resolveLogFilePath(): string {
   try {
-    const devServerJson = path.join(process.cwd(), '.dev-server.json');
+    const devServerJson = path.join(process.cwd(), '.claude-code-ui', 'dev-server.json');
     if (fs.existsSync(devServerJson)) {
       const raw = fs.readFileSync(devServerJson, 'utf-8');
       const parsed = JSON.parse(raw) as { server?: { worktree?: string } };
-      // .dev-server.json doesn't record the project root explicitly —
+      // .claude-code-ui/dev-server.json doesn't record the project root explicitly —
       // but the file itself lives in the project root, so we use process.cwd().
-      log.debug('resolved log file via .dev-server.json', { cwd: process.cwd(), parsed });
+      log.debug('resolved log file via .claude-code-ui/dev-server.json', {
+        cwd: process.cwd(),
+        parsed,
+      });
     }
   } catch {
     // Ignore — fall back to cwd
   }
-  return path.join(process.cwd(), 'server.log');
+  return path.join(process.cwd(), '.claude-code-ui', 'server.log');
 }
 
 /**
- * ServerLogAdapter queries CCUI's own server.log file.
+ * ServerLogAdapter queries CCUI's own .claude-code-ui/server.log file.
  *
  * Supports:
  * - timeRange filtering ('1h', '24h', '7d', etc.)
@@ -106,7 +109,7 @@ export class ServerLogAdapter {
     const logFilePath = resolveLogFilePath();
 
     if (!fs.existsSync(logFilePath)) {
-      log.info('server.log not found, returning empty result', { logFilePath });
+      log.info('.claude-code-ui/server.log not found, returning empty result', { logFilePath });
       return [];
     }
 

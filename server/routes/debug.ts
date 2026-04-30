@@ -324,11 +324,11 @@ async function listGitWorktrees(): Promise<
 }
 
 /**
- * Read server status from a worktree's .dev-server.json,
+ * Read server status from a worktree's .claude-code-ui/dev-server.json,
  * matching the logic in dev-manager.js's status() function.
  */
 function readServerStatus(wtPath: string): WorktreeInfo['server'] {
-  const stateFile = path.join(wtPath, '.dev-server.json');
+  const stateFile = path.join(wtPath, '.claude-code-ui', 'dev-server.json');
   if (!fs.existsSync(stateFile)) return null;
 
   try {
@@ -394,7 +394,7 @@ router.get('/worktrees', async (_req: Request, res: Response): Promise<void> => 
           path: wt.path,
           branch: wt.branch,
           isMain: wt.isMain,
-          hasLog: fs.existsSync(path.join(wt.path, 'server.log')),
+          hasLog: fs.existsSync(path.join(wt.path, '.claude-code-ui', 'server.log')),
           server,
           git,
         };
@@ -460,7 +460,7 @@ router.post('/worktrees/:name/stop', async (req: Request, res: Response): Promis
   }
 });
 
-// GET /api/debug/worktrees/:name/log — read tail of server.log
+// GET /api/debug/worktrees/:name/log — read tail of .claude-code-ui/server.log
 router.get('/worktrees/:name/log', async (req: Request, res: Response): Promise<void> => {
   try {
     const { name } = req.params;
@@ -473,7 +473,7 @@ router.get('/worktrees/:name/log', async (req: Request, res: Response): Promise<
       return;
     }
 
-    const logPath = path.join(match.path, 'server.log');
+    const logPath = path.join(match.path, '.claude-code-ui', 'server.log');
     if (!fs.existsSync(logPath)) {
       res.json({ content: '', exists: false });
       return;

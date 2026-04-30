@@ -15,12 +15,12 @@ function getBaseURL() {
     return process.env.BASE_URL;
   }
 
-  // Read from .dev-server.json as fallback
+  // Read from .claude-code-ui/dev-server.json as fallback
   try {
-    const serverConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '.dev-server.json'), 'utf8'));
+    const serverConfig = JSON.parse(fs.readFileSync(path.join(__dirname, '.claude-code-ui', 'dev-server.json'), 'utf8'));
     return `http://localhost:${serverConfig.client.port}`;
   } catch (error) {
-    console.warn('Could not read .dev-server.json, using default port 5173');
+    console.warn('Could not read .claude-code-ui/dev-server.json, using default port 5173');
     return 'http://localhost:5173';
   }
 }

@@ -69,12 +69,12 @@ async function getClaudeCodeUIMcpConfig(): Promise<MCPServerConfig | null> {
       return null;
     }
 
-    // Get the backend URL from environment or .dev-server.json
+    // Get the backend URL from environment or .claude-code-ui/dev-server.json
     let backendUrl = process.env.CLAUDE_CODE_UI_URL;
 
     if (!backendUrl) {
-      // Try to read from .dev-server.json
-      const devServerPath = path.join(projectRoot, '.dev-server.json');
+      // Try to read from .claude-code-ui/dev-server.json
+      const devServerPath = path.join(projectRoot, '.claude-code-ui', 'dev-server.json');
       try {
         const devServerContent = await fs.readFile(devServerPath, 'utf8');
         const devServerConfig = JSON.parse(devServerContent);

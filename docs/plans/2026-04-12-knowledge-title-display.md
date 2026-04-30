@@ -747,7 +747,7 @@ Expected output pattern:
 
 ### Step 2: Manual smoke test (optional, if dev server is running)
 
-Check `.dev-server.json` for port, open UI, navigate to a session that has:
+Check `.claude-code-ui/dev-server.json` for port, open UI, navigate to a session that has:
 
 1. A `save_knowledge` tool call → badge shows title from input params
 2. A `query_knowledge` tool call → badge shows title (if entry has one)

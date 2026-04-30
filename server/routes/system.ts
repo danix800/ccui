@@ -43,7 +43,7 @@ router.get('/health/identity', (req: Request, res: Response): void => {
 });
 
 // Public version endpoint (no authentication required)
-// Returns startup commit (from .dev-server.json) + current HEAD commit + dirty state
+// Returns startup commit (from .claude-code-ui/dev-server.json) + current HEAD commit + dirty state
 router.get('/api/version', (req: Request, res: Response): void => {
   try {
     // Get current git branch
@@ -72,10 +72,10 @@ router.get('/api/version', (req: Request, res: Response): void => {
       // Ignore
     }
 
-    // Read startup commit from .dev-server.json (what the running server was started from)
+    // Read startup commit from .claude-code-ui/dev-server.json (what the running server was started from)
     let startedCommit = headCommit; // fallback: assume same as HEAD
     try {
-      const stateFile = path.resolve('.dev-server.json');
+      const stateFile = path.resolve('.claude-code-ui', 'dev-server.json');
       if (fs.existsSync(stateFile)) {
         const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
         if (state.server?.commitSha) {

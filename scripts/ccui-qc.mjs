@@ -29,8 +29,8 @@ import { fileURLToPath } from 'node:url'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
-// Append to server.log in the project root (one level above scripts/)
-const SERVER_LOG = resolve(__dirname, '..', 'server.log')
+// Append to .claude-code-ui/server.log in the project root (one level above scripts/)
+const SERVER_LOG = resolve(__dirname, '..', '.claude-code-ui', 'server.log')
 
 // Tool result page-out directory (one level above scripts/, under .claude-code-ui/)
 const TOOL_RESULTS_DIR = resolve(__dirname, '..', '.claude-code-ui', 'tool-results')
@@ -216,7 +216,7 @@ function clearToolResults(messages, clearSet) {
 // Debug logging
 // ---------------------------------------------------------------------------
 
-// Match server.log format: [ISO] \x1b[2m[DEBUG]\x1b[0m [module] message
+// Match .claude-code-ui/server.log format: [ISO] \x1b[2m[DEBUG]\x1b[0m [module] message
 const LOG_MODULE = 'ccui-microcompact'
 const LOG_PREFIX_DEBUG = '\x1b[2m[DEBUG]\x1b[0m'
 

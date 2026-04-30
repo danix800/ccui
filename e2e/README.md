@@ -24,6 +24,7 @@ e2e/
 ## Test Credentials
 
 All tests use the standardized test credentials:
+
 - **Username**: `test`
 - **Password**: `test1234`
 
@@ -34,6 +35,7 @@ These credentials are automatically available in the test database.
 ### Prerequisites
 
 1. Make sure the dev server is running:
+
    ```bash
    npm run dev:start
    ```
@@ -68,7 +70,8 @@ npm run e2e:report
 ### Browser Configuration
 
 Tests run in Chromium by default. The configuration automatically:
-- Reads the correct port from `.dev-server.json`
+
+- Reads the correct port from `.claude-code-ui/dev-server.json`
 - Takes screenshots on failure
 - Records video on failure
 - Collects traces for debugging
@@ -76,6 +79,7 @@ Tests run in Chromium by default. The configuration automatically:
 ## Test Categories
 
 ### Authentication Tests (`auth.spec.js`)
+
 - Login form display and validation
 - Successful login with valid credentials
 - Error handling for invalid credentials
@@ -83,18 +87,21 @@ Tests run in Chromium by default. The configuration automatically:
 - Logout functionality
 
 ### Project Management Tests (`projects.spec.js`)
+
 - Project list display and interaction
 - Project selection and navigation
 - Error handling and empty states
 - Context menus and tooltips
 
 ### Session Management Tests (`sessions.spec.js`)
+
 - Creating and deleting sessions
 - Session switching and persistence
 - Context menus and renaming
 - Session status indicators
 
 ### Chat Functionality Tests (`chat.spec.js`)
+
 - Message sending and receiving
 - Message formatting and display
 - Real-time updates via WebSocket
@@ -102,6 +109,7 @@ Tests run in Chromium by default. The configuration automatically:
 - Performance with many messages
 
 ### Settings Tests (`settings.spec.js`)
+
 - Settings modal interaction
 - Theme and appearance changes
 - AI model configuration
@@ -129,21 +137,25 @@ await mainPage.expectMainPageLoaded();
 ## Best Practices
 
 ### Test Data
+
 - Use constants from `fixtures/test-data.js`
 - Avoid hardcoding selectors or test values
 - Use semantic selectors (`data-testid`) when possible
 
 ### Error Handling
+
 - Tests include network error simulation
 - Graceful degradation scenarios
 - Loading state verification
 
 ### Performance
+
 - Tests run in parallel where possible
 - Mock slow operations when needed
 - Clean up resources after tests
 
 ### Debugging
+
 - Use `page.screenshot()` for visual debugging
 - Add `page.pause()` for interactive debugging
 - Check browser console logs for JavaScript errors
@@ -151,20 +163,26 @@ await mainPage.expectMainPageLoaded();
 ## Common Issues
 
 ### Server Not Running
+
 If tests fail with connection errors:
+
 ```bash
 npm run dev:status
 npm run dev:start  # if not running
 ```
 
 ### Port Conflicts
-Tests automatically read ports from `.dev-server.json`. If there are conflicts, restart the dev server.
+
+Tests automatically read ports from `.claude-code-ui/dev-server.json`. If there are conflicts, restart the dev server.
 
 ### Timeout Issues
+
 Some tests wait for AI responses or network operations. Adjust timeouts in `fixtures/test-data.js` if needed.
 
 ### Browser Dependencies
+
 Ensure Chromium is installed:
+
 ```bash
 npx playwright install chromium
 ```
@@ -174,11 +192,13 @@ npx playwright install chromium
 Tests can mock API responses for predictable testing:
 
 ```javascript
-await page.route('**/api/sessions', async route => {
+await page.route('**/api/sessions', async (route) => {
   await route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify([/* mock data */])
+    body: JSON.stringify([
+      /* mock data */
+    ]),
   });
 });
 ```
@@ -186,11 +206,13 @@ await page.route('**/api/sessions', async route => {
 ## Continuous Integration
 
 For CI environments, use headless mode with these environment variables:
+
 ```bash
 CI=true npm run e2e
 ```
 
 The configuration automatically:
+
 - Uses single worker in CI
 - Increases retry count
 - Disables video recording to save space
@@ -198,6 +220,7 @@ The configuration automatically:
 ## Test Session Isolation
 
 Each test gets a fresh browser context, ensuring:
+
 - No shared authentication state
 - Independent local storage
 - Isolated cookies and session data

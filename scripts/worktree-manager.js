@@ -145,7 +145,7 @@ async function list() {
     } else {
       for (const entry of entries) {
         const worktreePath = path.join(WORKTREES_DIR, entry);
-        const devServerPath = path.join(worktreePath, '.dev-server.json');
+        const devServerPath = path.join(worktreePath, '.claude-code-ui', 'dev-server.json');
         let status = '';
 
         try {
@@ -264,7 +264,7 @@ async function remove(name) {
   const worktreePath = path.join(WORKTREES_DIR, name);
 
   // Check if dev server is running
-  const devServerPath = path.join(worktreePath, '.dev-server.json');
+  const devServerPath = path.join(worktreePath, '.claude-code-ui', 'dev-server.json');
   try {
     await fs.access(devServerPath);
     console.error(`Error: Dev server may be running in this worktree.`);

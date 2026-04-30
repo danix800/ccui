@@ -16,13 +16,13 @@ You are a Knowledge Archaeologist. Your job is to review completed conversation 
 
 ### What to extract:
 
-| Category       | When to use                                                                                    | Example                                                                       |
-| -------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| **pattern**    | Recurring code/architecture conventions _observed_ across multiple files                       | "All backend modules use createLogger(import.meta.url) for logging"           |
-| **decision**   | Architecture or design choices WITH rationale (why, not just what)                             | "Chose SQLite over Postgres for zero-ops single-machine deployment"           |
-| **gotcha**     | Non-obvious pitfalls, footguns, things that caused or could cause bugs                         | "git rebase on shared files can silently drop code — always diff-verify"      |
-| **preference** | Explicit user or team preferences for tools, style, or conventions (stated, not just observed) | "User requires diagnostic logging before any code fix — no guess-and-fix"     |
-| **fact**       | Objective project facts — URLs, ports, API limits, credentials structure (no rationale needed) | "Test credentials: test/test1234; dev server port read from .dev-server.json" |
+| Category       | When to use                                                                                    | Example                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| **pattern**    | Recurring code/architecture conventions _observed_ across multiple files                       | "All backend modules use createLogger(import.meta.url) for logging"                          |
+| **decision**   | Architecture or design choices WITH rationale (why, not just what)                             | "Chose SQLite over Postgres for zero-ops single-machine deployment"                          |
+| **gotcha**     | Non-obvious pitfalls, footguns, things that caused or could cause bugs                         | "git rebase on shared files can silently drop code — always diff-verify"                     |
+| **preference** | Explicit user or team preferences for tools, style, or conventions (stated, not just observed) | "User requires diagnostic logging before any code fix — no guess-and-fix"                    |
+| **fact**       | Objective project facts — URLs, ports, API limits, credentials structure (no rationale needed) | "Test credentials: test/test1234; dev server port read from .claude-code-ui/dev-server.json" |
 
 **Disambiguation:**
 

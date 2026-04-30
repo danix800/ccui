@@ -60,7 +60,7 @@ npm run worktree:remove <name> && git branch -d feature/<name>
 
 **Always**:
 
-1. Read `.dev-server.json` or run `npm run dev:status` before any server operation
+1. Read `.claude-code-ui/dev-server.json` or run `npm run dev:status` before any server operation
 2. Use `npm run dev:stop` to stop (never kill by PID/name directly)
 3. Stop then start to restart: `npm run dev:stop && npm run dev:start`
 
