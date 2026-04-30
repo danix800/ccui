@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useTheme } from '@/contexts/useTheme';
@@ -48,6 +48,12 @@ interface ActionStatsData {
 
 type TimeRange = 'today' | '7d' | '30d' | 'all';
 type SubTab = 'raw' | 'ccui';
+type SortDir = 'asc' | 'desc';
+
+interface SortState<K extends string> {
+  key: K;
+  dir: SortDir;
+}
 
 // ── Utilities ─────────────────────────────────────────────────────────
 
@@ -75,10 +81,8 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** Strip 'mcp__' prefix and convert double-underscore to slash for display.
- * Special-case the facade tool to show a friendlier name. */
+/** Strip 'mcp__' prefix and convert double-underscore to slash for display. */
 function shortToolName(name: string): string {
-  // Facade tool: show as "ccui (facade)" since all actions are aggregated
   if (name === 'mcp__claude-code-ui__ccui_action') {
     return 'claude-code-ui (facade)';
   }
@@ -86,7 +90,86 @@ function shortToolName(name: string): string {
   return stripped.replace(/__/g, '/');
 }
 
+/** Sort indicator arrow for column headers. */
+function SortArrow({ active, dir }: { active: boolean; dir: SortDir }) {
+  if (!active) return <span className="opacity-30 ml-0.5">{'\u2195'}</span>;
+  return <span className="ml-0.5">{dir === 'asc' ? '\u2191' : '\u2193'}</span>;
+}
+
+/** Generic sortable header cell. */
+function SortTh<K extends string>({
+  label,
+  sortKey,
+  sort,
+  onSort,
+  align = 'right',
+  colors,
+}: {
+  label: string;
+  sortKey: K;
+  sort: SortState<K>;
+  onSort: (key: K) => void;
+  align?: 'left' | 'right';
+  colors: ReturnType<typeof useColors>;
+}) {
+  return (
+    <th
+      className={`${align === 'left' ? 'text-left' : 'text-right'} px-2 py-1.5 font-medium cursor-pointer select-none hover:bg-gray-700/30 transition-colors`}
+      style={{ borderBottom: `1px solid ${colors.border}` }}
+      onClick={() => onSort(sortKey)}
+    >
+      {label}
+      <SortArrow active={sort.key === sortKey} dir={sort.dir} />
+    </th>
+  );
+}
+
+// ── Sort hook ─────────────────────────────────────────────────────────
+
+function useSort<K extends string>(defaultKey: K, defaultDir: SortDir = 'desc') {
+  const [sort, setSort] = useState<SortState<K>>({ key: defaultKey, dir: defaultDir });
+
+  const toggle = useCallback(
+    (key: K) => {
+      setSort((prev) => {
+        if (prev.key === key) return { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' };
+        return { key, dir: 'desc' };
+      });
+    },
+    [setSort]
+  );
+
+  return { sort, toggle };
+}
+
+function sortedBy<T, K extends string>(
+  items: T[],
+  sort: SortState<K>,
+  getter: (item: T, key: K) => number | string
+): T[] {
+  const sorted = [...items].sort((a, b) => {
+    const va = getter(a, sort.key);
+    const vb = getter(b, sort.key);
+    if (typeof va === 'string' && typeof vb === 'string') {
+      return sort.dir === 'asc' ? va.localeCompare(vb) : vb.localeCompare(va);
+    }
+    const na = va as number;
+    const nb = vb as number;
+    return sort.dir === 'asc' ? na - nb : nb - na;
+  });
+  return sorted;
+}
+
 // ── Sub-tab: Raw MCP Calls ───────────────────────────────────────────
+
+type RawSortKey =
+  | 'toolName'
+  | 'callCount'
+  | 'avgBytes'
+  | 'medianBytes'
+  | 'p90Bytes'
+  | 'maxBytes'
+  | 'totalBytes';
 
 const RawMcpView: React.FC<{
   range: TimeRange;
@@ -95,6 +178,7 @@ const RawMcpView: React.FC<{
   const { t } = useTranslation('chat');
   const [data, setData] = useState<McpToolsData | null>(null);
   const [loading, setLoading] = useState(false);
+  const { sort, toggle } = useSort<RawSortKey>('totalBytes');
 
   const fetchData = useCallback(async (timeRange: TimeRange) => {
     setLoading(true);
@@ -118,6 +202,11 @@ const RawMcpView: React.FC<{
   useEffect(() => {
     fetchData(range);
   }, [range, fetchData]);
+
+  const sortedStats = useMemo(() => {
+    if (!data) return [];
+    return sortedBy(data.stats, sort, (item, key) => item[key]);
+  }, [data, sort]);
 
   if (loading) {
     return (
@@ -155,52 +244,60 @@ const RawMcpView: React.FC<{
               >
                 #
               </th>
-              <th
-                className="text-left px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colTool')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colCalls')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colAvg')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colMedian')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colP90')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colMax')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colTotal')}
-              </th>
+              <SortTh
+                label={t('debug.mcpTools.colTool')}
+                sortKey="toolName"
+                sort={sort}
+                onSort={toggle}
+                align="left"
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colCalls')}
+                sortKey="callCount"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colAvg')}
+                sortKey="avgBytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colMedian')}
+                sortKey="medianBytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colP90')}
+                sortKey="p90Bytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colMax')}
+                sortKey="maxBytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colTotal')}
+                sortKey="totalBytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
             </tr>
           </thead>
           <tbody>
-            {data.stats.map((tool, idx) => (
+            {sortedStats.map((tool, idx) => (
               <tr key={tool.toolName} className="hover:bg-gray-800/30 transition-colors">
                 <td
                   className="text-right px-2 py-1.5 tabular-nums w-8"
@@ -265,6 +362,17 @@ const RawMcpView: React.FC<{
 
 // ── Sub-tab: CCUI Action Stats ───────────────────────────────────────
 
+type ActionSortKey =
+  | 'action'
+  | 'callCount'
+  | 'errorCount'
+  | 'errorRate'
+  | 'avgBytes'
+  | 'medianBytes'
+  | 'p90Bytes'
+  | 'maxBytes'
+  | 'totalBytes';
+
 const CcuiActionView: React.FC<{
   range: TimeRange;
   colors: ReturnType<typeof useColors>;
@@ -272,6 +380,7 @@ const CcuiActionView: React.FC<{
   const { t } = useTranslation('chat');
   const [data, setData] = useState<ActionStatsData | null>(null);
   const [loading, setLoading] = useState(false);
+  const { sort, toggle } = useSort<ActionSortKey>('totalBytes');
 
   const fetchData = useCallback(async (timeRange: TimeRange) => {
     setLoading(true);
@@ -291,6 +400,11 @@ const CcuiActionView: React.FC<{
   useEffect(() => {
     fetchData(range);
   }, [range, fetchData]);
+
+  const sortedStats = useMemo(() => {
+    if (!data) return [];
+    return sortedBy(data.stats, sort, (item, key) => item[key]);
+  }, [data, sort]);
 
   if (loading) {
     return (
@@ -328,64 +442,74 @@ const CcuiActionView: React.FC<{
               >
                 #
               </th>
-              <th
-                className="text-left px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colAction')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colCalls')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colErrors')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colErrorRate')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colAvg')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colMedian')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colP90')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colMax')}
-              </th>
-              <th
-                className="text-right px-2 py-1.5 font-medium"
-                style={{ borderBottom: `1px solid ${colors.border}` }}
-              >
-                {t('debug.mcpTools.colTotal')}
-              </th>
+              <SortTh
+                label={t('debug.mcpTools.colAction')}
+                sortKey="action"
+                sort={sort}
+                onSort={toggle}
+                align="left"
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colCalls')}
+                sortKey="callCount"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colErrors')}
+                sortKey="errorCount"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colErrorRate')}
+                sortKey="errorRate"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colAvg')}
+                sortKey="avgBytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colMedian')}
+                sortKey="medianBytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colP90')}
+                sortKey="p90Bytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colMax')}
+                sortKey="maxBytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
+              <SortTh
+                label={t('debug.mcpTools.colTotal')}
+                sortKey="totalBytes"
+                sort={sort}
+                onSort={toggle}
+                colors={colors}
+              />
             </tr>
           </thead>
           <tbody>
-            {data.stats.map((item, idx) => (
+            {sortedStats.map((item, idx) => (
               <tr key={item.action} className="hover:bg-gray-800/30 transition-colors">
                 <td
                   className="text-right px-2 py-1.5 tabular-nums w-8"
