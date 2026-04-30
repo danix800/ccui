@@ -18,9 +18,6 @@ from typing import Optional
 def get_tools(url, headers_fn, log_fn) -> dict:
     """Return {name: async_fn} without MCP registration."""
 
-    # Code intelligence service runs on port 3002
-    ci_url = url.replace(":3001", ":3002").replace(":3000", ":3002")
-
     # Fallback project path (same as FROM_PROJECT_PATH in server.py)
     from_project_path = os.getcwd()
 
@@ -43,7 +40,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
-                    f"{ci_url}/api/internal/code-intelligence/skeleton",
+                    f"{url}/api/internal/code-intelligence/skeleton",
                     params={
                         "project_path": path,
                         "token_budget": str(token_budget),
@@ -84,7 +81,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
-                    f"{ci_url}/api/internal/code-intelligence/outline",
+                    f"{url}/api/internal/code-intelligence/outline",
                     params={
                         "project_path": proj,
                         "path": path,
@@ -138,7 +135,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
-                    f"{ci_url}/api/internal/code-intelligence/references",
+                    f"{url}/api/internal/code-intelligence/references",
                     params={
                         "project_path": proj,
                         "symbol": symbol,
@@ -183,7 +180,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
-                    f"{ci_url}/api/internal/code-intelligence/dependencies",
+                    f"{url}/api/internal/code-intelligence/dependencies",
                     params={
                         "project_path": proj,
                         "path": path,
@@ -238,7 +235,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
-                    f"{ci_url}/api/internal/code-intelligence/search",
+                    f"{url}/api/internal/code-intelligence/search",
                     params={
                         "project_path": proj,
                         "query": query,
