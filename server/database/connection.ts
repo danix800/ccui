@@ -1195,10 +1195,6 @@ const runMigrations = (): void => {
             segment_message_count INTEGER,
             segment_turn_count INTEGER,
             segment_duration_sec REAL,
-            cumulative_input_tokens INTEGER,
-            cumulative_output_tokens INTEGER,
-            cumulative_cache_read_tokens INTEGER,
-            cumulative_cache_creation_tokens INTEGER,
             UNIQUE(session_id, segment_index)
           );
           CREATE INDEX IF NOT EXISTS idx_ce_session ON compaction_events(session_id);
@@ -1264,6 +1260,22 @@ const runMigrations = (): void => {
 
           UPDATE compaction_events SET segment_message_count = segment_turn_count
           WHERE segment_message_count != segment_turn_count;
+        `);
+      }
+    }
+
+    // Migration: Drop redundant cumulative_*_tokens columns from compaction_events
+    // These were always 0 in recent data (redundant aggregates of turn_metrics).
+    {
+      const ceCols = db.pragma('table_info(compaction_events)') as ColumnInfo[];
+      const ceColNames = ceCols.map((col) => col.name);
+      if (ceColNames.includes('cumulative_input_tokens')) {
+        log.info('Running migration: Dropping cumulative_*_tokens columns from compaction_events');
+        db.exec(`
+          ALTER TABLE compaction_events DROP COLUMN cumulative_input_tokens;
+          ALTER TABLE compaction_events DROP COLUMN cumulative_output_tokens;
+          ALTER TABLE compaction_events DROP COLUMN cumulative_cache_read_tokens;
+          ALTER TABLE compaction_events DROP COLUMN cumulative_cache_creation_tokens;
         `);
       }
     }

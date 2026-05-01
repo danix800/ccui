@@ -49,10 +49,6 @@ function ensureTablesExist(): void {
       segment_message_count INTEGER,
       segment_turn_count INTEGER,
       segment_duration_sec REAL,
-      cumulative_input_tokens INTEGER,
-      cumulative_output_tokens INTEGER,
-      cumulative_cache_read_tokens INTEGER,
-      cumulative_cache_creation_tokens INTEGER,
       UNIQUE(session_id, segment_index)
     );
   `);
@@ -99,22 +95,14 @@ function seedCompactionEvent(overrides: Record<string, unknown> = {}): void {
     segment_message_count: 10,
     segment_turn_count: 5,
     segment_duration_sec: 300,
-    cumulative_input_tokens: 100,
-    cumulative_output_tokens: 5000,
-    cumulative_cache_read_tokens: 60000,
-    cumulative_cache_creation_tokens: 2000,
   };
   const row = { ...defaults, ...overrides };
   db.prepare(
     `INSERT OR IGNORE INTO compaction_events
      (session_id, segment_index, timestamp, trigger_type, pre_tokens,
-      segment_message_count, segment_turn_count, segment_duration_sec,
-      cumulative_input_tokens, cumulative_output_tokens,
-      cumulative_cache_read_tokens, cumulative_cache_creation_tokens)
+      segment_message_count, segment_turn_count, segment_duration_sec)
      VALUES (@session_id, @segment_index, @timestamp, @trigger_type, @pre_tokens,
-      @segment_message_count, @segment_turn_count, @segment_duration_sec,
-      @cumulative_input_tokens, @cumulative_output_tokens,
-      @cumulative_cache_read_tokens, @cumulative_cache_creation_tokens)`
+      @segment_message_count, @segment_turn_count, @segment_duration_sec)`
   ).run(row);
 }
 
@@ -231,12 +219,7 @@ describe('Context tracking: resume indices from DB after restart', () => {
       });
 
       // onCompactionStart calls getOrCreateState → finds maxSegmentIndex=1 → starts at 2
-      onCompactionStart(TEST_SESSION, {
-        inputTokens: 10000,
-        outputTokens: 5000,
-        cacheReadTokens: 80000,
-        cacheCreationTokens: 3000,
-      });
+      onCompactionStart(TEST_SESSION);
 
       // Complete the compaction — this writes the compaction_events row
       onCompactionEnd(TEST_SESSION, 90000);

@@ -71,12 +71,7 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
         // Context efficiency: two-phase compaction capture
         if (sessionId) {
           if (isCompacting) {
-            onCompactionStart(sessionId, {
-              inputTokens: 0,
-              outputTokens: 0,
-              cacheReadTokens: 0,
-              cacheCreationTokens: 0,
-            });
+            onCompactionStart(sessionId);
           } else {
             const preTokens = typeof data.preTokens === 'number' ? data.preTokens : undefined;
             onCompactionEnd(sessionId, preTokens);

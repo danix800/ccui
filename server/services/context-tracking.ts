@@ -30,10 +30,6 @@ const sessionSegmentState = new Map<string, SegmentState>();
 
 interface PendingCompaction {
   segmentState: SegmentState;
-  cumulativeInputTokens: number;
-  cumulativeOutputTokens: number;
-  cumulativeCacheReadTokens: number;
-  cumulativeCacheCreationTokens: number;
   startTime: number;
 }
 
@@ -153,23 +149,11 @@ export function recordTurnComplete(
  * Phase 1 of compaction capture: snapshot current segment state.
  * Called when isCompacting becomes true.
  */
-export function onCompactionStart(
-  sessionId: string,
-  cumulativeTokens: {
-    inputTokens: number;
-    outputTokens: number;
-    cacheReadTokens: number;
-    cacheCreationTokens: number;
-  }
-): void {
+export function onCompactionStart(sessionId: string): void {
   const state = getOrCreateState(sessionId);
 
   pendingCompactions.set(sessionId, {
     segmentState: { ...state },
-    cumulativeInputTokens: cumulativeTokens.inputTokens,
-    cumulativeOutputTokens: cumulativeTokens.outputTokens,
-    cumulativeCacheReadTokens: cumulativeTokens.cacheReadTokens,
-    cumulativeCacheCreationTokens: cumulativeTokens.cacheCreationTokens,
     startTime: Date.now(),
   });
 
@@ -210,10 +194,6 @@ export function onCompactionEnd(sessionId: string, preTokens?: number | null): v
     segmentMessageCount: segState.segmentMessageCount,
     segmentTurnCount: segState.segmentTurnCount,
     segmentDurationSec: durationSec,
-    cumulativeInputTokens: pending.cumulativeInputTokens,
-    cumulativeOutputTokens: pending.cumulativeOutputTokens,
-    cumulativeCacheReadTokens: pending.cumulativeCacheReadTokens,
-    cumulativeCacheCreationTokens: pending.cumulativeCacheCreationTokens,
   };
 
   contextEfficiencyDb.insertCompactionEvent(event);

@@ -75,10 +75,6 @@ async function parseSessionJsonl(jsonlFile: string): Promise<ParsedSession | nul
   let segmentStartTime = 0;
   let segmentMessageCount = 0;
   let segmentTurnCount = 0;
-  let cumulativeInput = 0;
-  let cumulativeOutput = 0;
-  let cumulativeCacheRead = 0;
-  let cumulativeCacheCreation = 0;
 
   const rl = readline.createInterface({
     input: fs.createReadStream(jsonlFile),
@@ -121,10 +117,6 @@ async function parseSessionJsonl(jsonlFile: string): Promise<ParsedSession | nul
         segmentMessageCount,
         segmentTurnCount,
         segmentDurationSec: durationSec > 0 ? durationSec : 0,
-        cumulativeInputTokens: cumulativeInput,
-        cumulativeOutputTokens: cumulativeOutput,
-        cumulativeCacheReadTokens: cumulativeCacheRead,
-        cumulativeCacheCreationTokens: cumulativeCacheCreation,
       });
 
       segmentIndex++;
@@ -165,11 +157,6 @@ async function parseSessionJsonl(jsonlFile: string): Promise<ParsedSession | nul
             }
           }
         }
-
-        cumulativeInput += inputTokens;
-        cumulativeOutput += outputTokens;
-        cumulativeCacheRead += cacheReadTokens;
-        cumulativeCacheCreation += cacheCreationTokens;
 
         turns.push({
           sessionId,

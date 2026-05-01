@@ -211,7 +211,7 @@
     "dompurify": "^3.3.4"
   },
   "lint-staged": {
-    "*.{ts,tsx}": [
+    "{src,server}/**/*.{ts,tsx}": [
       "eslint --fix --max-warnings 0",
       "prettier --write"
     ],

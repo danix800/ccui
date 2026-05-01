@@ -49,10 +49,6 @@ function ensureTablesExist(): void {
       segment_message_count INTEGER,
       segment_turn_count INTEGER,
       segment_duration_sec REAL,
-      cumulative_input_tokens INTEGER,
-      cumulative_output_tokens INTEGER,
-      cumulative_cache_read_tokens INTEGER,
-      cumulative_cache_creation_tokens INTEGER,
       UNIQUE(session_id, segment_index)
     );
   `);
@@ -79,12 +75,7 @@ describe('Context tracking: empty compaction events are not written', () => {
 
   it('should NOT write a compaction event when turnCount and messageCount are both 0', () => {
     // Simulate AI Master: compaction starts without any prior turns
-    onCompactionStart(TEST_SESSION_GHOST, {
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheReadTokens: 0,
-      cacheCreationTokens: 0,
-    });
+    onCompactionStart(TEST_SESSION_GHOST);
 
     // Compaction ends — no turns were recorded in between
     onCompactionEnd(TEST_SESSION_GHOST, 90000);
@@ -107,12 +98,7 @@ describe('Context tracking: empty compaction events are not written', () => {
     });
 
     // Then compaction fires
-    onCompactionStart(TEST_SESSION_NORMAL, {
-      inputTokens: 1000,
-      outputTokens: 500,
-      cacheReadTokens: 40000,
-      cacheCreationTokens: 1000,
-    });
+    onCompactionStart(TEST_SESSION_NORMAL);
     onCompactionEnd(TEST_SESSION_NORMAL, 90000);
 
     // Verify row was written with non-zero counts
@@ -132,11 +118,9 @@ describe('Context tracking: empty compaction events are not written', () => {
     db.prepare(
       `INSERT OR IGNORE INTO compaction_events
        (session_id, segment_index, trigger_type, pre_tokens,
-        segment_message_count, segment_turn_count, segment_duration_sec,
-        cumulative_input_tokens, cumulative_output_tokens,
-        cumulative_cache_read_tokens, cumulative_cache_creation_tokens)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(TEST_SESSION_GHOST, 99, 'auto', 80000, 0, 0, 10, 0, 0, 0, 0);
+        segment_message_count, segment_turn_count, segment_duration_sec)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(TEST_SESSION_GHOST, 99, 'auto', 80000, 0, 0, 10);
 
     const { compactions } = contextEfficiencyDb.getSegments(TEST_SESSION_GHOST);
     expect(compactions).toHaveLength(0);

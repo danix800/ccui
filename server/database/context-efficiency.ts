@@ -22,10 +22,6 @@ export interface CompactionEventInsert {
   segmentMessageCount: number;
   segmentTurnCount: number;
   segmentDurationSec: number;
-  cumulativeInputTokens: number;
-  cumulativeOutputTokens: number;
-  cumulativeCacheReadTokens: number;
-  cumulativeCacheCreationTokens: number;
   /** ISO timestamp override for backfill. Omit for real-time (uses CURRENT_TIMESTAMP). */
   timestamp?: string;
 }
@@ -57,10 +53,6 @@ interface CompactionRow {
   segment_message_count: number;
   segment_turn_count: number;
   segment_duration_sec: number;
-  cumulative_input_tokens: number;
-  cumulative_output_tokens: number;
-  cumulative_cache_read_tokens: number;
-  cumulative_cache_creation_tokens: number;
 }
 
 interface TurnRow {
@@ -116,10 +108,8 @@ export const contextEfficiencyDb = {
       db.prepare(
         `INSERT INTO compaction_events
          (session_id, segment_index, trigger_type, pre_tokens,
-          segment_message_count, segment_turn_count, segment_duration_sec,
-          cumulative_input_tokens, cumulative_output_tokens,
-          cumulative_cache_read_tokens, cumulative_cache_creation_tokens)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          segment_message_count, segment_turn_count, segment_duration_sec)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
       ).run(
         event.sessionId,
         event.segmentIndex,
@@ -127,11 +117,7 @@ export const contextEfficiencyDb = {
         event.preTokens ?? null,
         event.segmentMessageCount,
         event.segmentTurnCount,
-        event.segmentDurationSec,
-        event.cumulativeInputTokens,
-        event.cumulativeOutputTokens,
-        event.cumulativeCacheReadTokens,
-        event.cumulativeCacheCreationTokens
+        event.segmentDurationSec
       );
     } catch (err) {
       log.error('Failed to insert compaction event', { err, sessionId: event.sessionId });
@@ -310,10 +296,8 @@ export const contextEfficiencyDb = {
     const stmt = db.prepare(
       `INSERT OR IGNORE INTO compaction_events
        (session_id, segment_index, timestamp, trigger_type, pre_tokens,
-        segment_message_count, segment_turn_count, segment_duration_sec,
-        cumulative_input_tokens, cumulative_output_tokens,
-        cumulative_cache_read_tokens, cumulative_cache_creation_tokens)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        segment_message_count, segment_turn_count, segment_duration_sec)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
     );
     const insertMany = db.transaction((items: CompactionEventInsert[]) => {
       for (const e of items) {
@@ -325,11 +309,7 @@ export const contextEfficiencyDb = {
           e.preTokens ?? null,
           e.segmentMessageCount,
           e.segmentTurnCount,
-          e.segmentDurationSec,
-          e.cumulativeInputTokens,
-          e.cumulativeOutputTokens,
-          e.cumulativeCacheReadTokens,
-          e.cumulativeCacheCreationTokens
+          e.segmentDurationSec
         );
       }
     });

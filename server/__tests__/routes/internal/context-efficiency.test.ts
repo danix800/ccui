@@ -51,22 +51,14 @@ function seedCompactionEvent(
     segment_message_count: 12,
     segment_turn_count: 6,
     segment_duration_sec: 300,
-    cumulative_input_tokens: 100,
-    cumulative_output_tokens: 5000,
-    cumulative_cache_read_tokens: 60000,
-    cumulative_cache_creation_tokens: 2000,
   };
   const row = { ...defaults, ...overrides };
   db.prepare(
     `INSERT OR IGNORE INTO compaction_events
      (session_id, segment_index, timestamp, trigger_type, pre_tokens,
-      segment_message_count, segment_turn_count, segment_duration_sec,
-      cumulative_input_tokens, cumulative_output_tokens,
-      cumulative_cache_read_tokens, cumulative_cache_creation_tokens)
+      segment_message_count, segment_turn_count, segment_duration_sec)
      VALUES (@session_id, @segment_index, @timestamp, @trigger_type, @pre_tokens,
-      @segment_message_count, @segment_turn_count, @segment_duration_sec,
-      @cumulative_input_tokens, @cumulative_output_tokens,
-      @cumulative_cache_read_tokens, @cumulative_cache_creation_tokens)`
+      @segment_message_count, @segment_turn_count, @segment_duration_sec)`
   ).run(row);
 }
 
