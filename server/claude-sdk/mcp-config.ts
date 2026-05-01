@@ -69,7 +69,8 @@ async function getClaudeCodeUIMcpConfig(): Promise<MCPServerConfig | null> {
       return null;
     }
 
-    // Get the backend URL from environment or .claude-code-ui/dev-server.json
+    // Get the backend URL from environment (set by server/index.ts at startup)
+    // or fall back to .claude-code-ui/dev-server.json for external callers.
     let backendUrl = process.env.CLAUDE_CODE_UI_URL;
 
     if (!backendUrl) {
@@ -85,6 +86,7 @@ async function getClaudeCodeUIMcpConfig(): Promise<MCPServerConfig | null> {
         // Default to common port
         backendUrl = 'http://localhost:3001';
       }
+      log.warn(`CLAUDE_CODE_UI_URL not in env, resolved from fallback: ${backendUrl}`);
     }
 
     log.info(`claude-code-ui MCP: ${mcpServerPath}, backend: ${backendUrl}`);

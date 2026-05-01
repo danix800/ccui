@@ -76,6 +76,10 @@ loadEnv();
 const initialPort: number = getInitialPort();
 const PORT: number = await findAvailablePort(initialPort);
 
+// Expose actual port so mcp-config.ts (and any in-process code) can discover
+// the backend URL without reading dev-server.json or guessing.
+process.env.CLAUDE_CODE_UI_URL = `http://localhost:${PORT}`;
+
 if (PORT !== initialPort) {
   log.info(`Using port ${PORT} (initial port ${initialPort} was unavailable)`);
 }
