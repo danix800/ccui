@@ -222,6 +222,14 @@ describe('Context tracking: resume indices from DB after restart', () => {
     });
 
     it('should resume segment_index from 2 (not 0) after simulated restart', () => {
+      // Record a turn so the segment has non-zero counts (required by empty-event guard)
+      recordTurnComplete(TEST_SESSION, {
+        inputTokens: 200,
+        outputTokens: 800,
+        cacheReadTokens: 30000,
+        cacheCreationTokens: 500,
+      });
+
       // onCompactionStart calls getOrCreateState → finds maxSegmentIndex=1 → starts at 2
       onCompactionStart(TEST_SESSION, {
         inputTokens: 10000,

@@ -199,7 +199,7 @@ export const contextEfficiencyDb = {
            WHERE timestamp >= ?
            GROUP BY DATE(timestamp)
          ) tm_agg ON DATE(ce.timestamp) = tm_agg.date
-         WHERE ce.timestamp >= ?
+         WHERE ce.timestamp >= ? AND ce.segment_turn_count > 0
          GROUP BY DATE(ce.timestamp)
          ORDER BY date ASC`
       )
@@ -239,7 +239,7 @@ export const contextEfficiencyDb = {
            WHERE timestamp >= ?
            GROUP BY session_id
          ) tm_agg ON ce.session_id = tm_agg.session_id
-         WHERE ce.timestamp >= ?
+         WHERE ce.timestamp >= ? AND ce.segment_turn_count > 0
          GROUP BY ce.session_id
          ORDER BY compaction_count DESC
          LIMIT ?`
@@ -254,7 +254,7 @@ export const contextEfficiencyDb = {
     const compactions = db
       .prepare(
         `SELECT * FROM compaction_events
-         WHERE session_id = ?
+         WHERE session_id = ? AND segment_turn_count > 0
          ORDER BY segment_index ASC`
       )
       .all(sessionId) as CompactionRow[];

@@ -1236,6 +1236,38 @@ const runMigrations = (): void => {
       }
     }
 
+    // Migration: Clean up compaction_events data quality issues (idempotent)
+    // - Delete ghost events with zero counts (from sessions like AI Master)
+    // - Normalize historical messageCount to match turnCount (turnCount is authoritative)
+    {
+      const ghostRows = db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM compaction_events
+           WHERE segment_message_count = 0 AND segment_turn_count = 0`
+        )
+        .get() as { cnt: number };
+      const inflatedRows = db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM compaction_events
+           WHERE segment_message_count != segment_turn_count`
+        )
+        .get() as { cnt: number };
+
+      if (ghostRows.cnt > 0 || inflatedRows.cnt > 0) {
+        log.info('Running migration: Cleaning compaction_events data quality', {
+          ghostRows: ghostRows.cnt,
+          inflatedRows: inflatedRows.cnt,
+        });
+        db.exec(`
+          DELETE FROM compaction_events
+          WHERE segment_message_count = 0 AND segment_turn_count = 0;
+
+          UPDATE compaction_events SET segment_message_count = segment_turn_count
+          WHERE segment_message_count != segment_turn_count;
+        `);
+      }
+    }
+
     // Migration: Replace action_usage with action_call_log (per-call recording)
     {
       const hasOldTable =

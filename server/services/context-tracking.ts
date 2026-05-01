@@ -194,6 +194,14 @@ export function onCompactionEnd(sessionId: string, preTokens?: number | null): v
   const now = Date.now();
   const durationSec = (now - segState.segmentStartTime) / 1000;
 
+  // Skip empty compaction events (sessions that have compaction status changes
+  // but no recorded turns, e.g. AI Master sessions)
+  if (segState.segmentTurnCount === 0 && segState.segmentMessageCount === 0) {
+    log.warn('Skipping empty compaction event', { sessionId, segmentIndex: segState.segmentIndex });
+    pendingCompactions.delete(sessionId);
+    return;
+  }
+
   const event: CompactionEventInsert = {
     sessionId,
     segmentIndex: segState.segmentIndex,
