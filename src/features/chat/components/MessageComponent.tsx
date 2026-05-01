@@ -459,7 +459,7 @@ function extractJumpSessionId(
     const result = toolResult as { isError?: boolean } | undefined;
     if (!result || result.isError === true) return null;
 
-    const sessionId = ccui.params.session_id;
+    const sessionId = ccui.params.app_session_id ?? ccui.params.session_id;
     return typeof sessionId === 'string' ? sessionId : null;
   }
 
