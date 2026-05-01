@@ -35,6 +35,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
     async def list_projects() -> str:
         """
         List all projects available in Claude Code UI.
+
         Returns project names, paths, and session counts.
         """
         try:
@@ -103,7 +104,8 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
     async def get_active_sessions() -> str:
         """
-        Get all currently active Claude Code sessions across all projects.
+        Get all currently active sessions across all projects.
+
         Shows running sessions and their status.
         """
         try:
@@ -152,7 +154,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
         parent_project_path: Optional[str] = None
     ) -> str:
         """
-        Create a new Claude Code session and send an initial message.
+        Create a new session and send an initial message.
 
         IMPORTANT — parent-child callback: to let the child session reply back
         via send_msg, you MUST pass parent_app_session_id and parent_project_path.
@@ -272,6 +274,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
     async def get_session_by_request(request_id: str) -> str:
         """
         Get session information by request ID.
+
         Use this to check the status of a session creation request.
 
         Args:
@@ -348,7 +351,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
     async def abort_session(app_session_id: str) -> str:
         """
-        Abort a running Claude Code session.
+        Abort a running session.
 
         Args:
             app_session_id: The app session ID to abort
@@ -382,7 +385,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
         conversation_only: bool = True
     ) -> str:
         """
-        Get recent messages from a Claude Code session.
+        Get recent messages from a session.
 
         Args:
             project_path: The full path to the project directory

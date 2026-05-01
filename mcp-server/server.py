@@ -363,8 +363,8 @@ def _build_docstring(high_freq: list[str]) -> str:
                 brief = _action_brief(name)
                 sig = _action_signature(name)
                 if brief:
-                    lines.append(f"{sig}")
-                    lines.append(f"  {brief}")
+                    lines.append(f"  {sig}")
+                    lines.append(f"    {brief}")
                 else:
                     lines.append(sig)
             lines.append("")
@@ -374,9 +374,9 @@ def _build_docstring(high_freq: list[str]) -> str:
             for name in hf_by_group["Other"]:
                 brief = _action_brief(name)
                 sig = _action_signature(name)
-                lines.append(f"{sig}")
+                lines.append(f"  {sig}")
                 if brief:
-                    lines.append(f"  {brief}")
+                    lines.append(f"     {brief}")
         lines.append("")
 
     # Grouped actions with brief descriptions
@@ -387,6 +387,7 @@ def _build_docstring(high_freq: list[str]) -> str:
         other_names = [n for n in names if n not in high_freq_set]
         if other_names:
             lines.append(f"### {group_name}")
+            lines.append("")
             for n in other_names:
                 brief = _action_brief(n)
                 if brief:

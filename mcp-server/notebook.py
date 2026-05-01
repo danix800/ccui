@@ -20,6 +20,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
     async def list_notebooks() -> str:
         """
         List all notebooks for the current user.
+
         Returns notebook id, title, and last updated time (no content).
         """
         try:

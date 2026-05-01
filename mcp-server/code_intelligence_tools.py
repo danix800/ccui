@@ -27,9 +27,9 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         format: str = "compact",
     ) -> str:
         """
-        Get a high-level structural overview of the entire project: top-level symbols ranked by
-        importance (PageRank over reference graph). Use this FIRST when exploring an unfamiliar
-        codebase — much cheaper than reading files one by one.
+        Get a high-level structural overview of the entire project: top-level symbols ranked by importance (PageRank over reference graph).
+
+        Use this FIRST when exploring an unfamiliar codebase — much cheaper than reading files one by one.
 
         Args:
             project_path: Project root path (defaults to caller's project)
@@ -68,8 +68,9 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         include_body_preview: bool = False,
     ) -> str:
         """
-        Get the structural outline of a file: exported symbols, classes, functions, types with
-        signatures and line numbers. Much cheaper than reading the full file.
+        Get the structural outline of a file: exported symbols, classes, functions, types with signatures and line numbers.
+
+        Much cheaper than reading the full file.
 
         Args:
             path: File path (relative to project root)
@@ -122,8 +123,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         limit: int = 20,
     ) -> str:
         """
-        Find all references to a symbol: who calls this function, who imports this type,
-        who extends this class.
+        Find all references to a symbol: function call, imports and class derivatives.
 
         Args:
             symbol: Symbol name to find references for
@@ -221,8 +221,9 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         limit: int = 20,
     ) -> str:
         """
-        Search symbols by name pattern. Faster than grep for finding function/class definitions.
-        Supports * wildcard (e.g. "create*Service").
+        Search symbols by name pattern. Supports * wildcard.
+
+        Faster than grep for finding function/class definitions.
 
         Args:
             query: Symbol name or pattern (supports * wildcard)

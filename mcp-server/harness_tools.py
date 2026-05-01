@@ -237,6 +237,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Create a feature list to track implementation progress.
+
         Each feature becomes a trackable item (pending -> in_progress -> completed).
 
         Args:
@@ -670,6 +671,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Get PGE workflow timeline for a feature list.
+
         Shows all orchestration events (generator_started, completion_submitted, etc.)
         with timestamps, useful for understanding workflow progress and duration.
 
@@ -712,6 +714,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Soft-delete a feature list and all associated data (items, reports, events, sessions).
+
         Data is not permanently removed -- it is marked as deleted and excluded from queries.
 
         Args:
@@ -739,7 +742,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         report_id: str,
     ) -> str:
         """
-        Soft-delete a harness report.
+        Delete a harness report.
+
         Data is not permanently removed -- it is marked as deleted and excluded from queries.
 
         Args:
@@ -765,7 +769,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         session_id: str,
     ) -> str:
         """
-        Soft-delete a harness session record.
+        Delete a harness session record.
+
         Data is not permanently removed -- it is marked as deleted and excluded from queries.
 
         Args:
@@ -795,6 +800,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Estimate context budget for a set of files, a feature list, or a feature item.
+
         Helps Planners verify that sub-tasks fit within the target model's context window.
 
         Args:
@@ -904,6 +910,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Declare a dependency between two entities (feature lists or feature items).
+
         The source entity depends on the target entity -- it should not start until the target is done.
 
         Args:
@@ -1002,6 +1009,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Validate task decomposition quality before dispatching Generators.
+
         Checks file conflicts, interface contracts, budget fitness, and assignment coverage.
 
         Args:
@@ -1157,6 +1165,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Create a Generator session with automatic role and feature-list injection.
+
         Wraps create_session -- the Generator receives the full role template automatically.
 
         Args:
@@ -1332,6 +1341,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Create an Evaluator session with automatic role, feature-list, and generator-session injection.
+
         Wraps create_session -- the Evaluator receives the full role template automatically.
 
         Args:
@@ -1410,6 +1420,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     ) -> str:
         """
         Get PGE cycle summary: duration, iteration count, outcome, issue distribution.
+
         Call after evaluation is complete to get a full picture of the PGE cycle.
 
         Args:

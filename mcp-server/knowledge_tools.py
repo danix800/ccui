@@ -187,8 +187,9 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         include_deprecated: bool = False,
     ) -> str:
         """
-        Query the knowledge store. Returns catalog summaries (title, category, tags),
-        NOT full content. Use get_knowledge(entry_ids=[...]) for full details.
+        Query the knowledge store. Returns catalog summaries (title, category, tags), NOT full content.
+
+        Use get_knowledge(entry_ids=[...]) for full details.
 
         Args:
             query: Full-text search query (empty = list all matching filters)
@@ -414,6 +415,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
     ) -> str:
         """
         Create a session link for cross-session knowledge sharing.
+
         Linked sessions can access each other's session-scoped knowledge entries.
 
         Args:
@@ -454,8 +456,9 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         confidence: Optional[float] = None,
     ) -> str:
         """
-        Reinforce a knowledge entry's confidence. Call when verifying accuracy
-        or citing knowledge in your work.
+        Reinforce a knowledge entry's confidence.
+
+        Call when verifying accuracy or citing knowledge in your work.
 
         Args:
             entry_id: The knowledge entry ID
@@ -487,7 +490,8 @@ def get_tools(url, headers_fn, log_fn) -> dict:
 
     async def cleanup_knowledge() -> str:
         """
-        Run knowledge store cleanup (safe, idempotent):
+        Run knowledge store cleanup (safe, idempotent).
+
         1. Decay: not used in 24h -> -0.01 confidence/day (floor 0.1)
         2. Deprecate: confidence < 0.3 -> auto-deprecated
         3. Resolve: contested entries with gap > 0.3 after 7+ days
@@ -516,9 +520,11 @@ def get_tools(url, headers_fn, log_fn) -> dict:
 
     async def delete_knowledge(entry_id: str) -> str:
         """
-        Soft-delete a knowledge entry. No longer appears in queries.
-        Hard-deleted after 30 days. Use link_knowledge(action='deprecate')
-        if the entry is outdated but still has reference value.
+        Delete a knowledge entry.
+
+        No longer appears in queries. Hard-deleted after 30 days.
+        Use link_knowledge(action='deprecate') if the entry is
+        outdated but still has reference value.
 
         Args:
             entry_id: The knowledge entry ID to delete

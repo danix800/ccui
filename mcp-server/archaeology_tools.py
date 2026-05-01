@@ -79,6 +79,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
     ) -> str:
         """
         Get unprocessed messages from a session for knowledge extraction.
+
         Each message includes a cursor for incremental progress tracking.
 
         Args:
