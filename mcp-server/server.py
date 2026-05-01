@@ -498,6 +498,9 @@ _startup_health_check()
 # Generate docstring: load top-N from backend, fall back to empty (groups only)
 _top_actions = _load_top_actions(CCUI_MCP_TOOLS_TOP_N)
 ccui_action.__doc__ = _build_docstring(_top_actions)
+# FastMCP snapshots the docstring at @mcp.tool() decoration time, so we must
+# also update the registered Tool object's description for it to take effect.
+mcp._tool_manager._tools["ccui_action"].description = ccui_action.__doc__
 _docstring = ccui_action.__doc__
 _log(f"=== ccui_action docstring started ===\n{_docstring}\n=== ccui_action docstring ended ===")
 _log(f"ccui_action docstring: {len(_docstring)} chars (~ {len(_docstring) // 4} tokens), "
