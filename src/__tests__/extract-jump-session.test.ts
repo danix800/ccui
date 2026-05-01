@@ -1,109 +1,11 @@
 /**
  * Tests for extractCcuiAction and extractJumpSessionId helpers
- * from MessageComponent.tsx.
- *
- * These functions are not exported, so we test them indirectly by
- * re-implementing the same logic in a shared utility. However, since
- * they're inline in the component, we extract and test them directly here.
+ * from ccui-tool-helpers.ts.
  */
 
 import { describe, it, expect } from 'vitest';
 
-// ── Inline copies of the functions under test ──
-// (These are private to MessageComponent.tsx; we copy them here for unit testing.
-//  Any change to the originals must be mirrored here.)
-
-function extractCcuiAction(
-  toolName: unknown,
-  toolInput: unknown
-): { action: string; params: Record<string, unknown> } | null {
-  if (typeof toolName !== 'string') return null;
-
-  if (toolName === 'mcp__claude-code-ui__ccui_action') {
-    let parsed: Record<string, unknown> | null = null;
-    if (typeof toolInput === 'string') {
-      try {
-        parsed = JSON.parse(toolInput) as Record<string, unknown>;
-      } catch {
-        return null;
-      }
-    } else if (toolInput && typeof toolInput === 'object') {
-      parsed = toolInput as Record<string, unknown>;
-    }
-    if (!parsed || typeof parsed.action !== 'string') return null;
-    const params = (parsed.params as Record<string, unknown>) ?? parsed;
-    return { action: parsed.action, params };
-  }
-
-  if (toolName.startsWith('mcp__claude-code-ui__')) {
-    const action = toolName.slice('mcp__claude-code-ui__'.length);
-    let params: Record<string, unknown> = {};
-    if (typeof toolInput === 'string') {
-      try {
-        params = JSON.parse(toolInput) as Record<string, unknown>;
-      } catch {
-        /* empty */
-      }
-    } else if (toolInput && typeof toolInput === 'object') {
-      params = toolInput as Record<string, unknown>;
-    }
-    return { action, params };
-  }
-
-  return null;
-}
-
-const SESSION_CREATE_ACTIONS = new Set([
-  'new_session',
-  'new_generator',
-  'new_evaluator',
-  'create_session',
-  'create_generator',
-  'create_evaluator',
-]);
-
-const SEND_MSG_ACTIONS = new Set(['send_msg', 'send_message']);
-
-function extractJumpSessionId(
-  toolName: unknown,
-  toolResult: unknown,
-  toolInput: unknown
-): string | null {
-  const ccui = extractCcuiAction(toolName, toolInput);
-
-  if (ccui && SESSION_CREATE_ACTIONS.has(ccui.action)) {
-    const result = toolResult as { isError?: boolean; content?: string } | undefined;
-    if (!result || result.isError === true || !result.content) return null;
-
-    const content = result.content;
-
-    try {
-      const parsed = JSON.parse(content) as Record<string, unknown>;
-      const directId = parsed.appSessionId ?? parsed.sessionId;
-      if (typeof directId === 'string') return directId;
-
-      if (typeof parsed.result === 'string') {
-        const match = parsed.result.match(/Session ID:\s*(app-[a-f0-9-]+)/);
-        if (match) return match[1];
-      }
-    } catch {
-      // Not JSON
-    }
-
-    const match = content.match(/Session ID:\s*(app-[a-f0-9-]+)/);
-    return match ? match[1] : null;
-  }
-
-  if (ccui && SEND_MSG_ACTIONS.has(ccui.action)) {
-    const result = toolResult as { isError?: boolean } | undefined;
-    if (!result || result.isError === true) return null;
-
-    const sessionId = ccui.params.app_session_id ?? ccui.params.session_id;
-    return typeof sessionId === 'string' ? sessionId : null;
-  }
-
-  return null;
-}
+import { extractCcuiAction, extractJumpSessionId } from '@/features/chat/utils/ccui-tool-helpers';
 
 // ── Tests ──
 
