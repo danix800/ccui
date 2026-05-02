@@ -1096,6 +1096,73 @@ export function filterActiveBranch<
     }
   }
 
+  // Forward expansion: include parallel tool-call siblings.
+  //
+  // When the SDK dispatches N tool calls in parallel it serialises them as a
+  // linear chain of assistant messages (agent_1 → agent_2 → … → agent_N).
+  // Each tool_result (user message) points back to its own tool_use as parent.
+  // The backward walk above follows only ONE branch at each fork, so agents
+  // 2..N and their results land on pruned side-branches.
+  //
+  // Fix: from every active assistant node, include assistant-type children that
+  // are NOT yet active.  This is safe because rewind forks originate from USER
+  // messages, not assistant messages, so we won't resurrect abandoned branches.
+  // Then include user-type children of the newly-added assistant nodes (these
+  // are the tool_results that correspond to the parallel tool calls).
+  const preExpansionActive = new Set(activeUuids);
+  {
+    let expanded = true;
+    while (expanded) {
+      expanded = false;
+      for (const msg of messages) {
+        if (
+          msg.id &&
+          !isSC(msg) &&
+          !isNonConversation(msg) &&
+          !activeUuids.has(msg.id) &&
+          msg.parentUuid
+        ) {
+          const parent = byUuid.get(msg.parentUuid);
+          if (
+            parent &&
+            parent.id &&
+            activeUuids.has(parent.id) &&
+            msg.type === 'assistant' &&
+            parent.type === 'assistant'
+          ) {
+            activeUuids.add(msg.id);
+            expanded = true;
+          }
+        }
+      }
+    }
+  }
+
+  // Include tool_result user messages whose parent was added during expansion
+  // (i.e., the results for newly-included parallel tool calls).
+  {
+    for (const msg of messages) {
+      if (
+        msg.id &&
+        !isSC(msg) &&
+        !isNonConversation(msg) &&
+        !activeUuids.has(msg.id) &&
+        msg.parentUuid &&
+        msg.type === 'user'
+      ) {
+        const parent = byUuid.get(msg.parentUuid);
+        if (
+          parent &&
+          parent.id &&
+          !preExpansionActive.has(parent.id) &&
+          activeUuids.has(parent.id)
+        ) {
+          activeUuids.add(msg.id);
+        }
+      }
+    }
+  }
+
   // If chain broke due to incomplete data, return all messages unfiltered
   if (chainBroken) return messages;
 
