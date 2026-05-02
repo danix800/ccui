@@ -21,8 +21,11 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PROJECT_ROOT = path.resolve(__dirname, '..');
-const STATE_FILE = path.join(PROJECT_ROOT, '.claude-code-ui', 'dev-server.json');
-const LOG_FILE = path.join(PROJECT_ROOT, '.claude-code-ui', 'server.log');
+const CCUI_DIR = path.join(PROJECT_ROOT, '.claude-code-ui');
+const STATE_FILE = path.join(CCUI_DIR, 'dev-server.json');
+const LOG_FILE = path.join(CCUI_DIR, 'server.log');
+
+fsSync.mkdirSync(CCUI_DIR, { recursive: true });
 
 // Port ranges
 const SERVER_PORT_START = 3000;
