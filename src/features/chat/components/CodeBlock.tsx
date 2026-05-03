@@ -279,6 +279,7 @@ const MermaidFullscreenOverlay: React.FC<{ svgHtml: string; onClose: () => void 
 const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [height, setHeight] = React.useState<number | null>(null);
   const [zoom, setZoom] = React.useState(1);
+  const [baseZoom, setBaseZoom] = React.useState(1);
   const [panX, setPanX] = React.useState(0);
   const [panY, setPanY] = React.useState(0);
 
@@ -307,7 +308,10 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
       if (userResized.current) return;
       const h = el.scrollHeight;
       if (h > 0) {
-        setHeight(Math.min(MAX_AUTO_HEIGHT, Math.max(MIN_HEIGHT, h)));
+        const containerH = Math.min(MAX_AUTO_HEIGHT, Math.max(MIN_HEIGHT, h));
+        setHeight(containerH);
+        // Auto-fit: if content overflows container, scale down to fit
+        setBaseZoom(h > containerH ? containerH / h : 1);
       }
     });
 
@@ -392,12 +396,14 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
     setPanX(0);
     setPanY(0);
     userResized.current = false;
-    // Re-measure content height
+    // Re-measure content height and recalculate base zoom
     const el = contentRef.current;
     if (el) {
       const h = el.scrollHeight;
       if (h > 0) {
-        setHeight(Math.min(MAX_AUTO_HEIGHT, Math.max(MIN_HEIGHT, h)));
+        const containerH = Math.min(MAX_AUTO_HEIGHT, Math.max(MIN_HEIGHT, h));
+        setHeight(containerH);
+        setBaseZoom(h > containerH ? containerH / h : 1);
       }
     }
   }, []);
@@ -408,7 +414,7 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
     <div className="relative group/preview">
       <div
         ref={viewportRef}
-        className="overflow-hidden flex items-center justify-center"
+        className="overflow-hidden flex items-start justify-center"
         style={{ height: height ?? 'auto', cursor: panning.current ? 'grabbing' : 'grab' }}
         onPointerDown={onPanDown}
         onPointerMove={onPanMove}
@@ -417,8 +423,8 @@ const ResizablePreview: React.FC<{ children: React.ReactNode }> = ({ children })
         <div
           ref={contentRef}
           style={{
-            transform: `translate(${panX}px, ${panY}px) scale(${zoom})`,
-            transformOrigin: 'center center',
+            transform: `translate(${panX}px, ${panY}px) scale(${baseZoom * zoom})`,
+            transformOrigin: 'top center',
           }}
           className="inline-block min-w-full"
         >
