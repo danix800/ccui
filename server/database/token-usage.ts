@@ -48,7 +48,7 @@ export interface TokenUsageProjectSummary {
 }
 
 export interface TokenUsageHistoryResult {
-  from: string;
+  from?: string;
   to: string;
   totalInputTokens: number;
   totalOutputTokens: number;
@@ -131,12 +131,17 @@ const tokenUsageDb = {
    */
   getHistory(query: TokenUsageHistoryQuery = {}): TokenUsageHistoryResult {
     const today = new Date().toISOString().slice(0, 10);
-    const from = query.from || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const from = query.from; // undefined = no lower bound (show all history)
     const to = query.to || today;
     const groupBy = query.groupBy || 'day';
 
-    const whereClauses = ['date >= ? AND date <= ?'];
-    const params: (string | number)[] = [from, to];
+    const whereClauses = ['date <= ?'];
+    const params: (string | number)[] = [to];
+
+    if (from) {
+      whereClauses.push('date >= ?');
+      params.push(from);
+    }
 
     if (query.projectPath) {
       whereClauses.push('project_path = ?');
