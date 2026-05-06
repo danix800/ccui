@@ -1,5 +1,5 @@
 /**
- * CCUI Microcompact — size-aware tool result clearing
+ * CCUI Microcompact — size-aware tool result and input clearing
  *
  * Loaded dynamically by the stub injected into cli.js by patch-clear-tool-uses.js.
  * Implements a variant of Claude Code's maybeTimeBasedMicrocompact that clears
@@ -15,11 +15,17 @@
  *     Always preserve this many most-recent results, regardless of size.
  *   CCUI_PATHCHED_TOOL_USE_CLEAN_MIN_TOKENS         (default 2000)
  *     Only clear results exceeding this estimated token count.
+ *   CCUI_PATHCHED_TOOL_USE_CLEAN_INPUT_MIN_TOKENS   (default 2000)
+ *     Only clear inputs exceeding this estimated token count.
+ *   CCUI_PATHCHED_TOOL_USE_CLEAN_INPUT_ENABLED      (default true)
+ *     Set to "false" to disable input compression entirely.
  *   CCUI_PATHCHED_TOOL_USE_CLEAN_DEBUG              (if set to any value)
- *     Write per-call debug log to /tmp/ccui-patched-cc-debug-<pid>.log
+ *     Write per-call debug log to .claude-code-ui/server.log
  *
- * Effect: replaces tool_result content with CLEARED_MESSAGE in the API-bound
- * message copy only. The JSONL transcript is never modified.
+ * Phase 1: replaces tool_result content with CLEARED_MESSAGE
+ * Phase 2: replaces large tool_use inputs with { _cleared: "..." } references
+ * Both phases only modify the API-bound message copy. The JSONL transcript is
+ * never modified.
  */
 
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -173,6 +179,29 @@ function pageOutToolResult(toolUseId, content) {
 }
 
 /**
+ * Write a tool input to disk before clearing it from the conversation.
+ * Returns the file path on success, or null on failure.
+ *
+ * @param {string} toolUseId - The globally unique tool_use_id
+ * @param {object} input     - The original tool_use input object
+ * @returns {string|null} File path or null
+ */
+function pageOutToolInput(toolUseId, input) {
+  try {
+    if (!_toolResultsDirReady) {
+      mkdirSync(TOOL_RESULTS_DIR, { recursive: true })
+      _toolResultsDirReady = true
+    }
+    const filePath = resolve(TOOL_RESULTS_DIR, `${toolUseId}_input.txt`)
+    writeFileSync(filePath, JSON.stringify(input, null, 2))
+    return filePath
+  } catch (err) {
+    writeLog([`WARN input page-out failed for ${toolUseId}: ${err?.message || err}`])
+    return null
+  }
+}
+
+/**
  * Apply selective content-clearing: replace tool_result content for IDs in
  * clearSet with a reference to the paged-out file. Returns a new messages
  * array; only messages with cleared results are re-created — others are
@@ -260,6 +289,13 @@ export default function microcompact(messages, _toolUseContext, _querySource) {
   )
   const debug = Boolean(process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_DEBUG)
 
+  // Phase 2 config: tool input compression
+  const inputMinTokens = Number(
+    process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_INPUT_MIN_TOKENS ?? 2000,
+  )
+  const inputEnabled =
+    process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_INPUT_ENABLED !== 'false'
+
   const compactableIds = collectCompactableToolIds(messages)
 
   // --- Below threshold: nothing to do ---
@@ -279,11 +315,20 @@ export default function microcompact(messages, _toolUseContext, _querySource) {
 
   // Build id → tool_result block map for token estimation
   const resultMap = new Map()
+  // Build id → tool_use block map for input compression
+  const toolUseMap = new Map()
   for (const message of messages) {
     if (message.type === 'user' && Array.isArray(message.message.content)) {
       for (const block of message.message.content) {
         if (block.type === 'tool_result') {
           resultMap.set(block.tool_use_id, block)
+        }
+      }
+    }
+    if (message.type === 'assistant' && Array.isArray(message.message.content)) {
+      for (const block of message.message.content) {
+        if (block.type === 'tool_use' && COMPACTABLE_TOOLS.has(block.name)) {
+          toolUseMap.set(block.id, block)
         }
       }
     }
@@ -300,26 +345,80 @@ export default function microcompact(messages, _toolUseContext, _querySource) {
     }
   }
 
+  // --- Phase 1: Clear tool results ---
+  const phase1Messages = clearSet.size > 0
+    ? clearToolResults(messages, clearSet)
+    : messages
+
+  // --- Phase 2: Clear tool inputs ---
+  const inputClearSet = new Set()
+  if (inputEnabled) {
+    for (const id of compactableIds) {
+      if (keepSet.has(id)) continue
+      const useBlock = toolUseMap.get(id)
+      if (!useBlock) continue
+      if (useBlock.input?._cleared) continue
+      const inputStr = JSON.stringify(useBlock.input)
+      if (roughTokenCountEstimation(inputStr) <= inputMinTokens) continue
+      // Only compress successful calls — preserve input for error diagnostics
+      const resultBlock = resultMap.get(id)
+      if (resultBlock?.is_error) continue
+      inputClearSet.add(id)
+    }
+  }
+
+  let finalMessages = phase1Messages
+  if (inputClearSet.size > 0) {
+    finalMessages = phase1Messages.map(message => {
+      if (message.type !== 'assistant' || !Array.isArray(message.message.content)) {
+        return message
+      }
+      let touched = false
+      const newContent = message.message.content.map(block => {
+        if (block.type === 'tool_use' && inputClearSet.has(block.id)) {
+          touched = true
+          const filePath = pageOutToolInput(block.id, block.input)
+          const replacement = filePath
+            ? { _cleared: `[Tool input cleared, stored at ${filePath}]` }
+            : { _cleared: '[Tool input cleared]' }
+          return { ...block, input: replacement }
+        }
+        return block
+      })
+      if (!touched) return message
+      return { ...message, message: { ...message.message, content: newContent } }
+    })
+  }
+
   // --- Debug log ---
   if (debug) {
     const lines = [
       `pid=${process.pid} compactable=${compactableIds.length}` +
         ` threshold=${triggerThreshold} keep=${keepRecent} min=${minTokens}t` +
-        ` cleared=${clearSet.size}`,
+        ` results_cleared=${clearSet.size} inputs_cleared=${inputClearSet.size}`,
     ]
-    let totalTokensSaved = 0
+    let totalResultTokensSaved = 0
     for (const id of clearSet) {
       const tokens = calculateToolResultTokens(resultMap.get(id))
-      totalTokensSaved += tokens
-      lines.push(`  CLEAR ${id} ${tokens}t`)
+      totalResultTokensSaved += tokens
+      lines.push(`  CLEAR_RESULT ${id} ${tokens}t`)
     }
-    if (clearSet.size > 0) lines.push(`  tokens_saved=${totalTokensSaved}`)
+    let totalInputTokensSaved = 0
+    for (const id of inputClearSet) {
+      const useBlock = toolUseMap.get(id)
+      const tokens = roughTokenCountEstimation(JSON.stringify(useBlock.input))
+      totalInputTokensSaved += tokens
+      lines.push(`  CLEAR_INPUT ${id} ${useBlock.name} ${tokens}t`)
+    }
+    if (clearSet.size > 0 || inputClearSet.size > 0) {
+      lines.push(`  result_tokens_saved=${totalResultTokensSaved} input_tokens_saved=${totalInputTokensSaved}`)
+    }
     writeLog(lines)
   }
 
-  if (clearSet.size === 0) {
+  if (clearSet.size === 0 && inputClearSet.size === 0) {
     return { messages }
   }
 
-  return { messages: clearToolResults(messages, clearSet) }
+  return { messages: finalMessages }
 }
