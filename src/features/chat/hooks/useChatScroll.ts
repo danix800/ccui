@@ -109,12 +109,12 @@ export function useChatScroll({
   const isNearBottom = useCallback(() => {
     if (!scrollContainerRef.current) return false;
     const { scrollTop, scrollHeight, clientHeight } = scrollContainerRef.current;
-    return scrollHeight - scrollTop - clientHeight < 50;
+    return scrollHeight - scrollTop - clientHeight < 25;
   }, []);
 
   const isNearTop = useCallback(() => {
     if (!scrollContainerRef.current) return false;
-    return scrollContainerRef.current.scrollTop < 50;
+    return scrollContainerRef.current.scrollTop < 25;
   }, []);
 
   const loadOlderMessages = useCallback(
