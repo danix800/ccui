@@ -83,6 +83,30 @@ if (process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_EXTRA_TOOLS) {
 }
 
 // ---------------------------------------------------------------------------
+// Phase 3: Repetition detection + Outline replacement (module-level state)
+// ---------------------------------------------------------------------------
+
+/**
+ * Persists across calls within the same CLI process (module cached by qc.__m).
+ * Tracks command keys that have been cleared, and how many times.
+ */
+const clearedCommandKeys = new Map() // key → clear_count
+
+/**
+ * Code file extensions eligible for outline replacement.
+ */
+const CODE_EXTENSIONS = new Set([
+  '.py', '.ts', '.js', '.tsx', '.jsx', '.rs', '.go', '.java', '.rb',
+  '.swift', '.kt', '.mjs', '.cjs', '.mts', '.cts', '.vue', '.svelte',
+])
+
+/**
+ * CCUI backend URL and token for code-intelligence API.
+ */
+const CCUI_URL = process.env.CLAUDE_CODE_UI_URL || 'http://localhost:3001'
+const CCUI_TOKEN = process.env.CLAUDE_CODE_UI_TOKEN || ''
+
+// ---------------------------------------------------------------------------
 // Token estimation  (source: tokenEstimation.ts, microCompact.ts)
 // ---------------------------------------------------------------------------
 
@@ -115,29 +139,209 @@ function calculateToolResultTokens(block) {
 }
 
 // ---------------------------------------------------------------------------
+// Phase 3: Command key extraction + Outline generation
+// ---------------------------------------------------------------------------
+
+/**
+ * Extract a command key from a tool_use block for repetition detection.
+ * Returns null if not trackable.
+ *
+ * @param {object} toolUseBlock - A tool_use content block
+ * @returns {string|null}
+ */
+function extractCommandKey(toolUseBlock) {
+  if (!toolUseBlock || !toolUseBlock.input) return null
+  if (toolUseBlock.name === 'Read') {
+    return toolUseBlock.input.file_path || null
+  }
+  if (toolUseBlock.name === 'Bash') {
+    return toolUseBlock.input.command || null
+  }
+  return null
+}
+
+/**
+ * Determine if a file path has a code extension eligible for outline replacement.
+ *
+ * @param {string} filePath
+ * @returns {boolean}
+ */
+function isCodeFile(filePath) {
+  if (!filePath) return false
+  const lastDot = filePath.lastIndexOf('.')
+  if (lastDot === -1) return false
+  return CODE_EXTENSIONS.has(filePath.slice(lastDot).toLowerCase())
+}
+
+/**
+ * Extract the target file path from a tool_use block (Read or Bash cat).
+ * Returns null if not a file-reading operation.
+ *
+ * @param {object} toolUseBlock
+ * @returns {string|null}
+ */
+function extractFilePath(toolUseBlock) {
+  if (!toolUseBlock || !toolUseBlock.input) return null
+  if (toolUseBlock.name === 'Read') {
+    return toolUseBlock.input.file_path || null
+  }
+  if (toolUseBlock.name === 'Bash') {
+    const cmd = toolUseBlock.input.command || ''
+    // Match: cat, cat -n, cat -A, head, tail on a file path
+    const match = cmd.match(/^(?:cat|head|tail)(?:\s+-[A-Za-z]+)*\s+(.+)$/)
+    if (match) {
+      // Strip quotes and trailing whitespace
+      return match[1].replace(/^["']|["']$/g, '').trim()
+    }
+  }
+  return null
+}
+
+/**
+ * Fetch file outline from CCUI backend code-intelligence API.
+ *
+ * @param {string} filePath - Absolute path to the file
+ * @param {string} projectPath - Project root path
+ * @returns {Promise<string|null>} Formatted outline or null on failure
+ */
+async function fetchOutlineFromAPI(filePath, projectPath) {
+  try {
+    const url = new URL('/api/internal/code-intelligence/outline', CCUI_URL)
+    url.searchParams.set('path', filePath)
+    url.searchParams.set('project_path', projectPath)
+    const headers = {}
+    if (CCUI_TOKEN) headers['Authorization'] = `Bearer ${CCUI_TOKEN}`
+
+    const resp = await fetch(url.toString(), {
+      headers,
+      signal: AbortSignal.timeout(3000),
+    })
+    if (!resp.ok) return null
+
+    const data = await resp.json()
+    if (!data || !Array.isArray(data.symbols) || data.symbols.length === 0) return null
+
+    return data.symbols
+      .map(s => `  ${s.kind ? s.kind + ' ' : ''}${s.name}${s.signature || ''}  L${s.line}`)
+      .join('\n')
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Rule-based outline extraction from raw file content (fallback).
+ *
+ * @param {string} content - File content string
+ * @param {string} filePath - For extension-based heuristics
+ * @returns {string|null} Formatted outline or null if nothing useful
+ */
+function extractOutlineFallback(content, filePath) {
+  if (!content || typeof content !== 'string') return null
+  const lines = content.split('\n')
+  const ext = filePath ? filePath.slice(filePath.lastIndexOf('.')).toLowerCase() : ''
+
+  let patterns
+  if (ext === '.py') {
+    patterns = /^(class\s+\w|(?:async\s+)?def\s+\w)/
+  } else if (['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.mts', '.cts', '.vue', '.svelte'].includes(ext)) {
+    patterns = /^(?:export\s+)?(?:class\s+\w|(?:async\s+)?function\s+\w|interface\s+\w|type\s+\w)/
+  } else if (ext === '.go') {
+    patterns = /^(?:func\s+|type\s+\w)/
+  } else if (ext === '.rs') {
+    patterns = /^(?:pub\s+)?(?:fn\s+|struct\s+|enum\s+|impl\s+|trait\s+)/
+  } else if (ext === '.java' || ext === '.kt') {
+    patterns = /^\s*(?:public|private|protected|internal)?\s*(?:class\s+|interface\s+|fun\s+|(?:abstract\s+)?(?:open\s+)?(?:data\s+)?class\s+)/
+  } else if (ext === '.rb') {
+    patterns = /^(?:class\s+|module\s+|def\s+)/
+  } else if (ext === '.swift') {
+    patterns = /^(?:class\s+|struct\s+|enum\s+|protocol\s+|func\s+)/
+  } else {
+    // Generic: first 3 + last 3 + stats
+    if (lines.length <= 10) return null
+    const head = lines.slice(0, 3).map((l, i) => `  L${i + 1}: ${l.substring(0, 80)}`).join('\n')
+    const tail = lines.slice(-3).map((l, i) => `  L${lines.length - 2 + i}: ${l.substring(0, 80)}`).join('\n')
+    return `${head}\n  ... (${lines.length} lines total)\n${tail}`
+  }
+
+  const outline = []
+  for (let i = 0; i < lines.length; i++) {
+    if (patterns.test(lines[i])) {
+      outline.push(`  ${lines[i].trim().substring(0, 60)}  L${i + 1}`)
+    }
+  }
+  if (outline.length === 0) return null
+  // Cap at 20 entries to avoid bloat
+  if (outline.length > 20) {
+    return outline.slice(0, 20).join('\n') + `\n  ... (${outline.length} symbols total)`
+  }
+  return outline.join('\n')
+}
+
+/**
+ * Generate a file outline for a cleared tool result.
+ * Tries CCUI API first, falls back to rule-based extraction from content.
+ *
+ * @param {string} filePath - Absolute file path
+ * @param {string} content - The original tool result content
+ * @returns {Promise<string>} Outline text (may be empty string if nothing useful)
+ */
+async function generateOutline(filePath, content) {
+  // Determine project path from CWD or CCUI env
+  const projectPath = process.env.CCUI_PROJECT_PATH || process.cwd()
+
+  // Try API first
+  const apiOutline = await fetchOutlineFromAPI(filePath, projectPath)
+  if (apiOutline) return `\nFile outline:\n${apiOutline}`
+
+  // Fallback: extract from content
+  const textContent = typeof content === 'string'
+    ? content
+    : (Array.isArray(content)
+        ? content.filter(b => b.type === 'text').map(b => b.text).join('\n')
+        : null)
+
+  if (!textContent) return ''
+
+  // For Read results, strip line-number prefix (cat -n format: "  123\tline content")
+  const cleanContent = textContent.replace(/^\s*\d+\t/gm, '')
+  const fallbackOutline = extractOutlineFallback(cleanContent, filePath)
+  if (fallbackOutline) return `\nFile outline:\n${fallbackOutline}`
+
+  return ''
+}
+
+// ---------------------------------------------------------------------------
 // Core microcompact logic  (source: microCompact.ts)
 // ---------------------------------------------------------------------------
 
 /**
  * Walk messages and collect tool_use IDs whose tool name is in COMPACTABLE_TOOLS,
  * in encounter order (oldest first).
+ * Phase 3: Excludes IDs whose command key has already been cleared (pinned).
  * Source: collectCompactableToolIds in microCompact.ts
  *
  * @param {object[]} messages
- * @returns {string[]} Ordered array of compactable tool_use IDs
+ * @returns {{ ids: string[], pinnedIds: Set<string> }} Ordered compactable IDs + pinned set
  */
 function collectCompactableToolIds(messages) {
   const ids = []
+  const pinnedIds = new Set()
   for (const message of messages) {
     if (message.type === 'assistant' && Array.isArray(message.message.content)) {
       for (const block of message.message.content) {
         if (block.type === 'tool_use' && COMPACTABLE_TOOLS.has(block.name)) {
+          const key = extractCommandKey(block)
+          if (key && clearedCommandKeys.has(key)) {
+            // This command was cleared before — pin it (don't clear again)
+            pinnedIds.add(block.id)
+          }
           ids.push(block.id)
         }
       }
     }
   }
-  return ids
+  return { ids, pinnedIds }
 }
 
 /**
@@ -203,18 +407,50 @@ function pageOutToolInput(toolUseId, input) {
 
 /**
  * Apply selective content-clearing: replace tool_result content for IDs in
- * clearSet with a reference to the paged-out file. Returns a new messages
- * array; only messages with cleared results are re-created — others are
- * shared references.
+ * clearSet with a reference to the paged-out file. Phase 3: includes file
+ * outline for code files. Returns a new messages array; only messages with
+ * cleared results are re-created — others are shared references.
  *
  * Source: inlined messages.map() logic in maybeTimeBasedMicrocompact.
  * Named here as clearToolResults (no original standalone name — it was inlined).
  *
  * @param {object[]} messages
  * @param {Set<string>} clearSet - tool_use IDs to clear
- * @returns {object[]} New messages array with cleared results
+ * @param {Map<string, object>} toolUseMap - id → tool_use block map
+ * @returns {Promise<object[]>} New messages array with cleared results
  */
-function clearToolResults(messages, clearSet) {
+async function clearToolResults(messages, clearSet, toolUseMap) {
+  // Pre-compute outlines for code file results (async, in parallel)
+  const outlineMap = new Map() // tool_use_id → outline string
+  const outlinePromises = []
+  for (const id of clearSet) {
+    const useBlock = toolUseMap.get(id)
+    const filePath = extractFilePath(useBlock)
+    if (filePath && isCodeFile(filePath)) {
+      // Find the result content for fallback extraction
+      let resultContent = null
+      for (const msg of messages) {
+        if (msg.type === 'user' && Array.isArray(msg.message.content)) {
+          for (const block of msg.message.content) {
+            if (block.type === 'tool_result' && block.tool_use_id === id) {
+              resultContent = block.content
+              break
+            }
+          }
+        }
+        if (resultContent) break
+      }
+      outlinePromises.push(
+        generateOutline(filePath, resultContent).then(outline => {
+          if (outline) outlineMap.set(id, outline)
+        }),
+      )
+    }
+  }
+  if (outlinePromises.length > 0) {
+    await Promise.all(outlinePromises)
+  }
+
   return messages.map(message => {
     if (message.type !== 'user' || !Array.isArray(message.message.content)) {
       return message
@@ -229,9 +465,10 @@ function clearToolResults(messages, clearSet) {
       ) {
         touched = true
         const filePath = pageOutToolResult(block.tool_use_id, block.content)
+        const outline = outlineMap.get(block.tool_use_id) || ''
         const replacement = filePath
-          ? `[Old tool result content cleared, stored at ${filePath}]`
-          : CLEARED_MESSAGE
+          ? `[Old tool result content cleared, stored at ${filePath}]${outline}`
+          : `${CLEARED_MESSAGE}${outline}`
         return { ...block, content: replacement }
       }
       return block
@@ -275,9 +512,9 @@ function writeLog(lines) {
  * @param {object[]} messages - Full conversation messages (API format)
  * @param {object}   _toolUseContext - Unused; forwarded for signature compat
  * @param {string}   _querySource    - Unused; forwarded for signature compat
- * @returns {{ messages: object[] }}
+ * @returns {Promise<{ messages: object[] }>}
  */
-export default function microcompact(messages, _toolUseContext, _querySource) {
+export default async function microcompact(messages, _toolUseContext, _querySource) {
   const triggerThreshold = Number(
     process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_TRIGGER_THRESHOLD ?? 40,
   )
@@ -296,7 +533,7 @@ export default function microcompact(messages, _toolUseContext, _querySource) {
   const inputEnabled =
     process.env.CCUI_PATHCHED_TOOL_USE_CLEAN_INPUT_ENABLED !== 'false'
 
-  const compactableIds = collectCompactableToolIds(messages)
+  const { ids: compactableIds, pinnedIds } = collectCompactableToolIds(messages)
 
   // --- Below threshold: nothing to do ---
   if (compactableIds.length <= triggerThreshold) {
@@ -312,6 +549,11 @@ export default function microcompact(messages, _toolUseContext, _querySource) {
 
   // The most recent keepRecent IDs are always preserved regardless of size
   const keepSet = new Set(compactableIds.slice(-keepRecent))
+
+  // Also preserve pinned IDs (repetition detection)
+  for (const id of pinnedIds) {
+    keepSet.add(id)
+  }
 
   // Build id → tool_result block map for token estimation
   const resultMap = new Map()
@@ -345,9 +587,24 @@ export default function microcompact(messages, _toolUseContext, _querySource) {
     }
   }
 
-  // --- Phase 1: Clear tool results ---
+  // --- Phase 3: Track cleared command keys + circuit breaker ---
+  for (const id of clearSet) {
+    const useBlock = toolUseMap.get(id)
+    const key = extractCommandKey(useBlock)
+    if (key) {
+      const count = (clearedCommandKeys.get(key) || 0) + 1
+      clearedCommandKeys.set(key, count)
+      if (count >= 3) {
+        writeLog([
+          `WARNING: command cleared ${count}x (possible loop): ${key.substring(0, 120)}`,
+        ])
+      }
+    }
+  }
+
+  // --- Phase 1: Clear tool results (now async for outline generation) ---
   const phase1Messages = clearSet.size > 0
-    ? clearToolResults(messages, clearSet)
+    ? await clearToolResults(messages, clearSet, toolUseMap)
     : messages
 
   // --- Phase 2: Clear tool inputs ---
@@ -395,7 +652,8 @@ export default function microcompact(messages, _toolUseContext, _querySource) {
     const lines = [
       `pid=${process.pid} compactable=${compactableIds.length}` +
         ` threshold=${triggerThreshold} keep=${keepRecent} min=${minTokens}t` +
-        ` results_cleared=${clearSet.size} inputs_cleared=${inputClearSet.size}`,
+        ` results_cleared=${clearSet.size} inputs_cleared=${inputClearSet.size}` +
+        ` pinned=${pinnedIds.size}`,
     ]
     let totalResultTokensSaved = 0
     for (const id of clearSet) {
@@ -409,6 +667,13 @@ export default function microcompact(messages, _toolUseContext, _querySource) {
       const tokens = roughTokenCountEstimation(JSON.stringify(useBlock.input))
       totalInputTokensSaved += tokens
       lines.push(`  CLEAR_INPUT ${id} ${useBlock.name} ${tokens}t`)
+    }
+    if (pinnedIds.size > 0) {
+      for (const id of pinnedIds) {
+        const useBlock = toolUseMap.get(id)
+        const key = extractCommandKey(useBlock)
+        lines.push(`  PINNED ${id} ${useBlock?.name} key=${key?.substring(0, 80)}`)
+      }
     }
     if (clearSet.size > 0 || inputClearSet.size > 0) {
       lines.push(`  result_tokens_saved=${totalResultTokensSaved} input_tokens_saved=${totalInputTokensSaved}`)
