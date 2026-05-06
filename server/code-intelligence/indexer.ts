@@ -2,6 +2,12 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
+import {
+  type PathAlias,
+  parseTsconfigPaths,
+  resolveAliasImport,
+  getPythonImportCandidates,
+} from '@server/code-intelligence/resolve-alias';
 import { createLogger } from '@server/utils/logger';
 
 import type { LanguageParser } from '@server/code-intelligence/parsers/base';
@@ -22,10 +28,23 @@ interface ParsedFile {
 }
 
 export class Indexer {
+  /** Cache of tsconfig path aliases per project root */
+  private aliasCache = new Map<string, PathAlias[]>();
+
   constructor(
     private store: CodeIntelligenceStore,
     private registry: ParserRegistry
   ) {}
+
+  /** Get (or cache) tsconfig path aliases for a project */
+  private getAliases(projectPath: string): PathAlias[] {
+    let aliases = this.aliasCache.get(projectPath);
+    if (aliases === undefined) {
+      aliases = parseTsconfigPaths(projectPath);
+      this.aliasCache.set(projectPath, aliases);
+    }
+    return aliases;
+  }
 
   /**
    * Index a batch of files for a project.
@@ -38,6 +57,9 @@ export class Indexer {
   async indexFiles(projectPath: string, filePaths: string[]): Promise<number> {
     const project = this.store.ensureProject(projectPath);
     const parsed: ParsedFile[] = [];
+
+    // Load tsconfig path aliases once per indexing batch
+    const aliases = this.getAliases(projectPath);
 
     // ── Phase 1: parse files, store symbols ──────────────────────────────
     for (const absPath of filePaths) {
@@ -117,15 +139,32 @@ export class Indexer {
       try {
         this.store.upsertReferences(pf.fileId, pf.references);
 
-        const resolvedImports = pf.imports
-          .filter((imp) => imp.isRelative)
-          .map((imp) => {
-            const dir = path.dirname(pf.relPath);
+        const resolvedImports: ExtractedImport[] = [];
+
+        for (const imp of pf.imports) {
+          const dir = path.dirname(pf.relPath);
+
+          if (imp.isRelative) {
+            // Standard relative import (./ or ../)
             const resolved = pf.parser.resolveImportPath
               ? pf.parser.resolveImportPath(imp.source, dir)
               : path.normalize(path.join(dir, imp.source));
-            return { source: resolved, isRelative: true };
-          });
+            resolvedImports.push({ source: resolved, isRelative: true });
+          } else if (pf.parser.languageId === 'python') {
+            // Python absolute import — try to resolve as intra-project file
+            const candidates = getPythonImportCandidates(imp.source, dir);
+            for (const candidate of candidates) {
+              resolvedImports.push({ source: candidate, isRelative: true });
+            }
+          } else {
+            // Non-relative import — try tsconfig path aliases
+            const resolved = resolveAliasImport(imp.source, aliases);
+            if (resolved) {
+              resolvedImports.push({ source: resolved, isRelative: true });
+            }
+          }
+        }
+
         this.store.upsertFileDeps(pf.fileId, resolvedImports, project.id);
       } catch (err) {
         log.error('Error storing references/deps', { path: pf.relPath, err });
