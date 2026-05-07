@@ -284,58 +284,78 @@ export const pythonParser: LanguageParser = {
     const imports: ExtractedImport[] = [];
     const root = tree.rootNode;
 
-    for (const child of root.namedChildren) {
-      switch (child.type) {
-        case 'import_statement': {
-          // import x, import x.y
-          for (const nameChild of child.namedChildren) {
-            if (nameChild.type === 'dotted_name' || nameChild.type === 'aliased_import') {
-              const raw =
-                nameChild.type === 'aliased_import'
-                  ? nodeText(nameChild.namedChildren[0])
-                  : nodeText(nameChild);
-              imports.push({
-                source: raw,
-                isRelative: false,
-              });
+    /**
+     * Recursively collect imports from a node and its descendants.
+     * Recurses into control-flow blocks (try, if, with, for, while, else, block)
+     * but stops at function/class definition boundaries so that imports inside
+     * function bodies are not treated as file-level dependencies.
+     */
+    function collectImports(node: TreeSitter.Node): void {
+      for (const child of node.namedChildren) {
+        switch (child.type) {
+          case 'import_statement': {
+            // import x, import x.y
+            for (const nameChild of child.namedChildren) {
+              if (nameChild.type === 'dotted_name' || nameChild.type === 'aliased_import') {
+                const raw =
+                  nameChild.type === 'aliased_import'
+                    ? nodeText(nameChild.namedChildren[0])
+                    : nodeText(nameChild);
+                imports.push({
+                  source: raw,
+                  isRelative: false,
+                });
+              }
             }
+            break;
           }
-          break;
-        }
 
-        case 'import_from_statement': {
-          // from x import y, from . import z, from ..pkg import w
-          const moduleNode = child.childForFieldName('module_name');
-          let source: string;
-          let isRelative = false;
+          case 'import_from_statement': {
+            // from x import y, from . import z, from ..pkg import w
+            const moduleNode = child.childForFieldName('module_name');
+            let source: string;
+            let isRelative = false;
 
-          if (moduleNode) {
-            source = nodeText(moduleNode);
-            isRelative = source.startsWith('.');
-          } else {
-            // from . import foo — no module_name, check for relative_import or dots
-            const text = nodeText(child);
-            const fromMatch = text.match(/^from\s+(\.+\S*)/);
-            if (fromMatch) {
-              source = fromMatch[1];
-              isRelative = true;
+            if (moduleNode) {
+              source = nodeText(moduleNode);
+              isRelative = source.startsWith('.');
             } else {
-              source = '<unknown>';
+              // from . import foo — no module_name, check for relative_import or dots
+              const text = nodeText(child);
+              const fromMatch = text.match(/^from\s+(\.+\S*)/);
+              if (fromMatch) {
+                source = fromMatch[1];
+                isRelative = true;
+              } else {
+                source = '<unknown>';
+              }
             }
+
+            imports.push({
+              source,
+              isRelative,
+            });
+            break;
           }
 
-          imports.push({
-            source,
-            isRelative,
-          });
-          break;
-        }
+          case 'function_definition':
+          case 'class_definition':
+            // Don't recurse into function/class bodies — imports inside them
+            // are not file-level dependencies.
+            break;
 
-        default:
-          break;
+          default:
+            // Recurse into control-flow blocks (try_statement, if_statement,
+            // with_statement, for_statement, while_statement, else_clause,
+            // except_clause, block, decorated_definition, etc.) so that
+            // imports guarded by try/except or conditional blocks are found.
+            collectImports(child);
+            break;
+        }
       }
     }
 
+    collectImports(root);
     return imports;
   },
 

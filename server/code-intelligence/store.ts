@@ -78,6 +78,11 @@ CREATE TABLE IF NOT EXISTS ci_skeleton_cache (
   token_count INTEGER,
   generated_at TEXT DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS ci_meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
 `;
 
 // ── Store class ─────────────────────────────────────────────────────────────
@@ -901,5 +906,28 @@ export class CodeIntelligenceStore {
     });
 
     tx();
+  }
+
+  // ── Meta / versioning ────────────────────────────────────────────────────
+
+  getMetaValue(key: string): string | undefined {
+    const row = this.db.prepare('SELECT value FROM ci_meta WHERE key = ?').get(key) as
+      | { value: string }
+      | undefined;
+    return row?.value;
+  }
+
+  setMetaValue(key: string, value: string): void {
+    this.db
+      .prepare(
+        'INSERT INTO ci_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+      )
+      .run(key, value);
+  }
+
+  /** Reset all file hashes to NULL so every file is treated as stale on next index pass. */
+  resetAllFileHashes(): void {
+    const result = this.db.prepare('UPDATE ci_files SET hash = NULL').run();
+    log.info('Reset all file hashes for re-indexing', { count: result.changes });
   }
 }

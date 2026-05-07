@@ -79,14 +79,20 @@ export default function createCodeIntelligenceRouter(
     if (!ensureReady(res)) return;
 
     const projectPath = (req.query.project_path as string) || '';
-    const filePath = (req.query.path as string) || '';
+    const rawFilePath = (req.query.path as string) || '';
     const includePrivate = req.query.include_private === 'true';
     const includeBodyPreview = req.query.include_body_preview === 'true';
 
-    if (!projectPath || !filePath) {
+    if (!projectPath || !rawFilePath) {
       res.status(400).json({ error: 'project_path and path are required' });
       return;
     }
+
+    // Normalize absolute paths to project-relative paths (DB stores relative paths)
+    const filePath =
+      path.isAbsolute(rawFilePath) && rawFilePath.startsWith(projectPath + path.sep)
+        ? path.relative(projectPath, rawFilePath)
+        : rawFilePath;
 
     ensureProjectWatched(projectPath);
     const result = queryEngine!.getOutline(projectPath, filePath, includePrivate);
@@ -136,14 +142,20 @@ export default function createCodeIntelligenceRouter(
       if (!ensureReady(res)) return;
 
       const projectPath = (req.query.project_path as string) || '';
-      const filePath = (req.query.path as string) || '';
+      const rawFilePath = (req.query.path as string) || '';
       const direction = (req.query.direction as string) || 'both';
       const depth = Math.max(1, Math.min(parseInt(req.query.depth as string) || 1, 5));
 
-      if (!projectPath || !filePath) {
+      if (!projectPath || !rawFilePath) {
         res.status(400).json({ error: 'project_path and path are required' });
         return;
       }
+
+      // Normalize absolute paths to project-relative paths (DB stores relative paths)
+      const filePath =
+        path.isAbsolute(rawFilePath) && rawFilePath.startsWith(projectPath + path.sep)
+          ? path.relative(projectPath, rawFilePath)
+          : rawFilePath;
 
       const validDirections = ['imports', 'imported_by', 'both'] as const;
       const dir = validDirections.includes(direction as (typeof validDirections)[number])

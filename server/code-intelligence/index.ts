@@ -2,7 +2,7 @@ import path from 'path';
 
 import Database from 'better-sqlite3';
 
-import { Indexer } from '@server/code-intelligence/indexer';
+import { Indexer, INDEXER_VERSION } from '@server/code-intelligence/indexer';
 import { goParser } from '@server/code-intelligence/parsers/go';
 import { pythonParser } from '@server/code-intelligence/parsers/python';
 import { ParserRegistry } from '@server/code-intelligence/parsers/registry';
@@ -64,6 +64,17 @@ export class CodeIntelligenceService {
     try {
       // 1. Initialize schema
       this.store.initSchema();
+
+      // 1b. Migrate indexer version — reset file hashes if dep-resolution logic changed
+      const storedVersion = this.store.getMetaValue('indexer_version');
+      if (storedVersion !== INDEXER_VERSION) {
+        log.info('Indexer version changed, resetting file hashes for full re-index', {
+          from: storedVersion ?? 'none',
+          to: INDEXER_VERSION,
+        });
+        this.store.resetAllFileHashes();
+        this.store.setMetaValue('indexer_version', INDEXER_VERSION);
+      }
 
       // 2. Register language parsers
       this.registry.register(typescriptParser);
