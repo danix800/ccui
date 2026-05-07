@@ -118,3 +118,80 @@ export function cleanupProjectSessions(sessionIds: string[]): void {
     }
   }
 }
+
+/**
+ * Prune orphaned DB records left by previous deletions (historical leak cleanup).
+ * Runs on startup to remove data referencing sessions that no longer exist in app_sessions.
+ * Safe to call multiple times — idempotent.
+ */
+export function pruneOrphanedData(): void {
+  log.info('Pruning orphaned data from previous session deletions...');
+
+  try {
+    // session_knowledge_refs → orphans where session_id not in app_sessions
+    const skrResult = db
+      .prepare(
+        `DELETE FROM session_knowledge_refs WHERE session_id NOT IN (SELECT app_session_id FROM app_sessions)`
+      )
+      .run() as { changes: number };
+
+    // extraction_progress → orphans
+    const epResult = db
+      .prepare(
+        `DELETE FROM extraction_progress WHERE session_id NOT IN (SELECT app_session_id FROM app_sessions)`
+      )
+      .run() as { changes: number };
+
+    // knowledge_events → orphans (only those with session_id set)
+    const keResult = db
+      .prepare(
+        `DELETE FROM knowledge_events WHERE session_id IS NOT NULL AND session_id NOT IN (SELECT app_session_id FROM app_sessions)`
+      )
+      .run() as { changes: number };
+
+    // knowledge_feedback → orphans
+    const kfResult = db
+      .prepare(
+        `DELETE FROM knowledge_feedback WHERE session_id IS NOT NULL AND session_id NOT IN (SELECT app_session_id FROM app_sessions)`
+      )
+      .run() as { changes: number };
+
+    // feature_lists → orphans (not soft-deleted already)
+    const flResult = db
+      .prepare(
+        `DELETE FROM feature_lists WHERE deleted_at IS NULL AND session_id NOT IN (SELECT app_session_id FROM app_sessions)`
+      )
+      .run() as { changes: number };
+
+    // harness_reports → orphans by session
+    const hrResult = db
+      .prepare(
+        `DELETE FROM harness_reports WHERE session_id IS NOT NULL AND session_id NOT IN (SELECT app_session_id FROM app_sessions)`
+      )
+      .run() as { changes: number };
+
+    const total =
+      skrResult.changes +
+      epResult.changes +
+      keResult.changes +
+      kfResult.changes +
+      flResult.changes +
+      hrResult.changes;
+
+    if (total > 0) {
+      log.info('Pruned orphaned data', {
+        session_knowledge_refs: skrResult.changes,
+        extraction_progress: epResult.changes,
+        knowledge_events: keResult.changes,
+        knowledge_feedback: kfResult.changes,
+        feature_lists: flResult.changes,
+        harness_reports: hrResult.changes,
+        total,
+      });
+    } else {
+      log.info('No orphaned data found');
+    }
+  } catch (err) {
+    log.warn('Error during orphaned data pruning (non-fatal)', { err });
+  }
+}

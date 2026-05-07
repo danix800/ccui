@@ -32,6 +32,7 @@ import {
   startBackupService,
   stopBackupService,
 } from '@server/services/backup-service';
+import { pruneOrphanedData } from '@server/services/cleanup-service';
 import indexer from '@server/services/indexer';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import projectService from '@server/services/project-service';
@@ -58,6 +59,9 @@ export async function startServer(PORT: number): Promise<void> {
     await initializeDatabase(async () => {
       await createBackup('pre-migration');
     });
+
+    // Prune orphaned data from previous session/project deletions
+    pruneOrphanedData();
 
     // Load AI Master template
     await loadAIMasterTemplate();
