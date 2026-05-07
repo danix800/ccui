@@ -209,6 +209,7 @@ async function fetchOutlineFromAPI(filePath, projectPath) {
     const url = new URL('/api/internal/code-intelligence/outline', CCUI_URL)
     url.searchParams.set('path', filePath)
     url.searchParams.set('project_path', projectPath)
+    url.searchParams.set('include_private', 'true')
     const headers = {}
     if (CCUI_TOKEN) headers['Authorization'] = `Bearer ${CCUI_TOKEN}`
 
@@ -219,10 +220,14 @@ async function fetchOutlineFromAPI(filePath, projectPath) {
     if (!resp.ok) return null
 
     const data = await resp.json()
-    if (!data || !Array.isArray(data.symbols) || data.symbols.length === 0) return null
+    const symbols = data?.data
+    if (!Array.isArray(symbols) || symbols.length === 0) return null
 
-    return data.symbols
-      .map(s => `  ${s.kind ? s.kind + ' ' : ''}${s.name}${s.signature || ''}  L${s.line}`)
+    return symbols
+      .map(s => {
+        const label = s.signature || `${s.kind ? s.kind + ' ' : ''}${s.name}`
+        return `  ${label}  L${s.lineStart}`
+      })
       .join('\n')
   } catch {
     return null
@@ -292,7 +297,10 @@ async function generateOutline(filePath, content) {
 
   // Try API first
   const apiOutline = await fetchOutlineFromAPI(filePath, projectPath)
-  if (apiOutline) return `\nFile outline:\n${apiOutline}`
+  if (apiOutline) {
+    writeLog([`  OUTLINE_API path=${filePath} symbols=${apiOutline.split('\n').length}`])
+    return `\nFile outline:\n${apiOutline}`
+  }
 
   // Fallback: extract from content
   const textContent = typeof content === 'string'
@@ -301,13 +309,20 @@ async function generateOutline(filePath, content) {
         ? content.filter(b => b.type === 'text').map(b => b.text).join('\n')
         : null)
 
-  if (!textContent) return ''
+  if (!textContent) {
+    writeLog([`  OUTLINE_NONE path=${filePath} reason=no_text_content`])
+    return ''
+  }
 
   // For Read results, strip line-number prefix (cat -n format: "  123\tline content")
   const cleanContent = textContent.replace(/^\s*\d+\t/gm, '')
   const fallbackOutline = extractOutlineFallback(cleanContent, filePath)
-  if (fallbackOutline) return `\nFile outline:\n${fallbackOutline}`
+  if (fallbackOutline) {
+    writeLog([`  OUTLINE_FALLBACK path=${filePath} symbols=${fallbackOutline.split('\n').length}`])
+    return `\nFile outline:\n${fallbackOutline}`
+  }
 
+  writeLog([`  OUTLINE_NONE path=${filePath} reason=no_pattern_match`])
   return ''
 }
 
