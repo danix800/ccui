@@ -171,8 +171,11 @@ export class CodeIntelligenceWatcher {
         return !this.supportedExtensionsSet.has(ext);
       }
 
-      // No stats yet (initial path check) — allow through, let stat-based checks handle it
-      return false;
+      // No stats yet (initial path check) — still check directory names to prevent
+      // chokidar from recursing into known-excluded directories during initial scan.
+      // This is critical for large monorepos where recursing into node_modules/target/
+      // etc. triggers EMFILE before the stat-based check has a chance to run.
+      return IGNORED_DIRS.has(basename);
     };
   }
 

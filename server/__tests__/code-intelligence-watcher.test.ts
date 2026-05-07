@@ -165,6 +165,30 @@ describe('CodeIntelligenceWatcher', () => {
       await watcher.stop();
     });
 
+    it('ignored callback filters IGNORED_DIRS even without stats (no-stats path)', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      const opts = (watchFn.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+      const ignored = opts.ignored as (
+        p: string,
+        s?: { isFile(): boolean; isDirectory(): boolean }
+      ) => boolean;
+
+      // Without stats (chokidar initial path check), ignored dirs should still be filtered
+      expect(ignored('/test/project/node_modules')).toBe(true);
+      expect(ignored('/test/project/target')).toBe(true);
+      expect(ignored('/test/project/.git')).toBe(true);
+      expect(ignored('/test/project/.venv')).toBe(true);
+
+      // Non-ignored paths without stats should pass through
+      expect(ignored('/test/project/src')).toBe(false);
+      expect(ignored('/test/project/lib')).toBe(false);
+      expect(ignored('/test/project/app.ts')).toBe(false);
+
+      await watcher.stop();
+    });
+
     it('ignored callback skips minified and lock files', async () => {
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
