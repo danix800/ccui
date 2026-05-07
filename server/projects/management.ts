@@ -11,10 +11,12 @@ import os from 'os';
 import path from 'path';
 
 import { getCodeIntelligenceService } from '@server/code-intelligence/index';
+import { appSessionDb } from '@server/database/app-sessions';
 import { getSessions } from '@server/projects/claude-sessions';
 import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
 import { loadProjectConfig, saveProjectConfig } from '@server/projects/config';
 import { extractProjectDirectory, generateDisplayName } from '@server/projects/discovery';
+import { cleanupProjectSessions } from '@server/services/cleanup-service';
 import { createLogger } from '@server/utils/logger';
 import { pathToProjectName } from '@shared/utils/project-name';
 
@@ -137,6 +139,21 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
     // Fallback to extractProjectDirectory if projectPath is not in config
     if (!projectPath) {
       projectPath = await extractProjectDirectory(projectName);
+    }
+
+    // Clean up in-memory and DB resources for all app sessions in this project.
+    if (projectPath) {
+      try {
+        const appSessions = appSessionDb.getAppSessionsByProject(projectPath);
+        const sessionIds = appSessions.map((s) => s.app_session_id);
+        if (sessionIds.length > 0) {
+          cleanupProjectSessions(sessionIds);
+        }
+      } catch (_err) {
+        log.warn('Failed to clean up session resources during project deletion', {
+          err: (_err as Error).message,
+        });
+      }
     }
 
     // Remove the project directory (includes all Claude sessions)
