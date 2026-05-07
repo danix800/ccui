@@ -34,6 +34,13 @@ export interface TokenBudgetDetail extends TokenBudget {
   cacheCreationTokens: number;
   model: string;
   costUsd: number;
+  /** Cumulative tokens for cost tracking and delta calculation */
+  cumulative: {
+    inputTokens: number;
+    outputTokens: number;
+    cacheReadTokens: number;
+    cacheCreationTokens: number;
+  };
 }
 
 export interface ModelUsageData {
@@ -118,28 +125,29 @@ function extractTokenBudget(resultMessage: ResultMessage): TokenBudgetDetail | n
     return null;
   }
 
-  // Use cumulative tokens if available (tracks total for the session)
-  // Otherwise fall back to per-request tokens
-  const inputTokens = modelData.cumulativeInputTokens || modelData.inputTokens || 0;
-  const outputTokens = modelData.cumulativeOutputTokens || modelData.outputTokens || 0;
-  const cacheReadTokens =
-    modelData.cumulativeCacheReadInputTokens || modelData.cacheReadInputTokens || 0;
-  const cacheCreationTokens =
-    modelData.cumulativeCacheCreationInputTokens || modelData.cacheCreationInputTokens || 0;
+  // Per-request tokens represent current context window occupancy
+  const inputTokens = modelData.inputTokens || 0;
+  const outputTokens = modelData.outputTokens || 0;
+  const cacheReadTokens = modelData.cacheReadInputTokens || 0;
+  const cacheCreationTokens = modelData.cacheCreationInputTokens || 0;
 
-  // Total used = input + output + cache tokens
-  const totalUsed = inputTokens + outputTokens + cacheReadTokens + cacheCreationTokens;
+  // Context usage = input tokens only (matches API endpoint calculation)
+  // Output tokens are not part of the context window occupancy
+  const totalUsed = inputTokens + cacheReadTokens + cacheCreationTokens;
 
-  // Use configured context window budget from environment (default 160000)
-  // This is the user's budget limit, not the model's context window
   const contextWindow = parseInt(process.env.CONTEXT_WINDOW || '160000') || 160000;
 
-  // Calculate cost
+  // Calculate cost using cumulative tokens if available (for accurate session cost)
+  const costInputTokens = modelData.cumulativeInputTokens || inputTokens;
+  const costOutputTokens = modelData.cumulativeOutputTokens || outputTokens;
+  const costCacheReadTokens = modelData.cumulativeCacheReadInputTokens || cacheReadTokens;
+  const costCacheCreationTokens =
+    modelData.cumulativeCacheCreationInputTokens || cacheCreationTokens;
   const tokenCounts: TokenCounts = {
-    inputTokens,
-    outputTokens,
-    cacheReadTokens,
-    cacheCreationTokens,
+    inputTokens: costInputTokens,
+    outputTokens: costOutputTokens,
+    cacheReadTokens: costCacheReadTokens,
+    cacheCreationTokens: costCacheCreationTokens,
   };
   const pricing = resolveModelPricing(modelKey);
   const costUsd = calculateCost(tokenCounts, pricing);
@@ -157,6 +165,12 @@ function extractTokenBudget(resultMessage: ResultMessage): TokenBudgetDetail | n
     cacheCreationTokens,
     model: modelKey,
     costUsd,
+    cumulative: {
+      inputTokens: costInputTokens,
+      outputTokens: costOutputTokens,
+      cacheReadTokens: costCacheReadTokens,
+      cacheCreationTokens: costCacheCreationTokens,
+    },
   };
 }
 

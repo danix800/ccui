@@ -190,10 +190,10 @@ function handleTokenBudget(
   if (appSessionId) {
     try {
       appSessionDb.updateTokenUsage(appSessionId, {
-        inputTokens: tokenBudget.inputTokens,
-        outputTokens: tokenBudget.outputTokens,
-        cacheReadTokens: tokenBudget.cacheReadTokens,
-        cacheCreationTokens: tokenBudget.cacheCreationTokens,
+        inputTokens: tokenBudget.cumulative.inputTokens,
+        outputTokens: tokenBudget.cumulative.outputTokens,
+        cacheReadTokens: tokenBudget.cumulative.cacheReadTokens,
+        cacheCreationTokens: tokenBudget.cumulative.cacheCreationTokens,
         totalTokens: tokenBudget.used,
         costUsd: tokenBudget.costUsd,
         model: tokenBudget.model,
@@ -210,10 +210,10 @@ function handleTokenBudget(
   if (sessionKey) {
     try {
       const current: TokenCounts = {
-        inputTokens: tokenBudget.inputTokens,
-        outputTokens: tokenBudget.outputTokens,
-        cacheReadTokens: tokenBudget.cacheReadTokens,
-        cacheCreationTokens: tokenBudget.cacheCreationTokens,
+        inputTokens: tokenBudget.cumulative.inputTokens,
+        outputTokens: tokenBudget.cumulative.outputTokens,
+        cacheReadTokens: tokenBudget.cumulative.cacheReadTokens,
+        cacheCreationTokens: tokenBudget.cumulative.cacheCreationTokens,
       };
 
       const last = lastKnownTokens.get(sessionKey);
