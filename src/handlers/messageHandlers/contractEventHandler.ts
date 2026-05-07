@@ -862,7 +862,7 @@ function handleTokenBudget(
 
   const budget: TokenBudget = {
     used: event.used,
-    limit: event.limit,
+    total: event.limit,
     remaining: event.remaining,
     inputTokens: event.inputTokens,
     outputTokens: event.outputTokens,

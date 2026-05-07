@@ -21,7 +21,7 @@ export interface ProjectsUpdatedPayload {
  */
 export interface TokenBudget {
   used: number;
-  limit: number;
+  total: number;
   remaining: number;
   inputTokens?: number;
   outputTokens?: number;
