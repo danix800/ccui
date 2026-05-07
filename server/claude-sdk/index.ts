@@ -31,6 +31,7 @@ export {
   runPersistentMessageLoop,
   handleQueryCompletion,
   handleQueryError,
+  cleanupSessionTokens,
   type MessageLoopParams,
   type PersistentMessageLoopParams,
   type MessageLoopResult,

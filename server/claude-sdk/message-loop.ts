@@ -158,6 +158,14 @@ function sendTransformedMessage(
 const lastKnownTokens = new Map<string, TokenCounts>();
 
 /**
+ * Remove cached token counters for a session to prevent memory leaks.
+ * Called when a session is deleted.
+ */
+export function cleanupSessionTokens(sessionId: string): void {
+  lastKnownTokens.delete(sessionId);
+}
+
+/**
  * Handles token budget extraction, DB persistence, and sending to frontend.
  */
 function handleTokenBudget(
