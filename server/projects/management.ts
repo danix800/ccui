@@ -12,6 +12,7 @@ import path from 'path';
 
 import { getCodeIntelligenceService } from '@server/code-intelligence/index';
 import { appSessionDb } from '@server/database/app-sessions';
+import { shutdownServeInstance } from '@server/opencode-serve';
 import { getSessions } from '@server/projects/claude-sessions';
 import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
 import { loadProjectConfig, saveProjectConfig } from '@server/projects/config';
@@ -195,6 +196,15 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
         }
       } catch (_err) {
         log.warn('Failed to remove project from code intelligence', {
+          err: (_err as Error).message,
+        });
+      }
+
+      // Shut down any running opencode-serve instance for this project directory.
+      try {
+        shutdownServeInstance(projectPath);
+      } catch (_err) {
+        log.warn('Failed to shut down opencode-serve instance', {
           err: (_err as Error).message,
         });
       }
