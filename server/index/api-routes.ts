@@ -1172,9 +1172,12 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
         // Clean up in-memory and DB resources for all sessions in this project.
         try {
-          const projectPath = await extractProjectDirectory(projectName).catch(() =>
-            projectName!.replace(/-/g, '/')
-          );
+          let projectPath: string;
+          try {
+            projectPath = await extractProjectDirectory(projectName!);
+          } catch {
+            projectPath = projectName!.replace(/-/g, '/');
+          }
           const sessions = await appSessionRepository.findByProject(projectPath);
           const sessionIds = sessions.map((s) => s.app_session_id);
           if (sessionIds.length > 0) {
