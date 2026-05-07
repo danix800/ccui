@@ -380,8 +380,6 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
 
   const projectDir = path.join(os.homedir(), '.claude', 'projects', projectName);
   const cwdCounts = new Map<string, number>();
-  let latestTimestamp = 0;
-  let latestCwd: string | null = null;
   let extractedPath: string;
 
   try {
@@ -412,13 +410,6 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
               if (entry.cwd) {
                 // Count occurrences of each cwd
                 cwdCounts.set(entry.cwd, (cwdCounts.get(entry.cwd) || 0) + 1);
-
-                // Track the most recent cwd
-                const timestamp = new Date(entry.timestamp || 0).getTime();
-                if (timestamp > latestTimestamp) {
-                  latestTimestamp = timestamp;
-                  latestCwd = entry.cwd;
-                }
               }
             } catch (_parseError) {
               // Skip malformed lines
@@ -435,26 +426,39 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
         // Only one cwd, use it
         extractedPath = Array.from(cwdCounts.keys())[0];
       } else {
-        // Multiple cwd values - prefer the most recent one if it has reasonable usage
-        const mostRecentCount = cwdCounts.get(latestCwd!) || 0;
-        const maxCount = Math.max(...cwdCounts.values());
+        // Multiple cwd values - find the project root (shortest common ancestor)
+        // Sort by path length (shortest first) to find the root directory
+        const cwds = Array.from(cwdCounts.keys()).sort((a, b) => a.length - b.length);
 
-        // Use most recent if it has at least 25% of the max count
-        if (mostRecentCount >= maxCount * 0.25) {
-          extractedPath = latestCwd!;
-        } else {
-          // Otherwise use the most frequently used cwd
-          for (const [cwd, count] of cwdCounts.entries()) {
-            if (count === maxCount) {
-              extractedPath = cwd;
-              break;
-            }
+        // Try to find the shortest path that is a parent of all (or most) others
+        let bestRoot: string | null = null;
+        for (const candidate of cwds) {
+          const candidateWithSlash = candidate.endsWith('/') ? candidate : candidate + '/';
+          const childCount = cwds.filter(
+            (cwd) => cwd === candidate || cwd.startsWith(candidateWithSlash)
+          ).length;
+          // If this path is a parent of all other CWDs, it's the project root
+          if (childCount === cwds.length) {
+            bestRoot = candidate;
+            break;
           }
         }
 
-        // Fallback (shouldn't reach here)
-        if (!extractedPath!) {
-          extractedPath = latestCwd || projectName.replace(/-/g, '/');
+        if (bestRoot) {
+          extractedPath = bestRoot;
+        } else {
+          // No single CWD is ancestor of all — compute longest common directory prefix
+          const segments = cwds.map((cwd) => cwd.split('/'));
+          const commonParts: string[] = [];
+          for (let i = 0; i < segments[0].length; i++) {
+            const part = segments[0][i];
+            if (segments.every((s) => s[i] === part)) {
+              commonParts.push(part);
+            } else {
+              break;
+            }
+          }
+          extractedPath = commonParts.join('/') || cwds[0];
         }
       }
     }
