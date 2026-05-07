@@ -17,7 +17,6 @@ import { getActiveClaudeSDKSessions, acknowledgeSessionCompletion } from '@serve
 import { stripSessionKnowledgeBlocks } from '@server/claude-sdk/session-knowledge-extractor';
 import { archiveDb } from '@server/database/archive';
 import { db } from '@server/database/connection';
-import { contextEfficiencyDb } from '@server/database/context-efficiency';
 import { sessionLinksDb } from '@server/database/knowledge';
 import { messageIndexDb, sessionMetadataDb } from '@server/database/sessions';
 import { harnessDb } from '@server/harness/database/harness-db';
@@ -78,6 +77,7 @@ import ttsRoutes from '@server/routes/tts';
 import turnReviewsRoutes from '@server/routes/turn-reviews';
 import userRoutes from '@server/routes/user';
 import appSessionService from '@server/services/app-session-service';
+import { cleanupSessionData } from '@server/services/cleanup-service';
 import messageService from '@server/services/message-service';
 import projectService from '@server/services/project-service';
 import sessionService from '@server/services/session-service';
@@ -1137,23 +1137,8 @@ export function mountRoutes(app: Application, _PORT: number): void {
             }
           }
 
-          // Remove indexed messages for the app session (UI message store).
-          messageIndexDb.deleteSessionIndex(sessionId!);
-
-          // Remove context-efficiency metrics for this session.
-          try {
-            contextEfficiencyDb.deleteSession(sessionId!);
-          } catch (cleanupErr) {
-            log.warn('[API] Failed to clean up context-efficiency data:', { err: cleanupErr });
-          }
-
-          // Clean up session-scoped knowledge entries and links.
-          try {
-            db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(`session:${sessionId}`);
-            sessionLinksDb.deleteSessionLinks(sessionId!);
-          } catch (cleanupErr) {
-            log.warn('[API] Failed to clean up session-scoped knowledge:', { err: cleanupErr });
-          }
+          // Clean up all session-associated resources (in-memory + DB).
+          cleanupSessionData(sessionId!);
 
           // Remove the app session record so it no longer appears in session lists.
           await appSessionRepository.delete(sessionId!);
