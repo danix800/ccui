@@ -365,11 +365,8 @@ export class CodeIntelligenceWatcher {
     }
   }
 
-  /** Transition to degraded state: close watcher, mark unavailable */
+  /** Transition to degraded state: close watcher, attempt no-watch fallback scan */
   private degrade(reason: string): void {
-    this._status = 'degraded';
-    this.degradedReason = reason;
-
     // Fire-and-forget close to stop the error cascade
     if (this.watcher) {
       const w = this.watcher;
@@ -384,10 +381,78 @@ export class CodeIntelligenceWatcher {
       this.debounceTimer = null;
     }
 
-    this.indexQueue.clear();
-    this.deleteQueue.clear();
     this.errorTimestamps = [];
     this.errorLogState.clear();
+
+    // During initial scan, fall back to no-watch readdirp scan instead of degrading.
+    // Covers: EMFILE (kqueue exhaustion), file count limit exceeded, etc.
+    // readdirp uses readdir/stat only (no persistent watchers), so these limits don't apply.
+    if (!this.initialScanComplete) {
+      log.info('Watcher issue during initial scan — falling back to no-watch scan', {
+        projectPath: this.projectPath,
+        reason,
+        filesIndexedBeforeError: this.indexedFileCount,
+      });
+      this._status = 'running';
+      this.degradedReason = null;
+      void this.fallbackScan();
+      return;
+    }
+
+    this._status = 'degraded';
+    this.degradedReason = reason;
+    this.indexQueue.clear();
+    this.deleteQueue.clear();
+  }
+
+  /**
+   * Fallback: use readdirp to scan all source files without fs.watch handles.
+   * This avoids EMFILE on large repos by only doing readdir/stat (no persistent watchers).
+   * After scan, status becomes 'running' with initialScanComplete=true but no live watcher.
+   */
+  private async fallbackScan(): Promise<void> {
+    try {
+      const { readdirp } = await import('readdirp');
+      const ignored = IGNORED_DIRS;
+      const exts = this.supportedExtensionsSet;
+
+      const filePaths: string[] = [];
+      const stream = readdirp(this.projectPath, {
+        fileFilter: (entry) => exts.has(path.extname(entry.basename).toLowerCase()),
+        directoryFilter: (entry) => !ignored.has(entry.basename),
+        type: 'files',
+      });
+
+      for await (const entry of stream) {
+        filePaths.push(entry.fullPath);
+        this.watchedFileCount++;
+
+        // Flush in batches of 500 to avoid holding too many paths in memory
+        if (filePaths.length >= 500) {
+          const batch = filePaths.splice(0, filePaths.length);
+          const indexed = await this.indexer.indexFiles(this.projectPath, batch);
+          this.indexedFileCount += indexed;
+        }
+      }
+
+      // Flush remaining
+      if (filePaths.length > 0) {
+        const indexed = await this.indexer.indexFiles(this.projectPath, filePaths);
+        this.indexedFileCount += indexed;
+      }
+
+      this.initialScanComplete = true;
+      this.indexer.invalidateSkeleton(this.projectPath);
+      log.info('Fallback scan complete (no-watch mode)', {
+        projectPath: this.projectPath,
+        totalFiles: this.watchedFileCount,
+        indexedFiles: this.indexedFileCount,
+      });
+    } catch (err) {
+      log.error('Fallback scan failed', { projectPath: this.projectPath, err });
+      this._status = 'degraded';
+      this.degradedReason = 'Fallback scan failed: ' + String(err);
+    }
   }
 
   /** Check if a file extension is supported */

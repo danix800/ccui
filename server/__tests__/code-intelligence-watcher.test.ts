@@ -35,6 +35,19 @@ jest.unstable_mockModule('chokidar', () => ({
   default: { watch: watchFn },
 }));
 
+// ── Mock readdirp (for fallback scan) ─────────────────────────────────────
+
+jest.unstable_mockModule('readdirp', () => ({
+  readdirp: jest.fn(() => {
+    // Return an async iterable that yields no entries
+    return {
+      [Symbol.asyncIterator]() {
+        return { next: async () => ({ done: true, value: undefined }) };
+      },
+    };
+  }),
+}));
+
 // ── Mock logger ───────────────────────────────────────────────────────────
 
 const mockLogInstance = {
@@ -223,20 +236,21 @@ describe('CodeIntelligenceWatcher', () => {
   // ── P0-2: Error degradation ──────────────────────────────────────────
 
   describe('P0-2: Error degradation', () => {
-    it('degrades after ERROR_THRESHOLD errors within window', async () => {
+    it('falls back to no-watch scan after EMFILE errors during initial scan', async () => {
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
 
       expect(watcher.status).toBe('running');
 
-      // Fire errors up to threshold
+      // Fire EMFILE errors up to threshold
       for (let i = 0; i < ERROR_THRESHOLD; i++) {
         const err = Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' });
         mockWatcher.emit('error', err);
       }
 
-      expect(watcher.status).toBe('degraded');
-      expect(watcher.statusReason).toContain('EMFILE');
+      // Should NOT be degraded — falls back to readdirp scan
+      expect(watcher.status).toBe('running');
+      expect(watcher.statusReason).toBeNull();
       expect(mockWatcher.closed).toBe(true);
     });
 
@@ -251,6 +265,38 @@ describe('CodeIntelligenceWatcher', () => {
 
       expect(watcher.status).toBe('running');
       await watcher.stop();
+    });
+
+    it('falls back to scan for non-EMFILE errors during initial scan too', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      for (let i = 0; i < ERROR_THRESHOLD; i++) {
+        const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+        mockWatcher.emit('error', err);
+      }
+
+      // During initial scan, ALL errors fall back to readdirp scan
+      expect(watcher.status).toBe('running');
+      expect(watcher.statusReason).toBeNull();
+      expect(mockWatcher.closed).toBe(true);
+    });
+
+    it('degrades normally for errors after initial scan is complete', async () => {
+      const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
+      await watcher.start();
+
+      // Complete initial scan
+      mockWatcher.emit('ready');
+
+      for (let i = 0; i < ERROR_THRESHOLD; i++) {
+        const err = Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' });
+        mockWatcher.emit('error', err);
+      }
+
+      expect(watcher.status).toBe('degraded');
+      expect(watcher.statusReason).toContain('EACCES');
+      expect(mockWatcher.closed).toBe(true);
     });
 
     it('statusReason is null when running normally', async () => {
@@ -297,7 +343,7 @@ describe('CodeIntelligenceWatcher', () => {
       await watcher.stop();
     });
 
-    it('degrades when file count exceeds configured limit', async () => {
+    it('falls back to scan when file count exceeds configured limit during initial scan', async () => {
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions, {
         maxWatchFiles: 5,
       });
@@ -305,13 +351,15 @@ describe('CodeIntelligenceWatcher', () => {
 
       expect(watcher.status).toBe('running');
 
-      // Simulate initial scan — files 1-5 are fine, file 6 triggers degrade
+      // Simulate initial scan — files 1-5 are fine, file 6 triggers fallback
       for (let i = 0; i < 6; i++) {
         mockWatcher.emit('add', `/test/project/src/file${i}.ts`);
       }
 
-      expect(watcher.status).toBe('degraded');
-      expect(watcher.statusReason).toContain('exceeds limit 5');
+      // Should fall back to readdirp scan, NOT degrade
+      expect(watcher.status).toBe('running');
+      expect(watcher.statusReason).toBeNull();
+      expect(mockWatcher.closed).toBe(true);
     });
 
     it('does not degrade if maxWatchFiles is 0 (unlimited)', async () => {
@@ -360,7 +408,7 @@ describe('CodeIntelligenceWatcher', () => {
   // ── P2-2: Error log rate limit ──────────────────────────────────────
 
   describe('P2-2: Error log rate limiting', () => {
-    it('fires rapid errors without crashing and degrades properly', async () => {
+    it('fires rapid EMFILE errors without crashing and falls back to scan', async () => {
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
 
@@ -369,17 +417,21 @@ describe('CodeIntelligenceWatcher', () => {
         const err = Object.assign(new Error('EMFILE: too many open files'), { code: 'EMFILE' });
         mockWatcher.emit('error', err);
 
-        // After degradation, watcher is closed — further errors are no-ops in real chokidar
-        if (watcher.status === 'degraded') break;
+        // After fallback scan triggers, watcher is closed — further errors are no-ops
+        if (mockWatcher.closed) break;
       }
 
-      expect(watcher.status).toBe('degraded');
-      // It should degrade at exactly ERROR_THRESHOLD, not loop indefinitely
+      // Should fall back to scan, not degrade
+      expect(watcher.status).toBe('running');
+      expect(mockWatcher.closed).toBe(true);
     });
 
-    it('handles multiple distinct error codes independently', async () => {
+    it('handles multiple distinct error codes — degrades after initial scan complete', async () => {
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
+
+      // Complete initial scan so errors trigger normal degradation
+      mockWatcher.emit('ready');
 
       // Fire errors of different codes, each below threshold
       for (let i = 0; i < ERROR_THRESHOLD - 1; i++) {
@@ -391,7 +443,7 @@ describe('CodeIntelligenceWatcher', () => {
       const err2 = Object.assign(new Error('EACCES'), { code: 'EACCES' });
       mockWatcher.emit('error', err2);
 
-      // Total errors = ERROR_THRESHOLD → degrades regardless of code
+      // Total errors = ERROR_THRESHOLD → degrades (after initial scan)
       expect(watcher.status).toBe('degraded');
     });
 
