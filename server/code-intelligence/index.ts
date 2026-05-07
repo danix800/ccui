@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 
 import Database from 'better-sqlite3';
@@ -93,9 +94,16 @@ export class CodeIntelligenceService {
       this.initialized = true;
       log.info('Code intelligence service initialized');
 
-      // 5. Resume watching any previously registered projects
+      // 5. Resume watching any previously registered projects (prune stale entries)
       const projects = this.store.getAllProjects();
       for (const project of projects) {
+        if (!fs.existsSync(project.path)) {
+          log.info('Pruning stale project from code intelligence store (path no longer exists)', {
+            projectPath: project.path,
+          });
+          this.store.removeProject(project.path);
+          continue;
+        }
         this.watchProject(project.path).catch((err) => {
           log.error('Failed to resume watching project', { projectPath: project.path, err });
         });
@@ -169,6 +177,12 @@ export class CodeIntelligenceService {
       this.watchers.delete(projectPath);
       log.info('Stopped watching project', { projectPath });
     }
+  }
+
+  /** Remove a project entirely: stop watcher and delete from store */
+  async removeProject(projectPath: string): Promise<void> {
+    await this.unwatchProject(projectPath);
+    this.store.removeProject(projectPath);
   }
 
   /** Get the query engine for direct API access */

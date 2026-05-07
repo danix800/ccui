@@ -10,6 +10,7 @@ import { promises as fs } from 'fs';
 import os from 'os';
 import path from 'path';
 
+import { getCodeIntelligenceService } from '@server/code-intelligence/index';
 import { getSessions } from '@server/projects/claude-sessions';
 import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
 import { loadProjectConfig, saveProjectConfig } from '@server/projects/config';
@@ -167,6 +168,18 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
         await fs.rm(cursorProjectDir, { recursive: true, force: true });
       } catch (_err) {
         // Cursor dir may not exist, ignore
+      }
+
+      // Remove from Code Intelligence index
+      try {
+        const ciService = getCodeIntelligenceService();
+        if (ciService) {
+          await ciService.removeProject(projectPath);
+        }
+      } catch (_err) {
+        log.warn('Failed to remove project from code intelligence', {
+          err: (_err as Error).message,
+        });
       }
     }
 

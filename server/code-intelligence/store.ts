@@ -129,6 +129,24 @@ export class CodeIntelligenceStore {
     return this.db.prepare('SELECT * FROM ci_projects ORDER BY path').all() as CiProject[];
   }
 
+  /**
+   * Remove a project and all its associated data (files, symbols, references).
+   * Used when a project is deleted or its path no longer exists.
+   */
+  removeProject(projectPath: string): boolean {
+    const project = this.getProject(projectPath);
+    if (!project) return false;
+
+    // CASCADE on ci_files.project_id handles ci_symbols and ci_references
+    this.db.prepare('DELETE FROM ci_files WHERE project_id = ?').run(project.id);
+    this.db.prepare('DELETE FROM ci_projects WHERE id = ?').run(project.id);
+    log.info('Removed project from code intelligence store', {
+      projectPath,
+      projectId: project.id,
+    });
+    return true;
+  }
+
   // ── File operations ─────────────────────────────────────────────────────
 
   upsertFile(projectId: number, filePath: string, language: string | null, hash: string): CiFile {
