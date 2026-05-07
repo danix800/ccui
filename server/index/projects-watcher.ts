@@ -3,8 +3,12 @@
  *
  * File system watcher for the Claude projects folder.
  * Monitors changes and broadcasts updates to connected clients.
+ *
+ * Uses fs.watch({ recursive: true }) which on macOS leverages FSEvents (zero fd
+ * consumption). Replaces chokidar which caused EMFILE due to per-file kqueue fds.
  */
 
+import fs from 'node:fs';
 import os from 'os';
 import path from 'path';
 
@@ -29,8 +33,6 @@ import projectService from '@server/services/project-service';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
-
-import type { FSWatcher } from 'chokidar';
 
 interface ProgressInfo {
   progress: number;
@@ -65,10 +67,11 @@ export function broadcastProgress(progress: ProgressInfo): void {
 }
 
 /**
- * Setup file system watcher for Claude projects folder using chokidar
+ * Setup file system watcher for Claude projects folder using fs.watch recursive.
+ * On macOS this uses FSEvents (0 fd consumption). Replaces chokidar which
+ * consumed 1 kqueue fd per file, causing EMFILE on larger installations.
  */
 export async function setupProjectsWatcher(): Promise<void> {
-  const chokidar = (await import('chokidar')).default;
   const claudeProjectsPath = path.join(os.homedir(), '.claude', 'projects');
 
   const existingWatcher = getProjectsWatcher();
@@ -77,28 +80,14 @@ export async function setupProjectsWatcher(): Promise<void> {
   }
 
   try {
-    // Initialize chokidar watcher with optimized settings
-    const projectsWatcher: FSWatcher = chokidar.watch(claudeProjectsPath, {
-      ignored: [
-        '**/node_modules/**',
-        '**/.git/**',
-        '**/dist/**',
-        '**/build/**',
-        '**/*.tmp',
-        '**/*.swp',
-        '**/.DS_Store',
-      ],
-      persistent: true,
-      ignoreInitial: true, // Don't fire events for existing files on startup
-      followSymlinks: false,
-      depth: 10, // Reasonable depth limit
-      awaitWriteFinish: {
-        stabilityThreshold: 100, // Wait 100ms for file to stabilize
-        pollInterval: 50,
-      },
-    });
-
+    const projectsWatcher = fs.watch(claudeProjectsPath, { recursive: true, persistent: true });
     setProjectsWatcher(projectsWatcher);
+
+    // Error rate limiting — suppress repeated EMFILE spam
+    let errorCount = 0;
+    let lastErrorLoggedAt = 0;
+    const ERROR_LOG_INTERVAL_MS = 60_000;
+    let watcherDegraded = false;
 
     // Cache of last known projects list for lightweight change notifications
     let lastKnownProjects: ReturnType<typeof projectService.listProjects> extends Promise<infer T>
@@ -246,19 +235,51 @@ export async function setupProjectsWatcher(): Promise<void> {
         log.warn('projects-watcher failed to seed cache:', { err });
       });
 
-    // Set up event listeners
-    projectsWatcher
-      .on('add', (filePath: string) => debouncedStructuralUpdate('add', filePath))
-      .on('change', (filePath: string) => debouncedChangeNotify(filePath))
-      .on('unlink', (filePath: string) => debouncedStructuralUpdate('unlink', filePath))
-      .on('addDir', (dirPath: string) => debouncedStructuralUpdate('addDir', dirPath))
-      .on('unlinkDir', (dirPath: string) => debouncedStructuralUpdate('unlinkDir', dirPath))
-      .on('error', (error: unknown) => {
-        log.error('Chokidar watcher error:', { err: error });
-      })
-      .on('ready', () => {
-        // Watcher is ready
-      });
+    // Set up event listener
+    // fs.watch emits (eventType, filename) where filename is relative to watched root.
+    // 'rename' = add/delete, 'change' = modify
+    projectsWatcher.on('change', (eventType, filename) => {
+      if (!filename) return;
+      const basename = path.basename(filename.toString());
+      if (basename === '.DS_Store') return;
+
+      const filePath = path.join(claudeProjectsPath, filename.toString());
+
+      if (eventType === 'rename') {
+        // rename can mean add or delete — treat as structural change
+        debouncedStructuralUpdate('rename', filePath);
+      } else {
+        // change — file content modified (e.g. JSONL append)
+        debouncedChangeNotify(filePath);
+      }
+    });
+
+    projectsWatcher.on('error', (error: unknown) => {
+      errorCount++;
+      const now = Date.now();
+
+      // Rate-limit error logging: at most once per minute
+      if (now - lastErrorLoggedAt >= ERROR_LOG_INTERVAL_MS) {
+        const suppressed = errorCount - 1;
+        log.error('Projects watcher error:', {
+          err: error,
+          ...(suppressed > 0 && { suppressedSinceLastLog: suppressed }),
+        });
+        errorCount = 0;
+        lastErrorLoggedAt = now;
+      }
+
+      // Auto-degrade after sustained errors
+      if (!watcherDegraded && errorCount >= 5) {
+        watcherDegraded = true;
+        log.warn('Projects watcher degraded due to repeated errors — closing watcher.');
+        projectsWatcher.close();
+      }
+    });
+
+    log.info('Projects watcher active (fs.watch recursive)', {
+      path: claudeProjectsPath,
+    });
   } catch (error) {
     log.error('Failed to setup projects watcher:', { err: error });
   }

@@ -10,7 +10,6 @@ import { WebSocket } from 'ws';
 import { transformToContractEvents } from '@server/ws/adapters/index';
 
 import type { HarnessWatchdog } from '@server/harness/watchdog';
-import type { FSWatcher } from 'chokidar';
 import type { Express } from 'express';
 import type { Server as HttpServer } from 'http';
 import type { IPty } from 'node-pty';
@@ -29,8 +28,8 @@ export interface PtySessionInfo {
   sessionId?: string;
 }
 
-// File system watcher for projects folder
-let projectsWatcher: FSWatcher | null = null;
+// File system watcher for projects folder (fs.FSWatcher or chokidar FSWatcher)
+let projectsWatcher: { close(): unknown } | null = null;
 
 // Connected WebSocket clients for broadcasting
 const connectedClients = new Set<WebSocket>();
@@ -64,11 +63,11 @@ let harnessWatchdog: HarnessWatchdog | null = null;
 
 // Getters and setters for mutable state
 
-export function getProjectsWatcher(): FSWatcher | null {
+export function getProjectsWatcher(): { close(): unknown } | null {
   return projectsWatcher;
 }
 
-export function setProjectsWatcher(watcher: FSWatcher | null): void {
+export function setProjectsWatcher(watcher: { close(): unknown } | null): void {
   projectsWatcher = watcher;
 }
 

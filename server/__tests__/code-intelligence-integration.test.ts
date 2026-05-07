@@ -1,8 +1,8 @@
 /**
- * Code Intelligence — Watcher + Indexer Integration Tests (P3-2)
+ * Code Intelligence — Watcher + Indexer Integration Tests
  *
- * Tests the end-to-end flow: file add → index → query, file change → re-index,
- * file delete → cleanup. Uses mocked chokidar + real store (in-memory SQLite)
+ * Tests the end-to-end flow: initial scan → index → query, live change → re-index,
+ * live delete → cleanup. Uses mocked fs.watch + readdirp + real store (in-memory SQLite)
  * + mocked parser registry that returns pre-built trees.
  *
  * Pattern: jest.unstable_mockModule (ESM) + dynamic import
@@ -21,25 +21,87 @@ import type {
   ExtractedSymbol,
 } from '@server/code-intelligence/types';
 
-// ── Mock chokidar ──────────────────────────────────────────────────────────
+// ── Mock fs (fs.watch + fs.stat) ──────────────────────────────────────────
 
 class MockFSWatcher extends EventEmitter {
   closed = false;
-  async close(): Promise<void> {
+  close(): void {
     this.closed = true;
     this.removeAllListeners();
   }
 }
 
-let mockWatcher: MockFSWatcher;
+let mockFsWatcher: MockFSWatcher;
+const mockFileContents = new Map<string, string>();
 
-const watchFn = jest.fn(() => {
-  mockWatcher = new MockFSWatcher();
-  return mockWatcher;
+jest.unstable_mockModule('node:fs', () => {
+  return {
+    default: {
+      watch: jest.fn(() => {
+        mockFsWatcher = new MockFSWatcher();
+        return mockFsWatcher;
+      }),
+      stat: jest.fn((filePath: string, cb: (err: Error | null) => void) => {
+        if (mockFileContents.has(filePath)) {
+          cb(null);
+        } else {
+          cb(Object.assign(new Error('ENOENT'), { code: 'ENOENT' }));
+        }
+      }),
+      readFileSync: (filePath: string) => {
+        if (mockFileContents.has(filePath)) {
+          return mockFileContents.get(filePath);
+        }
+        throw Object.assign(new Error(`ENOENT: no such file: ${filePath}`), { code: 'ENOENT' });
+      },
+      statSync: (filePath: string) => {
+        if (mockFileContents.has(filePath)) {
+          return { size: mockFileContents.get(filePath)!.length, mtimeMs: Date.now() };
+        }
+        throw Object.assign(new Error(`ENOENT: no such file: ${filePath}`), { code: 'ENOENT' });
+      },
+    },
+    readFileSync: (filePath: string) => {
+      if (mockFileContents.has(filePath)) {
+        return mockFileContents.get(filePath);
+      }
+      throw Object.assign(new Error(`ENOENT: no such file: ${filePath}`), { code: 'ENOENT' });
+    },
+    statSync: (filePath: string) => {
+      if (mockFileContents.has(filePath)) {
+        return { size: mockFileContents.get(filePath)!.length, mtimeMs: Date.now() };
+      }
+      throw Object.assign(new Error(`ENOENT: no such file: ${filePath}`), { code: 'ENOENT' });
+    },
+  };
 });
 
-jest.unstable_mockModule('chokidar', () => ({
-  default: { watch: watchFn },
+// ── Mock readdirp ──────────────────────────────────────────────────────────
+
+interface MockEntry {
+  basename: string;
+  fullPath: string;
+}
+
+let readdirpEntries: MockEntry[] = [];
+
+jest.unstable_mockModule('readdirp', () => ({
+  readdirp: jest.fn((_root: string, _opts: unknown) => {
+    const entries = [...readdirpEntries];
+    let index = 0;
+    return {
+      [Symbol.asyncIterator]() {
+        return {
+          async next() {
+            if (index < entries.length) {
+              return { done: false, value: entries[index++] };
+            }
+            return { done: true, value: undefined };
+          },
+        };
+      },
+    };
+  }),
 }));
 
 // ── Mock logger ───────────────────────────────────────────────────────────
@@ -54,45 +116,6 @@ const mockLogInstance = {
 jest.unstable_mockModule('@server/utils/logger', () => ({
   createLogger: jest.fn(() => mockLogInstance),
 }));
-
-// ── Mock fs for indexer ─────────────────────────────────────────────────
-
-const mockFileContents = new Map<string, string>();
-
-jest.unstable_mockModule('fs', () => {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-imports
-  const actual = jest.requireActual('fs') as typeof import('fs');
-  return {
-    ...actual,
-    default: {
-      ...actual,
-      readFileSync: (filePath: string, _encoding?: string) => {
-        if (mockFileContents.has(filePath)) {
-          return mockFileContents.get(filePath);
-        }
-        throw Object.assign(new Error(`ENOENT: no such file: ${filePath}`), { code: 'ENOENT' });
-      },
-      statSync: (filePath: string) => {
-        if (mockFileContents.has(filePath)) {
-          return { size: mockFileContents.get(filePath)!.length, mtimeMs: Date.now() };
-        }
-        throw Object.assign(new Error(`ENOENT: no such file: ${filePath}`), { code: 'ENOENT' });
-      },
-    },
-    readFileSync: (filePath: string, _encoding?: string) => {
-      if (mockFileContents.has(filePath)) {
-        return mockFileContents.get(filePath);
-      }
-      throw Object.assign(new Error(`ENOENT: no such file: ${filePath}`), { code: 'ENOENT' });
-    },
-    statSync: (filePath: string) => {
-      if (mockFileContents.has(filePath)) {
-        return { size: mockFileContents.get(filePath)!.length, mtimeMs: Date.now() };
-      }
-      throw Object.assign(new Error(`ENOENT: no such file: ${filePath}`), { code: 'ENOENT' });
-    },
-  };
-});
 
 // ── Mock parser registry ──────────────────────────────────────────────────
 
@@ -173,7 +196,7 @@ describe('Watcher + Indexer Integration', () => {
 
     mockFileContents.clear();
     mockParseResults.clear();
-    watchFn.mockClear();
+    readdirpEntries = [];
     mockTree.delete.mockClear();
     jest.useFakeTimers();
   });
@@ -183,9 +206,8 @@ describe('Watcher + Indexer Integration', () => {
     jest.useRealTimers();
   });
 
-  describe('File add → index flow', () => {
-    it('indexes a new file added by the watcher and makes symbols queryable', async () => {
-      // Set up mock file
+  describe('Initial scan → index flow', () => {
+    it('indexes files discovered during initial readdirp scan', async () => {
       const filePath = `${projectPath}/src/service.ts`;
       mockFileContents.set(filePath, 'export class MyService {}');
       mockParseResults.set(filePath, {
@@ -205,17 +227,11 @@ describe('Watcher + Indexer Integration', () => {
         imports: [],
       });
 
+      // Configure readdirp to return this file during initial scan
+      readdirpEntries = [{ basename: 'service.ts', fullPath: filePath }];
+
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
-
-      // Simulate file being discovered during initial scan
-      mockWatcher.emit('add', filePath);
-      mockWatcher.emit('ready');
-
-      // Fast-forward past debounce
-      jest.advanceTimersByTime(600);
-      await Promise.resolve();
-      await Promise.resolve(); // Additional tick for async indexer
 
       // Verify the file was indexed and queryable
       const project = store.getProject(projectPath);
@@ -271,16 +287,13 @@ describe('Watcher + Indexer Integration', () => {
         imports: [{ source: './utils', isRelative: true }],
       });
 
+      readdirpEntries = [
+        { basename: 'utils.ts', fullPath: utilsPath },
+        { basename: 'app.ts', fullPath: appPath },
+      ];
+
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
-
-      mockWatcher.emit('add', utilsPath);
-      mockWatcher.emit('add', appPath);
-      mockWatcher.emit('ready');
-
-      jest.advanceTimersByTime(600);
-      await Promise.resolve();
-      await Promise.resolve();
 
       const project = store.getProject(projectPath);
       expect(project).toBeDefined();
@@ -298,11 +311,11 @@ describe('Watcher + Indexer Integration', () => {
     });
   });
 
-  describe('File change → re-index flow', () => {
+  describe('Live change → re-index flow', () => {
     it('re-indexes a modified file with updated symbols', async () => {
       const filePath = `${projectPath}/src/service.ts`;
 
-      // Initial content
+      // Initial content via readdirp scan
       mockFileContents.set(filePath, 'export class OldName {}');
       mockParseResults.set(filePath, {
         symbols: [
@@ -320,23 +333,17 @@ describe('Watcher + Indexer Integration', () => {
         references: [],
         imports: [],
       });
+      readdirpEntries = [{ basename: 'service.ts', fullPath: filePath }];
 
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
-
-      // Initial add
-      mockWatcher.emit('add', filePath);
-      mockWatcher.emit('ready');
-      jest.advanceTimersByTime(600);
-      await Promise.resolve();
-      await Promise.resolve();
 
       // Verify initial state
       const project = store.getProject(projectPath)!;
       let outline = store.getFileOutline(project.id, 'src/service.ts');
       expect(outline[0].name).toBe('OldName');
 
-      // Now "modify" the file — new content with different hash
+      // Now "modify" the file — new content with different symbols
       mockFileContents.set(filePath, 'export class NewName { hello() {} }');
       mockParseResults.set(filePath, {
         symbols: [
@@ -365,8 +372,9 @@ describe('Watcher + Indexer Integration', () => {
         imports: [],
       });
 
-      // Emit change event
-      mockWatcher.emit('change', filePath);
+      // Emit live change event (fs.watch format)
+      mockFsWatcher.emit('change', 'change', 'src/service.ts');
+
       jest.advanceTimersByTime(600);
       await Promise.resolve();
       await Promise.resolve();
@@ -382,8 +390,8 @@ describe('Watcher + Indexer Integration', () => {
     });
   });
 
-  describe('File delete → cleanup flow', () => {
-    it('removes file data from the index on unlink', async () => {
+  describe('Live delete → cleanup flow', () => {
+    it('removes file data from the index on rename (file gone)', async () => {
       const filePath = `${projectPath}/src/deleted.ts`;
 
       mockFileContents.set(filePath, 'export const toBeDeleted = 42;');
@@ -403,24 +411,19 @@ describe('Watcher + Indexer Integration', () => {
         references: [],
         imports: [],
       });
+      readdirpEntries = [{ basename: 'deleted.ts', fullPath: filePath }];
 
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
-
-      // Initial add
-      mockWatcher.emit('add', filePath);
-      mockWatcher.emit('ready');
-      jest.advanceTimersByTime(600);
-      await Promise.resolve();
-      await Promise.resolve();
 
       // Verify file is indexed
       const project = store.getProject(projectPath)!;
       expect(store.getFile(project.id, 'src/deleted.ts')).toBeDefined();
 
-      // Simulate file deletion
+      // Simulate file deletion: remove from mockFileContents, emit rename
       mockFileContents.delete(filePath);
-      mockWatcher.emit('unlink', filePath);
+      mockFsWatcher.emit('change', 'rename', 'src/deleted.ts');
+
       jest.advanceTimersByTime(600);
       await Promise.resolve();
       await Promise.resolve();
@@ -451,15 +454,10 @@ describe('Watcher + Indexer Integration', () => {
         references: [],
         imports: [],
       });
+      readdirpEntries = [{ basename: 'temp.ts', fullPath: filePath }];
 
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
-
-      mockWatcher.emit('add', filePath);
-      mockWatcher.emit('ready');
-      jest.advanceTimersByTime(600);
-      await Promise.resolve();
-      await Promise.resolve();
 
       const project = store.getProject(projectPath)!;
 
@@ -469,7 +467,8 @@ describe('Watcher + Indexer Integration', () => {
 
       // Delete the file
       mockFileContents.delete(filePath);
-      mockWatcher.emit('unlink', filePath);
+      mockFsWatcher.emit('change', 'rename', 'src/temp.ts');
+
       jest.advanceTimersByTime(600);
       await Promise.resolve();
       await Promise.resolve();
@@ -483,7 +482,7 @@ describe('Watcher + Indexer Integration', () => {
   });
 
   describe('Indexing progress tracking', () => {
-    it('reports indexing progress during initial scan', async () => {
+    it('reports indexing progress after initial scan', async () => {
       const file1 = `${projectPath}/src/a.ts`;
       const file2 = `${projectPath}/src/b.ts`;
 
@@ -521,24 +520,20 @@ describe('Watcher + Indexer Integration', () => {
         references: [],
         imports: [],
       });
+      readdirpEntries = [
+        { basename: 'a.ts', fullPath: file1 },
+        { basename: 'b.ts', fullPath: file2 },
+      ];
 
       const watcher = new CodeIntelligenceWatcher(indexer, projectPath, extensions);
       await watcher.start();
 
-      // Add files during initial scan (before ready)
-      mockWatcher.emit('add', file1);
-      mockWatcher.emit('add', file2);
-
-      // Before ready: should report progress as not done
+      // After start completes, scan is done
       const progress = watcher.indexingProgress;
       expect(progress).not.toBeNull();
       expect(progress!.discovered).toBe(2);
-      expect(progress!.done).toBe(false);
-
-      // After ready
-      mockWatcher.emit('ready');
-      const afterReady = watcher.indexingProgress;
-      expect(afterReady!.done).toBe(true);
+      expect(progress!.done).toBe(true);
+      expect(progress!.indexed).toBe(2);
 
       await watcher.stop();
     });
