@@ -2,12 +2,14 @@ import React, { useCallback, useRef, useState, useEffect } from 'react';
 
 import CommandMenu from '@/components/CommandMenu';
 import AttachedImagesBar from '@/features/chat/components/AttachedImagesBar';
+import CacheTtlIndicator from '@/features/chat/components/CacheTtlIndicator';
 import TextareaWithHighlight from '@/features/chat/components/ChatInput/TextareaWithHighlight';
 import { useKeyboardHandlers } from '@/features/chat/components/ChatInput/useKeyboardHandlers';
 import { useMessageSubmit } from '@/features/chat/components/ChatInput/useMessageSubmit';
 import { useSelectionHandlers } from '@/features/chat/components/ChatInput/useSelectionHandlers';
 import FileDropdown from '@/features/chat/components/FileDropdown';
 import InputControls from '@/features/chat/components/InputControls';
+import { useCacheTtl } from '@/hooks/useCacheTtl';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useImageAttachments } from '@/hooks/useImageOperations';
 import { useKnowledgeMentions } from '@/hooks/useKnowledgeMentions';
@@ -146,6 +148,7 @@ function ChatInput({
   codexModel,
   claudeModel,
   opencodeModel,
+  tokenBudget,
   permissionMode,
   setPermissionMode,
   sendByCtrlEnter,
@@ -182,6 +185,9 @@ function ChatInput({
   const [debouncedInput, setDebouncedInput] = useState<string>('');
   const [slashPosition, setSlashPosition] = useState<number>(-1);
   const [frequentCommands, setFrequentCommands] = useState<string[]>([]);
+
+  // Cache TTL countdown
+  const cacheTtl = useCacheTtl(currentSessionId, tokenBudget ?? null);
 
   const {
     attachedVideo,
@@ -803,6 +809,7 @@ function ChatInput({
                 .filter((c): c is Command => c != null)
         }
       />
+      <CacheTtlIndicator cacheTtl={cacheTtl} />
       <div
         {...getRootProps()}
         onDrop={(e) => {
