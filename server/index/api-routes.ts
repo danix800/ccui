@@ -77,7 +77,7 @@ import ttsRoutes from '@server/routes/tts';
 import turnReviewsRoutes from '@server/routes/turn-reviews';
 import userRoutes from '@server/routes/user';
 import appSessionService from '@server/services/app-session-service';
-import { cleanupSessionData } from '@server/services/cleanup-service';
+import { cleanupSessionData, cleanupProjectSessions } from '@server/services/cleanup-service';
 import messageService from '@server/services/message-service';
 import projectService from '@server/services/project-service';
 import sessionService from '@server/services/session-service';
@@ -1169,6 +1169,23 @@ export function mountRoutes(app: Application, _PORT: number): void {
       try {
         const { projectName } = req.params;
         log.info(`[API] Deleting all sessions from project: ${projectName}`);
+
+        // Clean up in-memory and DB resources for all sessions in this project.
+        try {
+          const projectPath = await extractProjectDirectory(projectName).catch(() =>
+            projectName!.replace(/-/g, '/')
+          );
+          const sessions = await appSessionRepository.findByProject(projectPath);
+          const sessionIds = sessions.map((s) => s.app_session_id);
+          if (sessionIds.length > 0) {
+            cleanupProjectSessions(sessionIds);
+          }
+        } catch (cleanupErr) {
+          log.warn('[API] Failed to clean up session resources during deleteAllSessions:', {
+            err: cleanupErr,
+          });
+        }
+
         await deleteAllSessions(projectName);
         log.info(`[API] All sessions deleted from project ${projectName}`);
         res.json({ success: true });
