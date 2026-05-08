@@ -13,6 +13,7 @@ import { useEffect, useMemo, useState } from 'react';
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 interface MessageLike {
+  type?: string;
   role?: string;
   timestamp?: string | number | Date;
 }
@@ -30,8 +31,9 @@ export function useCacheTtl(messages: MessageLike[]): CacheTtlState {
   // Find the last assistant message timestamp
   const lastActivityAt = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i].role === 'assistant') {
-        const ts = new Date(messages[i].timestamp as string | number).getTime();
+      const msg = messages[i];
+      if ((msg.type ?? msg.role) === 'assistant') {
+        const ts = new Date(msg.timestamp as string | number).getTime();
         if (Number.isFinite(ts)) return ts;
       }
     }
