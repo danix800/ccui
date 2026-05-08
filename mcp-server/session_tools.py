@@ -151,7 +151,8 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
         enable_permission_hook: Optional[bool] = False,
         wait_for_session_id: Optional[bool] = True,
         parent_app_session_id: Optional[str] = None,
-        parent_project_path: Optional[str] = None
+        parent_project_path: Optional[str] = None,
+        linked_session_ids: Optional[list] = None,
     ) -> str:
         """
         Create a new session and send an initial message.
@@ -172,6 +173,9 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
             wait_for_session_id: Poll until sessionId is available (default: True)
             parent_app_session_id: YOUR app-session-id (from <session-context>). Required for child to reply.
             parent_project_path: YOUR project-path (from <session-context>). Required for child to reply.
+            linked_session_ids: Optional list of app-session-ids to link for cross-session
+                knowledge sharing. The new session's first turn will have access to
+                session-scoped knowledge from these sessions. Bidirectional links are created.
         """
         try:
             # Append parent session context and reply instructions to initial_message
@@ -217,6 +221,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
                         "fromProjectPath": from_project_path,
                         "parentSessionId": parent_app_session_id or None,
                         "fromSessionId": os.environ.get("APP_SESSION_ID", "") or None,
+                        "linkedSessionIds": linked_session_ids or None,
                     },
                     timeout=30.0
                 )
