@@ -9,6 +9,7 @@ import GCTab from '@/components/debug/GCTab';
 import ListenersTab from '@/components/debug/ListenersTab';
 import McpToolsTab from '@/components/debug/McpToolsTab';
 import MemoryTab from '@/components/debug/MemoryTab';
+import PerformanceTab from '@/components/debug/PerformanceTab';
 import StressTestTab from '@/components/debug/StressTestTab';
 import {
   useMemoryDebug,
@@ -19,7 +20,16 @@ import {
 } from '@/hooks/useMemoryDebug';
 import { bringToFront } from '@/utils/windowZIndex';
 
-type TabId = 'memory' | 'gc' | 'listeners' | 'stress' | 'dev' | 'costs' | 'context' | 'mcpTools';
+type TabId =
+  | 'memory'
+  | 'gc'
+  | 'listeners'
+  | 'stress'
+  | 'dev'
+  | 'costs'
+  | 'perf'
+  | 'context'
+  | 'mcpTools';
 
 interface MemoryDebugWindowProps {
   onClose: () => void;
@@ -32,6 +42,7 @@ const TAB_IDS: TabId[] = [
   'listeners',
   'stress',
   'costs',
+  'perf',
   'context',
   'mcpTools',
 ];
@@ -82,6 +93,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     stress: t('debug.tabs.stress'),
     dev: t('debug.tabs.dev'),
     costs: t('debug.tabs.costs'),
+    perf: 'Performance',
     context: t('debug.tabs.context'),
     mcpTools: t('debug.tabs.mcpTools'),
   };
@@ -401,6 +413,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
           )}
           {tab === 'dev' && <DevTab />}
           {tab === 'costs' && <CostsTab />}
+          {tab === 'perf' && <PerformanceTab />}
           {tab === 'context' && <ContextTab />}
           {tab === 'mcpTools' && <McpToolsTab />}
         </div>
