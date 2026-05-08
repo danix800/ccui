@@ -18,7 +18,6 @@ type CopyButtonComponent = React.ComponentType<{
 
 interface MessageTimestampProps {
   CopyButton?: CopyButtonComponent;
-  isGrouped?: boolean;
   message?: UiMessage;
   jumpLink?: string | null;
   /** Cache TTL remaining ms — shown as countdown next to timestamp */
@@ -37,7 +36,6 @@ interface MessageTimestampProps {
  */
 const MessageTimestamp: React.FC<MessageTimestampProps> = ({
   message,
-  isGrouped,
   CopyButton,
   jumpLink,
   cacheTtlMs,
@@ -95,15 +93,13 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
 
   return (
     <>
-      <div
-        className={`flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mt-1 ${isGrouped ? 'opacity-0 group-hover:opacity-100' : ''}`}
-      >
+      <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
         <MessageMetadataTooltip message={message}>
           <span>
             {message.timestamp ? formatMessageTimestamp(message.timestamp, yesterdayLabel) : ''}
             {cacheTtlMs != null && cacheTtlMs > 0 && (
               <span className="text-emerald-600 dark:text-emerald-400 ml-1">
-                ·{Math.floor(cacheTtlMs / 60000)}m
+                · {Math.floor(cacheTtlMs / 60000)}m
                 {String(Math.ceil((cacheTtlMs % 60000) / 1000)).padStart(2, '0')}s
               </span>
             )}

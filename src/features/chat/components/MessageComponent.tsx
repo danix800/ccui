@@ -1516,7 +1516,6 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             {!isThinking && (
               <MessageTimestamp
                 message={message as React.ComponentProps<typeof MessageTimestamp>['message']}
-                isGrouped={isGrouped}
                 CopyButton={CopyButton}
                 jumpLink={extractJumpSessionId(
                   message.toolName,
