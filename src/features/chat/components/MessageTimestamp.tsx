@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 
 import TTSButton from '@/components/shared/TTSButton';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
+import { formatTtft, formatTps, useResponseMetrics } from '@/hooks/useResponseMetrics';
 import { formatMessageTimestamp } from '@/utils/dateUtils';
 
 import type { TurnReview } from '@/hooks/useTurnReviews';
@@ -22,6 +23,8 @@ interface MessageTimestampProps {
   jumpLink?: string | null;
   /** Cache TTL remaining ms — shown as countdown next to timestamp */
   cacheTtlMs?: number | null;
+  /** Provider session ID for response metrics lookup */
+  sessionId?: string;
   // Turn review props (only set when this message is the last in a turn)
   turnIndex?: number;
   turnReview?: TurnReview;
@@ -39,6 +42,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
   CopyButton,
   jumpLink,
   cacheTtlMs,
+  sessionId,
   turnIndex,
   turnReview,
   turnReviewSubmitting,
@@ -50,6 +54,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
   const [pendingRating, setPendingRating] = useState<'good' | 'poor' | null>(null);
   const [reason, setReason] = useState('');
   const [showInput, setShowInput] = useState(false);
+  const metrics = useResponseMetrics(sessionId);
 
   const hasTurnReview = turnIndex !== undefined && onTurnReviewSubmit;
 
@@ -101,6 +106,11 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
               <span className="text-emerald-600 dark:text-emerald-400 ml-1">
                 · {Math.floor(cacheTtlMs / 60000)}m
                 {String(Math.ceil((cacheTtlMs % 60000) / 1000)).padStart(2, '0')}s
+              </span>
+            )}
+            {message.type === 'assistant' && metrics && metrics.tps > 0 && (
+              <span className="text-violet-600 dark:text-violet-400 ml-1">
+                · {formatTtft(metrics.ttftMs)} · {formatTps(metrics.tps)}
               </span>
             )}
           </span>

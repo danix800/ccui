@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { handleWsEvent } from '@/handlers/messageHandlers/contractEventHandler';
+import { setResponseMetrics } from '@/hooks/useResponseMetrics';
 
 import type { PendingViewSession, SafeJsonResult } from '@/features/chat/types';
 import type { MessageHandlerDeps } from '@/types/messageHandlers';
@@ -192,6 +193,7 @@ export function useMessageProcessor<
         : undefined,
       onSessionInactive,
       onSessionNotProcessing,
+      onResponseMetrics: setResponseMetrics,
       authenticatedFetch: (url, options) => {
         return authenticatedFetch(url, cast<FetchOptions | undefined>(asUnknown(options)));
       },

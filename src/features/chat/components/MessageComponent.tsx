@@ -398,7 +398,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     onPreviewImage,
     pendingPermissionRequests,
     onKnowledgeFeedback,
-    sessionId: _sessionId,
+    sessionId,
     turnIndex,
     turnReview,
     turnReviewSubmitting,
@@ -1523,6 +1523,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                   message.toolInput
                 )}
                 cacheTtlMs={cacheTtlMs}
+                sessionId={sessionId}
                 turnIndex={turnIndex}
                 turnReview={turnReview}
                 turnReviewSubmitting={turnReviewSubmitting}
