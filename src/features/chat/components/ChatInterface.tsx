@@ -1797,7 +1797,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                               onTurnReviewSubmit={handleTurnReviewSubmit}
                               onTurnReviewDelete={handleTurnReviewDelete}
                               cacheTtlMs={
-                                index === visibleMessages.length - 1
+                                index === visibleMessages.length - 1 && !isLoading
                                   ? cacheTtl.remainingMs
                                   : undefined
                               }
