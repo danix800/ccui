@@ -21,6 +21,7 @@ import {
   trackAssistantMessage,
 } from '@server/claude-sdk/suggestion';
 import { appSessionDb } from '@server/database/app-sessions';
+import { responseMetricsDb } from '@server/database/response-metrics';
 import { tokenUsageDb } from '@server/database/token-usage';
 import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
@@ -156,6 +157,113 @@ function sendTransformedMessage(
  * Key: provider sessionId (or appSessionId)
  */
 const lastKnownTokens = new Map<string, TokenCounts>();
+
+// --- Response metrics timing tracking ---
+interface QueryTimingState {
+  queryStartTime: number;
+  firstTokenTime: number | null;
+  completionTime: number | null;
+  model: string | null;
+}
+const queryTimings = new Map<string, QueryTimingState>();
+
+/**
+ * Mark the start of a new query for a session (called on `user` message).
+ */
+function startQueryTiming(sessionId: string): void {
+  queryTimings.set(sessionId, {
+    queryStartTime: Date.now(),
+    firstTokenTime: null,
+    completionTime: null,
+    model: null,
+  });
+}
+
+/**
+ * Mark the first token arrival for a session (called on first `assistant` message after query start).
+ */
+function markFirstToken(sessionId: string): void {
+  const timing = queryTimings.get(sessionId);
+  if (timing && timing.firstTokenTime === null) {
+    timing.firstTokenTime = Date.now();
+  }
+}
+
+/**
+ * Mark the completion time (called at end_turn) without finalizing.
+ * Returns preliminary metrics (TTFT + latency, no TPS).
+ */
+function markCompletion(sessionId: string): { ttftMs: number; totalLatencyMs: number } | null {
+  const timing = queryTimings.get(sessionId);
+  if (!timing) return null;
+
+  timing.completionTime = Date.now();
+  const totalLatencyMs = timing.completionTime - timing.queryStartTime;
+  const ttftMs = timing.firstTokenTime
+    ? timing.firstTokenTime - timing.queryStartTime
+    : totalLatencyMs;
+
+  return { ttftMs, totalLatencyMs };
+}
+
+/**
+ * Finalize metrics on result message: compute TPS from output tokens and record to DB.
+ * Returns the computed metrics or null if timing data is incomplete.
+ */
+function finalizeQueryMetrics(
+  sessionId: string,
+  outputTokensDelta: number,
+  inputTokensDelta: number,
+  model: string
+): { ttftMs: number; tps: number; totalLatencyMs: number } | null {
+  const timing = queryTimings.get(sessionId);
+  if (!timing) return null;
+
+  const endTime = timing.completionTime || Date.now();
+  const totalLatencyMs = endTime - timing.queryStartTime;
+  const ttftMs = timing.firstTokenTime
+    ? timing.firstTokenTime - timing.queryStartTime
+    : totalLatencyMs;
+
+  // TPS = outputTokens / ((completedTime - firstTokenTime) / 1000)
+  let tps = 0;
+  if (timing.firstTokenTime && outputTokensDelta > 0) {
+    const streamDurationSec = (endTime - timing.firstTokenTime) / 1000;
+    if (streamDurationSec > 0) {
+      tps = outputTokensDelta / streamDurationSec;
+    }
+  }
+
+  // Record to database
+  responseMetricsDb.record({
+    sessionId,
+    model,
+    ttftMs,
+    tps,
+    totalLatencyMs,
+    outputTokens: outputTokensDelta,
+    inputTokens: inputTokensDelta,
+  });
+
+  // Clean up timing state
+  queryTimings.delete(sessionId);
+
+  log.debug('Finalized response metrics', {
+    session: sessionId.slice(0, 12),
+    ttftMs,
+    tps: Math.round(tps),
+    totalLatencyMs,
+  });
+
+  return { ttftMs, tps, totalLatencyMs };
+}
+
+/**
+ * Clean up timing state for a session.
+ */
+export function cleanupQueryTiming(sessionId: string): void {
+  queryTimings.delete(sessionId);
+}
 
 /**
  * Remove cached token counters for a session to prevent memory leaks.
@@ -371,6 +479,8 @@ export function processMessage({
     const earlySessionId = capturedSessionId || sessionId || null;
     if (isPersistent && msg.type === 'user' && earlySessionId) {
       abortSuggestion(earlySessionId);
+      // Start response metrics timing for this query
+      startQueryTiming(earlySessionId);
     }
   }
 
@@ -481,6 +591,11 @@ export function processMessage({
   // immediately instead of waiting for the delayed 'result' summary message.
   const shouldBreak = false;
   if (isPersistent && msg.type === 'assistant') {
+    // Mark first token for response metrics (only top-level messages)
+    const parentToolUseId = (msg as { parent_tool_use_id?: string | null }).parent_tool_use_id;
+    if (currentSessionId && !parentToolUseId) {
+      markFirstToken(currentSessionId);
+    }
     // Track assistant message text for suggestion context
     const assistantMsg = msg as {
       message?: { stop_reason?: string; content?: Array<{ type: string; text?: string }> };
@@ -496,11 +611,16 @@ export function processMessage({
       updateSessionStatus(currentSessionId, 'completed');
       notifySessionCompleted(currentSessionId, options.cwd || process.cwd());
       const maybeSender = ws as { send?: (data: unknown) => void };
+
+      // Snapshot completion time for response metrics (finalized at 'result' with token data)
+      const prelimMetrics = markCompletion(currentSessionId);
+
       maybeSender.send?.({
         type: 'claude-complete',
         sessionId: currentSessionId,
         exitCode: 0,
         isNewSession: false,
+        ...(prelimMetrics && { responseMetrics: prelimMetrics }),
       });
 
       // Generate prompt suggestion asynchronously (best-effort)
@@ -510,12 +630,47 @@ export function processMessage({
 
   // Handle result messages (token accounting)
   if (msg.type === 'result') {
+    // Capture pre-update token state for response metrics delta computation
+    const preResultTokens = currentSessionId ? lastKnownTokens.get(currentSessionId) : undefined;
+
     handleTokenBudget(
       ws as { send?: (data: unknown) => void },
       message,
       currentSessionId || null,
       options
     );
+
+    // Finalize response metrics with token data from result message
+    if (isPersistent && currentSessionId && queryTimings.has(currentSessionId)) {
+      const tokenBudget = isResultMessage(message) ? extractTokenBudget(message) : null;
+      if (tokenBudget) {
+        const outputDelta = preResultTokens
+          ? Math.max(0, tokenBudget.cumulative.outputTokens - preResultTokens.outputTokens)
+          : tokenBudget.cumulative.outputTokens;
+        const inputDelta = preResultTokens
+          ? Math.max(0, tokenBudget.cumulative.inputTokens - preResultTokens.inputTokens)
+          : tokenBudget.cumulative.inputTokens;
+
+        const metrics = finalizeQueryMetrics(
+          currentSessionId,
+          outputDelta,
+          inputDelta,
+          tokenBudget.model
+        );
+
+        // Send response-metrics event with full data (including TPS)
+        if (metrics) {
+          const maybeSender = ws as { send?: (data: unknown) => void };
+          maybeSender.send?.({
+            type: 'response-metrics',
+            sessionId: currentSessionId,
+            ttftMs: metrics.ttftMs,
+            tps: metrics.tps,
+            totalLatencyMs: metrics.totalLatencyMs,
+          });
+        }
+      }
+    }
 
     if (isPersistent && currentSessionId) {
       // Ensure status is completed even if we didn't see an end_turn assistant
