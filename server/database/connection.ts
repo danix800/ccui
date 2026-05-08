@@ -1317,6 +1317,32 @@ const runMigrations = (): void => {
         db.exec('DROP TABLE action_usage');
       }
     }
+
+    // Migration: Create response_metrics table for model speed observability
+    {
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='response_metrics'")
+        .all() as TableInfo[];
+      if (tables.length === 0) {
+        log.info('Running migration: Creating response_metrics table');
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS response_metrics (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL,
+            model TEXT NOT NULL,
+            ttft_ms REAL NOT NULL,
+            tps REAL NOT NULL,
+            total_latency_ms REAL NOT NULL,
+            output_tokens INTEGER DEFAULT 0,
+            input_tokens INTEGER DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+          );
+          CREATE INDEX IF NOT EXISTS idx_response_metrics_session ON response_metrics(session_id);
+          CREATE INDEX IF NOT EXISTS idx_response_metrics_model ON response_metrics(model);
+          CREATE INDEX IF NOT EXISTS idx_response_metrics_created ON response_metrics(created_at);
+        `);
+      }
+    }
   } catch (error) {
     const err = error as Error;
     log.error('Error running migrations', { err });

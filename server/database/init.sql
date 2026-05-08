@@ -424,3 +424,20 @@ CREATE TABLE IF NOT EXISTS harness_dependencies (
 CREATE INDEX IF NOT EXISTS idx_harness_deps_source ON harness_dependencies(source_type, source_id);
 CREATE INDEX IF NOT EXISTS idx_harness_deps_target ON harness_dependencies(depends_on_type, depends_on_id);
 CREATE INDEX IF NOT EXISTS idx_harness_deps_deleted ON harness_dependencies(deleted_at);
+
+-- Response metrics table for model speed observability (TTFT, TPS, latency)
+CREATE TABLE IF NOT EXISTS response_metrics (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    model TEXT NOT NULL,
+    ttft_ms REAL NOT NULL,
+    tps REAL NOT NULL,
+    total_latency_ms REAL NOT NULL,
+    output_tokens INTEGER DEFAULT 0,
+    input_tokens INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_response_metrics_session ON response_metrics(session_id);
+CREATE INDEX IF NOT EXISTS idx_response_metrics_model ON response_metrics(model);
+CREATE INDEX IF NOT EXISTS idx_response_metrics_created ON response_metrics(created_at);
