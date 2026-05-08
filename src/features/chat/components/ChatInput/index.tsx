@@ -9,7 +9,6 @@ import { useMessageSubmit } from '@/features/chat/components/ChatInput/useMessag
 import { useSelectionHandlers } from '@/features/chat/components/ChatInput/useSelectionHandlers';
 import FileDropdown from '@/features/chat/components/FileDropdown';
 import InputControls from '@/features/chat/components/InputControls';
-import { useCacheTtl } from '@/hooks/useCacheTtl';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useImageAttachments } from '@/hooks/useImageOperations';
 import { useKnowledgeMentions } from '@/hooks/useKnowledgeMentions';
@@ -18,6 +17,7 @@ import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 
 import type { TokenBudget } from '@/features/chat/types';
+import type { CacheTtlState } from '@/hooks/useCacheTtl';
 import type { AppChatMessage } from '@/types/ui-message';
 import type { Command } from '@/utils/commandGrouper';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
@@ -84,6 +84,7 @@ interface ChatInputProps {
   claudeModel: string;
   opencodeModel: string;
   tokenBudget?: TokenBudget;
+  cacheTtl?: CacheTtlState;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
   sendByCtrlEnter: boolean;
@@ -148,7 +149,7 @@ function ChatInput({
   codexModel,
   claudeModel,
   opencodeModel,
-  tokenBudget,
+  cacheTtl,
   permissionMode,
   setPermissionMode,
   sendByCtrlEnter,
@@ -185,9 +186,6 @@ function ChatInput({
   const [debouncedInput, setDebouncedInput] = useState<string>('');
   const [slashPosition, setSlashPosition] = useState<number>(-1);
   const [frequentCommands, setFrequentCommands] = useState<string[]>([]);
-
-  // Cache TTL countdown
-  const cacheTtl = useCacheTtl(currentSessionId, tokenBudget ?? null);
 
   const {
     attachedVideo,
@@ -809,7 +807,7 @@ function ChatInput({
                 .filter((c): c is Command => c != null)
         }
       />
-      <CacheTtlIndicator cacheTtl={cacheTtl} />
+      {cacheTtl && <CacheTtlIndicator cacheTtl={cacheTtl} />}
       <div
         {...getRootProps()}
         onDrop={(e) => {

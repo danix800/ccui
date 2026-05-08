@@ -54,6 +54,7 @@ import {
 import { useSessionMessages } from '@/features/chat/hooks/useSessionMessages';
 import { useSessionOutline } from '@/features/chat/hooks/useSessionOutline';
 import { PresentationOverlay, usePresentationMode } from '@/features/presentation';
+import { useCacheTtl } from '@/hooks/useCacheTtl';
 import { useCanvasState } from '@/hooks/useCanvasState';
 import { useCommandHandling } from '@/hooks/useCommandHandling';
 import { useFabDraggable } from '@/hooks/useFabDraggable';
@@ -346,6 +347,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   );
   const [tokenBudget, setTokenBudget] = useState<TokenBudget>(null);
   const tokenUsage = useMemo(() => getTokenUsage(tokenBudget), [tokenBudget]);
+  const cacheTtl = useCacheTtl(chatMessages);
 
   // Knowledge injection feedback
   const {
@@ -2426,6 +2428,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               claudeModel={claudeModel}
               opencodeModel={opencodeModel}
               tokenBudget={tokenUsage}
+              cacheTtl={cacheTtl}
               permissionMode={permissionMode}
               setPermissionMode={setPermissionMode}
               sendByCtrlEnter={sendByCtrlEnter}
