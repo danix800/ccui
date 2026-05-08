@@ -2,7 +2,6 @@ import React, { useCallback, useRef, useState, useEffect } from 'react';
 
 import CommandMenu from '@/components/CommandMenu';
 import AttachedImagesBar from '@/features/chat/components/AttachedImagesBar';
-import CacheTtlIndicator from '@/features/chat/components/CacheTtlIndicator';
 import TextareaWithHighlight from '@/features/chat/components/ChatInput/TextareaWithHighlight';
 import { useKeyboardHandlers } from '@/features/chat/components/ChatInput/useKeyboardHandlers';
 import { useMessageSubmit } from '@/features/chat/components/ChatInput/useMessageSubmit';
@@ -17,7 +16,6 @@ import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
 
 import type { TokenBudget } from '@/features/chat/types';
-import type { CacheTtlState } from '@/hooks/useCacheTtl';
 import type { AppChatMessage } from '@/types/ui-message';
 import type { Command } from '@/utils/commandGrouper';
 import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/models';
@@ -84,7 +82,6 @@ interface ChatInputProps {
   claudeModel: string;
   opencodeModel: string;
   tokenBudget?: TokenBudget;
-  cacheTtl?: CacheTtlState;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
   sendByCtrlEnter: boolean;
@@ -149,7 +146,6 @@ function ChatInput({
   codexModel,
   claudeModel,
   opencodeModel,
-  cacheTtl,
   permissionMode,
   setPermissionMode,
   sendByCtrlEnter,
@@ -807,7 +803,6 @@ function ChatInput({
                 .filter((c): c is Command => c != null)
         }
       />
-      {cacheTtl && <CacheTtlIndicator cacheTtl={cacheTtl} />}
       <div
         {...getRootProps()}
         onDrop={(e) => {

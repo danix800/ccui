@@ -21,6 +21,8 @@ interface MessageTimestampProps {
   isGrouped?: boolean;
   message?: UiMessage;
   jumpLink?: string | null;
+  /** Cache TTL remaining ms — shown as countdown next to timestamp */
+  cacheTtlMs?: number | null;
   // Turn review props (only set when this message is the last in a turn)
   turnIndex?: number;
   turnReview?: TurnReview;
@@ -38,6 +40,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
   isGrouped,
   CopyButton,
   jumpLink,
+  cacheTtlMs,
   turnIndex,
   turnReview,
   turnReviewSubmitting,
@@ -98,6 +101,12 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
         <MessageMetadataTooltip message={message}>
           <span>
             {message.timestamp ? formatMessageTimestamp(message.timestamp, yesterdayLabel) : ''}
+            {cacheTtlMs != null && cacheTtlMs > 0 && (
+              <span className="text-emerald-600 dark:text-emerald-400 ml-1">
+                ·{Math.floor(cacheTtlMs / 60000)}m
+                {String(Math.ceil((cacheTtlMs % 60000) / 1000)).padStart(2, '0')}s
+              </span>
+            )}
           </span>
         </MessageMetadataTooltip>
         <div className="flex items-center gap-1">

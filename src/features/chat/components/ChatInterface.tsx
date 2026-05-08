@@ -1796,6 +1796,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                               }
                               onTurnReviewSubmit={handleTurnReviewSubmit}
                               onTurnReviewDelete={handleTurnReviewDelete}
+                              cacheTtlMs={
+                                index === visibleMessages.length - 1
+                                  ? cacheTtl.remainingMs
+                                  : undefined
+                              }
                             />
                           </div>
                         </>
@@ -2428,7 +2433,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               claudeModel={claudeModel}
               opencodeModel={opencodeModel}
               tokenBudget={tokenUsage}
-              cacheTtl={cacheTtl}
               permissionMode={permissionMode}
               setPermissionMode={setPermissionMode}
               sendByCtrlEnter={sendByCtrlEnter}

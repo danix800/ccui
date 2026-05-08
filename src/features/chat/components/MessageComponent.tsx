@@ -195,6 +195,8 @@ interface MessageComponentProps {
   turnReviewSubmitting?: boolean;
   onTurnReviewSubmit?: (turnIndex: number, rating: 'good' | 'poor', reason?: string) => void;
   onTurnReviewDelete?: (turnIndex: number) => void;
+  /** Cache TTL remaining ms — passed to last message's timestamp */
+  cacheTtlMs?: number | null;
 }
 
 type UseMessagePermissionsArgs = Parameters<typeof useMessagePermissions>;
@@ -402,6 +404,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     turnReviewSubmitting,
     onTurnReviewSubmit,
     onTurnReviewDelete,
+    cacheTtlMs,
   }) => {
     const { t } = useTranslation('chat');
 
@@ -1520,6 +1523,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                   message.toolResult,
                   message.toolInput
                 )}
+                cacheTtlMs={cacheTtlMs}
                 turnIndex={turnIndex}
                 turnReview={turnReview}
                 turnReviewSubmitting={turnReviewSubmitting}
