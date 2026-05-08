@@ -26,8 +26,10 @@ export function parseTsconfigPaths(projectPath: string): PathAlias[] {
   }
 
   try {
-    // Strip comments (single-line // and multi-line /* */) for jsonc support
-    const stripped = content.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+    // Strip comments while preserving string literals (naive regex breaks on glob paths like "@/*")
+    const stripped = content.replace(/"(?:[^"\\]|\\.)*"|\/\/.*$|\/\*[\s\S]*?\*\//gm, (match) =>
+      match.startsWith('"') ? match : ''
+    );
     const config = JSON.parse(stripped) as {
       compilerOptions?: { paths?: Record<string, string[]>; baseUrl?: string };
     };
