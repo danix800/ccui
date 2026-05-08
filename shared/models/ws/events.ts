@@ -58,6 +58,13 @@ export const WsSessionStatusEventSchema = WsBaseEventSchema.extend({
   type: z.literal('session.status'),
   provider: z.enum(['claude', 'cursor', 'codex', 'opencode']),
   isProcessing: z.boolean(),
+  responseMetrics: z
+    .object({
+      ttftMs: z.number(),
+      totalLatencyMs: z.number(),
+      tps: z.number().optional(),
+    })
+    .optional(),
 });
 
 export const WsSessionCreatedEventSchema = WsBaseEventSchema.extend({
@@ -236,6 +243,17 @@ export const WsPermissionAutoDeniedEventSchema = WsBaseEventSchema.extend({
 });
 
 // ============================================================================
+// RESPONSE METRICS EVENTS
+// ============================================================================
+
+export const WsResponseMetricsEventSchema = WsBaseEventSchema.extend({
+  type: z.literal('response.metrics'),
+  ttftMs: z.number(),
+  tps: z.number(),
+  totalLatencyMs: z.number(),
+});
+
+// ============================================================================
 // UNION TYPE
 // ============================================================================
 
@@ -254,6 +272,7 @@ export const WsEventSchema = z.discriminatedUnion('type', [
   WsTaskMasterUpdateEventSchema,
   WsSessionsActiveEventSchema,
   WsTokenBudgetEventSchema,
+  WsResponseMetricsEventSchema,
   WsErrorEventSchema,
   WsSystemProgressEventSchema,
   WsSuggestionResultEventSchema,
@@ -284,6 +303,7 @@ export type WsTaskMasterMcpStatusChangedEvent = z.infer<
 export type WsTaskMasterUpdateEvent = z.infer<typeof WsTaskMasterUpdateEventSchema>;
 export type WsSessionsActiveEvent = z.infer<typeof WsSessionsActiveEventSchema>;
 export type WsTokenBudgetEvent = z.infer<typeof WsTokenBudgetEventSchema>;
+export type WsResponseMetricsEvent = z.infer<typeof WsResponseMetricsEventSchema>;
 export type WsErrorEvent = z.infer<typeof WsErrorEventSchema>;
 export type WsSystemProgressEvent = z.infer<typeof WsSystemProgressEventSchema>;
 export type WsSuggestionResultEvent = z.infer<typeof WsSuggestionResultEventSchema>;

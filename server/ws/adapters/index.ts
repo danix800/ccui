@@ -398,12 +398,42 @@ export function toWsEventFromClaude(rawEvent: unknown): WsEvent[] {
     }
 
     case 'claude-complete': {
-      // Session completed
+      // Session completed — pass through response metrics if present
+      const rawMetrics = (event as Record<string, unknown>).responseMetrics;
+      const responseMetrics = isPlainRecord(rawMetrics)
+        ? {
+            ttftMs: rawMetrics.ttftMs as number,
+            totalLatencyMs: rawMetrics.totalLatencyMs as number,
+          }
+        : undefined;
       events.push({
         type: 'session.status',
         provider: 'claude',
         isProcessing: false,
         sessionId,
+        timestamp,
+        ...(responseMetrics ? { responseMetrics } : {}),
+      });
+      break;
+    }
+
+    case 'response-metrics': {
+      // Full response metrics event (sent after 'result' message with TPS)
+      events.push({
+        type: 'response.metrics',
+        sessionId,
+        ttftMs:
+          typeof (event as Record<string, unknown>).ttftMs === 'number'
+            ? ((event as Record<string, unknown>).ttftMs as number)
+            : 0,
+        tps:
+          typeof (event as Record<string, unknown>).tps === 'number'
+            ? ((event as Record<string, unknown>).tps as number)
+            : 0,
+        totalLatencyMs:
+          typeof (event as Record<string, unknown>).totalLatencyMs === 'number'
+            ? ((event as Record<string, unknown>).totalLatencyMs as number)
+            : 0,
         timestamp,
       });
       break;

@@ -137,6 +137,10 @@ export function handleWsEvent(event: WsEvent, deps: MessageHandlerDeps): void {
       // Handled by usePromptSuggestion hook directly from messages array
       break;
 
+    case 'response.metrics':
+      handleResponseMetrics(event, deps);
+      break;
+
     default: {
       // TypeScript exhaustiveness check - this should never happen
       const _exhaustive: never = event;
@@ -649,6 +653,15 @@ function handleSessionStatus(
       abortedSessionIds.add(event.sessionId);
       onSessionNotProcessing?.(event.sessionId);
       onSessionInactive?.(event.sessionId);
+
+      // Forward preliminary response metrics (TTFT + latency, no TPS yet)
+      if (event.responseMetrics && deps.onResponseMetrics) {
+        deps.onResponseMetrics(event.sessionId, {
+          ttftMs: event.responseMetrics.ttftMs,
+          tps: event.responseMetrics.tps ?? 0,
+          totalLatencyMs: event.responseMetrics.totalLatencyMs,
+        });
+      }
       // NOTE: Do NOT clear pending permission requests here.
       // Permission requests have their own lifecycle events
       // (permission.cancelled) and a countdown timer in the UI.
@@ -1016,4 +1029,21 @@ function handleSystemProgress(
   };
 
   setLoadingProgress(loadingProgress);
+}
+
+/**
+ * Handle response metrics event (full TTFT/TPS/latency from completed query)
+ */
+function handleResponseMetrics(
+  event: WsEvent & { type: 'response.metrics' },
+  deps: MessageHandlerDeps
+): void {
+  const sessionId = event.sessionId;
+  if (!sessionId) return;
+
+  deps.onResponseMetrics?.(sessionId, {
+    ttftMs: event.ttftMs,
+    tps: event.tps,
+    totalLatencyMs: event.totalLatencyMs,
+  });
 }

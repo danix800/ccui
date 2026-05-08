@@ -32,6 +32,15 @@ export interface TokenBudget {
 }
 
 /**
+ * Response metrics data from a completed query
+ */
+export interface ResponseMetrics {
+  ttftMs: number;
+  tps: number;
+  totalLatencyMs: number;
+}
+
+/**
  * Permission request structure
  */
 export interface PermissionRequest {
@@ -94,6 +103,7 @@ export interface MessageHandlerDeps {
   // Legacy UI view-model derived from `WsEvent` (`type: 'system.progress'`) in the contract handler.
   setLoadingProgress?: (progress: LoadingProgress | null) => void;
   setExternalMessageUpdate?: (updater: (prev: number) => number) => void;
+  onResponseMetrics?: (sessionId: string, metrics: ResponseMetrics) => void;
   updateProjectsFromWebSocket?: (
     projects: ProjectViewModel[],
     selectedProject: ProjectViewModel | null,
