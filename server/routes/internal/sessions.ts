@@ -219,6 +219,7 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
         parentSessionId,
         fromSessionId: callerFromSessionId,
         toolsSettings: requestToolsSettings,
+        linkedSessionIds,
       } = req.body;
 
       const resolvedProvider: string = provider || 'claude';
@@ -459,6 +460,24 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
             parent: linkParent.slice(0, 16),
             child: appSessionId.slice(0, 16),
           });
+        }
+
+        // Create additional session links from linkedSessionIds (best-effort)
+        if (Array.isArray(linkedSessionIds) && linkedSessionIds.length > 0) {
+          let linked = 0;
+          for (const srcId of linkedSessionIds) {
+            if (typeof srcId === 'string' && srcId.startsWith('app-') && srcId !== appSessionId) {
+              knowledgeRepo.insertSessionLink(srcId, appSessionId, 'manual');
+              knowledgeRepo.insertSessionLink(appSessionId, srcId, 'manual');
+              linked++;
+            }
+          }
+          if (linked > 0) {
+            log.info('Session links created (linkedSessionIds)', {
+              session: appSessionId.slice(0, 16),
+              linkedCount: linked,
+            });
+          }
         }
 
         // Determine sender type from caller's project path (needed before options)
