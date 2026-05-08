@@ -29,6 +29,7 @@ import FloatingNotebook from '@/components/FloatingNotebook';
 import RewindMessageSelector from '@/components/RewindMessageSelector';
 import { BranchBanner } from '@/features/chat/components/BranchBanner';
 import ChatInput from '@/features/chat/components/ChatInput';
+import { LinkedSessionsPickerModal } from '@/features/chat/components/ChatInput/LinkedSessionsPicker';
 import { CompactBoundaryDivider } from '@/features/chat/components/CompactBoundaryDivider';
 import CompactingIndicator from '@/features/chat/components/CompactingIndicator';
 import { DateSeparator } from '@/features/chat/components/DateSeparator';
@@ -339,6 +340,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const [isCompacting, setIsCompacting] = useState<boolean>(false);
   const [showRewindSelector, setShowRewindSelector] = useState(false);
   const [pendingResumeSessionAt, setPendingResumeSessionAt] = useState<string | null>(null);
+  const [linkedSessionIds, setLinkedSessionIds] = useState<string[]>([]);
+  const [showLinkedSessionsPicker, setShowLinkedSessionsPicker] = useState(false);
   // Ref to suppress external message reloads and the convertedMessages→chatMessages useEffect
   // while a rewind is in progress (from rewind selection through the next SDK response).
   const rewindActiveRef = useRef(false);
@@ -375,6 +378,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       fetchSessionRefs(currentSessionId);
     }
   }, [currentSessionId, fetchSessionRefs]);
+
+  // Clear linked session picks once a session becomes active
+  useEffect(() => {
+    if (currentSessionId && linkedSessionIds.length > 0) {
+      setLinkedSessionIds([]);
+    }
+  }, [currentSessionId, linkedSessionIds.length]);
 
   // Turn reviews
   const {
@@ -2400,6 +2410,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     isUserScrolledUp={isUserScrolledUp}
                     chatMessagesCount={chatMessages.length}
                     onScrollToBottom={() => scrollToBottom(true)}
+                    linkedSessionCount={linkedSessionIds.length}
+                    onToggleLinkedSessions={() => setShowLinkedSessionsPicker(true)}
                   />
                 )}
             </div>
@@ -2462,7 +2474,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               onClearSuggestion={clearSuggestion}
               onAcceptSuggestion={acceptSuggestion}
               onRefreshKnowledgeRefs={fetchSessionRefs}
+              linkedSessionIds={linkedSessionIds}
             />
+            {showLinkedSessionsPicker && selectedProject && (
+              <LinkedSessionsPickerModal
+                projectPath={selectedProject.path}
+                linkedSessionIds={linkedSessionIds}
+                onChange={setLinkedSessionIds}
+                onClose={() => setShowLinkedSessionsPicker(false)}
+              />
+            )}
           </div>
         </div>
 

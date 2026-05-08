@@ -2,7 +2,6 @@ import React, { useCallback, useRef, useState, useEffect } from 'react';
 
 import CommandMenu from '@/components/CommandMenu';
 import AttachedImagesBar from '@/features/chat/components/AttachedImagesBar';
-import { LinkedSessionsPicker } from '@/features/chat/components/ChatInput/LinkedSessionsPicker';
 import TextareaWithHighlight from '@/features/chat/components/ChatInput/TextareaWithHighlight';
 import { useKeyboardHandlers } from '@/features/chat/components/ChatInput/useKeyboardHandlers';
 import { useMessageSubmit } from '@/features/chat/components/ChatInput/useMessageSubmit';
@@ -127,6 +126,8 @@ interface ChatInputProps {
   onAcceptSuggestion?: () => string | null;
   /** Refresh knowledge refs after message submit (for per-message injection) */
   onRefreshKnowledgeRefs?: (sessionId: string) => void;
+  /** Pre-selected linked session IDs for knowledge injection on new sessions */
+  linkedSessionIds?: string[];
 }
 
 function ChatInput({
@@ -176,6 +177,7 @@ function ChatInput({
   onClearSuggestion,
   onAcceptSuggestion,
   onRefreshKnowledgeRefs,
+  linkedSessionIds,
 }: ChatInputProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [isInputFocused, setIsInputFocused] = useState<boolean>(false);
@@ -183,7 +185,6 @@ function ChatInput({
   const [debouncedInput, setDebouncedInput] = useState<string>('');
   const [slashPosition, setSlashPosition] = useState<number>(-1);
   const [frequentCommands, setFrequentCommands] = useState<string[]>([]);
-  const [linkedSessionIds, setLinkedSessionIds] = useState<string[]>([]);
 
   const {
     attachedVideo,
@@ -565,10 +566,6 @@ function ChatInput({
       }
 
       await submitMessage(e, processedInput, attachedImages, attachedVideo);
-      // Clear linked sessions after first message creates the session
-      if (linkedSessionIds.length > 0) {
-        setLinkedSessionIds([]);
-      }
     },
     [
       isLoading,
@@ -585,7 +582,6 @@ function ChatInput({
       setIsTextareaExpanded,
       scrollToBottom,
       knowledgeMentions,
-      linkedSessionIds,
     ]
   );
 
@@ -742,15 +738,6 @@ function ChatInput({
 
   return (
     <form onSubmit={handleSubmit} className="relative max-w-4xl mx-auto">
-      {!currentSessionId && selectedProject && (
-        <div className="mb-1.5 px-1">
-          <LinkedSessionsPicker
-            projectPath={selectedProject.path}
-            linkedSessionIds={linkedSessionIds}
-            onChange={setLinkedSessionIds}
-          />
-        </div>
-      )}
       <AttachedImagesBar
         attachedImages={attachedImages}
         uploadingImages={uploadingImages}

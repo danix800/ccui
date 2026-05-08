@@ -129,6 +129,7 @@
     },
     "clickToChangeMode": "点击更改权限模式（或在输入框中按 Tab）",
     "showAllCommands": "显示所有命令",
+    "linkSessions": "关联会话以共享知识",
     "editImage": "在画布中编辑",
     "clear": "清除输入",
     "startRecording": "开始录音",

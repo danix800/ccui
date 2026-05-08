@@ -1,3 +1,4 @@
+import { Link2 } from 'lucide-react';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -33,6 +34,10 @@ interface ModeControlsRowProps {
   textareaRef?: React.RefObject<HTMLTextAreaElement>;
   thinkingMode?: string;
   tokenBudget?: TokenBudget;
+  /** Linked sessions count (icon button shown when > 0 or always for new sessions) */
+  linkedSessionCount?: number;
+  /** Callback to toggle the linked sessions picker */
+  onToggleLinkedSessions?: () => void;
 }
 
 /**
@@ -58,6 +63,8 @@ const ModeControlsRow: React.FC<ModeControlsRowProps> = ({
   isUserScrolledUp,
   chatMessagesCount,
   onScrollToBottom,
+  linkedSessionCount,
+  onToggleLinkedSessions,
 }) => {
   const { t } = useTranslation('chat');
 
@@ -141,6 +148,26 @@ const ModeControlsRow: React.FC<ModeControlsRowProps> = ({
           </span>
         )}
       </button>
+
+      {/* Link sessions button */}
+      {onToggleLinkedSessions && (
+        <button
+          type="button"
+          onClick={onToggleLinkedSessions}
+          className="relative w-8 h-8 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 rounded-full flex items-center justify-center transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:ring-offset-gray-800"
+          title={t('input.linkSessions')}
+        >
+          <Link2 className="w-5 h-5" />
+          {(linkedSessionCount ?? 0) > 0 && (
+            <span
+              className="absolute -top-1 -right-1 bg-blue-600 text-white text-xs font-bold rounded-full w-5 h-5 flex items-center justify-center"
+              style={{ fontSize: '10px' }}
+            >
+              {linkedSessionCount}
+            </span>
+          )}
+        </button>
+      )}
 
       {/* Clear input button */}
       {input && input.trim() && (

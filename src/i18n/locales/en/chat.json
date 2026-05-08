@@ -129,6 +129,7 @@
     },
     "clickToChangeMode": "Click to change permission mode (or press Tab in input)",
     "showAllCommands": "Show all commands",
+    "linkSessions": "Link sessions for knowledge sharing",
     "editImage": "Edit in Canvas",
     "clear": "Clear input",
     "startRecording": "Start recording",
