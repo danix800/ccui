@@ -73,7 +73,7 @@ const IdleSessionBar: React.FC<IdleSessionBarProps> = ({
   const hasCostInfo = tokenBudget?.costUsd != null && tokenBudget.costUsd > 0;
 
   return (
-    <div className="w-full mb-3 sm:mb-6">
+    <div className="w-full mb-3">
       <div className="flex items-center justify-between max-w-4xl mx-auto bg-gray-100 dark:bg-gray-800 rounded-lg px-2.5 py-2 sm:px-4 sm:py-2.5 border border-gray-200 dark:border-gray-700">
         <div className="flex items-center gap-2 sm:gap-3 text-sm text-gray-600 dark:text-gray-400">
           <span className="w-2 h-2 rounded-full bg-gray-400 dark:bg-gray-500" />

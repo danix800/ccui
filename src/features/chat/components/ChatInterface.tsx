@@ -2278,8 +2278,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           {/* Input Area - Fixed Bottom */}
           <div
             ref={inputAreaRef}
-            className={`p-2 sm:p-4 md:p-4 flex-shrink-0 ${
-              isInputFocused ? 'pb-2 sm:pb-4 md:pb-6' : 'pb-2 sm:pb-4 md:pb-6'
+            className={`p-2 sm:p-3 md:p-3 flex-shrink-0 ${
+              isInputFocused ? 'pb-2 sm:pb-3 md:pb-3' : 'pb-2 sm:pb-3 md:pb-3'
             }`}
             {...inputAreaProps}
           >
