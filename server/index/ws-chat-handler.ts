@@ -37,6 +37,7 @@ import {
 } from '@server/opencode-cli';
 import { replyToPermission as replyToOpencodePermission } from '@server/opencode-serve';
 import { invalidateOpencodeSessionCache } from '@server/projects/opencode-sessions';
+import knowledgeRepo from '@server/repositories/knowledge';
 import appSessionService from '@server/services/app-session-service';
 import { createLogger } from '@server/utils/logger';
 import { safeParseWsCommand } from '@shared/models/ws/commands';
@@ -202,6 +203,30 @@ async function handleClaudeCommand(
       projectPath,
       provider,
     });
+  }
+
+  // Create session links from linkedSessionIds (best-effort, first message only)
+  const linkedSessionIds = options.linkedSessionIds;
+  if (
+    appSessionId &&
+    Array.isArray(linkedSessionIds) &&
+    linkedSessionIds.length > 0 &&
+    !options.sessionId
+  ) {
+    let linked = 0;
+    for (const srcId of linkedSessionIds) {
+      if (typeof srcId === 'string' && srcId.startsWith('app-') && srcId !== appSessionId) {
+        knowledgeRepo.insertSessionLink(srcId, appSessionId, 'manual');
+        knowledgeRepo.insertSessionLink(appSessionId, srcId, 'manual');
+        linked++;
+      }
+    }
+    if (linked > 0) {
+      log.info('Session links created from WS linkedSessionIds', {
+        session: appSessionId.slice(0, 16),
+        linkedCount: linked,
+      });
+    }
   }
 
   if (appSessionId && projectPath && data.command) {

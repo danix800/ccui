@@ -72,6 +72,7 @@ interface UseMessageSubmitParams {
   setVideoError: (v: string | null) => void;
   setVideoProcessingStatus: (v: string | null) => void;
   onRefreshKnowledgeRefs?: (sessionId: string) => void;
+  linkedSessionIds?: string[];
 }
 
 // Use the canonical type from useImageOperations
@@ -121,6 +122,7 @@ export function useMessageSubmit({
   setVideoError,
   setVideoProcessingStatus,
   onRefreshKnowledgeRefs,
+  linkedSessionIds,
 }: UseMessageSubmitParams): UseMessageSubmitReturn {
   const handleSubmit = useCallback(
     async (
@@ -432,6 +434,7 @@ export function useMessageSubmit({
             clientMessageId: clientMessageId,
             userPreferences,
             ...(pendingResumeSessionAt ? { resumeSessionAt: pendingResumeSessionAt } : {}),
+            ...(linkedSessionIds?.length && !providerSessionId ? { linkedSessionIds } : {}),
           },
         });
         // Clear pendingResumeSessionAt after sending
@@ -496,6 +499,7 @@ export function useMessageSubmit({
       setVideoError,
       setVideoProcessingStatus,
       onRefreshKnowledgeRefs,
+      linkedSessionIds,
     ]
   );
 
