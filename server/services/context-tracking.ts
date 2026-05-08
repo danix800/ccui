@@ -53,18 +53,23 @@ function getOrCreateState(sessionId: string): SegmentState {
     // Query DB for existing max indices to avoid UNIQUE constraint conflicts after restart
     const { maxTurnIndex, maxSegmentIndex } = contextEfficiencyDb.getSessionMaxIndices(sessionId);
 
+    const currentSegmentIndex = maxSegmentIndex + 1;
+    // Restore message/turn counts from DB so restarts don't lose accumulated counts
+    const resumedCount = contextEfficiencyDb.getSegmentTurnCount(sessionId, currentSegmentIndex);
+
     state = {
-      segmentIndex: maxSegmentIndex + 1,
+      segmentIndex: currentSegmentIndex,
       turnIndex: maxTurnIndex + 1,
       segmentStartTime: Date.now(),
-      segmentMessageCount: 0,
-      segmentTurnCount: 0,
+      segmentMessageCount: resumedCount,
+      segmentTurnCount: resumedCount,
     };
     sessionSegmentState.set(sessionId, state);
     log.debug('Initialized segment state from DB', {
       sessionId,
       turnIndex: state.turnIndex,
       segmentIndex: state.segmentIndex,
+      resumedCount,
     });
   }
   return state;

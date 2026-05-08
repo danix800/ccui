@@ -282,6 +282,23 @@ export const contextEfficiencyDb = {
   },
 
   /**
+   * Get the number of turns recorded for a specific segment.
+   * Used to restore segmentMessageCount/segmentTurnCount after server restart.
+   */
+  getSegmentTurnCount(sessionId: string, segmentIndex: number): number {
+    try {
+      const row = db
+        .prepare(
+          'SELECT COUNT(*) as cnt FROM turn_metrics WHERE session_id = ? AND segment_index = ?'
+        )
+        .get(sessionId, segmentIndex) as { cnt: number } | undefined;
+      return row?.cnt ?? 0;
+    } catch {
+      return 0;
+    }
+  },
+
+  /**
    * Delete metrics for a session (called on session archive/delete).
    */
   deleteSession(sessionId: string): void {
