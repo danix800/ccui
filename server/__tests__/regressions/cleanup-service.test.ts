@@ -13,6 +13,18 @@ import { cleanupSessionData, cleanupProjectSessions } from '@server/services/cle
 
 function ensureTablesExist(): void {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS app_sessions (
+      app_session_id TEXT PRIMARY KEY,
+      project_path TEXT NOT NULL,
+      provider TEXT NOT NULL DEFAULT 'claude',
+      provider_session_id TEXT,
+      status TEXT DEFAULT 'idle',
+      title TEXT,
+      summary TEXT,
+      message_count INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      last_activity DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
     CREATE TABLE IF NOT EXISTS turn_metrics (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       session_id TEXT NOT NULL,
@@ -110,7 +122,7 @@ function ensureTablesExist(): void {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     );
     CREATE TABLE IF NOT EXISTS harness_sessions (
-      session_id TEXT PRIMARY KEY,
+      session_id TEXT PRIMARY KEY REFERENCES app_sessions(app_session_id) ON DELETE CASCADE,
       role TEXT NOT NULL,
       parent_session_id TEXT,
       feature_list_id TEXT,
@@ -137,6 +149,15 @@ const TEST_SESSION_2 = 'test-cleanup-session-002';
 describe('Cleanup service: session resource cleanup', () => {
   beforeAll(() => {
     ensureTablesExist();
+    // Ensure app_sessions entries exist (needed for FK constraints in full schema)
+    db.prepare(
+      `INSERT OR IGNORE INTO app_sessions (app_session_id, project_path, provider, status)
+       VALUES (?, ?, ?, ?)`
+    ).run(TEST_SESSION, '/tmp/test-project', 'claude', 'completed');
+    db.prepare(
+      `INSERT OR IGNORE INTO app_sessions (app_session_id, project_path, provider, status)
+       VALUES (?, ?, ?, ?)`
+    ).run(TEST_SESSION_2, '/tmp/test-project', 'claude', 'completed');
   });
 
   afterAll(() => {
@@ -150,6 +171,7 @@ describe('Cleanup service: session resource cleanup', () => {
       db.prepare('DELETE FROM harness_reports WHERE session_id = ?').run(sid);
       db.prepare('DELETE FROM harness_sessions WHERE session_id = ?').run(sid);
       db.prepare('DELETE FROM feature_lists WHERE session_id = ?').run(sid);
+      db.prepare('DELETE FROM app_sessions WHERE app_session_id = ?').run(sid);
     }
   });
 
