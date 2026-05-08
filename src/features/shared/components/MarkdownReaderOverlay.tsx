@@ -77,6 +77,8 @@ const MarkdownReaderOverlay: React.FC<MarkdownReaderOverlayProps> = ({
 
       switch (e.key) {
         case 'Escape':
+          e.preventDefault();
+          e.stopImmediatePropagation();
           onClose();
           break;
         case '+':

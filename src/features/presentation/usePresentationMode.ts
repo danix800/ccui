@@ -77,8 +77,8 @@ export function usePresentationMode() {
       }
     };
 
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKey, true);
+    return () => window.removeEventListener('keydown', handleKey, true);
   }, [isActive]);
 
   // F5 to enter presentation mode (global, when not active)
