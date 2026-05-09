@@ -1052,9 +1052,9 @@ function handleResponseMetrics(
 
   // Attach to the last assistant message in the chat
   deps.setChatMessages((prev) => {
-    // Find last top-level assistant message (no parentToolUseId)
+    // Find last top-level assistant message (no parentToolUseId, not thinking)
     for (let i = prev.length - 1; i >= 0; i--) {
-      if (prev[i].type === 'assistant' && !prev[i].parentToolUseId) {
+      if (prev[i].type === 'assistant' && !prev[i].parentToolUseId && !prev[i].isThinking) {
         const updated = [...prev];
         updated[i] = { ...updated[i], responseMetrics: metrics };
         return updated;

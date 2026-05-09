@@ -1377,7 +1377,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         let metricIdx = 0;
         for (let i = 0; i < msgs.length && metricIdx < cached.length; i++) {
           const m = msgs[i] as AppChatMessage;
-          if (m.type === 'assistant' && !m.parentToolUseId) {
+          if (m.type === 'assistant' && !m.parentToolUseId && !m.isThinking) {
             msgs[i] = { ...m, responseMetrics: cached[metricIdx] } as typeof m;
             metricIdx++;
           }
@@ -1482,10 +1482,6 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   // Fetches metrics and caches in ref; the convertedMessages effect applies them.
   useEffect(() => {
     const providerSessionId = selectedSession?.provider_session_id;
-    log.debug('response-metrics enrichment effect', {
-      providerSessionId,
-      isLoadingSessionMessages,
-    });
     // Clear cache when session changes
     responseMetricsCacheRef.current = null;
     if (!providerSessionId || isLoadingSessionMessages) return;
@@ -1500,9 +1496,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         const data = (await res.json()) as {
           metrics: Array<{ ttft_ms: number; tps: number; total_latency_ms: number }>;
         };
-        log.debug('response-metrics fetched from DB', {
+        log.debug('[response-metrics] fetched from DB', {
           metricsCount: data.metrics.length,
-          cancelled,
         });
         if (cancelled || data.metrics.length === 0) return;
 
@@ -1525,6 +1520,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             if (
               msg.type === 'assistant' &&
               !msg.parentToolUseId &&
+              !msg.isThinking &&
               metricIdx < cached.length &&
               !msg.responseMetrics
             ) {
