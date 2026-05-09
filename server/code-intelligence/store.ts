@@ -84,6 +84,14 @@ CREATE TABLE IF NOT EXISTS ci_meta (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ci_symbol_cache (
+  hash            TEXT PRIMARY KEY,
+  symbols_json    TEXT NOT NULL,
+  language        TEXT NOT NULL,
+  indexed_version TEXT NOT NULL,
+  created_at      TEXT DEFAULT (datetime('now'))
+);
 `;
 
 // ── Store class ─────────────────────────────────────────────────────────────
@@ -949,6 +957,29 @@ export class CodeIntelligenceStore {
     });
 
     tx();
+  }
+
+  // ── Symbol cache (content-addressable) ───────────────────────────────────
+
+  getSymbolCache(hash: string): { symbolsJson: string; language: string } | null {
+    const row = this.db
+      .prepare('SELECT symbols_json, language FROM ci_symbol_cache WHERE hash = ?')
+      .get(hash) as { symbols_json: string; language: string } | undefined;
+    if (!row) return null;
+    return { symbolsJson: row.symbols_json, language: row.language };
+  }
+
+  setSymbolCache(hash: string, symbolsJson: string, language: string): void {
+    this.db
+      .prepare(
+        `INSERT OR REPLACE INTO ci_symbol_cache (hash, symbols_json, language, indexed_version, created_at)
+         VALUES (?, ?, ?, ?, datetime('now'))`
+      )
+      .run(hash, symbolsJson, language, this.getMetaValue('indexer_version') ?? '');
+  }
+
+  clearSymbolCache(): void {
+    this.db.prepare('DELETE FROM ci_symbol_cache').run();
   }
 
   // ── Meta / versioning ────────────────────────────────────────────────────

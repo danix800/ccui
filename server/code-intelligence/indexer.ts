@@ -13,7 +13,11 @@ import { createLogger } from '@server/utils/logger';
 import type { LanguageParser } from '@server/code-intelligence/parsers/base';
 import type { ParserRegistry } from '@server/code-intelligence/parsers/registry';
 import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
-import type { ExtractedImport, ExtractedReference } from '@server/code-intelligence/types';
+import type {
+  ExtractedImport,
+  ExtractedReference,
+  ExtractedSymbol,
+} from '@server/code-intelligence/types';
 import type { Tree } from 'web-tree-sitter';
 
 const log = createLogger(import.meta.url);
@@ -112,6 +116,38 @@ export class Indexer {
           continue;
         }
 
+        // Content-addressable symbol cache: check if we already parsed this hash
+        const cachedSymbols = this.store.getSymbolCache(hash);
+        if (cachedSymbols) {
+          const symbols = JSON.parse(cachedSymbols.symbolsJson) as ExtractedSymbol[];
+          const file = this.store.upsertFile(
+            project.id,
+            relPath,
+            parser.languageId,
+            hash,
+            currentMtimeMs
+          );
+          this.store.upsertFileSymbols(file.id, symbols);
+
+          // Still need to extract references/imports for phase 2 (they depend on file position)
+          let tree: Tree | null;
+          try {
+            tree = await this.registry.parse(content, parser);
+          } catch {
+            continue;
+          }
+          if (!tree) continue;
+
+          try {
+            const references = parser.extractReferences(tree, content);
+            const imports = parser.extractImports(tree, content);
+            parsed.push({ relPath, fileId: file.id, references, imports, parser });
+          } finally {
+            tree.delete();
+          }
+          continue;
+        }
+
         let tree: Tree | null;
         try {
           tree = await this.registry.parse(content, parser);
@@ -128,6 +164,9 @@ export class Indexer {
           const symbols = parser.extractSymbols(tree, content);
           const references = parser.extractReferences(tree, content);
           const imports = parser.extractImports(tree, content);
+
+          // Write to content-addressable symbol cache for cross-project reuse
+          this.store.setSymbolCache(hash, JSON.stringify(symbols), parser.languageId);
 
           const file = this.store.upsertFile(
             project.id,

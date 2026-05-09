@@ -74,6 +74,7 @@ export class CodeIntelligenceService {
           to: INDEXER_VERSION,
         });
         this.store.resetAllFileHashes();
+        this.store.clearSymbolCache();
         this.store.setMetaValue('indexer_version', INDEXER_VERSION);
       }
 
