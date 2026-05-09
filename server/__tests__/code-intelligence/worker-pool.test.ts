@@ -3,7 +3,7 @@
  *
  * Tests pool creation, parallel dispatch, error handling, and graceful shutdown.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach } from '@jest/globals';
 
 import { WorkerPool } from '@server/code-intelligence/worker-pool';
 

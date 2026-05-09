@@ -225,13 +225,15 @@ export class WorkerPool {
       entry.pendingTasks.clear();
 
       return new Promise<void>((resolve) => {
-        entry.worker.once('exit', () => resolve());
-        entry.worker.postMessage({ type: 'shutdown' });
-
-        // Force kill after 5s if not exited
-        setTimeout(() => {
+        const forceKillTimer = setTimeout(() => {
           void entry.worker.terminate().then(() => resolve());
         }, 5000);
+
+        entry.worker.once('exit', () => {
+          clearTimeout(forceKillTimer);
+          resolve();
+        });
+        entry.worker.postMessage({ type: 'shutdown' });
       });
     });
 

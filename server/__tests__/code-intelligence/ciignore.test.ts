@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'os';
 import path from 'path';
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
 import {
   createShouldIgnore,

@@ -4,7 +4,7 @@ export default {
   maxWorkers: '75%',
   testEnvironment: 'node',
   testMatch: ['<rootDir>/server/__tests__/**/*.test.ts'],
-  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.worktrees/', '<rootDir>/server/__tests__/code-intelligence/'],
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/.worktrees/'],
   setupFilesAfterEnv: ['<rootDir>/server/__tests__/setup.ts'],
   globalSetup: '<rootDir>/jest.globalSetup.js',
   globalTeardown: '<rootDir>/jest.globalTeardown.js',
