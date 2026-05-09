@@ -509,6 +509,14 @@ export function processMessage({
 
   const currentSessionId = sessionState.capturedSessionId || sessionId;
 
+  // Ensure timing is started: for new sessions, sessionId is null when the first
+  // user message arrives, so startQueryTiming is missed. Once session_id is captured
+  // (or on the first processMessage call with a known sessionId), initialize timing
+  // if it hasn't been started yet.
+  if (isPersistent && currentSessionId && !queryTimings.has(currentSessionId)) {
+    startQueryTiming(currentSessionId);
+  }
+
   // Check if session has been aborted - stop sending messages to the frontend
   // but still persist token data from result messages so cost is recorded
   if (currentSessionId && isSessionAborted(currentSessionId)) {
