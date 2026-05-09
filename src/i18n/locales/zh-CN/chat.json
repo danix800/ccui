@@ -748,9 +748,9 @@
       "colTps": "TPS",
       "colLatency": "延迟",
       "trendChart": "趋势",
-      "trendTtft": "TTFT (ms)",
+      "trendTtft": "TTFT (s)",
       "trendTps": "TPS",
-      "trendLatency": "延迟 (ms)",
+      "trendLatency": "延迟 (s)",
       "trendCount": "查询数"
     }
   },

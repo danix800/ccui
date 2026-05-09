@@ -748,9 +748,9 @@
       "colTps": "TPS",
       "colLatency": "Latency",
       "trendChart": "Trend",
-      "trendTtft": "TTFT (ms)",
+      "trendTtft": "TTFT (s)",
       "trendTps": "TPS",
-      "trendLatency": "Latency (ms)",
+      "trendLatency": "Latency (s)",
       "trendCount": "Queries"
     }
   },

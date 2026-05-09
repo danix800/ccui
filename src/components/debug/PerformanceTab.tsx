@@ -144,9 +144,9 @@ const PerformanceTab: React.FC = () => {
         setTimeline(
           data.timeline.map((p) => ({
             ...p,
-            avgTtftMs: Math.round(p.avgTtftMs),
+            avgTtftMs: +(p.avgTtftMs / 1000).toFixed(1),
             avgTps: Math.round(p.avgTps),
-            avgLatencyMs: Math.round(p.avgLatencyMs),
+            avgLatencyMs: +(p.avgLatencyMs / 1000).toFixed(1),
           }))
         );
       }
