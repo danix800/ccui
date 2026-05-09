@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'path';
 
+import ignore, { type Ignore } from 'ignore';
+
 import { createLogger } from '@server/utils/logger';
 
 import type { Indexer } from '@server/code-intelligence/indexer';
@@ -114,6 +116,9 @@ export class CodeIntelligenceWatcher {
   private errorLogCountThisMinute = 0;
   private errorLogMinuteStart = 0;
 
+  // .ciignore support
+  private ciIgnore: Ignore | null = null;
+
   constructor(
     private indexer: Indexer,
     private projectPath: string,
@@ -153,6 +158,10 @@ export class CodeIntelligenceWatcher {
 
     this._status = 'running';
     this.degradedReason = null;
+
+    // Load .ciignore before scanning
+    this.loadCiIgnore();
+
     log.info('Starting file watcher', {
       projectPath: this.projectPath,
       extensions: this.supportedExtensions,
@@ -230,6 +239,18 @@ export class CodeIntelligenceWatcher {
     const segments = relativePath.split(path.sep);
     if (segments.some((seg) => IGNORED_DIRS.has(seg))) return;
 
+    // Detect .ciignore changes and reload
+    if (path.basename(filePath) === '.ciignore') {
+      log.info('Detected .ciignore change, reloading patterns', {
+        projectPath: this.projectPath,
+      });
+      this.loadCiIgnore();
+      return;
+    }
+
+    // Check .ciignore custom patterns
+    if (this.shouldIgnore(relativePath)) return;
+
     // Filter by file extension and name
     if (!this.isSupportedFile(filePath)) return;
 
@@ -266,9 +287,17 @@ export class CodeIntelligenceWatcher {
           if (IGNORED_FILES.has(basename)) return false;
           if (IGNORED_PREFIXES.some((prefix) => basename.startsWith(prefix))) return false;
           if (basename.includes('.min.')) return false;
-          return exts.has(path.extname(basename).toLowerCase());
+          if (!exts.has(path.extname(basename).toLowerCase())) return false;
+          // Apply .ciignore patterns
+          if (entry.path && this.shouldIgnore(entry.path)) return false;
+          return true;
         },
-        directoryFilter: (entry) => !IGNORED_DIRS.has(entry.basename),
+        directoryFilter: (entry) => {
+          if (IGNORED_DIRS.has(entry.basename)) return false;
+          // Apply .ciignore patterns to directories
+          if (entry.path && this.shouldIgnore(entry.path + '/')) return false;
+          return true;
+        },
         type: 'files',
       });
 
@@ -439,6 +468,33 @@ export class CodeIntelligenceWatcher {
     return this.supportedExtensionsSet.has(ext);
   }
 
+  /**
+   * Load or reload .ciignore patterns from the project root.
+   * Patterns are merged with (additive to) the default ignore patterns.
+   * If .ciignore does not exist, behavior is unchanged.
+   */
+  private loadCiIgnore(): void {
+    const ciIgnorePath = path.join(this.projectPath, '.ciignore');
+    try {
+      const content = fs.readFileSync(ciIgnorePath, 'utf-8');
+      this.ciIgnore = ignore().add(content);
+      log.info('Loaded .ciignore patterns', { projectPath: this.projectPath });
+    } catch {
+      // File doesn't exist or isn't readable — no custom patterns
+      this.ciIgnore = null;
+    }
+  }
+
+  /**
+   * Check if a relative path should be ignored by .ciignore patterns.
+   * Default patterns (IGNORED_DIRS, IGNORED_FILES, etc.) are checked separately;
+   * this only checks the custom .ciignore patterns.
+   */
+  shouldIgnore(relativePath: string): boolean {
+    if (!this.ciIgnore) return false;
+    return this.ciIgnore.ignores(relativePath);
+  }
+
   /** Enqueue a file for indexing */
   private enqueueIndex(filePath: string): void {
     this.deleteQueue.delete(filePath);
@@ -523,4 +579,41 @@ export class CodeIntelligenceWatcher {
       }
     }
   }
+}
+
+/**
+ * Create a standalone shouldIgnore function that checks both default
+ * patterns (IGNORED_DIRS, IGNORED_FILES, IGNORED_PREFIXES, .min. files)
+ * and custom .ciignore patterns from a project root.
+ *
+ * @param projectPath - Project root directory (reads .ciignore from here)
+ * @returns A function that takes a relative file path and returns true if it should be ignored
+ */
+export function createShouldIgnore(projectPath: string): (filePath: string) => boolean {
+  let ciIgnore: Ignore | null = null;
+
+  const ciIgnorePath = path.join(projectPath, '.ciignore');
+  try {
+    const content = fs.readFileSync(ciIgnorePath, 'utf-8');
+    ciIgnore = ignore().add(content);
+  } catch {
+    // No .ciignore — only default patterns apply
+  }
+
+  return function shouldIgnore(filePath: string): boolean {
+    // Check default directory patterns
+    const segments = filePath.split(path.sep);
+    if (segments.some((seg) => IGNORED_DIRS.has(seg))) return true;
+
+    // Check default file patterns
+    const basename = path.basename(filePath);
+    if (IGNORED_FILES.has(basename)) return true;
+    if (IGNORED_PREFIXES.some((prefix) => basename.startsWith(prefix))) return true;
+    if (basename.includes('.min.')) return true;
+
+    // Check .ciignore patterns
+    if (ciIgnore && ciIgnore.ignores(filePath)) return true;
+
+    return false;
+  };
 }
