@@ -141,7 +141,14 @@ const PerformanceTab: React.FC = () => {
       }
       if (timelineRes.ok) {
         const data = (await timelineRes.json()) as { timeline: TimelinePoint[] };
-        setTimeline(data.timeline);
+        setTimeline(
+          data.timeline.map((p) => ({
+            ...p,
+            avgTtftMs: Math.round(p.avgTtftMs),
+            avgTps: Math.round(p.avgTps),
+            avgLatencyMs: Math.round(p.avgLatencyMs),
+          }))
+        );
       }
     } catch (err) {
       log.error('Failed to fetch performance metrics', { err });
