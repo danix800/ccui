@@ -225,12 +225,19 @@ function finalizeQueryMetrics(
     ? timing.firstTokenTime - timing.queryStartTime
     : totalLatencyMs;
 
-  // TPS = outputTokens / ((completedTime - firstTokenTime) / 1000)
+  // TPS = outputTokens / generationDuration
+  // The Claude Agent SDK delivers complete messages (not streaming chunks),
+  // so firstTokenTime ≈ completionTime (within a few ms). When that happens,
+  // we cannot measure true streaming speed. Instead, compute "effective
+  // throughput" = outputTokens / totalLatency (includes network + queue + gen).
   let tps = 0;
-  if (timing.firstTokenTime && outputTokensDelta > 0) {
-    const streamDurationSec = (endTime - timing.firstTokenTime) / 1000;
-    if (streamDurationSec > 0) {
-      tps = outputTokensDelta / streamDurationSec;
+  if (outputTokensDelta > 0) {
+    const streamDurationMs = timing.firstTokenTime ? endTime - timing.firstTokenTime : 0;
+    // If stream duration is >= 100ms, we have real streaming data; otherwise
+    // fall back to totalLatency as effective throughput denominator.
+    const durationMs = streamDurationMs >= 100 ? streamDurationMs : totalLatencyMs;
+    if (durationMs > 0) {
+      tps = outputTokensDelta / (durationMs / 1000);
     }
   }
 
