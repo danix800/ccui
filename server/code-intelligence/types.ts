@@ -73,6 +73,7 @@ export interface CiFile {
   path: string;
   language: string | null;
   hash: string | null;
+  mtime_ms: number | null;
   indexed_at: string;
 }
 

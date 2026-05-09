@@ -75,6 +75,20 @@ export class Indexer {
         const parser = this.registry.getParserForFile(absPath);
         if (!parser) continue;
 
+        // mtime pre-check: skip file read + hash if mtime unchanged
+        let stat: fs.Stats;
+        try {
+          stat = fs.statSync(absPath);
+        } catch {
+          log.debug('Skipping unreadable file (stat failed)', { path: relPath });
+          continue;
+        }
+        const currentMtimeMs = stat.mtimeMs;
+        const storedMtimeMs = this.store.getFileMtime(project.id, relPath);
+        if (storedMtimeMs !== null && currentMtimeMs === storedMtimeMs) {
+          continue; // mtime unchanged — skip entirely
+        }
+
         let content: string;
         try {
           content = fs.readFileSync(absPath, 'utf-8');
@@ -93,6 +107,8 @@ export class Indexer {
 
         const hash = crypto.createHash('sha256').update(content).digest('hex');
         if (!this.store.isStale(project.id, relPath, hash)) {
+          // Hash unchanged despite mtime change — update stored mtime and skip
+          this.store.upsertFile(project.id, relPath, parser.languageId, hash, currentMtimeMs);
           continue;
         }
 
@@ -113,7 +129,13 @@ export class Indexer {
           const references = parser.extractReferences(tree, content);
           const imports = parser.extractImports(tree, content);
 
-          const file = this.store.upsertFile(project.id, relPath, parser.languageId, hash);
+          const file = this.store.upsertFile(
+            project.id,
+            relPath,
+            parser.languageId,
+            hash,
+            currentMtimeMs
+          );
           this.store.upsertFileSymbols(file.id, symbols);
 
           parsed.push({

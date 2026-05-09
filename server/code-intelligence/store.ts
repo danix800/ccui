@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS ci_files (
   path        TEXT NOT NULL,
   language    TEXT,
   hash        TEXT,
+  mtime_ms    REAL,
   indexed_at  TEXT DEFAULT (datetime('now')),
   UNIQUE(project_id, path)
 );
@@ -93,6 +94,15 @@ export class CodeIntelligenceStore {
   /** Initialize schema (idempotent) */
   initSchema(): void {
     this.db.exec(SCHEMA_SQL);
+
+    // Migrate: add mtime_ms column if missing (for existing databases)
+    const columns = this.db.prepare("PRAGMA table_info('ci_files')").all() as Array<{
+      name: string;
+    }>;
+    if (!columns.some((c) => c.name === 'mtime_ms')) {
+      this.db.exec('ALTER TABLE ci_files ADD COLUMN mtime_ms REAL');
+    }
+
     log.info('Code intelligence schema initialized');
   }
 
@@ -149,15 +159,22 @@ export class CodeIntelligenceStore {
 
   // ── File operations ─────────────────────────────────────────────────────
 
-  upsertFile(projectId: number, filePath: string, language: string | null, hash: string): CiFile {
+  upsertFile(
+    projectId: number,
+    filePath: string,
+    language: string | null,
+    hash: string,
+    mtimeMs?: number
+  ): CiFile {
     this.db
       .prepare(
-        `INSERT INTO ci_files (project_id, path, language, hash, indexed_at)
-         VALUES (?, ?, ?, ?, datetime('now'))
+        `INSERT INTO ci_files (project_id, path, language, hash, mtime_ms, indexed_at)
+         VALUES (?, ?, ?, ?, ?, datetime('now'))
          ON CONFLICT(project_id, path)
-         DO UPDATE SET language = excluded.language, hash = excluded.hash, indexed_at = datetime('now')`
+         DO UPDATE SET language = excluded.language, hash = excluded.hash,
+                       mtime_ms = excluded.mtime_ms, indexed_at = datetime('now')`
       )
-      .run(projectId, filePath, language, hash);
+      .run(projectId, filePath, language, hash, mtimeMs ?? null);
     return this.db
       .prepare('SELECT * FROM ci_files WHERE project_id = ? AND path = ?')
       .get(projectId, filePath) as CiFile;
@@ -167,6 +184,13 @@ export class CodeIntelligenceStore {
     return this.db
       .prepare('SELECT * FROM ci_files WHERE project_id = ? AND path = ?')
       .get(projectId, filePath) as CiFile | undefined;
+  }
+
+  getFileMtime(projectId: number, filePath: string): number | null {
+    const row = this.db
+      .prepare('SELECT mtime_ms FROM ci_files WHERE project_id = ? AND path = ?')
+      .get(projectId, filePath) as { mtime_ms: number | null } | undefined;
+    return row?.mtime_ms ?? null;
   }
 
   deleteFile(projectId: number, filePath: string): void {
@@ -791,8 +815,8 @@ export class CodeIntelligenceStore {
       const fileIdMap = new Map<number, number>(); // old file_id → new file_id
 
       const insertFile = this.db.prepare(
-        `INSERT INTO ci_files (project_id, path, language, hash, indexed_at)
-         VALUES (?, ?, ?, ?, ?)`
+        `INSERT INTO ci_files (project_id, path, language, hash, mtime_ms, indexed_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
       );
 
       for (const file of sourceFiles) {
@@ -801,6 +825,7 @@ export class CodeIntelligenceStore {
           file.path,
           file.language,
           file.hash,
+          file.mtime_ms,
           file.indexed_at
         );
         fileIdMap.set(file.id, Number(result.lastInsertRowid));
