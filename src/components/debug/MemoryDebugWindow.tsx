@@ -93,7 +93,7 @@ const MemoryDebugWindow: React.FC<MemoryDebugWindowProps> = ({ onClose }) => {
     stress: t('debug.tabs.stress'),
     dev: t('debug.tabs.dev'),
     costs: t('debug.tabs.costs'),
-    perf: 'Performance',
+    perf: t('debug.tabs.performance'),
     context: t('debug.tabs.context'),
     mcpTools: t('debug.tabs.mcpTools'),
   };

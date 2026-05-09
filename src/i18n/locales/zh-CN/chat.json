@@ -552,7 +552,8 @@
       "costs": "开销",
       "dev": "开发",
       "context": "上下文",
-      "mcpTools": "MCP 工具"
+      "mcpTools": "MCP 工具",
+      "performance": "性能"
     },
     "window": {
       "expand": "展开",
@@ -722,6 +723,29 @@
       "colP90": "P90",
       "colMax": "最大",
       "colTotal": "总计"
+    },
+    "performance": {
+      "ranges": {
+        "today": "今天",
+        "7d": "7 天",
+        "30d": "30 天",
+        "all": "全部"
+      },
+      "refresh": "刷新",
+      "loading": "加载中...",
+      "noData": "暂无性能数据。",
+      "queries": "查询数",
+      "avgTtft": "平均 TTFT",
+      "avgTps": "平均 TPS",
+      "p95Ttft": "P95 TTFT",
+      "byModel": "按模型",
+      "queriesCount": "{{count}} 次查询",
+      "recentQueries": "最近查询",
+      "colTime": "时间",
+      "colModel": "模型",
+      "colTtft": "TTFT",
+      "colTps": "TPS",
+      "colLatency": "延迟"
     }
   },
   "turnReview": {

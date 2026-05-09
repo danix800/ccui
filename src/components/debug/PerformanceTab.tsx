@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
@@ -60,16 +61,17 @@ function getDateRange(range: TimeRange): { from?: string; to?: string } {
 
 // ── Component ────────────────────────────────────────────────────────
 const PerformanceTab: React.FC = () => {
+  const { t } = useTranslation('chat');
   const [range, setRange] = useState<TimeRange>('30d');
   const [summary, setSummary] = useState<MetricsSummary | null>(null);
   const [recentMetrics, setRecentMetrics] = useState<ResponseMetricRow[]>([]);
   const [loading, setLoading] = useState(true);
 
   const ranges: { label: string; value: TimeRange }[] = [
-    { label: 'Today', value: 'today' },
-    { label: '7d', value: '7d' },
-    { label: '30d', value: '30d' },
-    { label: 'All', value: 'all' },
+    { label: t('debug.performance.ranges.today'), value: 'today' },
+    { label: t('debug.performance.ranges.7d'), value: '7d' },
+    { label: t('debug.performance.ranges.30d'), value: '30d' },
+    { label: t('debug.performance.ranges.all'), value: 'all' },
   ];
 
   const fetchData = useCallback(async () => {
@@ -125,36 +127,44 @@ const PerformanceTab: React.FC = () => {
           onClick={() => void fetchData()}
           className="ml-auto px-2 py-0.5 rounded text-xs bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-300 dark:hover:bg-gray-600"
         >
-          Refresh
+          {t('debug.performance.refresh')}
         </button>
       </div>
 
-      {loading && <div className="text-gray-500 text-xs">Loading...</div>}
+      {loading && <div className="text-gray-500 text-xs">{t('debug.performance.loading')}</div>}
 
       {!loading && summary && (
         <>
           {/* Summary cards */}
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <div className="rounded border border-gray-200 dark:border-gray-700 p-2">
-              <div className="text-xs text-gray-500 dark:text-gray-400">Queries</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">
+                {t('debug.performance.queries')}
+              </div>
               <div className="text-lg font-semibold text-gray-900 dark:text-white">
                 {summary.totalQueries}
               </div>
             </div>
             <div className="rounded border border-gray-200 dark:border-gray-700 p-2">
-              <div className="text-xs text-gray-500 dark:text-gray-400">Avg TTFT</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">
+                {t('debug.performance.avgTtft')}
+              </div>
               <div className="text-lg font-semibold text-violet-600 dark:text-violet-400">
                 {fmtMs(summary.avgTtftMs)}
               </div>
             </div>
             <div className="rounded border border-gray-200 dark:border-gray-700 p-2">
-              <div className="text-xs text-gray-500 dark:text-gray-400">Avg TPS</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">
+                {t('debug.performance.avgTps')}
+              </div>
               <div className="text-lg font-semibold text-emerald-600 dark:text-emerald-400">
                 {fmtTps(summary.avgTps)}
               </div>
             </div>
             <div className="rounded border border-gray-200 dark:border-gray-700 p-2">
-              <div className="text-xs text-gray-500 dark:text-gray-400">P95 TTFT</div>
+              <div className="text-xs text-gray-500 dark:text-gray-400">
+                {t('debug.performance.p95Ttft')}
+              </div>
               <div className="text-lg font-semibold text-amber-600 dark:text-amber-400">
                 {fmtMs(summary.p95TtftMs)}
               </div>
@@ -165,7 +175,7 @@ const PerformanceTab: React.FC = () => {
           {Object.keys(summary.byModel).length > 0 && (
             <div>
               <div className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-                By Model
+                {t('debug.performance.byModel')}
               </div>
               <div className="space-y-1">
                 {Object.entries(summary.byModel).map(([model, stats]) => (
@@ -177,7 +187,8 @@ const PerformanceTab: React.FC = () => {
                       {shortModel(model)}
                     </span>
                     <span className="text-gray-500 dark:text-gray-400">
-                      TTFT {fmtMs(stats.avgTtftMs)} · {fmtTps(stats.avgTps)} · {stats.count} queries
+                      TTFT {fmtMs(stats.avgTtftMs)} · {fmtTps(stats.avgTps)} ·{' '}
+                      {t('debug.performance.queriesCount', { count: stats.count })}
                     </span>
                   </div>
                 ))}
@@ -189,17 +200,17 @@ const PerformanceTab: React.FC = () => {
           {recentMetrics.length > 0 && (
             <div>
               <div className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">
-                Recent Queries
+                {t('debug.performance.recentQueries')}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead>
                     <tr className="text-left text-gray-500 dark:text-gray-400 border-b border-gray-200 dark:border-gray-700">
-                      <th className="py-1 pr-2">Time</th>
-                      <th className="py-1 pr-2">Model</th>
-                      <th className="py-1 pr-2">TTFT</th>
-                      <th className="py-1 pr-2">TPS</th>
-                      <th className="py-1 pr-2">Latency</th>
+                      <th className="py-1 pr-2">{t('debug.performance.colTime')}</th>
+                      <th className="py-1 pr-2">{t('debug.performance.colModel')}</th>
+                      <th className="py-1 pr-2">{t('debug.performance.colTtft')}</th>
+                      <th className="py-1 pr-2">{t('debug.performance.colTps')}</th>
+                      <th className="py-1 pr-2">{t('debug.performance.colLatency')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -234,7 +245,7 @@ const PerformanceTab: React.FC = () => {
       )}
 
       {!loading && !summary && (
-        <div className="text-gray-500 text-xs">No performance data available yet.</div>
+        <div className="text-gray-500 text-xs">{t('debug.performance.noData')}</div>
       )}
     </div>
   );

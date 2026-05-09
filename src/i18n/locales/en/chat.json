@@ -552,7 +552,8 @@
       "costs": "Costs",
       "dev": "Dev",
       "context": "Context",
-      "mcpTools": "MCP Tools"
+      "mcpTools": "MCP Tools",
+      "performance": "Performance"
     },
     "window": {
       "expand": "Expand",
@@ -722,6 +723,29 @@
       "colP90": "P90",
       "colMax": "Max",
       "colTotal": "Total"
+    },
+    "performance": {
+      "ranges": {
+        "today": "Today",
+        "7d": "7d",
+        "30d": "30d",
+        "all": "All"
+      },
+      "refresh": "Refresh",
+      "loading": "Loading...",
+      "noData": "No performance data available yet.",
+      "queries": "Queries",
+      "avgTtft": "Avg TTFT",
+      "avgTps": "Avg TPS",
+      "p95Ttft": "P95 TTFT",
+      "byModel": "By Model",
+      "queriesCount": "{{count}} queries",
+      "recentQueries": "Recent Queries",
+      "colTime": "Time",
+      "colModel": "Model",
+      "colTtft": "TTFT",
+      "colTps": "TPS",
+      "colLatency": "Latency"
     }
   },
   "turnReview": {
