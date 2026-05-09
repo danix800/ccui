@@ -1350,9 +1350,45 @@ const runMigrations = (): void => {
   }
 };
 
+// Pre-init migrations: must run BEFORE init.sql because init.sql creates indexes
+// on columns that may not exist in older databases yet.
+const runPreInitMigrations = (): void => {
+  const hasColumn = (table: string, column: string): boolean => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[];
+    return cols.some((c) => c.name === column);
+  };
+  const tableExists = (table: string): boolean => {
+    return (
+      (
+        db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?")
+          .all(table) as TableInfo[]
+      ).length > 0
+    );
+  };
+
+  // Add deleted_at column to harness tables (init.sql creates indexes on this column)
+  const harnessTablesNeedingDeletedAt = [
+    'feature_lists',
+    'feature_items',
+    'harness_reports',
+    'harness_sessions',
+    'harness_events',
+    'harness_dependencies',
+  ];
+  for (const table of harnessTablesNeedingDeletedAt) {
+    if (tableExists(table) && !hasColumn(table, 'deleted_at')) {
+      log.info(`Running pre-init migration: Adding deleted_at column to ${table}`);
+      db.exec(`ALTER TABLE ${table} ADD COLUMN deleted_at DATETIME DEFAULT NULL`);
+    }
+  }
+};
+
 // Initialize database with schema
 const initializeDatabase = async (onPreMigration?: () => Promise<void>): Promise<void> => {
   try {
+    runPreInitMigrations();
+
     const initSQL = fs.readFileSync(INIT_SQL_PATH, 'utf8');
     db.exec(initSQL);
     log.info('Database initialized successfully');

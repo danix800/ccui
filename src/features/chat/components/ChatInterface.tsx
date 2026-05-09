@@ -1459,6 +1459,66 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     selectedSession?.provider_session_id,
   ]);
 
+  // Enrich chat messages with response metrics from DB (persists across refresh)
+  useEffect(() => {
+    const providerSessionId = selectedSession?.provider_session_id;
+    if (!providerSessionId || isLoadingSessionMessages) return;
+
+    let cancelled = false;
+    const enrichWithMetrics = async () => {
+      try {
+        const res = await authenticatedFetch(
+          `/api/internal/response-metrics/session/${encodeURIComponent(providerSessionId)}`
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          metrics: Array<{ ttft_ms: number; tps: number; total_latency_ms: number }>;
+        };
+        if (cancelled || data.metrics.length === 0) return;
+
+        // Match metrics to top-level assistant messages in chronological order
+        setChatMessages((prev) => {
+          const topLevelAssistant = prev
+            .map((m, i) => ({ m, i }))
+            .filter(
+              ({ m }) =>
+                (m as AppChatMessage).type === 'assistant' && !(m as AppChatMessage).parentToolUseId
+            );
+
+          // If any already have metrics (from live WS), skip enrichment
+          if (topLevelAssistant.some(({ m }) => (m as AppChatMessage).responseMetrics)) {
+            return prev;
+          }
+
+          if (topLevelAssistant.length === 0) return prev;
+
+          const updated = [...prev];
+          const metricsCount = Math.min(data.metrics.length, topLevelAssistant.length);
+          for (let i = 0; i < metricsCount; i++) {
+            const idx = topLevelAssistant[i].i;
+            const row = data.metrics[i];
+            updated[idx] = {
+              ...updated[idx],
+              responseMetrics: {
+                ttftMs: row.ttft_ms,
+                tps: row.tps,
+                totalLatencyMs: row.total_latency_ms,
+              },
+            } as AppChatMessage;
+          }
+          return updated;
+        });
+      } catch {
+        // Non-critical — silently ignore
+      }
+    };
+
+    void enrichWithMetrics();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSession?.provider_session_id, isLoadingSessionMessages]);
+
   // Memoized diff calculation to prevent recalculating on every render
   const createDiff = useMemo(() => {
     const cache = new Map<string, ReturnType<typeof calculateDiff>>();

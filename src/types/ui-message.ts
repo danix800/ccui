@@ -49,4 +49,6 @@ export interface AppChatMessage {
   };
   parentToolUseId?: string;
   childMessages?: AppChatMessage[];
+  /** Response speed metrics (TTFT, TPS, latency) for this assistant turn */
+  responseMetrics?: { ttftMs: number; tps: number; totalLatencyMs: number };
 }

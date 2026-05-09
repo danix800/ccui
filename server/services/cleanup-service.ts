@@ -6,7 +6,7 @@
  * when sessions or projects are removed.
  */
 
-import { cleanupSessionTokens } from '@server/claude-sdk/message-loop';
+import { cleanupQueryTiming, cleanupSessionTokens } from '@server/claude-sdk/message-loop';
 import { db } from '@server/database/connection';
 import { contextEfficiencyDb } from '@server/database/context-efficiency';
 import { sessionLinksDb } from '@server/database/knowledge';
@@ -27,24 +27,27 @@ export function cleanupSessionData(sessionId: string): void {
   // 1. In-memory: token tracking cache
   cleanupSessionTokens(sessionId);
 
-  // 2. In-memory: context tracking state
+  // 2. In-memory: query timing state (TTFT/TPS measurement)
+  cleanupQueryTiming(sessionId);
+
+  // 3. In-memory: context tracking state
   cleanupContextTracking(sessionId);
 
-  // 3. DB: message index
+  // 4. DB: message index
   try {
     messageIndexDb.deleteSessionIndex(sessionId);
   } catch (err) {
     log.warn('Failed to delete message index for session', { sessionId, err });
   }
 
-  // 4. DB: context-efficiency metrics
+  // 5. DB: context-efficiency metrics
   try {
     contextEfficiencyDb.deleteSession(sessionId);
   } catch (err) {
     log.warn('Failed to delete context-efficiency data for session', { sessionId, err });
   }
 
-  // 5. DB: knowledge entries and session links
+  // 6. DB: knowledge entries and session links
   try {
     db.prepare('DELETE FROM knowledge_entries WHERE scope = ?').run(`session:${sessionId}`);
     sessionLinksDb.deleteSessionLinks(sessionId);
@@ -52,28 +55,28 @@ export function cleanupSessionData(sessionId: string): void {
     log.warn('Failed to clean up session-scoped knowledge', { sessionId, err });
   }
 
-  // 6. DB: knowledge feedback
+  // 7. DB: knowledge feedback
   try {
     db.prepare('DELETE FROM knowledge_feedback WHERE session_id = ?').run(sessionId);
   } catch (err) {
     log.warn('Failed to clean up knowledge feedback for session', { sessionId, err });
   }
 
-  // 7. DB: session_knowledge_refs
+  // 8. DB: session_knowledge_refs
   try {
     db.prepare('DELETE FROM session_knowledge_refs WHERE session_id = ?').run(sessionId);
   } catch (err) {
     log.warn('Failed to clean up session_knowledge_refs', { sessionId, err });
   }
 
-  // 8. DB: extraction_progress
+  // 9. DB: extraction_progress
   try {
     db.prepare('DELETE FROM extraction_progress WHERE session_id = ?').run(sessionId);
   } catch (err) {
     log.warn('Failed to clean up extraction_progress', { sessionId, err });
   }
 
-  // 9. DB: harness data (feature_lists and cascade)
+  // 10. DB: harness data (feature_lists and cascade)
   try {
     // feature_items and harness_events cascade from feature_lists
     // harness_reports references feature_lists but may not cascade

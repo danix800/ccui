@@ -1032,18 +1032,34 @@ function handleSystemProgress(
 }
 
 /**
- * Handle response metrics event (full TTFT/TPS/latency from completed query)
+ * Handle response metrics event (full TTFT/TPS/latency from completed query).
+ * Attaches metrics to the last top-level assistant message so each turn has its own data.
  */
 function handleResponseMetrics(
   event: WsEvent & { type: 'response.metrics' },
   deps: MessageHandlerDeps
 ): void {
-  const sessionId = event.sessionId;
-  if (!sessionId) return;
+  if (!event.sessionId) return;
 
-  deps.onResponseMetrics?.(sessionId, {
+  const metrics = {
     ttftMs: event.ttftMs,
     tps: event.tps,
     totalLatencyMs: event.totalLatencyMs,
+  };
+
+  // Also call the hook-based setter for backwards compat (PerformanceTab might use it)
+  deps.onResponseMetrics?.(event.sessionId, metrics);
+
+  // Attach to the last assistant message in the chat
+  deps.setChatMessages((prev) => {
+    // Find last top-level assistant message (no parentToolUseId)
+    for (let i = prev.length - 1; i >= 0; i--) {
+      if (prev[i].type === 'assistant' && !prev[i].parentToolUseId) {
+        const updated = [...prev];
+        updated[i] = { ...updated[i], responseMetrics: metrics };
+        return updated;
+      }
+    }
+    return prev;
   });
 }

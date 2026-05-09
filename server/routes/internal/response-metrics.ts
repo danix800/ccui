@@ -52,5 +52,22 @@ export default function createResponseMetricsRouter(
     }
   });
 
+  // GET /api/internal/response-metrics/session/:sessionId
+  // Returns all metrics for a specific session (chronological order, for message enrichment)
+  router.get(
+    '/response-metrics/session/:sessionId',
+    localhostOnly,
+    (req: Request, res: Response) => {
+      try {
+        const { sessionId } = req.params;
+        const metrics = responseMetricsDb.getAllForSession(sessionId);
+        res.json({ metrics });
+      } catch (err: unknown) {
+        log.error('Failed to get session response metrics:', { err });
+        res.status(500).json({ error: (err as Error).message });
+      }
+    }
+  );
+
   return router;
 }

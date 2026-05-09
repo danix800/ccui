@@ -102,7 +102,7 @@ const responseMetricsDb = {
       params.push(query.from);
     }
     if (query.to) {
-      whereClauses.push('created_at <= ?');
+      whereClauses.push("created_at < date(?, '+1 day')");
       params.push(query.to);
     }
 
@@ -134,7 +134,7 @@ const responseMetricsDb = {
       params.push(query.from);
     }
     if (query.to) {
-      whereClauses.push('created_at <= ?');
+      whereClauses.push("created_at < date(?, '+1 day')");
       params.push(query.to);
     }
 
@@ -157,15 +157,18 @@ const responseMetricsDb = {
       avgLatencyMs: number;
     };
 
-    // P95 TTFT: get all TTFT values ordered, pick the 95th percentile
-    const ttftValues = db
-      .prepare(`SELECT ttft_ms FROM response_metrics ${whereSQL} ORDER BY ttft_ms ASC`)
-      .all(...params) as Array<{ ttft_ms: number }>;
-
+    // P95 TTFT: 2-pass — count first, then fetch the single P95 row via OFFSET
     let p95TtftMs = 0;
-    if (ttftValues.length > 0) {
-      const idx = Math.ceil(ttftValues.length * 0.95) - 1;
-      p95TtftMs = ttftValues[Math.min(idx, ttftValues.length - 1)].ttft_ms;
+    if (stats.totalQueries > 0) {
+      const p95Offset = Math.ceil(stats.totalQueries * 0.95) - 1;
+      const p95Row = db
+        .prepare(
+          `SELECT ttft_ms FROM response_metrics ${whereSQL} ORDER BY ttft_ms ASC LIMIT 1 OFFSET ?`
+        )
+        .get(...params, Math.max(0, p95Offset)) as { ttft_ms: number } | undefined;
+      if (p95Row) {
+        p95TtftMs = p95Row.ttft_ms;
+      }
     }
 
     // By model breakdown
@@ -206,6 +209,15 @@ const responseMetricsDb = {
       )
       .get(sessionId) as ResponseMetricRow | undefined;
     return row || null;
+  },
+
+  /**
+   * Get all metrics for a session ordered chronologically (for message enrichment on load).
+   */
+  getAllForSession(sessionId: string): ResponseMetricRow[] {
+    return db
+      .prepare(`SELECT * FROM response_metrics WHERE session_id = ? ORDER BY created_at ASC`)
+      .all(sessionId) as ResponseMetricRow[];
   },
 };
 

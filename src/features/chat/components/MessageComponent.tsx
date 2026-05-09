@@ -154,6 +154,8 @@ interface MessageType {
   cwd?: string;
   /** Client-generated message ID for correlating knowledge injection refs */
   clientMessageId?: string;
+  /** Response speed metrics (TTFT, TPS, latency) for this assistant turn */
+  responseMetrics?: { ttftMs: number; tps: number; totalLatencyMs: number };
 }
 
 interface MessageComponentProps {
@@ -398,7 +400,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     onPreviewImage,
     pendingPermissionRequests,
     onKnowledgeFeedback,
-    sessionId,
+    sessionId: _sessionId,
     turnIndex,
     turnReview,
     turnReviewSubmitting,
@@ -1523,7 +1525,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                   message.toolInput
                 )}
                 cacheTtlMs={cacheTtlMs}
-                sessionId={sessionId}
+                responseMetrics={message.responseMetrics}
                 turnIndex={turnIndex}
                 turnReview={turnReview}
                 turnReviewSubmitting={turnReviewSubmitting}
