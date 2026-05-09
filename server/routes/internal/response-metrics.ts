@@ -69,5 +69,22 @@ export default function createResponseMetricsRouter(
     }
   );
 
+  // GET /api/internal/response-metrics/timeline
+  // Returns daily-aggregated metrics for trend charts
+  router.get('/response-metrics/timeline', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const sessionId = req.query.sessionId as string | undefined;
+      const model = req.query.model as string | undefined;
+      const from = req.query.from as string | undefined;
+      const to = req.query.to as string | undefined;
+
+      const timeline = responseMetricsDb.getTimeline({ sessionId, model, from, to });
+      res.json({ timeline });
+    } catch (err: unknown) {
+      log.error('Failed to get response metrics timeline:', { err });
+      res.status(500).json({ error: (err as Error).message });
+    }
+  });
+
   return router;
 }

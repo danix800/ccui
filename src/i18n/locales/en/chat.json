@@ -745,7 +745,11 @@
       "colModel": "Model",
       "colTtft": "TTFT",
       "colTps": "TPS",
-      "colLatency": "Latency"
+      "colLatency": "Latency",
+      "trendChart": "Trend",
+      "trendTtft": "TTFT (ms)",
+      "trendTps": "TPS",
+      "trendLatency": "Latency (ms)"
     }
   },
   "turnReview": {

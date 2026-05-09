@@ -745,7 +745,11 @@
       "colModel": "模型",
       "colTtft": "TTFT",
       "colTps": "TPS",
-      "colLatency": "延迟"
+      "colLatency": "延迟",
+      "trendChart": "趋势",
+      "trendTtft": "TTFT (ms)",
+      "trendTps": "TPS",
+      "trendLatency": "延迟 (ms)"
     }
   },
   "turnReview": {

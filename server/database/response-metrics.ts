@@ -51,6 +51,14 @@ export interface ResponseMetricsQuery {
   limit?: number;
 }
 
+export interface ResponseMetricsTimelinePoint {
+  date: string; // YYYY-MM-DD
+  avgTtftMs: number;
+  avgTps: number;
+  avgLatencyMs: number;
+  count: number;
+}
+
 const responseMetricsDb = {
   /**
    * Record a single response metric entry.
@@ -218,6 +226,47 @@ const responseMetricsDb = {
     return db
       .prepare(`SELECT * FROM response_metrics WHERE session_id = ? ORDER BY created_at ASC`)
       .all(sessionId) as ResponseMetricRow[];
+  },
+
+  /**
+   * Get daily-aggregated timeline data for trend charts.
+   */
+  getTimeline(query: ResponseMetricsQuery = {}): ResponseMetricsTimelinePoint[] {
+    const whereClauses: string[] = [];
+    const params: (string | number)[] = [];
+
+    if (query.sessionId) {
+      whereClauses.push('session_id = ?');
+      params.push(query.sessionId);
+    }
+    if (query.model) {
+      whereClauses.push('model = ?');
+      params.push(query.model);
+    }
+    if (query.from) {
+      whereClauses.push('created_at >= ?');
+      params.push(query.from);
+    }
+    if (query.to) {
+      whereClauses.push("created_at < date(?, '+1 day')");
+      params.push(query.to);
+    }
+
+    const whereSQL = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+
+    return db
+      .prepare(
+        `SELECT
+          date(created_at) as date,
+          AVG(ttft_ms) as avgTtftMs,
+          AVG(tps) as avgTps,
+          AVG(total_latency_ms) as avgLatencyMs,
+          COUNT(*) as count
+        FROM response_metrics ${whereSQL}
+        GROUP BY date(created_at)
+        ORDER BY date ASC`
+      )
+      .all(...params) as ResponseMetricsTimelinePoint[];
   },
 };
 
