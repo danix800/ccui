@@ -18,6 +18,7 @@ import type {
   ExtractedReference,
   ExtractedSymbol,
 } from '@server/code-intelligence/types';
+import type { WorkerPool } from '@server/code-intelligence/worker-pool';
 import type { Tree } from 'web-tree-sitter';
 
 const log = createLogger(import.meta.url);
@@ -41,10 +42,18 @@ export class Indexer {
   /** Cache of tsconfig path aliases per project root */
   private aliasCache = new Map<string, PathAlias[]>();
 
+  /** Optional worker pool for parallel parsing */
+  private workerPool: WorkerPool | null = null;
+
   constructor(
     private store: CodeIntelligenceStore,
     private registry: ParserRegistry
   ) {}
+
+  /** Set an optional worker pool for parallel parsing in Phase 1 */
+  setWorkerPool(pool: WorkerPool): void {
+    this.workerPool = pool;
+  }
 
   /** Get (or cache) tsconfig path aliases for a project */
   private getAliases(projectPath: string): PathAlias[] {
@@ -72,6 +81,16 @@ export class Indexer {
     const aliases = this.getAliases(projectPath);
 
     // ── Phase 1: parse files, store symbols ──────────────────────────────
+    // Pre-read files and check staleness (main thread — requires store access)
+    const filesToParse: Array<{
+      absPath: string;
+      relPath: string;
+      content: string;
+      hash: string;
+      parser: LanguageParser;
+      currentMtimeMs: number;
+    }> = [];
+
     for (const absPath of filePaths) {
       try {
         const relPath = path.relative(projectPath, absPath);
@@ -148,60 +167,124 @@ export class Indexer {
           continue;
         }
 
-        let tree: Tree | null;
-        try {
-          tree = await this.registry.parse(content, parser);
-        } catch (err) {
-          log.error('Error parsing file', { path: relPath, err });
-          continue;
-        }
-        if (!tree) {
-          log.warn('Failed to parse file', { path: relPath });
-          continue;
-        }
-
-        try {
-          const symbols = parser.extractSymbols(tree, content);
-          const references = parser.extractReferences(tree, content);
-          const imports = parser.extractImports(tree, content);
-
-          // Write to content-addressable symbol cache for cross-project reuse
-          this.store.setSymbolCache(
-            hash,
-            JSON.stringify(symbols),
-            parser.languageId,
-            INDEXER_VERSION
-          );
-
-          const file = this.store.upsertFile(
-            project.id,
-            relPath,
-            parser.languageId,
-            hash,
-            currentMtimeMs
-          );
-          this.store.upsertFileSymbols(file.id, symbols);
-
-          parsed.push({
-            relPath,
-            fileId: file.id,
-            references,
-            imports,
-            parser,
-          });
-
-          log.debug('Indexed file', {
-            path: relPath,
-            symbols: symbols.length,
-            refs: references.length,
-            imports: imports.length,
-          });
-        } finally {
-          tree.delete();
-        }
+        filesToParse.push({ absPath, relPath, content, hash, parser, currentMtimeMs });
       } catch (err) {
         const relPath = path.relative(projectPath, absPath);
-        log.error('Error indexing file', { path: relPath, err });
+        log.error('Error reading file for indexing', { path: relPath, err });
+      }
+    }
+
+    // Dispatch parsing — worker pool (parallel) or sequential fallback
+    if (this.workerPool?.isInitialized && filesToParse.length > 0) {
+      const results = await this.workerPool.parseFiles(
+        filesToParse.map((f) => ({ filePath: f.absPath, content: f.content }))
+      );
+
+      for (let i = 0; i < results.length; i++) {
+        const result = results[i];
+        const fileInfo = filesToParse[i];
+
+        if (!result.success) {
+          log.error('Worker parse error', { path: fileInfo.relPath, error: result.error });
+          continue;
+        }
+
+        try {
+          const file = this.store.upsertFile(
+            project.id,
+            fileInfo.relPath,
+            result.languageId ?? fileInfo.parser.languageId,
+            fileInfo.hash,
+            fileInfo.currentMtimeMs
+          );
+          this.store.upsertFileSymbols(file.id, result.symbols ?? []);
+
+          // Write to content-addressable symbol cache for cross-project reuse
+          if (result.symbols && result.symbols.length > 0) {
+            this.store.setSymbolCache(
+              fileInfo.hash,
+              JSON.stringify(result.symbols),
+              fileInfo.parser.languageId,
+              INDEXER_VERSION
+            );
+          }
+
+          parsed.push({
+            relPath: fileInfo.relPath,
+            fileId: file.id,
+            references: result.references ?? [],
+            imports: result.imports ?? [],
+            parser: fileInfo.parser,
+          });
+
+          log.debug('Indexed file (worker)', {
+            path: fileInfo.relPath,
+            symbols: result.symbols?.length ?? 0,
+            refs: result.references?.length ?? 0,
+            imports: result.imports?.length ?? 0,
+          });
+        } catch (err) {
+          log.error('Error storing worker results', { path: fileInfo.relPath, err });
+        }
+      }
+    } else {
+      // Sequential fallback (no worker pool or pool not initialized)
+      for (const fileInfo of filesToParse) {
+        try {
+          let tree: Tree | null;
+          try {
+            tree = await this.registry.parse(fileInfo.content, fileInfo.parser);
+          } catch (err) {
+            log.error('Error parsing file', { path: fileInfo.relPath, err });
+            continue;
+          }
+          if (!tree) {
+            log.warn('Failed to parse file', { path: fileInfo.relPath });
+            continue;
+          }
+
+          try {
+            const symbols = fileInfo.parser.extractSymbols(tree, fileInfo.content);
+            const references = fileInfo.parser.extractReferences(tree, fileInfo.content);
+            const imports = fileInfo.parser.extractImports(tree, fileInfo.content);
+
+            // Write to content-addressable symbol cache for cross-project reuse
+            this.store.setSymbolCache(
+              fileInfo.hash,
+              JSON.stringify(symbols),
+              fileInfo.parser.languageId,
+              INDEXER_VERSION
+            );
+
+            const file = this.store.upsertFile(
+              project.id,
+              fileInfo.relPath,
+              fileInfo.parser.languageId,
+              fileInfo.hash,
+              fileInfo.currentMtimeMs
+            );
+            this.store.upsertFileSymbols(file.id, symbols);
+
+            parsed.push({
+              relPath: fileInfo.relPath,
+              fileId: file.id,
+              references,
+              imports,
+              parser: fileInfo.parser,
+            });
+
+            log.debug('Indexed file', {
+              path: fileInfo.relPath,
+              symbols: symbols.length,
+              refs: references.length,
+              imports: imports.length,
+            });
+          } finally {
+            tree.delete();
+          }
+        } catch (err) {
+          log.error('Error indexing file', { path: fileInfo.relPath, err });
+        }
       }
     }
 
