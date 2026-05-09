@@ -969,13 +969,13 @@ export class CodeIntelligenceStore {
     return { symbolsJson: row.symbols_json, language: row.language };
   }
 
-  setSymbolCache(hash: string, symbolsJson: string, language: string): void {
+  setSymbolCache(hash: string, symbolsJson: string, language: string, version: string): void {
     this.db
       .prepare(
         `INSERT OR REPLACE INTO ci_symbol_cache (hash, symbols_json, language, indexed_version, created_at)
          VALUES (?, ?, ?, ?, datetime('now'))`
       )
-      .run(hash, symbolsJson, language, this.getMetaValue('indexer_version') ?? '');
+      .run(hash, symbolsJson, language, version);
   }
 
   clearSymbolCache(): void {

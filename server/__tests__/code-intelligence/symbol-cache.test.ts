@@ -176,7 +176,12 @@ describe('Content-addressable symbol cache', () => {
 
   it('version change clears cache', () => {
     // Populate cache manually
-    store.setSymbolCache('testhash123', JSON.stringify([{ name: 'old' }]), 'typescript');
+    store.setSymbolCache(
+      'testhash123',
+      JSON.stringify([{ name: 'old' }]),
+      'typescript',
+      INDEXER_VERSION
+    );
     expect(store.getSymbolCache('testhash123')).not.toBeNull();
 
     // Simulate version change clear

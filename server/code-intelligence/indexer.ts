@@ -116,7 +116,7 @@ export class Indexer {
           continue;
         }
 
-        // Content-addressable symbol cache: check if we already parsed this hash
+        // Content-addressable symbol cache: skip symbol extraction if hash seen before
         const cachedSymbols = this.store.getSymbolCache(hash);
         if (cachedSymbols) {
           const symbols = JSON.parse(cachedSymbols.symbolsJson) as ExtractedSymbol[];
@@ -129,7 +129,7 @@ export class Indexer {
           );
           this.store.upsertFileSymbols(file.id, symbols);
 
-          // Still need to extract references/imports for phase 2 (they depend on file position)
+          // Still need to parse for references/imports (they depend on file position)
           let tree: Tree | null;
           try {
             tree = await this.registry.parse(content, parser);
@@ -166,7 +166,12 @@ export class Indexer {
           const imports = parser.extractImports(tree, content);
 
           // Write to content-addressable symbol cache for cross-project reuse
-          this.store.setSymbolCache(hash, JSON.stringify(symbols), parser.languageId);
+          this.store.setSymbolCache(
+            hash,
+            JSON.stringify(symbols),
+            parser.languageId,
+            INDEXER_VERSION
+          );
 
           const file = this.store.upsertFile(
             project.id,
