@@ -798,6 +798,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputContainerRef = useRef<HTMLDivElement>(null);
   const inputAreaRef = useRef<HTMLDivElement>(null);
+  // Cached response metrics from DB — applied each time chatMessages are rebuilt
+  const responseMetricsCacheRef = useRef<Array<{
+    ttftMs: number;
+    tps: number;
+    totalLatencyMs: number;
+  }> | null>(null);
   const { isInputVisible, triggerProps, inputAreaProps } = useInputAutoHide(
     inputAreaRef,
     inputAutoHide ?? false,
@@ -1364,7 +1370,20 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     if (outlineViewingBranch) return;
 
     if (sessionMessages.length > 0) {
-      setChatMessages(convertedMessages.map(toMessageComponentMessageFromUnknown));
+      const msgs = convertedMessages.map(toMessageComponentMessageFromUnknown);
+      // Apply cached response metrics from DB if available
+      const cached = responseMetricsCacheRef.current;
+      if (cached && cached.length > 0) {
+        let metricIdx = 0;
+        for (let i = 0; i < msgs.length && metricIdx < cached.length; i++) {
+          const m = msgs[i] as AppChatMessage;
+          if (m.type === 'assistant' && !m.parentToolUseId) {
+            msgs[i] = { ...m, responseMetrics: cached[metricIdx] } as typeof m;
+            metricIdx++;
+          }
+        }
+      }
+      setChatMessages(msgs);
     }
   }, [convertedMessages, sessionMessages, outlineViewingBranch]);
 
@@ -1460,12 +1479,19 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   ]);
 
   // Enrich chat messages with response metrics from DB (persists across refresh)
+  // Fetches metrics and caches in ref; the convertedMessages effect applies them.
   useEffect(() => {
     const providerSessionId = selectedSession?.provider_session_id;
+    log.debug('response-metrics enrichment effect', {
+      providerSessionId,
+      isLoadingSessionMessages,
+    });
+    // Clear cache when session changes
+    responseMetricsCacheRef.current = null;
     if (!providerSessionId || isLoadingSessionMessages) return;
 
     let cancelled = false;
-    const enrichWithMetrics = async () => {
+    const fetchMetrics = async () => {
       try {
         const res = await authenticatedFetch(
           `/api/internal/response-metrics/session/${encodeURIComponent(providerSessionId)}`
@@ -1474,46 +1500,49 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
         const data = (await res.json()) as {
           metrics: Array<{ ttft_ms: number; tps: number; total_latency_ms: number }>;
         };
+        log.debug('response-metrics fetched from DB', {
+          metricsCount: data.metrics.length,
+          cancelled,
+        });
         if (cancelled || data.metrics.length === 0) return;
 
-        // Match metrics to top-level assistant messages in chronological order
+        // Cache metrics in ref
+        responseMetricsCacheRef.current = data.metrics.map((row) => ({
+          ttftMs: row.ttft_ms,
+          tps: row.tps,
+          totalLatencyMs: row.total_latency_ms,
+        }));
+
+        // Apply to current chatMessages
         setChatMessages((prev) => {
-          const topLevelAssistant = prev
-            .map((m, i) => ({ m, i }))
-            .filter(
-              ({ m }) =>
-                (m as AppChatMessage).type === 'assistant' && !(m as AppChatMessage).parentToolUseId
-            );
+          const cached = responseMetricsCacheRef.current;
+          if (!cached || cached.length === 0) return prev;
 
-          // If any already have metrics (from live WS), skip enrichment
-          if (topLevelAssistant.some(({ m }) => (m as AppChatMessage).responseMetrics)) {
-            return prev;
-          }
-
-          if (topLevelAssistant.length === 0) return prev;
-
-          const updated = [...prev];
-          const metricsCount = Math.min(data.metrics.length, topLevelAssistant.length);
-          for (let i = 0; i < metricsCount; i++) {
-            const idx = topLevelAssistant[i].i;
-            const row = data.metrics[i];
-            updated[idx] = {
-              ...updated[idx],
-              responseMetrics: {
-                ttftMs: row.ttft_ms,
-                tps: row.tps,
-                totalLatencyMs: row.total_latency_ms,
-              },
-            } as AppChatMessage;
-          }
-          return updated;
+          let metricIdx = 0;
+          let changed = false;
+          const updated = prev.map((m) => {
+            const msg = m as AppChatMessage;
+            if (
+              msg.type === 'assistant' &&
+              !msg.parentToolUseId &&
+              metricIdx < cached.length &&
+              !msg.responseMetrics
+            ) {
+              changed = true;
+              const enriched = { ...msg, responseMetrics: cached[metricIdx] };
+              metricIdx++;
+              return enriched as typeof m;
+            }
+            return m;
+          });
+          return changed ? updated : prev;
         });
       } catch {
         // Non-critical — silently ignore
       }
     };
 
-    void enrichWithMetrics();
+    void fetchMetrics();
     return () => {
       cancelled = true;
     };
