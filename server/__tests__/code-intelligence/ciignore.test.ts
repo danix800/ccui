@@ -110,7 +110,10 @@ describe('.ciignore support', () => {
 
   describe('negation patterns', () => {
     it('should support negation (!) to un-ignore paths', () => {
-      fs.writeFileSync(path.join(tmpDir, '.ciignore'), 'generated/\n!generated/keep.ts\n');
+      // Use generated/** (not generated/) because gitignore semantics:
+      // a directory pattern (trailing /) ignores the directory itself,
+      // making negation of contents impossible. Use glob to match contents.
+      fs.writeFileSync(path.join(tmpDir, '.ciignore'), 'generated/**\n!generated/keep.ts\n');
 
       const shouldIgnore = createShouldIgnore(tmpDir);
       expect(shouldIgnore('generated/output.ts')).toBe(true);
