@@ -734,6 +734,7 @@
       "refresh": "Refresh",
       "loading": "Loading...",
       "noData": "No performance data available yet.",
+      "overview": "Overview",
       "queries": "Queries",
       "avgTtft": "Avg TTFT",
       "avgTps": "Avg TPS",
@@ -749,7 +750,8 @@
       "trendChart": "Trend",
       "trendTtft": "TTFT (ms)",
       "trendTps": "TPS",
-      "trendLatency": "Latency (ms)"
+      "trendLatency": "Latency (ms)",
+      "trendCount": "Queries"
     }
   },
   "turnReview": {

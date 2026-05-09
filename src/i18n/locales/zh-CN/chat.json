@@ -734,6 +734,7 @@
       "refresh": "刷新",
       "loading": "加载中...",
       "noData": "暂无性能数据。",
+      "overview": "概览",
       "queries": "查询数",
       "avgTtft": "平均 TTFT",
       "avgTps": "平均 TPS",
@@ -749,7 +750,8 @@
       "trendChart": "趋势",
       "trendTtft": "TTFT (ms)",
       "trendTps": "TPS",
-      "trendLatency": "延迟 (ms)"
+      "trendLatency": "延迟 (ms)",
+      "trendCount": "查询数"
     }
   },
   "turnReview": {

@@ -245,8 +245,8 @@ const PerformanceTab: React.FC = () => {
           </div>
         ) : (
           <>
-            {/* Summary cards — 2 rows x 2 columns */}
-            <div style={sectionTitle}>{t('debug.performance.queries')}</div>
+            {/* Summary cards */}
+            <div style={sectionTitle}>{t('debug.performance.overview')}</div>
             <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
               <div style={cardStyle}>
                 <div style={{ fontSize: 9, color: colors.textSecondary }}>
@@ -346,6 +346,8 @@ const PerformanceTab: React.FC = () => {
                       axisLine={false}
                       width={36}
                     />
+                    {/* Hidden axis for query count — different magnitude from ms values */}
+                    <YAxis yAxisId="count" hide />
                     <Tooltip
                       contentStyle={{
                         background: isDarkMode ? '#1f2937' : '#ffffff',
@@ -382,6 +384,15 @@ const PerformanceTab: React.FC = () => {
                       strokeWidth={1}
                       strokeDasharray="4 2"
                       dot={false}
+                    />
+                    <Line
+                      yAxisId="count"
+                      type="monotone"
+                      dataKey="count"
+                      name={t('debug.performance.trendCount')}
+                      stroke={colors.blue}
+                      strokeWidth={1.5}
+                      dot={{ r: 2 }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
