@@ -670,7 +670,7 @@ export function processMessage({
         if (metrics) {
           const maybeSender = ws as { send?: (data: unknown) => void };
           maybeSender.send?.({
-            type: 'response-metrics',
+            type: 'response.metrics',
             sessionId: currentSessionId,
             ttftMs: metrics.ttftMs,
             tps: metrics.tps,
