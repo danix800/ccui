@@ -43,6 +43,9 @@ const IGNORED_PREFIXES = ['.env'];
 /** Debounce interval (ms) */
 const DEBOUNCE_MS = 500;
 
+/** Max files to process per flush batch (prevents event loop blocking) */
+const FLUSH_BATCH_SIZE = 100;
+
 /** Error threshold: max errors within the time window before auto-stopping */
 const ERROR_THRESHOLD = 5;
 /** Time window (ms) for error counting */
@@ -65,6 +68,7 @@ export {
   DEFAULT_MAX_WATCH_FILES,
   ERROR_LOG_INTERVAL_MS,
   ERROR_LOG_MAX_PER_MINUTE,
+  FLUSH_BATCH_SIZE,
 };
 
 export type WatcherStatus = 'idle' | 'running' | 'degraded';
@@ -532,16 +536,27 @@ export class CodeIntelligenceWatcher {
         this.indexer.deleteFile(this.projectPath, filePath);
       }
 
-      // Process index queue
+      // Process index queue in batches to avoid blocking the event loop
       const indexPaths = [...this.indexQueue];
       this.indexQueue.clear();
 
       if (indexPaths.length > 0) {
-        const indexed = await this.indexer.indexFiles(this.projectPath, indexPaths);
-        if (indexed > 0) {
-          this.indexedFileCount += indexed;
+        let totalIndexed = 0;
+        for (let i = 0; i < indexPaths.length; i += FLUSH_BATCH_SIZE) {
+          const batch = indexPaths.slice(i, i + FLUSH_BATCH_SIZE);
+          const indexed = await this.indexer.indexFiles(this.projectPath, batch);
+          totalIndexed += indexed;
+
+          // Yield to the event loop between batches so other I/O can proceed
+          if (i + FLUSH_BATCH_SIZE < indexPaths.length) {
+            await new Promise<void>((resolve) => setImmediate(resolve));
+          }
+        }
+
+        if (totalIndexed > 0) {
+          this.indexedFileCount += totalIndexed;
           log.debug('Batch indexed files', {
-            count: indexed,
+            count: totalIndexed,
             total: indexPaths.length,
             indexedSoFar: this.indexedFileCount,
           });
