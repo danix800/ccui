@@ -20,6 +20,7 @@ import {
   type WatcherStatus,
   type WatcherOptions,
 } from '@server/code-intelligence/watcher';
+import { WorkerPool } from '@server/code-intelligence/worker-pool';
 import { detectWorktree } from '@server/code-intelligence/worktree';
 import { setQueryEngine } from '@server/routes/internal/code-intelligence';
 import { createLogger } from '@server/utils/logger';
@@ -32,6 +33,7 @@ export class CodeIntelligenceService {
   private indexer: Indexer;
   private queryEngine: QueryEngine;
   private watchers = new Map<string, CodeIntelligenceWatcher>();
+  private workerPool: WorkerPool | null = null;
   private db: Database.Database;
   private dbPath: string;
   private initialized = false;
@@ -89,13 +91,24 @@ export class CodeIntelligenceService {
       // 3. Initialize tree-sitter WASM runtime
       await this.registry.init();
 
-      // 4. Register query engine with the API route
+      // 4. Initialize worker pool for parallel parsing
+      try {
+        this.workerPool = new WorkerPool();
+        await this.workerPool.init();
+        this.indexer.setWorkerPool(this.workerPool);
+        log.info('Worker pool connected to indexer', { poolSize: this.workerPool.size });
+      } catch (err) {
+        log.warn('Failed to initialize worker pool, falling back to sequential parsing', { err });
+        this.workerPool = null;
+      }
+
+      // 5. Register query engine with the API route
       setQueryEngine(this.queryEngine);
 
       this.initialized = true;
       log.info('Code intelligence service initialized');
 
-      // 5. Resume watching any previously registered projects (prune stale entries)
+      // 6. Resume watching any previously registered projects (prune stale entries)
       const projects = this.store.getAllProjects();
       for (const project of projects) {
         if (!fs.existsSync(project.path)) {
@@ -235,6 +248,12 @@ export class CodeIntelligenceService {
 
     // Clean up parser resources
     this.registry.dispose();
+
+    // Terminate worker pool
+    if (this.workerPool) {
+      await this.workerPool.terminate();
+      this.workerPool = null;
+    }
 
     // Close the database
     this.db.close();
