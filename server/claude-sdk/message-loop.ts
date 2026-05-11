@@ -566,6 +566,8 @@ export function processMessage({
         options
       );
     }
+    // Clean up stale timing state to prevent memory leaks
+    cleanupQueryTiming(currentSessionId);
     return {
       capturedSessionId: sessionState.capturedSessionId,
       sessionCreatedSent: sessionState.sessionCreatedSent,

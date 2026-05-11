@@ -14,6 +14,7 @@ import {
   runPersistentMessageLoop,
   handleQueryCompletion,
   handleQueryError,
+  cleanupQueryTiming,
 } from '@server/claude-sdk/message-loop';
 import { closePersistentQuery } from '@server/claude-sdk/persistent-queries';
 import {
@@ -829,6 +830,9 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
     // Remove from in-memory active sessions so it no longer appears as "active"
     // in sessions.active broadcasts and sidebar after refresh
     removeSession(sessionId);
+
+    // Clean up response metrics timing state to prevent stale entries
+    cleanupQueryTiming(sessionId);
 
     // Persist the aborted status to the database so it survives page refresh
     try {
