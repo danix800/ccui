@@ -187,6 +187,8 @@ export function computeTps(
 interface QueryTimingState {
   queryStartTime: number;
   firstTokenTime: number | null;
+  /** First token from any message (including subagent). Fallback for TTFT. */
+  anyFirstTokenTime: number | null;
   completionTime: number | null;
   model: string | null;
 }
@@ -199,18 +201,30 @@ function startQueryTiming(sessionId: string): void {
   queryTimings.set(sessionId, {
     queryStartTime: Date.now(),
     firstTokenTime: null,
+    anyFirstTokenTime: null,
     completionTime: null,
     model: null,
   });
 }
 
 /**
- * Mark the first token arrival for a session (called on first `assistant` message after query start).
+ * Mark the first token arrival for a session (called on first top-level `assistant` message).
  */
 function markFirstToken(sessionId: string): void {
   const timing = queryTimings.get(sessionId);
   if (timing && timing.firstTokenTime === null) {
     timing.firstTokenTime = Date.now();
+  }
+}
+
+/**
+ * Mark first token from ANY message (including subagent).
+ * Used as TTFT fallback when top-level firstTokenTime is never set.
+ */
+function markAnyFirstToken(sessionId: string): void {
+  const timing = queryTimings.get(sessionId);
+  if (timing && timing.anyFirstTokenTime === null) {
+    timing.anyFirstTokenTime = Date.now();
   }
 }
 
@@ -224,9 +238,9 @@ function markCompletion(sessionId: string): { ttftMs: number; totalLatencyMs: nu
 
   timing.completionTime = Date.now();
   const totalLatencyMs = timing.completionTime - timing.queryStartTime;
-  const ttftMs = timing.firstTokenTime
-    ? timing.firstTokenTime - timing.queryStartTime
-    : totalLatencyMs;
+  // Use firstTokenTime (top-level) > anyFirstTokenTime (subagent) > totalLatency
+  const effectiveFirstToken = timing.firstTokenTime || timing.anyFirstTokenTime;
+  const ttftMs = effectiveFirstToken ? effectiveFirstToken - timing.queryStartTime : totalLatencyMs;
 
   return { ttftMs, totalLatencyMs };
 }
@@ -246,9 +260,9 @@ function finalizeQueryMetrics(
 
   const endTime = timing.completionTime || Date.now();
   const totalLatencyMs = endTime - timing.queryStartTime;
-  const ttftMs = timing.firstTokenTime
-    ? timing.firstTokenTime - timing.queryStartTime
-    : totalLatencyMs;
+  // Use firstTokenTime (top-level) > anyFirstTokenTime (subagent) > totalLatency
+  const effectiveFirstToken = timing.firstTokenTime || timing.anyFirstTokenTime;
+  const ttftMs = effectiveFirstToken ? effectiveFirstToken - timing.queryStartTime : totalLatencyMs;
 
   // TPS = outputTokens / generationDuration
   // The Claude Agent SDK delivers complete messages (not streaming chunks),
@@ -627,6 +641,10 @@ export function processMessage({
     const parentToolUseId = (msg as { parent_tool_use_id?: string | null }).parent_tool_use_id;
     if (currentSessionId && !parentToolUseId) {
       markFirstToken(currentSessionId);
+    }
+    // Always track anyFirstTokenTime (including subagent messages) as TTFT fallback
+    if (currentSessionId) {
+      markAnyFirstToken(currentSessionId);
     }
     // Track assistant message text for suggestion context
     const assistantMsg = msg as {
