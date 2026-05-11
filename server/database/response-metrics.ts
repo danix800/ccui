@@ -148,22 +148,44 @@ const responseMetricsDb = {
 
     const whereSQL = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-    // Aggregate stats
+    // Aggregate stats (use trimmed AVG for TPS, excluding outliers > 2000 tok/s)
     const stats = db
       .prepare(
         `SELECT
           COUNT(*) as totalQueries,
           COALESCE(AVG(ttft_ms), 0) as avgTtftMs,
-          COALESCE(AVG(tps), 0) as avgTps,
           COALESCE(AVG(total_latency_ms), 0) as avgLatencyMs
         FROM response_metrics ${whereSQL}`
       )
       .get(...params) as {
       totalQueries: number;
       avgTtftMs: number;
-      avgTps: number;
       avgLatencyMs: number;
     };
+
+    // Median TPS: use OFFSET approach (same pattern as P95 TTFT)
+    let medianTps = 0;
+    if (stats.totalQueries > 0) {
+      const tpsWhereSQL = whereSQL
+        ? `${whereSQL} AND tps > 0 AND tps <= 2000`
+        : 'WHERE tps > 0 AND tps <= 2000';
+      const tpsCount = (
+        db
+          .prepare(`SELECT COUNT(*) as cnt FROM response_metrics ${tpsWhereSQL}`)
+          .get(...params) as { cnt: number }
+      ).cnt;
+      if (tpsCount > 0) {
+        const medianOffset = Math.floor(tpsCount / 2);
+        const medianRow = db
+          .prepare(
+            `SELECT tps FROM response_metrics ${tpsWhereSQL} ORDER BY tps ASC LIMIT 1 OFFSET ?`
+          )
+          .get(...params, medianOffset) as { tps: number } | undefined;
+        if (medianRow) {
+          medianTps = medianRow.tps;
+        }
+      }
+    }
 
     // P95 TTFT: 2-pass — count first, then fetch the single P95 row via OFFSET
     let p95TtftMs = 0;
@@ -179,20 +201,33 @@ const responseMetricsDb = {
       }
     }
 
-    // By model breakdown
+    // By model breakdown (trimmed mean for TPS: exclude tps=0 and outliers > 2000)
+    const tpsModelWhereSQL =
+      whereClauses.length > 0
+        ? `WHERE ${whereClauses.join(' AND ')} AND tps > 0 AND tps <= 2000`
+        : 'WHERE tps > 0 AND tps <= 2000';
     const modelRows = db
       .prepare(
-        `SELECT model, AVG(ttft_ms) as avgTtftMs, AVG(tps) as avgTps, COUNT(*) as count
+        `SELECT model, AVG(ttft_ms) as avgTtftMs, COUNT(*) as count
         FROM response_metrics ${whereSQL}
         GROUP BY model ORDER BY count DESC`
       )
-      .all(...params) as Array<{ model: string; avgTtftMs: number; avgTps: number; count: number }>;
+      .all(...params) as Array<{ model: string; avgTtftMs: number; count: number }>;
 
+    const modelTpsRows = db
+      .prepare(
+        `SELECT model, AVG(tps) as avgTps
+        FROM response_metrics ${tpsModelWhereSQL}
+        GROUP BY model`
+      )
+      .all(...params) as Array<{ model: string; avgTps: number }>;
+
+    const modelTpsMap = new Map(modelTpsRows.map((r) => [r.model, r.avgTps]));
     const byModel: Record<string, { avgTtftMs: number; avgTps: number; count: number }> = {};
     for (const row of modelRows) {
       byModel[row.model] = {
         avgTtftMs: row.avgTtftMs,
-        avgTps: row.avgTps,
+        avgTps: modelTpsMap.get(row.model) || 0,
         count: row.count,
       };
     }
@@ -200,7 +235,7 @@ const responseMetricsDb = {
     return {
       totalQueries: stats.totalQueries,
       avgTtftMs: stats.avgTtftMs,
-      avgTps: stats.avgTps,
+      avgTps: medianTps,
       avgLatencyMs: stats.avgLatencyMs,
       p95TtftMs,
       byModel,
@@ -268,19 +303,51 @@ const responseMetricsDb = {
 
     const whereSQL = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
 
-    return db
+    // For timeline, use trimmed mean for TPS (exclude outliers > 2000 and zeros)
+    const tpsTimelineWhere =
+      whereClauses.length > 0
+        ? `WHERE ${whereClauses.join(' AND ')} AND tps > 0 AND tps <= 2000`
+        : 'WHERE tps > 0 AND tps <= 2000';
+
+    // Main timeline (TTFT + latency from all rows, count from all rows)
+    const timelineRows = db
       .prepare(
         `SELECT
           date(created_at) as date,
           AVG(ttft_ms) as avgTtftMs,
-          AVG(tps) as avgTps,
           AVG(total_latency_ms) as avgLatencyMs,
           COUNT(*) as count
         FROM response_metrics ${whereSQL}
         GROUP BY date(created_at)
         ORDER BY date ASC`
       )
-      .all(...params) as ResponseMetricsTimelinePoint[];
+      .all(...params) as Array<{
+      date: string;
+      avgTtftMs: number;
+      avgLatencyMs: number;
+      count: number;
+    }>;
+
+    // TPS per day (trimmed)
+    const tpsTimelineRows = db
+      .prepare(
+        `SELECT
+          date(created_at) as date,
+          AVG(tps) as avgTps
+        FROM response_metrics ${tpsTimelineWhere}
+        GROUP BY date(created_at)`
+      )
+      .all(...params) as Array<{ date: string; avgTps: number }>;
+
+    const tpsByDate = new Map(tpsTimelineRows.map((r) => [r.date, r.avgTps]));
+
+    return timelineRows.map((row) => ({
+      date: row.date,
+      avgTtftMs: row.avgTtftMs,
+      avgTps: tpsByDate.get(row.date) || 0,
+      avgLatencyMs: row.avgLatencyMs,
+      count: row.count,
+    }));
   },
 };
 
