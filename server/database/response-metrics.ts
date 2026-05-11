@@ -220,6 +220,20 @@ const responseMetricsDb = {
   },
 
   /**
+   * Get the sum of recorded token deltas for a session.
+   * Used as a fallback baseline when in-memory cumulative counters are lost (e.g. server restart).
+   */
+  getCumulativeTokens(sessionId: string): { outputTokens: number; inputTokens: number } {
+    const row = db
+      .prepare(
+        `SELECT COALESCE(SUM(output_tokens), 0) as outputTokens, COALESCE(SUM(input_tokens), 0) as inputTokens
+         FROM response_metrics WHERE session_id = ?`
+      )
+      .get(sessionId) as { outputTokens: number; inputTokens: number };
+    return row;
+  },
+
+  /**
    * Get all metrics for a session ordered chronologically (for message enrichment on load).
    */
   getAllForSession(sessionId: string): ResponseMetricRow[] {

@@ -659,11 +659,26 @@ export function processMessage({
     if (isPersistent && currentSessionId && queryTimings.has(currentSessionId)) {
       const tokenBudget = isResultMessage(message) ? extractTokenBudget(message) : null;
       if (tokenBudget) {
-        const outputDelta = preResultTokens
-          ? Math.max(0, tokenBudget.cumulative.outputTokens - preResultTokens.outputTokens)
+        // When in-memory baseline is missing (e.g. server restart), fall back to
+        // the sum of previously recorded deltas in the DB to avoid treating the
+        // entire cumulative count as this query's delta (which causes TPS explosion).
+        let baseline = preResultTokens;
+        if (!baseline) {
+          const dbCumulative = responseMetricsDb.getCumulativeTokens(currentSessionId);
+          if (dbCumulative.outputTokens > 0 || dbCumulative.inputTokens > 0) {
+            baseline = {
+              outputTokens: dbCumulative.outputTokens,
+              inputTokens: dbCumulative.inputTokens,
+              cacheReadTokens: 0,
+              cacheCreationTokens: 0,
+            };
+          }
+        }
+        const outputDelta = baseline
+          ? Math.max(0, tokenBudget.cumulative.outputTokens - baseline.outputTokens)
           : tokenBudget.cumulative.outputTokens;
-        const inputDelta = preResultTokens
-          ? Math.max(0, tokenBudget.cumulative.inputTokens - preResultTokens.inputTokens)
+        const inputDelta = baseline
+          ? Math.max(0, tokenBudget.cumulative.inputTokens - baseline.inputTokens)
           : tokenBudget.cumulative.inputTokens;
 
         const metrics = finalizeQueryMetrics(
