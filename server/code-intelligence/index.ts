@@ -47,6 +47,7 @@ export class CodeIntelligenceService {
 
     this.db = new Database(ciDbPath);
     this.db.pragma('journal_mode = WAL');
+    this.db.pragma('busy_timeout = 5000');
     this.db.pragma('foreign_keys = ON');
 
     this.store = new CodeIntelligenceStore(this.db);
