@@ -160,14 +160,11 @@ const lastKnownTokens = new Map<string, TokenCounts>();
 
 // --- Response metrics timing tracking ---
 
-/** Maximum plausible TPS for any LLM API (used as sanity clamp). */
-const MAX_TPS = 2000;
-
 /** Minimum stream duration (ms) to consider streaming data valid for TPS calc. */
 const MIN_STREAM_DURATION_MS = 1000;
 
 /**
- * Compute tokens-per-second with sanity bounds.
+ * Compute tokens-per-second.
  * Exported for unit testing.
  */
 export function computeTps(
@@ -180,8 +177,7 @@ export function computeTps(
   // fall back to totalLatency as effective throughput denominator.
   const durationMs = streamDurationMs >= MIN_STREAM_DURATION_MS ? streamDurationMs : totalLatencyMs;
   if (durationMs <= 0) return 0;
-  const raw = outputTokens / (durationMs / 1000);
-  return Math.min(raw, MAX_TPS);
+  return outputTokens / (durationMs / 1000);
 }
 
 interface QueryTimingState {

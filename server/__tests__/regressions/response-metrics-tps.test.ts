@@ -3,7 +3,7 @@
  *
  * Verifies:
  * 1. computeTps respects the 1000ms stream duration threshold
- * 2. computeTps clamps output at MAX_TPS (2000 tok/s)
+ * 2. computeTps does not artificially clamp values (preserves bug visibility)
  * 3. getSummary returns median TPS (not AVG) and excludes outliers
  * 4. getTimeline returns trimmed mean for TPS
  * 5. getCumulativeTokens returns correct sums for DB fallback
@@ -72,13 +72,13 @@ describe('computeTps', () => {
     expect(computeTps(200, 0, 4000)).toBe(50);
   });
 
-  it('clamps TPS at 2000 tok/s', () => {
-    // 10000 tokens in 1000ms = 10000 tok/s → clamped to 2000
-    expect(computeTps(10000, 1000, 1000)).toBe(2000);
+  it('does not clamp high TPS (allows bug visibility)', () => {
+    // 10000 tokens in 1000ms = 10000 tok/s — no artificial ceiling
+    expect(computeTps(10000, 1000, 1000)).toBe(10000);
   });
 
-  it('does not clamp when under MAX_TPS', () => {
-    // 1000 tokens in 1000ms = 1000 tok/s (under 2000)
+  it('computes correctly for moderate throughput', () => {
+    // 1000 tokens in 1000ms = 1000 tok/s
     expect(computeTps(1000, 1000, 1000)).toBe(1000);
   });
 
