@@ -159,6 +159,31 @@ function sendTransformedMessage(
 const lastKnownTokens = new Map<string, TokenCounts>();
 
 // --- Response metrics timing tracking ---
+
+/** Maximum plausible TPS for any LLM API (used as sanity clamp). */
+const MAX_TPS = 2000;
+
+/** Minimum stream duration (ms) to consider streaming data valid for TPS calc. */
+const MIN_STREAM_DURATION_MS = 1000;
+
+/**
+ * Compute tokens-per-second with sanity bounds.
+ * Exported for unit testing.
+ */
+export function computeTps(
+  outputTokens: number,
+  streamDurationMs: number,
+  totalLatencyMs: number
+): number {
+  if (outputTokens <= 0) return 0;
+  // If stream duration is >= threshold, we have real streaming data; otherwise
+  // fall back to totalLatency as effective throughput denominator.
+  const durationMs = streamDurationMs >= MIN_STREAM_DURATION_MS ? streamDurationMs : totalLatencyMs;
+  if (durationMs <= 0) return 0;
+  const raw = outputTokens / (durationMs / 1000);
+  return Math.min(raw, MAX_TPS);
+}
+
 interface QueryTimingState {
   queryStartTime: number;
   firstTokenTime: number | null;
@@ -230,16 +255,8 @@ function finalizeQueryMetrics(
   // so firstTokenTime ≈ completionTime (within a few ms). When that happens,
   // we cannot measure true streaming speed. Instead, compute "effective
   // throughput" = outputTokens / totalLatency (includes network + queue + gen).
-  let tps = 0;
-  if (outputTokensDelta > 0) {
-    const streamDurationMs = timing.firstTokenTime ? endTime - timing.firstTokenTime : 0;
-    // If stream duration is >= 100ms, we have real streaming data; otherwise
-    // fall back to totalLatency as effective throughput denominator.
-    const durationMs = streamDurationMs >= 100 ? streamDurationMs : totalLatencyMs;
-    if (durationMs > 0) {
-      tps = outputTokensDelta / (durationMs / 1000);
-    }
-  }
+  const streamDurationMs = timing.firstTokenTime ? endTime - timing.firstTokenTime : 0;
+  const tps = computeTps(outputTokensDelta, streamDurationMs, totalLatencyMs);
 
   // Record to database
   responseMetricsDb.record({
