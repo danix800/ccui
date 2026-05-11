@@ -317,10 +317,25 @@ export default function createProjectsRouter(dependencies: ProjectDependencies):
             try {
               archiveSessionBeforeDelete(providerSessionId, session, projectName);
             } catch (archiveErr) {
-              log.error(`Failed to archive session ${providerSessionId}:`, { err: archiveErr });
-              return res.status(500).json({
-                error: `Failed to archive session ${providerSessionId}. Project was NOT deleted.`,
+              const archErrMsg = (archiveErr as Error).message || '';
+              log.error(`Failed to archive session ${providerSessionId}:`, {
+                err: archiveErr,
+                isFts5: archErrMsg.includes('SQL logic error') || archErrMsg.includes('fts5'),
               });
+              // FTS5 errors during archiving should not block project deletion
+              if (
+                archErrMsg.includes('SQL logic error') ||
+                archErrMsg.includes('fts5') ||
+                archErrMsg.includes('database disk image is malformed')
+              ) {
+                log.warn(
+                  `Skipping archive for session ${providerSessionId} due to FTS5 error, proceeding with deletion`
+                );
+              } else {
+                return res.status(500).json({
+                  error: `Failed to archive session ${providerSessionId}. Project was NOT deleted.`,
+                });
+              }
             }
             // Clean up session-scoped knowledge entries
             try {

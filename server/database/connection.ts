@@ -248,12 +248,10 @@ function migrateFtsTables(database: Database.Database): void {
             VALUES (new.rowid, new.session_id, new.project_path, new.message_id, new.role, new.content);
         END;
         CREATE TRIGGER message_index_ad AFTER DELETE ON message_index BEGIN
-          INSERT INTO messages_fts(messages_fts, rowid, session_id, project_path, message_id, role, content)
-            VALUES ('delete', old.rowid, old.session_id, old.project_path, old.message_id, old.role, old.content);
+          DELETE FROM messages_fts WHERE rowid = old.rowid;
         END;
         CREATE TRIGGER message_index_au AFTER UPDATE ON message_index BEGIN
-          INSERT INTO messages_fts(messages_fts, rowid, session_id, project_path, message_id, role, content)
-            VALUES ('delete', old.rowid, old.session_id, old.project_path, old.message_id, old.role, old.content);
+          DELETE FROM messages_fts WHERE rowid = old.rowid;
           INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
             VALUES (new.rowid, new.session_id, new.project_path, new.message_id, new.role, new.content);
         END;
@@ -284,8 +282,7 @@ function migrateFtsTables(database: Database.Database): void {
             VALUES (new.rowid, COALESCE(new.session_id, ''), COALESCE(new.message_id, ''), COALESCE(new.role, ''), COALESCE(new.content, ''));
         END;
         CREATE TRIGGER archived_messages_ad AFTER DELETE ON archived_messages BEGIN
-          INSERT INTO archived_messages_fts(archived_messages_fts, rowid, session_id, message_id, role, content)
-            VALUES ('delete', old.rowid, COALESCE(old.session_id, ''), COALESCE(old.message_id, ''), COALESCE(old.role, ''), COALESCE(old.content, ''));
+          DELETE FROM archived_messages_fts WHERE rowid = old.rowid;
         END;
       `);
       log.info('Migrated archived_messages_fts');
@@ -1413,6 +1410,44 @@ const initializeDatabase = async (onPreMigration?: () => Promise<void>): Promise
 
     // Migrate FTS tables to Chinese-capable tokenizer if needed
     migrateFtsTables(db);
+
+    // Fix legacy FTS5 delete triggers that use the fragile 'delete command' pattern
+    try {
+      const adTrigger = db
+        .prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='message_index_ad'")
+        .get() as { sql: string } | undefined;
+      if (adTrigger?.sql && adTrigger.sql.includes("'delete'")) {
+        db.exec(`
+          DROP TRIGGER IF EXISTS message_index_ad;
+          CREATE TRIGGER message_index_ad AFTER DELETE ON message_index BEGIN
+            DELETE FROM messages_fts WHERE rowid = old.rowid;
+          END;
+          DROP TRIGGER IF EXISTS message_index_au;
+          CREATE TRIGGER message_index_au AFTER UPDATE ON message_index BEGIN
+            DELETE FROM messages_fts WHERE rowid = old.rowid;
+            INSERT INTO messages_fts(rowid, session_id, project_path, message_id, role, content)
+              VALUES (new.rowid, new.session_id, new.project_path, new.message_id, new.role, new.content);
+          END;
+        `);
+        log.info('Fixed message_index FTS delete triggers');
+      }
+      const archAdTrigger = db
+        .prepare(
+          "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='archived_messages_ad'"
+        )
+        .get() as { sql: string } | undefined;
+      if (archAdTrigger?.sql && archAdTrigger.sql.includes("'delete'")) {
+        db.exec(`
+          DROP TRIGGER IF EXISTS archived_messages_ad;
+          CREATE TRIGGER archived_messages_ad AFTER DELETE ON archived_messages BEGIN
+            DELETE FROM archived_messages_fts WHERE rowid = old.rowid;
+          END;
+        `);
+        log.info('Fixed archived_messages FTS delete trigger');
+      }
+    } catch (triggerFixErr) {
+      log.warn('Failed to fix FTS delete triggers (non-fatal)', { err: triggerFixErr });
+    }
   } catch (error) {
     const err = error as Error;
     log.error('Error initializing database', { err });

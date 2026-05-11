@@ -577,6 +577,34 @@ const messageIndexDb = {
       return true;
     } catch (_err) {
       const error = _err as Error;
+      const msg = error.message || '';
+      if (msg.includes('SQL logic error') || msg.includes('fts5')) {
+        log.warn('FTS5 trigger error during session index delete, attempting recovery', {
+          sessionId,
+          err: msg,
+        });
+        try {
+          db.prepare(
+            'DELETE FROM messages_fts WHERE rowid IN (SELECT rowid FROM message_index WHERE session_id = ?)'
+          ).run(sessionId);
+          db.exec('DROP TRIGGER IF EXISTS message_index_ad');
+          db.prepare('DELETE FROM message_index WHERE session_id = ?').run(sessionId);
+          db.exec(`
+            CREATE TRIGGER IF NOT EXISTS message_index_ad AFTER DELETE ON message_index BEGIN
+              DELETE FROM messages_fts WHERE rowid = old.rowid;
+            END;
+          `);
+          db.prepare('DELETE FROM index_status WHERE session_id = ?').run(sessionId);
+          log.info('FTS5 recovery succeeded for session index delete', { sessionId });
+          return true;
+        } catch (recoveryErr) {
+          log.error('FTS5 recovery also failed for session index delete', {
+            sessionId,
+            err: (recoveryErr as Error).message,
+          });
+          return false;
+        }
+      }
       log.error('Failed to delete session index', { err: error });
       return false;
     }
