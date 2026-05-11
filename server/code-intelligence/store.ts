@@ -285,19 +285,28 @@ export class CodeIntelligenceStore {
        VALUES (?, ?, ?, ?)`
     );
 
-    // Build a lookup of symbol name -> id for the whole project
+    // Build a lookup of symbol name -> id scoped to only the names we need
     const file = this.db.prepare('SELECT project_id FROM ci_files WHERE id = ?').get(fileId) as
       | { project_id: number }
       | undefined;
     if (!file) return;
 
+    const uniqueNames = [...new Set(refs.map((r) => r.symbolName))];
+    if (uniqueNames.length === 0) {
+      // No references to resolve — just clear existing
+      deleteStmt.run(fileId);
+      return;
+    }
+
+    // Query only the symbols whose names match references in this file
+    const placeholders = uniqueNames.map(() => '?').join(',');
     const symbolRows = this.db
       .prepare(
         `SELECT s.id, s.name FROM ci_symbols s
          JOIN ci_files f ON s.file_id = f.id
-         WHERE f.project_id = ?`
+         WHERE f.project_id = ? AND s.name IN (${placeholders})`
       )
-      .all(file.project_id) as Array<{ id: number; name: string }>;
+      .all(file.project_id, ...uniqueNames) as Array<{ id: number; name: string }>;
 
     const symbolNameToId = new Map<string, number>();
     for (const row of symbolRows) {
