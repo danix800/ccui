@@ -253,6 +253,141 @@ export default function createCodeIntelligenceRouter(
     }
   });
 
+  // ── GET /api/internal/code-intelligence/impact ────────────────────────────
+
+  router.get('/code-intelligence/impact', localhostOnly, (req: Request, res: Response): void => {
+    if (!ensureReady(res)) return;
+
+    const projectPath = (req.query.project_path as string) || '';
+    const symbol = (req.query.symbol as string) || '';
+    const direction = (req.query.direction as string) || 'downstream';
+    const maxDepth = Math.max(1, Math.min(parseInt(req.query.max_depth as string) || 3, 10));
+    const minConfidence = Math.max(
+      0,
+      Math.min(parseFloat(req.query.min_confidence as string) || 0.5, 1)
+    );
+    const includeTests = req.query.include_tests === 'true';
+
+    if (!projectPath || !symbol) {
+      res.status(400).json({ error: 'project_path and symbol are required' });
+      return;
+    }
+
+    const validDirections = ['upstream', 'downstream'] as const;
+    const dir = validDirections.includes(direction as 'upstream' | 'downstream')
+      ? (direction as 'upstream' | 'downstream')
+      : 'downstream';
+
+    ensureProjectWatched(projectPath);
+    const result = queryEngine!.getImpact(projectPath, symbol, {
+      direction: dir,
+      maxDepth,
+      minConfidence,
+      includeTests,
+    });
+    res.json(result);
+  });
+
+  // ── GET /api/internal/code-intelligence/detect-changes ────────────────────
+
+  router.get(
+    '/code-intelligence/detect-changes',
+    localhostOnly,
+    (req: Request, res: Response): void => {
+      if (!ensureReady(res)) return;
+
+      const projectPath = (req.query.project_path as string) || '';
+      const scope = (req.query.scope as string) || 'all';
+      const baseRef = (req.query.base_ref as string) || undefined;
+      const expandImpact = req.query.expand_impact !== 'false';
+      const impactDepth = Math.max(1, Math.min(parseInt(req.query.impact_depth as string) || 1, 5));
+
+      if (!projectPath) {
+        res.status(400).json({ error: 'project_path is required' });
+        return;
+      }
+
+      if (scope === 'compare' && !baseRef) {
+        res.status(400).json({ error: 'base_ref is required when scope=compare' });
+        return;
+      }
+
+      const validScopes = ['unstaged', 'staged', 'all', 'compare'] as const;
+      const validScope = validScopes.includes(scope as (typeof validScopes)[number])
+        ? (scope as 'unstaged' | 'staged' | 'all' | 'compare')
+        : 'all';
+
+      ensureProjectWatched(projectPath);
+      const result = queryEngine!.getDetectChanges(projectPath, {
+        scope: validScope,
+        baseRef,
+        expandImpact,
+        impactDepth,
+      });
+      res.json(result);
+    }
+  );
+
+  // ── GET /api/internal/code-intelligence/callgraph ─────────────────────────
+
+  router.get('/code-intelligence/callgraph', localhostOnly, (req: Request, res: Response): void => {
+    if (!ensureReady(res)) return;
+
+    const projectPath = (req.query.project_path as string) || '';
+    const symbol = (req.query.symbol as string) || '';
+    const direction = (req.query.direction as string) || 'both';
+    const depth = Math.max(1, Math.min(parseInt(req.query.depth as string) || 2, 5));
+    const includeTests = req.query.include_tests === 'true';
+
+    if (!projectPath || !symbol) {
+      res.status(400).json({ error: 'project_path and symbol are required' });
+      return;
+    }
+
+    const validDirections = ['callers', 'callees', 'both'] as const;
+    const dir = validDirections.includes(direction as (typeof validDirections)[number])
+      ? (direction as 'callers' | 'callees' | 'both')
+      : 'both';
+
+    ensureProjectWatched(projectPath);
+    const result = queryEngine!.getCallGraph(projectPath, symbol, {
+      direction: dir,
+      depth,
+      includeTests,
+    });
+    res.json(result);
+  });
+
+  // ── POST /api/internal/code-intelligence/rename ───────────────────────────
+
+  router.post(
+    '/code-intelligence/rename',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response): void => {
+      if (!ensureReady(res)) return;
+
+      const { projectPath, symbol, newName, dryRun, includeTextSearch } = req.body ?? {};
+
+      if (!projectPath || !symbol || !newName) {
+        res.status(400).json({ error: 'projectPath, symbol, and newName are required' });
+        return;
+      }
+
+      if (typeof symbol !== 'string' || typeof newName !== 'string') {
+        res.status(400).json({ error: 'symbol and newName must be strings' });
+        return;
+      }
+
+      ensureProjectWatched(projectPath);
+      const result = queryEngine!.getRename(projectPath, symbol, newName, {
+        dryRun: dryRun !== false,
+        includeTextSearch: includeTextSearch !== false,
+      });
+      res.json(result);
+    }
+  );
+
   return router;
 }
 
