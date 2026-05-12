@@ -367,7 +367,7 @@ export default function createCodeIntelligenceRouter(
     (req: Request, res: Response): void => {
       if (!ensureReady(res)) return;
 
-      const { projectPath, symbol, newName, dryRun, includeTextSearch } = req.body ?? {};
+      const { projectPath, symbol, newName, dryRun, includeTextSearch, file } = req.body ?? {};
 
       if (!projectPath || !symbol || !newName) {
         res.status(400).json({ error: 'projectPath, symbol, and newName are required' });
@@ -383,6 +383,7 @@ export default function createCodeIntelligenceRouter(
       const result = queryEngine!.getRename(projectPath, symbol, newName, {
         dryRun: dryRun !== false,
         includeTextSearch: includeTextSearch !== false,
+        file: typeof file === 'string' ? file : undefined,
       });
       res.json(result);
     }

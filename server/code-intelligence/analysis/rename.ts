@@ -25,6 +25,7 @@ function isSymbolInString(line: string, symbol: string): boolean {
 export interface RenameOptions {
   dryRun?: boolean; // default true
   includeTextSearch?: boolean; // default true
+  file?: string; // disambiguate when same-name symbols exist in multiple files
 }
 
 /**
@@ -46,15 +47,24 @@ export function planRename(
   const includeTextSearch = options.includeTextSearch ?? true;
 
   // 1. Symbol resolution
-  const defs = store.getDefinition(projectId, symbolName);
+  let defs = store.getDefinition(projectId, symbolName);
   if (defs.length === 0) {
     throw new Error(`Symbol not found: ${symbolName}`);
   }
+
+  // If file is specified, filter definitions to that file
+  if (options.file) {
+    defs = defs.filter((d) => d.file === options.file);
+    if (defs.length === 0) {
+      throw new Error(`Symbol "${symbolName}" not found in file: ${options.file}`);
+    }
+  }
+
   // Check for ambiguity: definitions in multiple files
   const defFiles = new Set(defs.map((d) => d.file));
   if (defFiles.size > 1) {
     throw new Error(
-      `Ambiguous: "${symbolName}" defined in ${defFiles.size} files: ${[...defFiles].join(', ')}. Specify the file to disambiguate.`
+      `Ambiguous: "${symbolName}" defined in ${defFiles.size} files: ${[...defFiles].join(', ')}. Use the file parameter to disambiguate.`
     );
   }
 

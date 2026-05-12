@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS ci_symbols (
   line_end    INTEGER NOT NULL,
   exported    INTEGER DEFAULT 0,
   parent_id   INTEGER REFERENCES ci_symbols(id),
-  doc_comment TEXT
+  doc_comment TEXT,
+  is_default_export INTEGER DEFAULT 0
 );
 
 CREATE INDEX IF NOT EXISTS idx_ci_symbols_file ON ci_symbols(file_id);
@@ -62,7 +63,8 @@ CREATE TABLE IF NOT EXISTS ci_references (
   symbol_id   INTEGER NOT NULL REFERENCES ci_symbols(id) ON DELETE CASCADE,
   from_file_id INTEGER NOT NULL REFERENCES ci_files(id) ON DELETE CASCADE,
   from_line   INTEGER NOT NULL,
-  ref_kind    TEXT DEFAULT 'usage'
+  ref_kind    TEXT DEFAULT 'usage',
+  qualifier   TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_ci_refs_symbol ON ci_references(symbol_id);
@@ -74,6 +76,20 @@ CREATE TABLE IF NOT EXISTS ci_file_deps (
   to_file_id  INTEGER NOT NULL REFERENCES ci_files(id) ON DELETE CASCADE,
   UNIQUE(from_file_id, to_file_id)
 );
+
+CREATE TABLE IF NOT EXISTS ci_import_specs (
+  id           INTEGER PRIMARY KEY,
+  from_file_id INTEGER NOT NULL REFERENCES ci_files(id) ON DELETE CASCADE,
+  to_file_id   INTEGER REFERENCES ci_files(id) ON DELETE SET NULL,
+  local_name   TEXT NOT NULL,
+  original_name TEXT,
+  is_default   INTEGER DEFAULT 0,
+  import_line  INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ci_import_specs_from ON ci_import_specs(from_file_id);
+CREATE INDEX IF NOT EXISTS idx_ci_import_specs_local ON ci_import_specs(local_name);
+CREATE INDEX IF NOT EXISTS idx_ci_import_specs_to ON ci_import_specs(to_file_id);
 
 CREATE TABLE IF NOT EXISTS ci_skeleton_cache (
   id          INTEGER PRIMARY KEY,
@@ -230,8 +246,8 @@ export class CodeIntelligenceStore {
   upsertFileSymbols(fileId: number, symbols: ExtractedSymbol[]): void {
     const deleteStmt = this.db.prepare('DELETE FROM ci_symbols WHERE file_id = ?');
     const insertStmt = this.db.prepare(
-      `INSERT INTO ci_symbols (file_id, name, kind, signature, line_start, line_end, exported, parent_id, doc_comment)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO ci_symbols (file_id, name, kind, signature, line_start, line_end, exported, parent_id, doc_comment, is_default_export)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
 
     const tx = this.db.transaction(() => {
@@ -250,7 +266,8 @@ export class CodeIntelligenceStore {
             sym.lineEnd,
             sym.exported ? 1 : 0,
             null,
-            sym.docComment
+            sym.docComment,
+            sym.isDefaultExport ? 1 : 0
           );
           parentMap.set(sym.name, Number(result.lastInsertRowid));
         }
@@ -269,7 +286,8 @@ export class CodeIntelligenceStore {
             sym.lineEnd,
             sym.exported ? 1 : 0,
             parentId,
-            sym.docComment
+            sym.docComment,
+            sym.isDefaultExport ? 1 : 0
           );
         }
       }
@@ -280,12 +298,12 @@ export class CodeIntelligenceStore {
 
   // ── Reference operations ────────────────────────────────────────────────
 
-  /** Replace all references from a file */
+  /** Replace all references from a file, using qualifier + import specs for disambiguation */
   upsertReferences(fileId: number, refs: ExtractedReference[]): void {
     const deleteStmt = this.db.prepare('DELETE FROM ci_references WHERE from_file_id = ?');
     const insertStmt = this.db.prepare(
-      `INSERT INTO ci_references (symbol_id, from_file_id, from_line, ref_kind)
-       VALUES (?, ?, ?, ?)`
+      `INSERT INTO ci_references (symbol_id, from_file_id, from_line, ref_kind, qualifier)
+       VALUES (?, ?, ?, ?, ?)`
     );
 
     // Build a lookup of symbol name -> id scoped to only the names we need
@@ -301,35 +319,101 @@ export class CodeIntelligenceStore {
       return;
     }
 
-    // Query only the symbols whose names match references in this file
+    // Query all symbols with parent info for disambiguation
     const placeholders = uniqueNames.map(() => '?').join(',');
     const symbolRows = this.db
       .prepare(
-        `SELECT s.id, s.name FROM ci_symbols s
+        `SELECT s.id, s.name, s.file_id, p.name as parent_name
+         FROM ci_symbols s
          JOIN ci_files f ON s.file_id = f.id
+         LEFT JOIN ci_symbols p ON s.parent_id = p.id
          WHERE f.project_id = ? AND s.name IN (${placeholders})`
       )
-      .all(file.project_id, ...uniqueNames) as Array<{ id: number; name: string }>;
+      .all(file.project_id, ...uniqueNames) as Array<{
+      id: number;
+      name: string;
+      file_id: number;
+      parent_name: string | null;
+    }>;
 
-    const symbolNameToId = new Map<string, number>();
+    // Build map: name -> candidates (multiple possible targets)
+    const symbolCandidates = new Map<
+      string,
+      Array<{ id: number; parentName: string | null; fileId: number }>
+    >();
     for (const row of symbolRows) {
-      // Only store first occurrence (definition takes priority)
-      if (!symbolNameToId.has(row.name)) {
-        symbolNameToId.set(row.name, row.id);
-      }
+      const list = symbolCandidates.get(row.name) ?? [];
+      list.push({ id: row.id, parentName: row.parent_name, fileId: row.file_id });
+      symbolCandidates.set(row.name, list);
+    }
+
+    // Load import specs for this file to help resolve qualifiers
+    const importSpecs = this.db
+      .prepare(
+        'SELECT local_name, to_file_id, is_default FROM ci_import_specs WHERE from_file_id = ?'
+      )
+      .all(fileId) as Array<{ local_name: string; to_file_id: number | null; is_default: number }>;
+    const importNameToFileId = new Map<string, number>();
+    const defaultImportNames = new Set<string>();
+    for (const spec of importSpecs) {
+      if (spec.to_file_id) importNameToFileId.set(spec.local_name, spec.to_file_id);
+      if (spec.is_default) defaultImportNames.add(spec.local_name);
     }
 
     const tx = this.db.transaction(() => {
       deleteStmt.run(fileId);
       for (const ref of refs) {
-        const symbolId = symbolNameToId.get(ref.symbolName);
+        const candidates = symbolCandidates.get(ref.symbolName);
+
+        let symbolId: number | undefined;
+
+        if (candidates && candidates.length > 0) {
+          if (candidates.length === 1) {
+            symbolId = candidates[0].id;
+          } else {
+            symbolId = this.disambiguateSymbol(ref, candidates, importNameToFileId);
+          }
+        } else if (defaultImportNames.has(ref.symbolName)) {
+          // No direct candidate — check if this is a default import alias (L3)
+          const targetFileId = importNameToFileId.get(ref.symbolName);
+          if (targetFileId) {
+            const defaultExport = this.getDefaultExportSymbol(targetFileId);
+            if (defaultExport) {
+              symbolId = defaultExport.id;
+            }
+          }
+        }
+
         if (symbolId !== undefined) {
-          insertStmt.run(symbolId, fileId, ref.line, ref.refKind);
+          insertStmt.run(symbolId, fileId, ref.line, ref.refKind, ref.qualifier ?? null);
         }
       }
     });
 
     tx();
+  }
+
+  /** Disambiguate when multiple symbols share the same name */
+  private disambiguateSymbol(
+    ref: ExtractedReference,
+    candidates: Array<{ id: number; parentName: string | null; fileId: number }>,
+    importNameToFileId: Map<string, number>
+  ): number {
+    if (ref.qualifier) {
+      // Strategy 1: qualifier matches a parent class/object name
+      const byParent = candidates.find((c) => c.parentName === ref.qualifier);
+      if (byParent) return byParent.id;
+
+      // Strategy 2: qualifier matches an import alias → prefer symbol from that file
+      const targetFileId = importNameToFileId.get(ref.qualifier);
+      if (targetFileId) {
+        const byFile = candidates.find((c) => c.fileId === targetFileId);
+        if (byFile) return byFile.id;
+      }
+    }
+
+    // Fallback: first match (existing behavior)
+    return candidates[0].id;
   }
 
   // ── File dependency operations ──────────────────────────────────────────
@@ -379,6 +463,81 @@ export class CodeIntelligenceStore {
     });
 
     tx();
+  }
+
+  // ── Import spec operations ─────────────────────────────────────────────
+
+  /** Replace import specifiers for a file (used for qualifier disambiguation + default export chain) */
+  upsertImportSpecs(
+    fromFileId: number,
+    specs: Array<{
+      localName: string;
+      originalName?: string;
+      isDefault: boolean;
+      line: number;
+      toFileId: number | null;
+    }>
+  ): void {
+    const deleteStmt = this.db.prepare('DELETE FROM ci_import_specs WHERE from_file_id = ?');
+    const insertStmt = this.db.prepare(
+      `INSERT INTO ci_import_specs (from_file_id, to_file_id, local_name, original_name, is_default, import_line)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    );
+
+    const tx = this.db.transaction(() => {
+      deleteStmt.run(fromFileId);
+      for (const spec of specs) {
+        insertStmt.run(
+          fromFileId,
+          spec.toFileId,
+          spec.localName,
+          spec.originalName ?? null,
+          spec.isDefault ? 1 : 0,
+          spec.line
+        );
+      }
+    });
+
+    tx();
+  }
+
+  /** Resolve an import source path to a file ID, trying common extensions. Returns null if not found. */
+  resolveFileId(projectId: number, sourcePath: string): number | null {
+    const RESOLVE_EXTENSIONS = [
+      '',
+      '.ts',
+      '.tsx',
+      '.js',
+      '.jsx',
+      '.py',
+      '.go',
+      '.rs',
+      '/index.ts',
+      '/index.tsx',
+      '/index.js',
+      '/index.jsx',
+      '/__init__.py',
+    ];
+    const findFileStmt = this.db.prepare(
+      'SELECT id FROM ci_files WHERE project_id = ? AND path = ?'
+    );
+    for (const ext of RESOLVE_EXTENSIONS) {
+      const row = findFileStmt.get(projectId, sourcePath + ext) as { id: number } | undefined;
+      if (row) return row.id;
+    }
+    return null;
+  }
+
+  /** Find the default export symbol in a file */
+  getDefaultExportSymbol(fileId: number): { id: number; name: string } | null {
+    const row = this.db
+      .prepare(
+        `SELECT id, name FROM ci_symbols
+         WHERE file_id = ? AND is_default_export = 1
+         LIMIT 1`
+      )
+      .get(fileId) as { id: number; name: string } | undefined;
+    return row ?? null;
   }
 
   // ── Query: File outline ─────────────────────────────────────────────────
@@ -855,8 +1014,8 @@ export class CodeIntelligenceStore {
       const symbolIdMap = new Map<number, number>();
 
       const insertSymbol = this.db.prepare(
-        `INSERT INTO ci_symbols (file_id, name, kind, signature, line_start, line_end, exported, parent_id, doc_comment)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO ci_symbols (file_id, name, kind, signature, line_start, line_end, exported, parent_id, doc_comment, is_default_export)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       );
 
       for (const [oldFileId, newFileId] of fileIdMap) {
@@ -874,6 +1033,7 @@ export class CodeIntelligenceStore {
           exported: number;
           parent_id: number | null;
           doc_comment: string | null;
+          is_default_export: number;
         }>;
 
         // Insert non-parent symbols first, then children
@@ -890,7 +1050,8 @@ export class CodeIntelligenceStore {
             sym.line_end,
             sym.exported,
             null,
-            sym.doc_comment
+            sym.doc_comment,
+            sym.is_default_export
           );
           symbolIdMap.set(sym.id, Number(result.lastInsertRowid));
         }
@@ -907,7 +1068,8 @@ export class CodeIntelligenceStore {
             sym.line_end,
             sym.exported,
             newParentId,
-            sym.doc_comment
+            sym.doc_comment,
+            sym.is_default_export
           );
           symbolIdMap.set(sym.id, Number(result.lastInsertRowid));
         }
@@ -915,8 +1077,8 @@ export class CodeIntelligenceStore {
 
       // 3. Copy references (map both symbol_id and from_file_id)
       const insertRef = this.db.prepare(
-        `INSERT INTO ci_references (symbol_id, from_file_id, from_line, ref_kind)
-         VALUES (?, ?, ?, ?)`
+        `INSERT INTO ci_references (symbol_id, from_file_id, from_line, ref_kind, qualifier)
+         VALUES (?, ?, ?, ?, ?)`
       );
 
       for (const [oldFileId, newFileId] of fileIdMap) {
@@ -928,12 +1090,13 @@ export class CodeIntelligenceStore {
           from_file_id: number;
           from_line: number;
           ref_kind: string;
+          qualifier: string | null;
         }>;
 
         for (const ref of refs) {
           const newSymbolId = symbolIdMap.get(ref.symbol_id);
           if (newSymbolId !== undefined) {
-            insertRef.run(newSymbolId, newFileId, ref.from_line, ref.ref_kind);
+            insertRef.run(newSymbolId, newFileId, ref.from_line, ref.ref_kind, ref.qualifier);
           }
         }
       }
@@ -957,6 +1120,38 @@ export class CodeIntelligenceStore {
           if (newToId !== undefined) {
             insertDep.run(newFromId, newToId);
           }
+        }
+      }
+
+      // 5. Copy import specs (map from_file_id and to_file_id)
+      const insertSpec = this.db.prepare(
+        `INSERT INTO ci_import_specs (from_file_id, to_file_id, local_name, original_name, is_default, import_line)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      );
+
+      for (const [oldFromId, newFromId] of fileIdMap) {
+        const specs = this.db
+          .prepare('SELECT * FROM ci_import_specs WHERE from_file_id = ?')
+          .all(oldFromId) as Array<{
+          id: number;
+          from_file_id: number;
+          to_file_id: number | null;
+          local_name: string;
+          original_name: string | null;
+          is_default: number;
+          import_line: number;
+        }>;
+
+        for (const spec of specs) {
+          const newToId = spec.to_file_id ? (fileIdMap.get(spec.to_file_id) ?? null) : null;
+          insertSpec.run(
+            newFromId,
+            newToId,
+            spec.local_name,
+            spec.original_name,
+            spec.is_default,
+            spec.import_line
+          );
         }
       }
 

@@ -27,7 +27,7 @@ const log = createLogger(import.meta.url);
  * Bump this whenever the dep-resolution logic changes so that existing
  * indexed files get their hashes reset and are re-indexed automatically.
  */
-export const INDEXER_VERSION = '3';
+export const INDEXER_VERSION = '4';
 
 /** Intermediate result from phase-1 parsing */
 interface ParsedFile {
@@ -288,39 +288,67 @@ export class Indexer {
       }
     }
 
-    // ── Phase 2: store references and file deps ──────────────────────────
-    // All symbols from this batch are now in the DB, so cross-file lookups work.
+    // ── Phase 2: store import specs, references, and file deps ────────────
+    // Order matters: import specs must be stored BEFORE references, because
+    // upsertReferences uses import specs for qualifier disambiguation.
     for (const pf of parsed) {
       try {
-        this.store.upsertReferences(pf.fileId, pf.references);
-
+        // 2a. Resolve import paths
         const resolvedImports: ExtractedImport[] = [];
 
         for (const imp of pf.imports) {
           const dir = path.dirname(pf.relPath);
 
           if (imp.isRelative) {
-            // Standard relative import (./ or ../)
             const resolved = pf.parser.resolveImportPath
               ? pf.parser.resolveImportPath(imp.source, dir)
               : path.normalize(path.join(dir, imp.source));
-            resolvedImports.push({ source: resolved, isRelative: true });
+            resolvedImports.push({ ...imp, source: resolved, isRelative: true });
           } else if (pf.parser.languageId === 'python') {
-            // Python absolute import — try to resolve as intra-project file
             const candidates = getPythonImportCandidates(imp.source, dir);
             for (const candidate of candidates) {
-              resolvedImports.push({ source: candidate, isRelative: true });
+              resolvedImports.push({ ...imp, source: candidate, isRelative: true });
             }
           } else {
-            // Non-relative import — try tsconfig path aliases
             const resolved = resolveAliasImport(imp.source, aliases);
             if (resolved) {
-              resolvedImports.push({ source: resolved, isRelative: true });
+              resolvedImports.push({ ...imp, source: resolved, isRelative: true });
             }
           }
         }
 
+        // 2b. Store file deps (import edges between files)
         this.store.upsertFileDeps(pf.fileId, resolvedImports, project.id);
+
+        // 2c. Store import specifiers (for qualifier disambiguation + default export chain)
+        const importSpecs: Array<{
+          localName: string;
+          originalName?: string;
+          isDefault: boolean;
+          line: number;
+          toFileId: number | null;
+        }> = [];
+
+        for (const imp of resolvedImports) {
+          if (!imp.specifiers || imp.specifiers.length === 0) continue;
+          const toFileId = this.store.resolveFileId(project.id, imp.source);
+          for (const spec of imp.specifiers) {
+            importSpecs.push({
+              localName: spec.localName,
+              originalName: spec.originalName,
+              isDefault: spec.isDefault,
+              line: spec.line,
+              toFileId,
+            });
+          }
+        }
+
+        if (importSpecs.length > 0) {
+          this.store.upsertImportSpecs(pf.fileId, importSpecs);
+        }
+
+        // 2d. Store references (last — depends on import specs for disambiguation)
+        this.store.upsertReferences(pf.fileId, pf.references);
       } catch (err) {
         log.error('Error storing references/deps', { path: pf.relPath, err });
       }

@@ -419,6 +419,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         symbol: str,
         new_name: str,
         project_path: Optional[str] = None,
+        file: Optional[str] = None,
         dry_run: bool = True,
         include_text_search: bool = True,
     ) -> str:
@@ -432,21 +433,25 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             symbol: Current symbol name to rename
             new_name: Desired new name
             project_path: Project root path (defaults to caller's project)
+            file: Relative file path to disambiguate when same-name symbols exist in multiple files
             dry_run: If true (default), return plan only. If false, apply the rename.
             include_text_search: Include ripgrep text search for references not in the index (default true)
         """
         proj = project_path or from_project_path
         try:
             async with httpx.AsyncClient() as client:
+                body: dict = {
+                    "projectPath": proj,
+                    "symbol": symbol,
+                    "newName": new_name,
+                    "dryRun": dry_run,
+                    "includeTextSearch": include_text_search,
+                }
+                if file:
+                    body["file"] = file
                 response = await client.post(
                     f"{url}/api/internal/code-intelligence/rename",
-                    json={
-                        "projectPath": proj,
-                        "symbol": symbol,
-                        "newName": new_name,
-                        "dryRun": dry_run,
-                        "includeTextSearch": include_text_search,
-                    },
+                    json=body,
                     headers=headers_fn(),
                     timeout=60.0,
                 )

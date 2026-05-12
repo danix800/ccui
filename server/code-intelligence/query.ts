@@ -273,10 +273,11 @@ export class QueryEngine {
       const result = planRename(this.store, project.id, projectPath, symbolName, newName, options);
       return { status: 'fresh', data: result };
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
       return this.failSafe.handleQueryError(
         'getRename',
         { projectPath, symbolName, err },
-        'Rename unavailable. Use Grep and Edit tools for manual rename.'
+        `Rename failed: ${message}`
       );
     }
   }

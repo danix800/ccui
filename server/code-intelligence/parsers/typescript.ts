@@ -6,6 +6,7 @@ import type {
   ExtractedImport,
   ExtractedReference,
   ExtractedSymbol,
+  ImportSpecifier,
   ReferenceKind,
   SymbolKind,
   SymbolOutline,
@@ -43,6 +44,17 @@ function isExported(node: TreeSitter.Node): boolean {
     if (child && child.type === 'export' && child.id !== node.id) return true;
   }
 
+  return false;
+}
+
+/** Check if a node is a `export default` declaration */
+function isDefaultExport(node: TreeSitter.Node): boolean {
+  const parent = node.parent;
+  if (!parent || parent.type !== 'export_statement') return false;
+  for (let i = 0; i < parent.childCount; i++) {
+    const child = parent.child(i);
+    if (child && child.type === 'default') return true;
+  }
   return false;
 }
 
@@ -112,6 +124,7 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
                 exported: isExported(node),
                 parentName: parentClassName,
                 docComment: extractDocComment(node),
+                isDefaultExport: isDefaultExport(node),
               });
             }
             break;
@@ -130,6 +143,7 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
                 exported: isExported(node),
                 parentName: parentClassName,
                 docComment: extractDocComment(node),
+                isDefaultExport: isDefaultExport(node),
               });
 
               // Visit class body for members
@@ -155,6 +169,7 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
                 exported: isExported(node),
                 parentName: parentClassName,
                 docComment: extractDocComment(node),
+                isDefaultExport: isDefaultExport(node),
               });
             }
             break;
@@ -172,6 +187,7 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
                 exported: isExported(node),
                 parentName: parentClassName,
                 docComment: extractDocComment(node),
+                isDefaultExport: isDefaultExport(node),
               });
             }
             break;
@@ -189,6 +205,7 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
                 exported: isExported(node),
                 parentName: parentClassName,
                 docComment: extractDocComment(node),
+                isDefaultExport: isDefaultExport(node),
               });
             }
             break;
@@ -216,6 +233,7 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
                       exported: isExported(node),
                       parentName: parentClassName,
                       docComment: extractDocComment(node),
+                      isDefaultExport: isDefaultExport(node),
                     });
                   }
                 }
@@ -312,12 +330,13 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
           case 'call_expression': {
             const funcNode = node.childForFieldName('function');
             if (funcNode) {
-              const name = getCallName(funcNode);
-              if (name) {
+              const result = getQualifiedCallName(funcNode);
+              if (result) {
                 refs.push({
-                  symbolName: name,
+                  symbolName: result.name,
                   line: lineOf(node),
                   refKind: 'call',
+                  qualifier: result.qualifier,
                 });
               }
             }
@@ -399,12 +418,13 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
             // x = value or x += value — write reference to the left-hand side
             const leftNode = node.childForFieldName('left');
             if (leftNode) {
-              const name = getAssignmentTargetName(leftNode);
-              if (name) {
+              const result = getQualifiedAssignmentTarget(leftNode);
+              if (result) {
                 refs.push({
-                  symbolName: name,
+                  symbolName: result.name,
                   line: lineOf(node),
                   refKind: 'write',
+                  qualifier: result.qualifier,
                 });
               }
             }
@@ -434,9 +454,12 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
           const sourceNode = child.childForFieldName('source');
           if (sourceNode) {
             const raw = nodeText(sourceNode).replace(/['"]/g, '');
+            const specifiers =
+              child.type === 'import_statement' ? extractImportSpecifiers(child) : undefined;
             imports.push({
               source: raw,
               isRelative: raw.startsWith('.'),
+              specifiers: specifiers && specifiers.length > 0 ? specifiers : undefined,
             });
           }
         }
@@ -463,24 +486,33 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
 
 // ── Helper functions ────────────────────────────────────────────────────────
 
-function getCallName(node: TreeSitter.Node): string | null {
+function getQualifiedCallName(node: TreeSitter.Node): { name: string; qualifier?: string } | null {
   if (node.type === 'identifier') {
-    return nodeText(node);
+    return { name: nodeText(node) };
   }
   if (node.type === 'member_expression') {
+    const objNode = node.childForFieldName('object');
     const propNode = node.childForFieldName('property');
-    return propNode ? nodeText(propNode) : null;
+    if (!propNode) return null;
+    // qualifier = immediate left-hand-side identifier (e.g. 'fs' for fs.readFile)
+    const qualifier = objNode?.type === 'identifier' ? nodeText(objNode) : undefined;
+    return { name: nodeText(propNode), qualifier };
   }
   return null;
 }
 
-function getAssignmentTargetName(node: TreeSitter.Node): string | null {
+function getQualifiedAssignmentTarget(
+  node: TreeSitter.Node
+): { name: string; qualifier?: string } | null {
   if (node.type === 'identifier') {
-    return nodeText(node);
+    return { name: nodeText(node) };
   }
   if (node.type === 'member_expression') {
+    const objNode = node.childForFieldName('object');
     const propNode = node.childForFieldName('property');
-    return propNode ? nodeText(propNode) : null;
+    if (!propNode) return null;
+    const qualifier = objNode?.type === 'identifier' ? nodeText(objNode) : undefined;
+    return { name: nodeText(propNode), qualifier };
   }
   return null;
 }
@@ -512,6 +544,72 @@ function extractImportNames(
       });
     }
   }
+}
+
+/**
+ * Extract individual import specifiers from an import_statement node.
+ * Handles: default imports, named imports (with aliases), namespace imports.
+ */
+function extractImportSpecifiers(importNode: TreeSitter.Node): ImportSpecifier[] {
+  const specifiers: ImportSpecifier[] = [];
+  const line = lineOf(importNode);
+
+  for (const child of importNode.namedChildren) {
+    if (child.type === 'import_clause') {
+      for (const clauseChild of child.namedChildren) {
+        switch (clauseChild.type) {
+          case 'identifier': {
+            // import Foo from './bar' — default import
+            specifiers.push({
+              localName: nodeText(clauseChild),
+              isDefault: true,
+              line,
+            });
+            break;
+          }
+          case 'named_imports': {
+            // import { X, Y as Z } from './bar'
+            for (const spec of clauseChild.namedChildren) {
+              if (spec.type === 'import_specifier') {
+                const nameNode = spec.childForFieldName('name');
+                const aliasNode = spec.childForFieldName('alias');
+                if (nameNode) {
+                  const originalName = nodeText(nameNode);
+                  const localName = aliasNode ? nodeText(aliasNode) : originalName;
+                  specifiers.push({
+                    localName,
+                    originalName,
+                    isDefault: false,
+                    line,
+                  });
+                }
+              }
+            }
+            break;
+          }
+          case 'namespace_import': {
+            // import * as ns from './bar'
+            const nameNode =
+              clauseChild.childForFieldName('name') ||
+              clauseChild.namedChildren.find((c) => c.type === 'identifier');
+            if (nameNode) {
+              specifiers.push({
+                localName: nodeText(nameNode),
+                originalName: '*',
+                isDefault: false,
+                line,
+              });
+            }
+            break;
+          }
+          default:
+            break;
+        }
+      }
+    }
+  }
+
+  return specifiers;
 }
 
 const BUILTIN_TYPES = new Set([

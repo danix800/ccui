@@ -40,6 +40,7 @@ export interface ExtractedSymbol {
   exported: boolean;
   parentName: string | null; // for nesting (method -> class)
   docComment: string | null;
+  isDefaultExport?: boolean; // true if `export default`
 }
 
 /** Extracted from AST by a language parser */
@@ -47,6 +48,20 @@ export interface ExtractedReference {
   symbolName: string;
   line: number;
   refKind: ReferenceKind;
+  /** Qualifier for member expressions, e.g. 'fs' for fs.readFile() */
+  qualifier?: string;
+}
+
+/** Individual import specifier (default, named, or namespace) */
+export interface ImportSpecifier {
+  /** Local name used in the importing file */
+  localName: string;
+  /** Original exported name (undefined for default imports) */
+  originalName?: string;
+  /** Whether this is a default import */
+  isDefault: boolean;
+  /** Line number of the import */
+  line: number;
 }
 
 /** Import extracted from a file's AST */
@@ -55,6 +70,8 @@ export interface ExtractedImport {
   source: string;
   /** Whether this is a relative import */
   isRelative: boolean;
+  /** Individual specifiers from this import statement */
+  specifiers?: ImportSpecifier[];
 }
 
 // ── Database row types ──────────────────────────────────────────────────────
@@ -96,12 +113,23 @@ export interface CiReference {
   from_file_id: number;
   from_line: number;
   ref_kind: ReferenceKind;
+  qualifier: string | null;
 }
 
 export interface CiFileDep {
   id: number;
   from_file_id: number;
   to_file_id: number;
+}
+
+export interface CiImportSpec {
+  id: number;
+  from_file_id: number;
+  to_file_id: number | null;
+  local_name: string;
+  original_name: string | null;
+  is_default: number; // SQLite boolean
+  import_line: number;
 }
 
 export interface CiSkeletonCache {

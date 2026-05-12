@@ -134,6 +134,50 @@ describe('planRename', () => {
     }).toThrow(/ambiguous|multiple/i);
   });
 
+  it('resolves ambiguity when file parameter is provided', () => {
+    // Add a second definition of getUserName in a different file
+    const f3 = store.upsertFile(projectId, 'src/other.ts', 'typescript', 'h3');
+    store.upsertFileSymbols(f3.id, [
+      {
+        name: 'getUserName',
+        kind: 'function',
+        signature: '(): void',
+        lineStart: 1,
+        lineEnd: 5,
+        exported: true,
+        parentName: null,
+        docComment: null,
+      },
+    ]);
+
+    // Without file → ambiguous
+    expect(() => {
+      planRename(store, projectId, '/test', 'getUserName', 'fetchUserName', {
+        dryRun: true,
+        includeTextSearch: false,
+      });
+    }).toThrow(/ambiguous/i);
+
+    // With file → resolves to the specified file
+    const result = planRename(store, projectId, '/test', 'getUserName', 'fetchUserName', {
+      dryRun: true,
+      includeTextSearch: false,
+      file: 'src/main.ts',
+    });
+    expect(result.definition.file).toBe('src/main.ts');
+    expect(result.edits.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('returns error when file parameter does not match any definition', () => {
+    expect(() => {
+      planRename(store, projectId, '/test', 'getUserName', 'fetchUserName', {
+        dryRun: true,
+        includeTextSearch: false,
+        file: 'src/nonexistent.ts',
+      });
+    }).toThrow(/not found in file/i);
+  });
+
   it('returns error for unknown symbol', () => {
     expect(() => {
       planRename(store, projectId, '/test', 'nonExistent', 'newName', {
