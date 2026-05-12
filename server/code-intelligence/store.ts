@@ -1156,6 +1156,19 @@ export class CodeIntelligenceStore {
     }));
   }
 
+  /** Look up a symbol's internal ID by name and file path. Returns null if not found. */
+  getSymbolId(projectId: number, symbolName: string, filePath: string): number | null {
+    const row = this.db
+      .prepare(
+        `SELECT s.id FROM ci_symbols s
+         JOIN ci_files f ON s.file_id = f.id
+         WHERE f.project_id = ? AND s.name = ? AND f.path = ?
+         ORDER BY s.exported DESC LIMIT 1`
+      )
+      .get(projectId, symbolName, filePath) as { id: number } | undefined;
+    return row?.id ?? null;
+  }
+
   /** Reset all file hashes to NULL so every file is treated as stale on next index pass. */
   resetAllFileHashes(): void {
     const result = this.db.prepare('UPDATE ci_files SET hash = NULL').run();

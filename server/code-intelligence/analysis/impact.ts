@@ -51,20 +51,9 @@ export function analyzeImpact(
   const target = defs[0]; // First match (exported first due to ORDER BY)
 
   // Get symbol ID from DB
-  const symRow = (
-    store as unknown as {
-      db: { prepare: (sql: string) => { get: (...args: unknown[]) => unknown } };
-    }
-  )['db']
-    .prepare(
-      `SELECT s.id FROM ci_symbols s
-     JOIN ci_files f ON s.file_id = f.id
-     WHERE f.project_id = ? AND s.name = ? AND f.path = ?
-     ORDER BY s.exported DESC LIMIT 1`
-    )
-    .get(projectId, symbolName, target.file) as { id: number } | undefined;
+  const symbolId = store.getSymbolId(projectId, symbolName, target.file);
 
-  if (!symRow) return emptyResult(symbolName, options.direction);
+  if (!symbolId) return emptyResult(symbolName, options.direction);
 
   // 2. BFS
   const visited = new Set<number>();
@@ -74,8 +63,8 @@ export function analyzeImpact(
   let truncated = false;
 
   type QueueItem = { symbolId: number; depth: number; confidence: number };
-  const queue: QueueItem[] = [{ symbolId: symRow.id, depth: 0, confidence: 1.0 }];
-  visited.add(symRow.id);
+  const queue: QueueItem[] = [{ symbolId: symbolId, depth: 0, confidence: 1.0 }];
+  visited.add(symbolId);
 
   while (queue.length > 0) {
     const item = queue.shift()!;

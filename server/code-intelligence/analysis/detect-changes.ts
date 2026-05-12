@@ -162,7 +162,8 @@ export function detectChanges(
       break;
     case 'compare':
       if (!options.baseRef) throw new Error('baseRef is required when scope=compare');
-      args.push(options.baseRef);
+      if (options.baseRef.startsWith('-')) throw new Error('baseRef must not start with a dash');
+      args.push(options.baseRef, '--');
       break;
   }
 

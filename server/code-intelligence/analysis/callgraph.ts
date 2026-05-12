@@ -42,16 +42,9 @@ export function buildCallGraph(
   }
 
   const target = defs[0];
-  const symRow = store['db']
-    .prepare(
-      `SELECT s.id FROM ci_symbols s
-     JOIN ci_files f ON s.file_id = f.id
-     WHERE f.project_id = ? AND s.name = ? AND f.path = ?
-     ORDER BY s.exported DESC LIMIT 1`
-    )
-    .get(projectId, symbolName, target.file) as { id: number } | undefined;
+  const symbolId = store.getSymbolId(projectId, symbolName, target.file);
 
-  if (!symRow) {
+  if (!symbolId) {
     return {
       root: { name: symbolName, file: '', line: 0, kind: '' },
       nodes: [],
@@ -74,7 +67,7 @@ export function buildCallGraph(
 
   // Add root node
   const rootNodeId = makeNodeId(target.file, target.name);
-  nodeMap.set(symRow.id, {
+  nodeMap.set(symbolId, {
     id: rootNodeId,
     name: target.name,
     file: target.file,
@@ -84,16 +77,16 @@ export function buildCallGraph(
 
   type QueueItem = { symbolId: number; depth: number; traverseDirection: 'callers' | 'callees' };
   const visited = new Map<string, Set<number>>(); // direction → visited IDs
-  visited.set('callers', new Set([symRow.id]));
-  visited.set('callees', new Set([symRow.id]));
+  visited.set('callers', new Set([symbolId]));
+  visited.set('callees', new Set([symbolId]));
 
   const queue: QueueItem[] = [];
 
   if (options.direction === 'callers' || options.direction === 'both') {
-    queue.push({ symbolId: symRow.id, depth: 0, traverseDirection: 'callers' });
+    queue.push({ symbolId: symbolId, depth: 0, traverseDirection: 'callers' });
   }
   if (options.direction === 'callees' || options.direction === 'both') {
-    queue.push({ symbolId: symRow.id, depth: 0, traverseDirection: 'callees' });
+    queue.push({ symbolId: symbolId, depth: 0, traverseDirection: 'callees' });
   }
 
   while (queue.length > 0) {

@@ -6,7 +6,6 @@ import { createLogger } from '@server/utils/logger';
 
 import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
 import type { RenameResult } from '@server/code-intelligence/types';
-import type Database from 'better-sqlite3';
 
 const log = createLogger(import.meta.url);
 
@@ -50,16 +49,9 @@ export function planRename(
   const def = defs[0];
 
   // Get symbol ID for graph traversal
-  const symRow = (store as unknown as { db: Database.Database }).db
-    .prepare(
-      `SELECT s.id FROM ci_symbols s
-     JOIN ci_files f ON s.file_id = f.id
-     WHERE f.project_id = ? AND s.name = ? AND f.path = ?
-     ORDER BY s.exported DESC LIMIT 1`
-    )
-    .get(projectId, symbolName, def.file) as { id: number } | undefined;
+  const symbolId = store.getSymbolId(projectId, symbolName, def.file);
 
-  if (!symRow) throw new Error(`Symbol not found in index: ${symbolName}`);
+  if (!symbolId) throw new Error(`Symbol not found in index: ${symbolName}`);
 
   // 2. Reference collection — Phase 1: graph references
   const edits: RenameResult['edits'] = [];
@@ -77,7 +69,7 @@ export function planRename(
   graphLocations.add(`${def.file}:${def.lineStart}`);
 
   // Get all references to this symbol via graph
-  const callers = store.getSymbolCallersById(projectId, symRow.id);
+  const callers = store.getSymbolCallersById(projectId, symbolId);
   for (const caller of callers) {
     const locKey = `${caller.file}:${caller.line}`;
     if (!graphLocations.has(locKey)) {
@@ -103,7 +95,9 @@ export function planRename(
           '--line-number',
           '--no-heading',
           '--with-filename',
-          `\\b${symbolName}\\b`,
+          '-F',
+          '-w',
+          symbolName,
           projectPath,
           '--type',
           'ts',
