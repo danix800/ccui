@@ -149,3 +149,114 @@ export interface QueryResult<T> {
   data?: T;
   hint?: string;
 }
+
+// ── Advanced tool types ───────────────────────────────────────────────────
+
+/** Symbol node in graph traversals (Impact, CallGraph) */
+export interface SymbolNode {
+  symbolId: number;
+  name: string;
+  file: string;
+  line: number;
+  kind: SymbolKind;
+  refKind: ReferenceKind;
+}
+
+/** Impact analysis result */
+export interface ImpactResult {
+  target: { name: string; file: string; line: number };
+  direction: 'upstream' | 'downstream';
+  byDepth: Record<
+    number,
+    {
+      symbols: Array<{
+        name: string;
+        file: string;
+        line: number;
+        kind: string;
+        confidence: number;
+        via: string;
+      }>;
+    }
+  >;
+  affectedFiles: string[];
+  totalAffected: number;
+  truncated: boolean;
+}
+
+/** Detect changes result */
+export interface DetectChangesResult {
+  scope: string;
+  baseRef?: string;
+  changedFiles: Array<{
+    path: string;
+    directSymbols: Array<{
+      name: string;
+      kind: string;
+      line: number;
+      changeType: 'add' | 'delete' | 'modify';
+      confidence: number;
+    }>;
+    indirectSymbols?: Array<{
+      name: string;
+      kind: string;
+      file: string;
+      line: number;
+      confidence: number;
+      via: string;
+    }>;
+  }>;
+  summary: {
+    filesChanged: number;
+    directSymbolsAffected: number;
+    indirectSymbolsAffected: number;
+  };
+}
+
+/** Call graph result */
+export interface CallGraphResult {
+  root: { name: string; file: string; line: number; kind: string };
+  nodes: Array<{
+    id: string;
+    name: string;
+    file: string;
+    line: number;
+    kind: string;
+  }>;
+  edges: Array<{
+    from: string;
+    to: string;
+    line: number;
+  }>;
+  depth: number;
+  truncated: boolean;
+}
+
+/** Rename result */
+export interface RenameResult {
+  symbol: string;
+  newName: string;
+  dryRun: boolean;
+  definition: { file: string; line: number; kind: string };
+  edits: Array<{
+    file: string;
+    line: number;
+    oldText: string;
+    newText: string;
+    source: 'graph' | 'text_search';
+    confidence: number;
+  }>;
+  warnings: Array<{
+    type: 'shadowing' | 'name_conflict' | 'uncertain_match';
+    message: string;
+    file: string;
+    line: number;
+  }>;
+  summary: {
+    filesAffected: number;
+    graphEdits: number;
+    textSearchEdits: number;
+    warningCount: number;
+  };
+  applied?: boolean;
+}
