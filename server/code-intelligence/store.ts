@@ -9,6 +9,9 @@ import type {
   ExtractedImport,
   ExtractedReference,
   ExtractedSymbol,
+  ReferenceKind,
+  SymbolKind,
+  SymbolNode,
   SymbolOutline,
 } from '@server/code-intelligence/types';
 import type Database from 'better-sqlite3';
@@ -1006,6 +1009,151 @@ export class CodeIntelligenceStore {
         'INSERT INTO ci_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
       )
       .run(key, value);
+  }
+
+  // ── Query: Symbol callers by ID (for graph traversal) ───────────────────
+
+  getSymbolCallersById(projectId: number, symbolId: number, kinds?: string[]): SymbolNode[] {
+    let sql = `
+      SELECT s2.id as symbol_id, s2.name, s2.kind, f.path as file,
+             r.from_line as line, r.ref_kind
+      FROM ci_references r
+      JOIN ci_symbols s2 ON s2.file_id = r.from_file_id
+        AND s2.line_start <= r.from_line
+        AND s2.line_end >= r.from_line
+      JOIN ci_files f ON f.id = r.from_file_id
+      WHERE r.symbol_id = ? AND f.project_id = ?
+    `;
+    const params: (string | number)[] = [symbolId, projectId];
+
+    if (kinds && kinds.length > 0) {
+      sql += ` AND r.ref_kind IN (${kinds.map(() => '?').join(',')})`;
+      params.push(...kinds);
+    }
+
+    sql += ' ORDER BY f.path, r.from_line';
+
+    const rows = this.db.prepare(sql).all(...params) as Array<{
+      symbol_id: number;
+      name: string;
+      kind: string;
+      file: string;
+      line: number;
+      ref_kind: string;
+    }>;
+
+    return rows.map((r) => ({
+      symbolId: r.symbol_id,
+      name: r.name,
+      file: r.file,
+      line: r.line,
+      kind: r.kind as SymbolKind,
+      refKind: r.ref_kind as ReferenceKind,
+    }));
+  }
+
+  // ── Query: Symbol callees by ID (for graph traversal) ──────────────────
+
+  getSymbolCalleesById(projectId: number, symbolId: number, kinds?: string[]): SymbolNode[] {
+    // Find the source symbol's line range, then find all references FROM that range
+    const srcSym = this.db
+      .prepare(
+        `
+      SELECT s.line_start, s.line_end, s.file_id
+      FROM ci_symbols s
+      WHERE s.id = ?
+    `
+      )
+      .get(symbolId) as { line_start: number; line_end: number; file_id: number } | undefined;
+
+    if (!srcSym) return [];
+
+    let sql = `
+      SELECT s_target.id as symbol_id, s_target.name, s_target.kind,
+             f2.path as file, r.from_line as line, r.ref_kind
+      FROM ci_references r
+      JOIN ci_symbols s_target ON s_target.id = r.symbol_id
+      JOIN ci_files f2 ON f2.id = s_target.file_id
+      WHERE r.from_file_id = ?
+        AND r.from_line >= ? AND r.from_line <= ?
+        AND f2.project_id = ?
+    `;
+    const params: (string | number)[] = [
+      srcSym.file_id,
+      srcSym.line_start,
+      srcSym.line_end,
+      projectId,
+    ];
+
+    if (kinds && kinds.length > 0) {
+      sql += ` AND r.ref_kind IN (${kinds.map(() => '?').join(',')})`;
+      params.push(...kinds);
+    }
+
+    sql += ' ORDER BY f2.path, r.from_line';
+
+    const rows = this.db.prepare(sql).all(...params) as Array<{
+      symbol_id: number;
+      name: string;
+      kind: string;
+      file: string;
+      line: number;
+      ref_kind: string;
+    }>;
+
+    return rows.map((r) => ({
+      symbolId: r.symbol_id,
+      name: r.name,
+      file: r.file,
+      line: r.line,
+      kind: r.kind as SymbolKind,
+      refKind: r.ref_kind as ReferenceKind,
+    }));
+  }
+
+  // ── Query: Symbols overlapping a line range ──────────────────────────────
+
+  getSymbolsByLineRange(
+    projectId: number,
+    filePath: string,
+    startLine: number,
+    endLine: number
+  ): Array<{
+    id: number;
+    name: string;
+    kind: SymbolKind;
+    lineStart: number;
+    lineEnd: number;
+    exported: boolean;
+  }> {
+    const rows = this.db
+      .prepare(
+        `
+      SELECT s.id, s.name, s.kind, s.line_start, s.line_end, s.exported
+      FROM ci_symbols s
+      JOIN ci_files f ON s.file_id = f.id
+      WHERE f.project_id = ? AND f.path = ?
+        AND s.line_start <= ? AND s.line_end >= ?
+      ORDER BY s.line_start
+    `
+      )
+      .all(projectId, filePath, endLine, startLine) as Array<{
+      id: number;
+      name: string;
+      kind: string;
+      line_start: number;
+      line_end: number;
+      exported: number;
+    }>;
+
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      kind: r.kind as SymbolKind,
+      lineStart: r.line_start,
+      lineEnd: r.line_end,
+      exported: !!r.exported,
+    }));
   }
 
   /** Reset all file hashes to NULL so every file is treated as stale on next index pass. */
