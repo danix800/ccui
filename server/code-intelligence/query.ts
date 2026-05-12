@@ -1,13 +1,25 @@
+import { buildCallGraph } from '@server/code-intelligence/analysis/callgraph';
+import { detectChanges } from '@server/code-intelligence/analysis/detect-changes';
+import { analyzeImpact } from '@server/code-intelligence/analysis/impact';
+import { planRename } from '@server/code-intelligence/analysis/rename';
 import { FailSafeWrapper } from '@server/code-intelligence/fail-safe';
 import { generateSkeleton } from '@server/code-intelligence/skeleton';
 
+import type { CallGraphOptions } from '@server/code-intelligence/analysis/callgraph';
+import type { DetectChangesOptions } from '@server/code-intelligence/analysis/detect-changes';
+import type { ImpactOptions } from '@server/code-intelligence/analysis/impact';
+import type { RenameOptions } from '@server/code-intelligence/analysis/rename';
 import type { IndexingProgressFn, WatcherStatusFn } from '@server/code-intelligence/fail-safe';
 import type { SkeletonOptions } from '@server/code-intelligence/skeleton';
 import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
 import type {
   CallerInfo,
+  CallGraphResult,
   DefinitionInfo,
+  DetectChangesResult,
+  ImpactResult,
   QueryResult,
+  RenameResult,
   SymbolOutline,
 } from '@server/code-intelligence/types';
 
@@ -177,6 +189,94 @@ export class QueryEngine {
         'getDefinition',
         { projectPath, symbolName, err },
         'Code intelligence index unavailable. Use Grep tool to find definitions.'
+      );
+    }
+  }
+
+  /** Impact / blast radius analysis */
+  getImpact(
+    projectPath: string,
+    symbolName: string,
+    options: ImpactOptions
+  ): QueryResult<ImpactResult> {
+    try {
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
+
+      const result = analyzeImpact(this.store, project.id, symbolName, options);
+      return { status: 'fresh', data: result };
+    } catch (err) {
+      return this.failSafe.handleQueryError(
+        'getImpact',
+        { projectPath, symbolName, err },
+        'Impact analysis unavailable. Use code_refs to find direct references.'
+      );
+    }
+  }
+
+  /** Detect changed symbols from git diff */
+  getDetectChanges(
+    projectPath: string,
+    options: DetectChangesOptions
+  ): QueryResult<DetectChangesResult> {
+    try {
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
+
+      const result = detectChanges(this.store, project.id, projectPath, options);
+      return { status: 'fresh', data: result };
+    } catch (err) {
+      return this.failSafe.handleQueryError(
+        'getDetectChanges',
+        { projectPath, err },
+        'Detect changes unavailable. Use git diff and Grep tools as alternatives.'
+      );
+    }
+  }
+
+  /** Call graph traversal */
+  getCallGraph(
+    projectPath: string,
+    symbolName: string,
+    options: CallGraphOptions
+  ): QueryResult<CallGraphResult> {
+    try {
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
+
+      const result = buildCallGraph(this.store, project.id, symbolName, options);
+      return { status: 'fresh', data: result };
+    } catch (err) {
+      return this.failSafe.handleQueryError(
+        'getCallGraph',
+        { projectPath, symbolName, err },
+        'Call graph unavailable. Use code_refs to find direct callers.'
+      );
+    }
+  }
+
+  /** Coordinated rename with conflict detection */
+  getRename(
+    projectPath: string,
+    symbolName: string,
+    newName: string,
+    options: RenameOptions
+  ): QueryResult<RenameResult> {
+    try {
+      const check = this.failSafe.preQueryCheck(projectPath);
+      if (this.failSafe.isFailure(check)) return check;
+      const project = check;
+
+      const result = planRename(this.store, project.id, projectPath, symbolName, newName, options);
+      return { status: 'fresh', data: result };
+    } catch (err) {
+      return this.failSafe.handleQueryError(
+        'getRename',
+        { projectPath, symbolName, err },
+        'Rename unavailable. Use Grep and Edit tools for manual rename.'
       );
     }
   }
