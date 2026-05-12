@@ -268,12 +268,291 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         except Exception as e:
             return f"Code intelligence unavailable: {str(e)}. Use Grep to search for symbols."
 
+    # ── Advanced tools ───────────────────────────────────────────────────────
+
+    async def code_intelligence_impact(
+        symbol: str,
+        project_path: Optional[str] = None,
+        direction: str = "downstream",
+        max_depth: int = 3,
+        min_confidence: float = 0.5,
+        include_tests: bool = False,
+    ) -> str:
+        """
+        Analyze the blast radius of a symbol: what depends on it (downstream) or what it depends on (upstream).
+
+        Returns affected symbols grouped by distance, with confidence scores that decay with depth.
+        Use this to understand the impact of changing a function, class, or variable.
+
+        Args:
+            symbol: The symbol name to analyze
+            project_path: Project root path (defaults to caller's project)
+            direction: "downstream" (what depends on me) or "upstream" (what I depend on)
+            max_depth: Maximum traversal depth, 1-10 (default 3)
+            min_confidence: Minimum confidence threshold, 0-1 (default 0.5)
+            include_tests: Include test files in results (default false)
+        """
+        proj = project_path or from_project_path
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    f"{url}/api/internal/code-intelligence/impact",
+                    params={
+                        "project_path": proj,
+                        "symbol": symbol,
+                        "direction": direction,
+                        "max_depth": str(max_depth),
+                        "min_confidence": str(min_confidence),
+                        "include_tests": str(include_tests).lower(),
+                    },
+                    headers=headers_fn(),
+                    timeout=30.0,
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("status") == "fresh" and data.get("data"):
+                        return _format_impact(data["data"])
+                    return data.get("hint", "Impact analysis not available.")
+                elif response.status_code == 503:
+                    return "Code intelligence service is initializing. Try again in a few seconds."
+                else:
+                    return f"Error: HTTP {response.status_code}"
+        except Exception as e:
+            return f"Impact analysis unavailable: {str(e)}. Use code_refs to find direct references."
+
+    async def code_intelligence_detect_changes(
+        project_path: Optional[str] = None,
+        scope: str = "all",
+        base_ref: Optional[str] = None,
+        expand_impact: bool = True,
+        impact_depth: int = 1,
+    ) -> str:
+        """
+        Detect which symbols were affected by git changes and optionally expand their impact.
+
+        Maps git diff hunks to code symbols, showing what functions/classes changed and what depends on them.
+
+        Args:
+            project_path: Project root path (defaults to caller's project)
+            scope: "unstaged", "staged", "all" (default), or "compare" (requires base_ref)
+            base_ref: Git ref for comparison (required when scope="compare", e.g. "main")
+            expand_impact: Expand indirect impact via dependency graph (default true)
+            impact_depth: Depth for impact expansion, 1-5 (default 1)
+        """
+        proj = project_path or from_project_path
+        try:
+            params = {
+                "project_path": proj,
+                "scope": scope,
+                "expand_impact": str(expand_impact).lower(),
+                "impact_depth": str(impact_depth),
+            }
+            if base_ref:
+                params["base_ref"] = base_ref
+
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    f"{url}/api/internal/code-intelligence/detect-changes",
+                    params=params,
+                    headers=headers_fn(),
+                    timeout=30.0,
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("status") == "fresh" and data.get("data"):
+                        return _format_detect_changes(data["data"])
+                    return data.get("hint", "Detect changes not available.")
+                elif response.status_code == 503:
+                    return "Code intelligence service is initializing. Try again in a few seconds."
+                else:
+                    return f"Error: HTTP {response.status_code}"
+        except Exception as e:
+            return f"Detect changes unavailable: {str(e)}. Use git diff and Grep as alternatives."
+
+    async def code_intelligence_callgraph(
+        symbol: str,
+        project_path: Optional[str] = None,
+        direction: str = "both",
+        depth: int = 2,
+        include_tests: bool = False,
+    ) -> str:
+        """
+        Build a call graph centered on a symbol: who calls it and what it calls.
+
+        Returns a graph of nodes and edges representing the call chain. Use this to understand execution flow.
+
+        Args:
+            symbol: The symbol name to trace calls for
+            project_path: Project root path (defaults to caller's project)
+            direction: "callers", "callees", or "both" (default)
+            depth: Maximum traversal depth, 1-5 (default 2)
+            include_tests: Include test files in results (default false)
+        """
+        proj = project_path or from_project_path
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    f"{url}/api/internal/code-intelligence/callgraph",
+                    params={
+                        "project_path": proj,
+                        "symbol": symbol,
+                        "direction": direction,
+                        "depth": str(depth),
+                        "include_tests": str(include_tests).lower(),
+                    },
+                    headers=headers_fn(),
+                    timeout=30.0,
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("status") == "fresh" and data.get("data"):
+                        return _format_callgraph(data["data"])
+                    return data.get("hint", "Call graph not available.")
+                elif response.status_code == 503:
+                    return "Code intelligence service is initializing. Try again in a few seconds."
+                else:
+                    return f"Error: HTTP {response.status_code}"
+        except Exception as e:
+            return f"Call graph unavailable: {str(e)}. Use code_refs to find direct callers."
+
+    async def code_intelligence_rename(
+        symbol: str,
+        new_name: str,
+        project_path: Optional[str] = None,
+        dry_run: bool = True,
+        include_text_search: bool = True,
+    ) -> str:
+        """
+        Plan or execute a coordinated multi-file rename for a symbol.
+
+        Finds all references (graph-based + text search), detects conflicts, and generates an edit plan.
+        Default is dry_run=true (plan only). Set dry_run=false to apply changes.
+
+        Args:
+            symbol: Current symbol name to rename
+            new_name: Desired new name
+            project_path: Project root path (defaults to caller's project)
+            dry_run: If true (default), return plan only. If false, apply the rename.
+            include_text_search: Include ripgrep text search for references not in the index (default true)
+        """
+        proj = project_path or from_project_path
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{url}/api/internal/code-intelligence/rename",
+                    json={
+                        "projectPath": proj,
+                        "symbol": symbol,
+                        "newName": new_name,
+                        "dryRun": dry_run,
+                        "includeTextSearch": include_text_search,
+                    },
+                    headers=headers_fn(),
+                    timeout=60.0,
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    if data.get("status") == "fresh" and data.get("data"):
+                        return _format_rename(data["data"])
+                    return data.get("hint", "Rename not available.")
+                elif response.status_code == 503:
+                    return "Code intelligence service is initializing. Try again in a few seconds."
+                else:
+                    return f"Error: HTTP {response.status_code}"
+        except Exception as e:
+            return f"Rename unavailable: {str(e)}. Use Grep and Edit tools for manual rename."
+
+    # ── Format helpers ───────────────────────────────────────────────────────
+
+    def _format_impact(data: dict) -> str:
+        """Format impact result as readable text."""
+        target = data.get("target", {})
+        lines = [f"Impact analysis for `{target.get('name', '?')}` ({data.get('direction', '?')})", ""]
+
+        by_depth = data.get("byDepth", {})
+        for depth_str in sorted(by_depth.keys(), key=int):
+            group = by_depth[depth_str]
+            lines.append(f"### Depth {depth_str}")
+            for sym in group.get("symbols", []):
+                conf = f"{sym['confidence']:.0%}"
+                lines.append(f"  - `{sym['name']}` ({sym['kind']}) in {sym['file']}:{sym['line']} [{conf} via {sym['via']}]")
+            lines.append("")
+
+        lines.append(f"**Total affected:** {data.get('totalAffected', 0)} symbols across {len(data.get('affectedFiles', []))} files")
+        if data.get("truncated"):
+            lines.append("Results truncated at 200 symbols")
+        return "\n".join(lines)
+
+    def _format_detect_changes(data: dict) -> str:
+        """Format detect-changes result as readable text."""
+        lines = [f"Changes detected ({data.get('scope', '?')})", ""]
+
+        for cf in data.get("changedFiles", []):
+            lines.append(f"### {cf['path']}")
+            for ds in cf.get("directSymbols", []):
+                lines.append(f"  > `{ds['name']}` ({ds['kind']}) — {ds['changeType']}")
+            for ids in cf.get("indirectSymbols", []):
+                conf = f"{ids['confidence']:.0%}"
+                lines.append(f"  ~ `{ids['name']}` ({ids['kind']}) in {ids['file']}:{ids['line']} [{conf} via {ids['via']}]")
+            lines.append("")
+
+        summary = data.get("summary", {})
+        lines.append(f"**Summary:** {summary.get('filesChanged', 0)} files, {summary.get('directSymbolsAffected', 0)} direct + {summary.get('indirectSymbolsAffected', 0)} indirect symbols")
+        return "\n".join(lines)
+
+    def _format_callgraph(data: dict) -> str:
+        """Format call graph result as readable text."""
+        root = data.get("root", {})
+        lines = [f"Call graph for `{root.get('name', '?')}` (depth {data.get('depth', '?')})", ""]
+
+        lines.append(f"**Nodes:** {len(data.get('nodes', []))}")
+        for node in data.get("nodes", []):
+            lines.append(f"  - `{node['name']}` ({node['kind']}) in {node['file']}:{node['line']}")
+        lines.append("")
+
+        lines.append(f"**Edges:** {len(data.get('edges', []))}")
+        for edge in data.get("edges", []):
+            lines.append(f"  - {edge['from']} -> {edge['to']} (line {edge['line']})")
+
+        if data.get("truncated"):
+            lines.append("\nGraph truncated at 100 nodes")
+        return "\n".join(lines)
+
+    def _format_rename(data: dict) -> str:
+        """Format rename result as readable text."""
+        mode = "DRY RUN" if data.get("dryRun") else "APPLIED"
+        lines = [f"Rename `{data.get('symbol', '?')}` -> `{data.get('newName', '?')}` [{mode}]", ""]
+
+        defn = data.get("definition", {})
+        lines.append(f"**Definition:** {defn.get('file', '?')}:{defn.get('line', '?')} ({defn.get('kind', '?')})")
+        lines.append("")
+
+        lines.append(f"**Edits ({len(data.get('edits', []))}):**")
+        for edit in data.get("edits", []):
+            conf_tag = f" [{edit['confidence']:.0%}]" if edit['confidence'] < 1.0 else ""
+            lines.append(f"  {edit['file']}:{edit['line']} — `{edit['oldText']}` -> `{edit['newText']}` ({edit['source']}{conf_tag})")
+
+        if data.get("warnings"):
+            lines.append("")
+            lines.append(f"**Warnings ({len(data['warnings'])}):**")
+            for w in data["warnings"]:
+                lines.append(f"  [{w['type']}] {w['message']}")
+
+        lines.append("")
+        summary = data.get("summary", {})
+        lines.append(f"**Summary:** {summary.get('filesAffected', 0)} files, {summary.get('graphEdits', 0)} graph edits + {summary.get('textSearchEdits', 0)} text search edits, {summary.get('warningCount', 0)} warnings")
+        return "\n".join(lines)
+
     return {
         "code_skeleton": code_intelligence_skeleton,
         "code_outline": code_intelligence_outline,
         "code_refs": code_intelligence_references,
         "code_deps": code_intelligence_dependencies,
         "code_search": code_intelligence_search,
+        "code_impact": code_intelligence_impact,
+        "code_detect_changes": code_intelligence_detect_changes,
+        "code_callgraph": code_intelligence_callgraph,
+        "code_rename": code_intelligence_rename,
     }
 
 
@@ -283,4 +562,4 @@ def register(mcp_instance, url, headers_fn, log_fn):
     tools = get_tools(url, headers_fn, log_fn)
     for fn in tools.values():
         mcp_instance.tool()(fn)
-    log_fn("code_intelligence_tools.py done — 5 code intelligence tools registered")
+    log_fn("code_intelligence_tools.py done — 9 code intelligence tools registered")
