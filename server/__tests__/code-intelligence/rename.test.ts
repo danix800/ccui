@@ -156,4 +156,28 @@ describe('planRename', () => {
     expect(defEdit!.source).toBe('graph');
     expect(defEdit!.confidence).toBe(1.0);
   });
+
+  it('detects ambiguity when same name exists in multiple files (exported or not)', () => {
+    // Regression: ambiguity check should fire on cross-file same name regardless of export status
+    const f3 = store.upsertFile(projectId, 'src/other.ts', 'typescript', 'h3');
+    store.upsertFileSymbols(f3.id, [
+      {
+        name: 'getUserName',
+        kind: 'function',
+        signature: '(): void',
+        lineStart: 1,
+        lineEnd: 5,
+        exported: false, // NOT exported — old code would not detect this as ambiguous
+        parentName: null,
+        docComment: null,
+      },
+    ]);
+
+    expect(() => {
+      planRename(store, projectId, '/test', 'getUserName', 'fetchUserName', {
+        dryRun: true,
+        includeTextSearch: false,
+      });
+    }).toThrow(/ambiguous/i);
+  });
 });

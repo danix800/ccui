@@ -9,6 +9,19 @@ import type { RenameResult } from '@server/code-intelligence/types';
 
 const log = createLogger(import.meta.url);
 
+/** Heuristic: check if `symbol` appears inside a string literal in `line`. */
+function isSymbolInString(line: string, symbol: string): boolean {
+  const idx = line.indexOf(symbol);
+  if (idx === -1) return false;
+  // Walk backwards from match to find an unescaped opening quote
+  const before = line.slice(0, idx);
+  for (const q of ['"', "'", '`']) {
+    const count = (before.match(new RegExp(`(?<!\\\\)\\${q}`, 'g')) || []).length;
+    if (count % 2 === 1) return true; // odd = inside that quote type
+  }
+  return false;
+}
+
 export interface RenameOptions {
   dryRun?: boolean; // default true
   includeTextSearch?: boolean; // default true
@@ -37,12 +50,11 @@ export function planRename(
   if (defs.length === 0) {
     throw new Error(`Symbol not found: ${symbolName}`);
   }
-  if (
-    defs.filter((d) => d.exported).length > 1 ||
-    (defs.length > 1 && defs.every((d) => d.exported))
-  ) {
+  // Check for ambiguity: definitions in multiple files
+  const defFiles = new Set(defs.map((d) => d.file));
+  if (defFiles.size > 1) {
     throw new Error(
-      `Ambiguous: multiple exported definitions for "${symbolName}" in files: ${defs.map((d) => d.file).join(', ')}. Specify the file to disambiguate.`
+      `Ambiguous: "${symbolName}" defined in ${defFiles.size} files: ${[...defFiles].join(', ')}. Specify the file to disambiguate.`
     );
   }
 
@@ -125,10 +137,14 @@ export function planRename(
           const locKey = `${filePath}:${lineNum}`;
 
           if (!graphLocations.has(locKey)) {
-            // Skip comments and strings (basic heuristic)
+            // Skip comments (basic heuristic)
             const content = match[3].trim();
             if (content.startsWith('//') || content.startsWith('*') || content.startsWith('#'))
               continue;
+
+            // Check if match appears inside a string literal
+            const isInString = isSymbolInString(content, symbolName);
+            const confidence = isInString ? 0.3 : 0.7;
 
             edits.push({
               file: filePath,
@@ -136,7 +152,7 @@ export function planRename(
               oldText: symbolName,
               newText: newName,
               source: 'text_search',
-              confidence: 0.7,
+              confidence,
             });
             textSearchEdits++;
           }
@@ -151,7 +167,19 @@ export function planRename(
   // 3. Conflict detection
   const warnings: RenameResult['warnings'] = [];
 
-  // a. Shadowing: does new_name already exist in same scope?
+  // a. Flag uncertain text-search matches
+  for (const edit of edits) {
+    if (edit.source === 'text_search') {
+      warnings.push({
+        type: 'uncertain_match',
+        message: `Text search match in ${edit.file}:${edit.line} — verify this is the correct symbol (confidence: ${edit.confidence})`,
+        file: edit.file,
+        line: edit.line,
+      });
+    }
+  }
+
+  // b. Shadowing: does new_name already exist in same scope?
   const existingNewName = store.searchSymbols(projectId, newName, undefined, false, 10);
   for (const existing of existingNewName) {
     if (existing.file === def.file) {

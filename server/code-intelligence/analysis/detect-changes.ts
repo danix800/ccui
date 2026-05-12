@@ -111,11 +111,24 @@ export function mapHunksToSymbols(
         if (seenSymbols.has(key)) continue;
         seenSymbols.add(key);
 
+        // Derive symbol-level changeType (not hunk-level)
+        let symbolChangeType: DiffHunk['changeType'];
+        if (hunk.changeType === 'add') {
+          // Symbol fully within added lines → truly new; otherwise existing symbol modified
+          symbolChangeType =
+            sym.lineStart >= hunk.newStart && sym.lineEnd <= endLine ? 'add' : 'modify';
+        } else if (hunk.changeType === 'delete') {
+          // If we found the symbol in the new file, it still exists → modify
+          symbolChangeType = 'modify';
+        } else {
+          symbolChangeType = hunk.changeType;
+        }
+
         directSymbols.push({
           name: sym.name,
           kind: sym.kind,
           line: sym.lineStart,
-          changeType: hunk.changeType,
+          changeType: symbolChangeType,
           confidence: 1.0,
         });
       }

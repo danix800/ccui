@@ -202,4 +202,24 @@ describe('mapHunksToSymbols', () => {
     expect(result[0].directSymbols.map((s) => s.name)).toContain('funcFoo');
     expect(result[0].directSymbols.map((s) => s.name)).toContain('funcBar');
   });
+
+  it('labels existing symbol as modify when hunk is add-type inside symbol range', () => {
+    // Regression: hunk with oldCount=0 (add) inside existing symbol should be "modify", not "add"
+    const hunks = [
+      {
+        file: 'src/foo.ts',
+        oldStart: 10,
+        oldCount: 0, // pure insertion
+        newStart: 10,
+        newCount: 2, // 2 new lines
+        changeType: 'add' as const, // hunk-level is "add"
+      },
+    ];
+
+    const result = mapHunksToSymbols(store, projectId, hunks);
+    expect(result).toHaveLength(1);
+    expect(result[0].directSymbols[0].name).toBe('funcFoo');
+    // funcFoo spans 5-20, hunk inserts at 10 — symbol exists, so it's "modify" not "add"
+    expect(result[0].directSymbols[0].changeType).toBe('modify');
+  });
 });
