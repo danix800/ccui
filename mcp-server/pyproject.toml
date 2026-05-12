@@ -5,7 +5,7 @@ description = "MCP Server for Claude Code UI - enables external agents to contro
 requires-python = ">=3.10"
 dependencies = [
     "mcp>=1.0.0",
-    "httpx>=0.25.0",
+    "httpx[socks]>=0.25.0",
     "websockets>=12.0",
 ]
 
