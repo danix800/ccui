@@ -1,0 +1,154 @@
+import { createLogger } from '@server/utils/logger';
+
+import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
+import type { ImpactResult } from '@server/code-intelligence/types';
+
+const log = createLogger(import.meta.url);
+
+/** Confidence floor per ref_kind — see spec for rationale */
+const CONFIDENCE_MAP: Record<string, number> = {
+  call: 0.95,
+  extends: 0.9,
+  instantiate: 0.9,
+  import: 0.85,
+  write: 0.8,
+  type_ref: 0.7,
+  usage: 0.6,
+};
+
+const MAX_RESULTS = 200;
+
+export interface ImpactOptions {
+  direction: 'upstream' | 'downstream';
+  maxDepth?: number; // 1-10, default 3
+  minConfidence?: number; // 0-1, default 0.5
+  includeTests?: boolean; // default false
+}
+
+/**
+ * BFS impact analysis with multiplicative confidence decay.
+ *
+ * For 'downstream': finds who depends on the target symbol (callers).
+ * For 'upstream': finds what the target symbol depends on (callees).
+ */
+export function analyzeImpact(
+  store: CodeIntelligenceStore,
+  projectId: number,
+  symbolName: string,
+  options: ImpactOptions
+): ImpactResult {
+  const maxDepth = Math.max(1, Math.min(options.maxDepth ?? 3, 10));
+  const minConfidence = options.minConfidence ?? 0.5;
+  const includeTests = options.includeTests ?? false;
+
+  // 1. Resolve symbol → definition (prefer exported)
+  const defs = store.getDefinition(projectId, symbolName);
+  if (defs.length === 0) {
+    log.debug('Impact: symbol not found', { symbolName });
+    return emptyResult(symbolName, options.direction);
+  }
+
+  const target = defs[0]; // First match (exported first due to ORDER BY)
+
+  // Get symbol ID from DB
+  const symRow = (
+    store as unknown as {
+      db: { prepare: (sql: string) => { get: (...args: unknown[]) => unknown } };
+    }
+  )['db']
+    .prepare(
+      `SELECT s.id FROM ci_symbols s
+     JOIN ci_files f ON s.file_id = f.id
+     WHERE f.project_id = ? AND s.name = ? AND f.path = ?
+     ORDER BY s.exported DESC LIMIT 1`
+    )
+    .get(projectId, symbolName, target.file) as { id: number } | undefined;
+
+  if (!symRow) return emptyResult(symbolName, options.direction);
+
+  // 2. BFS
+  const visited = new Set<number>();
+  const byDepth: ImpactResult['byDepth'] = {};
+  const affectedFilesSet = new Set<string>();
+  let totalAffected = 0;
+  let truncated = false;
+
+  type QueueItem = { symbolId: number; depth: number; confidence: number };
+  const queue: QueueItem[] = [{ symbolId: symRow.id, depth: 0, confidence: 1.0 }];
+  visited.add(symRow.id);
+
+  while (queue.length > 0) {
+    const item = queue.shift()!;
+    if (item.depth >= maxDepth) continue;
+
+    // Get neighbors based on direction
+    const neighbors =
+      options.direction === 'downstream'
+        ? store.getSymbolCallersById(projectId, item.symbolId)
+        : store.getSymbolCalleesById(projectId, item.symbolId);
+
+    for (const neighbor of neighbors) {
+      if (visited.has(neighbor.symbolId)) continue;
+      if (!includeTests && isTestFile(neighbor.file)) continue;
+
+      const edgeConfidence = CONFIDENCE_MAP[neighbor.refKind] ?? 0.6;
+      const pathConfidence = item.confidence * edgeConfidence;
+
+      if (pathConfidence < minConfidence) continue;
+
+      visited.add(neighbor.symbolId);
+
+      if (totalAffected >= MAX_RESULTS) {
+        truncated = true;
+        break;
+      }
+
+      const nextDepth = item.depth + 1;
+      if (!byDepth[nextDepth]) byDepth[nextDepth] = { symbols: [] };
+
+      byDepth[nextDepth].symbols.push({
+        name: neighbor.name,
+        file: neighbor.file,
+        line: neighbor.line,
+        kind: neighbor.kind,
+        confidence: Math.round(pathConfidence * 1000) / 1000,
+        via: neighbor.refKind,
+      });
+
+      affectedFilesSet.add(neighbor.file);
+      totalAffected++;
+
+      queue.push({ symbolId: neighbor.symbolId, depth: nextDepth, confidence: pathConfidence });
+    }
+
+    if (truncated) break;
+  }
+
+  return {
+    target: { name: target.name, file: target.file, line: target.lineStart },
+    direction: options.direction,
+    byDepth,
+    affectedFiles: [...affectedFilesSet].sort(),
+    totalAffected,
+    truncated,
+  };
+}
+
+function emptyResult(symbolName: string, direction: 'upstream' | 'downstream'): ImpactResult {
+  return {
+    target: { name: symbolName, file: '', line: 0 },
+    direction,
+    byDepth: {},
+    affectedFiles: [],
+    totalAffected: 0,
+    truncated: false,
+  };
+}
+
+function isTestFile(filePath: string): boolean {
+  return (
+    /[._](?:test|spec)\.[jt]sx?$/.test(filePath) ||
+    filePath.includes('__tests__/') ||
+    filePath.includes('/test/')
+  );
+}
