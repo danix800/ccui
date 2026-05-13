@@ -252,4 +252,57 @@ describe('buildCallGraph', () => {
     const namesWithTests = resultWithTests.nodes.map((n) => n.name);
     expect(namesWithTests).toContain('testHelperB');
   });
+
+  describe('file parameter disambiguation', () => {
+    beforeEach(() => {
+      // Add a second file with a same-named symbol "helperA"
+      const f4 = store.upsertFile(projectId, 'src/alt.ts', 'typescript', 'h4');
+      store.upsertFileSymbols(f4.id, [
+        {
+          name: 'helperA',
+          kind: 'function',
+          signature: null,
+          lineStart: 1,
+          lineEnd: 8,
+          exported: true,
+          parentName: null,
+          docComment: null,
+        },
+      ]);
+    });
+
+    it('selects the definition in the specified file', () => {
+      const result = buildCallGraph(store, projectId, 'helperA', {
+        direction: 'callees',
+        depth: 2,
+        file: 'src/helper-a.ts',
+      });
+
+      expect(result.root.file).toBe('src/helper-a.ts');
+      expect(result.warnings).toBeUndefined();
+    });
+
+    it('returns empty graph with warning when file does not match any definition', () => {
+      const result = buildCallGraph(store, projectId, 'helperA', {
+        direction: 'callees',
+        depth: 2,
+        file: 'src/nonexistent.ts',
+      });
+
+      expect(result.nodes).toHaveLength(0);
+      expect(result.edges).toHaveLength(0);
+      expect(result.warnings).toBeDefined();
+      expect(result.warnings![0]).toContain('not found in file');
+    });
+
+    it('emits homonym warning when file not specified and multiple definitions exist', () => {
+      const result = buildCallGraph(store, projectId, 'helperA', {
+        direction: 'callees',
+        depth: 2,
+      });
+
+      expect(result.warnings).toBeDefined();
+      expect(result.warnings!.some((w) => w.includes('also exists at'))).toBe(true);
+    });
+  });
 });

@@ -24,6 +24,7 @@ export interface ImpactOptions {
   maxDepth?: number; // 1-10, default 3
   minConfidence?: number; // 0-1, default 0.5
   includeTests?: boolean; // default false
+  file?: string; // disambiguate when same-name symbols exist in multiple files
 }
 
 /**
@@ -43,10 +44,22 @@ export function analyzeImpact(
   const includeTests = options.includeTests ?? false;
 
   // 1. Resolve symbol → definition (prefer exported)
-  const defs = store.getDefinition(projectId, symbolName);
+  let defs = store.getDefinition(projectId, symbolName);
   if (defs.length === 0) {
     log.debug('Impact: symbol not found', { symbolName });
     return emptyResult(symbolName, options.direction);
+  }
+
+  // If file is specified, filter definitions to that file
+  if (options.file) {
+    defs = defs.filter((d) => d.file === options.file);
+    if (defs.length === 0) {
+      log.debug('Impact: symbol not found in specified file', { symbolName, file: options.file });
+      return {
+        ...emptyResult(symbolName, options.direction),
+        warnings: [`Symbol "${symbolName}" not found in file: ${options.file}`],
+      };
+    }
   }
 
   const target = defs[0]; // First match (exported first due to ORDER BY)

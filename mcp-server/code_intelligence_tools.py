@@ -277,6 +277,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         max_depth: int = 3,
         min_confidence: float = 0.5,
         include_tests: bool = False,
+        file: Optional[str] = None,
     ) -> str:
         """
         Analyze the blast radius of a symbol: what depends on it (downstream) or what it depends on (upstream).
@@ -291,20 +292,24 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             max_depth: Maximum traversal depth, 1-10 (default 3)
             min_confidence: Minimum confidence threshold, 0-1 (default 0.5)
             include_tests: Include test files in results (default false)
+            file: Relative file path to disambiguate when same-name symbols exist in multiple files
         """
         proj = project_path or from_project_path
         try:
             async with httpx.AsyncClient() as client:
+                params: dict = {
+                    "project_path": proj,
+                    "symbol": symbol,
+                    "direction": direction,
+                    "max_depth": str(max_depth),
+                    "min_confidence": str(min_confidence),
+                    "include_tests": str(include_tests).lower(),
+                }
+                if file:
+                    params["file"] = file
                 response = await client.get(
                     f"{url}/api/internal/code-intelligence/impact",
-                    params={
-                        "project_path": proj,
-                        "symbol": symbol,
-                        "direction": direction,
-                        "max_depth": str(max_depth),
-                        "min_confidence": str(min_confidence),
-                        "include_tests": str(include_tests).lower(),
-                    },
+                    params=params,
                     headers=headers_fn(),
                     timeout=30.0,
                 )
@@ -380,6 +385,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         direction: str = "both",
         depth: int = 2,
         include_tests: bool = False,
+        file: Optional[str] = None,
     ) -> str:
         """
         Build a call graph centered on a symbol: who calls it and what it calls.
@@ -392,19 +398,23 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             direction: "callers", "callees", or "both" (default)
             depth: Maximum traversal depth, 1-5 (default 2)
             include_tests: Include test files in results (default false)
+            file: Relative file path to disambiguate when same-name symbols exist in multiple files
         """
         proj = project_path or from_project_path
         try:
             async with httpx.AsyncClient() as client:
+                params: dict = {
+                    "project_path": proj,
+                    "symbol": symbol,
+                    "direction": direction,
+                    "depth": str(depth),
+                    "include_tests": str(include_tests).lower(),
+                }
+                if file:
+                    params["file"] = file
                 response = await client.get(
                     f"{url}/api/internal/code-intelligence/callgraph",
-                    params={
-                        "project_path": proj,
-                        "symbol": symbol,
-                        "direction": direction,
-                        "depth": str(depth),
-                        "include_tests": str(include_tests).lower(),
-                    },
+                    params=params,
                     headers=headers_fn(),
                     timeout=30.0,
                 )

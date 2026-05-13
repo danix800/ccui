@@ -267,6 +267,7 @@ export default function createCodeIntelligenceRouter(
       Math.min(parseFloat(req.query.min_confidence as string) || 0.5, 1)
     );
     const includeTests = req.query.include_tests === 'true';
+    const file = (req.query.file as string) || undefined;
 
     if (!projectPath || !symbol) {
       res.status(400).json({ error: 'project_path and symbol are required' });
@@ -284,6 +285,7 @@ export default function createCodeIntelligenceRouter(
       maxDepth,
       minConfidence,
       includeTests,
+      file,
     });
     res.json(result);
   });
@@ -345,6 +347,7 @@ export default function createCodeIntelligenceRouter(
     const direction = (req.query.direction as string) || 'both';
     const depth = Math.max(1, Math.min(parseInt(req.query.depth as string) || 2, 5));
     const includeTests = req.query.include_tests === 'true';
+    const file = (req.query.file as string) || undefined;
 
     if (!projectPath || !symbol) {
       res.status(400).json({ error: 'project_path and symbol are required' });
@@ -361,6 +364,7 @@ export default function createCodeIntelligenceRouter(
       direction: dir,
       depth,
       includeTests,
+      file,
     });
     res.json(result);
   });

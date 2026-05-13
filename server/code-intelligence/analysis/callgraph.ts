@@ -12,6 +12,7 @@ export interface CallGraphOptions {
   direction: 'callers' | 'callees' | 'both';
   depth?: number; // 1-5, default 2
   includeTests?: boolean; // default false
+  file?: string; // disambiguate when same-name symbols exist in multiple files
 }
 
 /**
@@ -30,7 +31,7 @@ export function buildCallGraph(
   const includeTests = options.includeTests ?? false;
 
   // Resolve symbol
-  const defs = store.getDefinition(projectId, symbolName);
+  let defs = store.getDefinition(projectId, symbolName);
   if (defs.length === 0) {
     log.debug('CallGraph: symbol not found', { symbolName });
     return {
@@ -40,6 +41,25 @@ export function buildCallGraph(
       depth: maxDepth,
       truncated: false,
     };
+  }
+
+  // If file is specified, filter definitions to that file
+  if (options.file) {
+    defs = defs.filter((d) => d.file === options.file);
+    if (defs.length === 0) {
+      log.debug('CallGraph: symbol not found in specified file', {
+        symbolName,
+        file: options.file,
+      });
+      return {
+        root: { name: symbolName, file: '', line: 0, kind: '' },
+        nodes: [],
+        edges: [],
+        depth: maxDepth,
+        truncated: false,
+        warnings: [`Symbol "${symbolName}" not found in file: ${options.file}`],
+      };
+    }
   }
 
   const target = defs[0];

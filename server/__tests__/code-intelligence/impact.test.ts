@@ -146,4 +146,48 @@ describe('analyzeImpact', () => {
 
     expect(result.affectedFiles).toContain('src/b.ts');
   });
+
+  describe('file parameter disambiguation', () => {
+    beforeEach(() => {
+      // Add a second file with a same-named symbol "funcC"
+      const fileD = store.upsertFile(projectId, 'src/d.ts', 'typescript', 'h4');
+      store.upsertFileSymbols(fileD.id, [
+        {
+          name: 'funcC',
+          kind: 'function',
+          signature: null,
+          lineStart: 1,
+          lineEnd: 10,
+          exported: true,
+          parentName: null,
+          docComment: null,
+        },
+      ]);
+    });
+
+    it('selects the definition in the specified file', () => {
+      const result = analyzeImpact(store, projectId, 'funcC', {
+        direction: 'downstream',
+        maxDepth: 3,
+        minConfidence: 0.1,
+        file: 'src/c.ts',
+      });
+
+      expect(result.target.file).toBe('src/c.ts');
+      expect(result.warnings).toBeUndefined();
+    });
+
+    it('returns empty result with warning when file does not match any definition', () => {
+      const result = analyzeImpact(store, projectId, 'funcC', {
+        direction: 'downstream',
+        maxDepth: 3,
+        minConfidence: 0.5,
+        file: 'src/nonexistent.ts',
+      });
+
+      expect(result.totalAffected).toBe(0);
+      expect(result.warnings).toBeDefined();
+      expect(result.warnings![0]).toContain('not found in file');
+    });
+  });
 });
