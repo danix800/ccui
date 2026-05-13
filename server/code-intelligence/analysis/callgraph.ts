@@ -172,7 +172,8 @@ export function buildCallGraph(
       .join(', ');
     warnings.push(
       `Same-named symbol "${symbolName}" also exists at: ${otherLocations}. ` +
-        `Graph edges may include false positives from calls to the other definition.`
+        `Graph edges may include false positives from calls to the other definition. ` +
+        `Use the \`file\` parameter to disambiguate.`
     );
   }
 

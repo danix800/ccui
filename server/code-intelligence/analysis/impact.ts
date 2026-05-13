@@ -136,7 +136,8 @@ export function analyzeImpact(
       .join(', ');
     warnings.push(
       `Same-named symbol "${symbolName}" also exists at: ${otherLocations}. ` +
-        `Impact results may include false positives from calls to the other definition.`
+        `Impact results may include false positives from calls to the other definition. ` +
+        `Use the \`file\` parameter to disambiguate.`
     );
   }
 
