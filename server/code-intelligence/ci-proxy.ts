@@ -55,7 +55,7 @@ export class CIProxy {
     const loaderPath = path.join(__dirname, 'worker-loader.ts');
 
     this.worker = new Worker(workerPath, {
-      execArgv: ['--import', 'tsx', '--loader', loaderPath],
+      execArgv: ['--no-experimental-strip-types', '--import', 'tsx', '--loader', loaderPath],
     });
 
     // Wait for 'ready' signal from worker
