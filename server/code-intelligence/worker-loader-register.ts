@@ -3,6 +3,5 @@
  * Replaces the deprecated --loader CLI flag.
  */
 import { register } from 'node:module';
-import { pathToFileURL } from 'node:url';
 
-register('./worker-loader.ts', pathToFileURL(import.meta.url));
+register('./worker-loader.ts', import.meta.url);
