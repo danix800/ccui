@@ -1,3 +1,4 @@
+import { isTestFile } from '@server/code-intelligence/analysis/utils';
 import { createLogger } from '@server/utils/logger';
 
 import type { CodeIntelligenceStore } from '@server/code-intelligence/store';
@@ -113,6 +114,19 @@ export function analyzeImpact(
     if (truncated) break;
   }
 
+  // Check for homonym symbols (same name in different scopes)
+  const warnings: string[] = [];
+  if (defs.length > 1) {
+    const otherLocations = defs
+      .slice(1)
+      .map((d) => `${d.file}:${d.lineStart}`)
+      .join(', ');
+    warnings.push(
+      `Same-named symbol "${symbolName}" also exists at: ${otherLocations}. ` +
+        `Impact results may include false positives from calls to the other definition.`
+    );
+  }
+
   return {
     target: { name: target.name, file: target.file, line: target.lineStart },
     direction: options.direction,
@@ -120,6 +134,7 @@ export function analyzeImpact(
     affectedFiles: [...affectedFilesSet].sort(),
     totalAffected,
     truncated,
+    ...(warnings.length > 0 ? { warnings } : {}),
   };
 }
 
@@ -132,12 +147,4 @@ function emptyResult(symbolName: string, direction: 'upstream' | 'downstream'): 
     totalAffected: 0,
     truncated: false,
   };
-}
-
-function isTestFile(filePath: string): boolean {
-  return (
-    /[._](?:test|spec)\.[jt]sx?$/.test(filePath) ||
-    filePath.includes('__tests__/') ||
-    filePath.includes('/test/')
-  );
 }

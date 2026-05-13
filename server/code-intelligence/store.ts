@@ -123,11 +123,27 @@ export class CodeIntelligenceStore {
     this.db.exec(SCHEMA_SQL);
 
     // Migrate: add mtime_ms column if missing (for existing databases)
-    const columns = this.db.prepare("PRAGMA table_info('ci_files')").all() as Array<{
+    const fileColumns = this.db.prepare("PRAGMA table_info('ci_files')").all() as Array<{
       name: string;
     }>;
-    if (!columns.some((c) => c.name === 'mtime_ms')) {
+    if (!fileColumns.some((c) => c.name === 'mtime_ms')) {
       this.db.exec('ALTER TABLE ci_files ADD COLUMN mtime_ms REAL');
+    }
+
+    // Migrate: add is_default_export column to ci_symbols if missing
+    const symbolColumns = this.db.prepare("PRAGMA table_info('ci_symbols')").all() as Array<{
+      name: string;
+    }>;
+    if (!symbolColumns.some((c) => c.name === 'is_default_export')) {
+      this.db.exec('ALTER TABLE ci_symbols ADD COLUMN is_default_export INTEGER DEFAULT 0');
+    }
+
+    // Migrate: add qualifier column to ci_references if missing
+    const refColumns = this.db.prepare("PRAGMA table_info('ci_references')").all() as Array<{
+      name: string;
+    }>;
+    if (!refColumns.some((c) => c.name === 'qualifier')) {
+      this.db.exec('ALTER TABLE ci_references ADD COLUMN qualifier TEXT');
     }
 
     log.info('Code intelligence schema initialized');
@@ -409,6 +425,34 @@ export class CodeIntelligenceStore {
       if (targetFileId) {
         const byFile = candidates.find((c) => c.fileId === targetFileId);
         if (byFile) return byFile.id;
+      }
+
+      // Strategy 3: qualifier substring match against parent class name.
+      // e.g. qualifier "repository" matches parentName "KubeconfigRepository" (case-insensitive).
+      const qualifierLower = ref.qualifier.toLowerCase();
+      const classMethodCandidates = candidates.filter((c) => c.parentName !== null);
+      if (classMethodCandidates.length > 0) {
+        const bySubstring = classMethodCandidates.find((c) =>
+          c.parentName!.toLowerCase().includes(qualifierLower)
+        );
+        if (bySubstring) return bySubstring.id;
+        // No substring match — still prefer class methods over standalone functions
+        return classMethodCandidates[0].id;
+      }
+    } else {
+      // No qualifier — bare function call like `funcName()`.
+      // Strategy 4: If the symbol name itself is an import, prefer the candidate from that file.
+      const importedFromFileId = importNameToFileId.get(ref.symbolName);
+      if (importedFromFileId) {
+        const fromImport = candidates.find((c) => c.fileId === importedFromFileId);
+        if (fromImport) return fromImport.id;
+      }
+
+      // Strategy 5: Prefer module-level functions (no parent) over class methods.
+      // A bare call is much more likely to target a standalone exported function.
+      const moduleLevelCandidates = candidates.filter((c) => c.parentName === null);
+      if (moduleLevelCandidates.length > 0) {
+        return moduleLevelCandidates[0].id;
       }
     }
 
@@ -1364,9 +1408,9 @@ export class CodeIntelligenceStore {
     return row?.id ?? null;
   }
 
-  /** Reset all file hashes to NULL so every file is treated as stale on next index pass. */
+  /** Reset all file hashes and mtimes to NULL so every file is treated as stale on next index pass. */
   resetAllFileHashes(): void {
-    const result = this.db.prepare('UPDATE ci_files SET hash = NULL').run();
+    const result = this.db.prepare('UPDATE ci_files SET hash = NULL, mtime_ms = NULL').run();
     log.info('Reset all file hashes for re-indexing', { count: result.changes });
   }
 }

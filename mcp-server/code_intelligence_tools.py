@@ -364,6 +364,11 @@ def get_tools(url, headers_fn, log_fn) -> dict:
                     return data.get("hint", "Detect changes not available.")
                 elif response.status_code == 503:
                     return "Code intelligence service is initializing. Try again in a few seconds."
+                elif response.status_code == 400:
+                    try:
+                        return f"Error: {response.json().get('error', 'Bad request')}"
+                    except Exception:
+                        return f"Error: HTTP {response.status_code}"
                 else:
                     return f"Error: HTTP {response.status_code}"
         except Exception as e:
