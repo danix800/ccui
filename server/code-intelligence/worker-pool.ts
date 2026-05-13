@@ -75,13 +75,13 @@ export class WorkerPool {
     if (this.terminated) throw new Error('WorkerPool has been terminated');
 
     const workerPath = path.join(__dirname, 'parse-worker.ts');
-    const loaderPath = path.join(__dirname, 'worker-loader.ts');
+    const registerPath = path.join(__dirname, 'worker-loader-register.ts');
 
     const initPromises: Promise<void>[] = [];
 
     for (let i = 0; i < this.poolSize; i++) {
       const worker = new Worker(workerPath, {
-        execArgv: ['--import', 'tsx', '--loader', loaderPath],
+        execArgv: ['--import', 'tsx', '--import', registerPath],
       });
 
       const entry: WorkerEntry = {

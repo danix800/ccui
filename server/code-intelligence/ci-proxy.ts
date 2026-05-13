@@ -52,10 +52,10 @@ export class CIProxy {
 
   private async doInit(): Promise<void> {
     const workerPath = path.join(__dirname, 'ci-worker.ts');
-    const loaderPath = path.join(__dirname, 'worker-loader.ts');
+    const registerPath = path.join(__dirname, 'worker-loader-register.ts');
 
     this.worker = new Worker(workerPath, {
-      execArgv: ['--experimental-transform-types', '--loader', loaderPath],
+      execArgv: ['--experimental-transform-types', '--import', registerPath],
     });
 
     // Wait for 'ready' signal from worker
