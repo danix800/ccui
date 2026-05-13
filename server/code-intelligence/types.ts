@@ -210,6 +210,7 @@ export interface ImpactResult {
   affectedFiles: string[];
   totalAffected: number;
   truncated: boolean;
+  warnings?: string[];
 }
 
 /** Detect changes result */
@@ -258,6 +259,7 @@ export interface CallGraphResult {
   }>;
   depth: number;
   truncated: boolean;
+  warnings?: string[];
 }
 
 /** Rename result */
@@ -275,7 +277,7 @@ export interface RenameResult {
     confidence: number;
   }>;
   warnings: Array<{
-    type: 'shadowing' | 'name_conflict' | 'uncertain_match';
+    type: 'shadowing' | 'name_conflict' | 'uncertain_match' | 'homonym_exists';
     message: string;
     file: string;
     line: number;

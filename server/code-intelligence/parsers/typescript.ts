@@ -494,8 +494,22 @@ function getQualifiedCallName(node: TreeSitter.Node): { name: string; qualifier?
     const objNode = node.childForFieldName('object');
     const propNode = node.childForFieldName('property');
     if (!propNode) return null;
-    // qualifier = immediate left-hand-side identifier (e.g. 'fs' for fs.readFile)
-    const qualifier = objNode?.type === 'identifier' ? nodeText(objNode) : undefined;
+
+    let qualifier: string | undefined;
+    if (objNode?.type === 'identifier') {
+      // Simple: fs.readFile() → qualifier = 'fs'
+      qualifier = nodeText(objNode);
+    } else if (objNode?.type === 'this') {
+      // this.method() → qualifier = 'this' (marks it as a member call)
+      qualifier = 'this';
+    } else if (objNode?.type === 'member_expression') {
+      // Nested: this.repo.method() → qualifier = 'repo'; a.b.method() → qualifier = 'b'
+      const innerProp = objNode.childForFieldName('property');
+      if (innerProp) {
+        qualifier = nodeText(innerProp);
+      }
+    }
+
     return { name: nodeText(propNode), qualifier };
   }
   return null;
@@ -511,7 +525,19 @@ function getQualifiedAssignmentTarget(
     const objNode = node.childForFieldName('object');
     const propNode = node.childForFieldName('property');
     if (!propNode) return null;
-    const qualifier = objNode?.type === 'identifier' ? nodeText(objNode) : undefined;
+
+    let qualifier: string | undefined;
+    if (objNode?.type === 'identifier') {
+      qualifier = nodeText(objNode);
+    } else if (objNode?.type === 'this') {
+      qualifier = 'this';
+    } else if (objNode?.type === 'member_expression') {
+      const innerProp = objNode.childForFieldName('property');
+      if (innerProp) {
+        qualifier = nodeText(innerProp);
+      }
+    }
+
     return { name: nodeText(propNode), qualifier };
   }
   return null;

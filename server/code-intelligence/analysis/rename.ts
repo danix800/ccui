@@ -177,7 +177,23 @@ export function planRename(
   // 3. Conflict detection
   const warnings: RenameResult['warnings'] = [];
 
-  // a. Flag uncertain text-search matches
+  // a. Check for same-named symbols in other scopes (classes, files)
+  // that might cause graph-based edits to be misattributed
+  const allDefsForName = store.getDefinition(projectId, symbolName);
+  const otherDefs = allDefsForName.filter(
+    (d) => d.file !== def.file || d.lineStart !== def.lineStart
+  );
+  if (otherDefs.length > 0) {
+    const otherLocations = otherDefs.map((d) => `${d.file}:${d.lineStart}`).join(', ');
+    warnings.push({
+      type: 'homonym_exists',
+      message: `Same-named symbol "${symbolName}" also exists at: ${otherLocations}. Graph edits may include false positives from member method calls to the other definition.`,
+      file: def.file,
+      line: def.lineStart,
+    });
+  }
+
+  // b. Flag uncertain text-search matches
   for (const edit of edits) {
     if (edit.source === 'text_search') {
       warnings.push({

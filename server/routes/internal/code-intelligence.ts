@@ -312,6 +312,13 @@ export default function createCodeIntelligenceRouter(
         return;
       }
 
+      if (scope !== 'compare' && baseRef) {
+        res.status(400).json({
+          error: `base_ref is only used when scope="compare". Current scope="${scope}" ignores base_ref. Change scope to "compare" or remove base_ref.`,
+        });
+        return;
+      }
+
       const validScopes = ['unstaged', 'staged', 'all', 'compare'] as const;
       const validScope = validScopes.includes(scope as (typeof validScopes)[number])
         ? (scope as 'unstaged' | 'staged' | 'all' | 'compare')

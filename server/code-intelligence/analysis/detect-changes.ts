@@ -162,6 +162,14 @@ export function detectChanges(
   const expandImpact = options.expandImpact ?? true;
   const impactDepth = options.impactDepth ?? 1;
 
+  // Validate parameter combinations
+  if (scope !== 'compare' && options.baseRef) {
+    throw new Error(
+      `baseRef is only used when scope="compare". Current scope="${scope}" ignores baseRef. ` +
+        `Change scope to "compare" or remove baseRef.`
+    );
+  }
+
   // 1. Build git diff args
   const args = ['diff', '-U0', '--no-color'];
   switch (scope) {
