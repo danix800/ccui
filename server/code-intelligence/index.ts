@@ -22,8 +22,9 @@ import {
 } from '@server/code-intelligence/watcher';
 import { WorkerPool } from '@server/code-intelligence/worker-pool';
 import { detectWorktree } from '@server/code-intelligence/worktree';
-import { setQueryEngine } from '@server/routes/internal/code-intelligence';
 import { createLogger } from '@server/utils/logger';
+
+import type { CIProxy } from '@server/code-intelligence/ci-proxy';
 
 const log = createLogger(import.meta.url);
 
@@ -102,9 +103,6 @@ export class CodeIntelligenceService {
         log.warn('Failed to initialize worker pool, falling back to sequential parsing', { err });
         this.workerPool = null;
       }
-
-      // 5. Register query engine with the API route
-      setQueryEngine(this.queryEngine);
 
       this.initialized = true;
       log.info('Code intelligence service initialized');
@@ -266,12 +264,15 @@ export class CodeIntelligenceService {
 
 // ── Singleton management ────────────────────────────────────────────────────
 
-let serviceInstance: CodeIntelligenceService | null = null;
+// The service instance can be either the real service (in worker) or the proxy (in main thread)
+type CIServiceLike = CodeIntelligenceService | CIProxy;
 
-export function getCodeIntelligenceService(): CodeIntelligenceService | null {
+let serviceInstance: CIServiceLike | null = null;
+
+export function getCodeIntelligenceService(): CIServiceLike | null {
   return serviceInstance;
 }
 
-export function setCodeIntelligenceService(service: CodeIntelligenceService): void {
+export function setCodeIntelligenceService(service: CIServiceLike): void {
   serviceInstance = service;
 }

@@ -156,6 +156,13 @@ export class CIProxy {
     return (await this.rpc('getStats', [projectPath])) as Record<string, unknown>;
   }
 
+  /** @deprecated Temporary stub for type compatibility — routes should use getStats() instead. */
+  getStore(): never {
+    throw new Error(
+      'CIProxy.getStore() is not available. Use getStats() for stats or query via RPC.'
+    );
+  }
+
   /**
    * Get a query proxy that mirrors QueryEngine's API.
    * Methods return Promises (calls go through RPC).

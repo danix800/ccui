@@ -174,7 +174,7 @@ async function gracefulCleanup(): Promise<void> {
   try {
     const ciService = getCodeIntelligenceService();
     if (ciService) {
-      ciService.shutdown();
+      await ciService.shutdown();
       log.info('Code-intelligence service shut down');
     }
   } catch (err) {

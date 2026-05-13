@@ -126,11 +126,11 @@ setHarnessWatchdog(harnessWatchdog);
 
 // Start code intelligence service in the background (non-blocking)
 {
-  const { CodeIntelligenceService, setCodeIntelligenceService } =
-    await import('@server/code-intelligence/index');
-  const ciService = new CodeIntelligenceService(DB_PATH);
-  setCodeIntelligenceService(ciService);
-  ciService
+  const { CIProxy } = await import('@server/code-intelligence/ci-proxy');
+  const { setCodeIntelligenceService } = await import('@server/code-intelligence/index');
+  const ciProxy = new CIProxy(DB_PATH);
+  setCodeIntelligenceService(ciProxy);
+  ciProxy
     .init()
     .then(() => {
       log.info('Code intelligence service ready');
