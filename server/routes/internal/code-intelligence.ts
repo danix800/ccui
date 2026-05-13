@@ -6,7 +6,6 @@ import express from 'express';
 import { getCodeIntelligenceService } from '@server/code-intelligence/index';
 import { createLogger } from '@server/utils/logger';
 
-import type { QueryEngine } from '@server/code-intelligence/query';
 import type { Request, Response, Router } from 'express';
 
 interface CodeIntelligenceDependencies {
@@ -15,26 +14,25 @@ interface CodeIntelligenceDependencies {
 
 const log = createLogger(import.meta.url);
 
-// The query engine is set after the service initializes
-let queryEngine: QueryEngine | null = null;
-
-export function setQueryEngine(engine: QueryEngine): void {
-  queryEngine = engine;
-  log.info('Code intelligence query engine registered');
-}
-
 export default function createCodeIntelligenceRouter(
   dependencies: CodeIntelligenceDependencies
 ): Router {
   const { localhostOnly } = dependencies;
   const router = express.Router();
 
-  // Helper to check if the service is available
+  /** Get the query proxy from the CI service (CIProxy or CodeIntelligenceService) */
+  function getQueryProxy() {
+    const service = getCodeIntelligenceService();
+    if (!service || !service.isReady()) return null;
+    return service.getQueryEngine();
+  }
+
+  /** Guard: respond 503 if CI is not available */
   function ensureReady(res: Response): boolean {
-    if (!queryEngine) {
+    if (!getQueryProxy()) {
       res.status(503).json({
         status: 'unavailable',
-        hint: 'Code intelligence service is not yet initialized. It starts in the background after server launch.',
+        hint: 'Code intelligence service is not yet initialized.',
       });
       return false;
     }
@@ -56,8 +54,9 @@ export default function createCodeIntelligenceRouter(
 
   // ── GET /api/internal/code-intelligence/skeleton ──────────────────────────
 
-  router.get('/code-intelligence/skeleton', localhostOnly, (req: Request, res: Response): void => {
+  router.get('/code-intelligence/skeleton', localhostOnly, async (req: Request, res: Response) => {
     if (!ensureReady(res)) return;
+    const qe = getQueryProxy()!;
 
     const projectPath = (req.query.project_path as string) || '';
     const tokenBudget = parseInt(req.query.token_budget as string) || 2000;
@@ -69,14 +68,15 @@ export default function createCodeIntelligenceRouter(
     }
 
     ensureProjectWatched(projectPath);
-    const result = queryEngine!.getSkeleton(projectPath, { tokenBudget, format });
+    const result = await qe.getSkeleton(projectPath, { tokenBudget, format });
     res.json(result);
   });
 
   // ── GET /api/internal/code-intelligence/outline ───────────────────────────
 
-  router.get('/code-intelligence/outline', localhostOnly, (req: Request, res: Response): void => {
+  router.get('/code-intelligence/outline', localhostOnly, async (req: Request, res: Response) => {
     if (!ensureReady(res)) return;
+    const qe = getQueryProxy()!;
 
     const projectPath = (req.query.project_path as string) || '';
     const rawFilePath = (req.query.path as string) || '';
@@ -95,7 +95,10 @@ export default function createCodeIntelligenceRouter(
         : rawFilePath;
 
     ensureProjectWatched(projectPath);
-    const result = queryEngine!.getOutline(projectPath, filePath, includePrivate);
+    const result = (await qe.getOutline(projectPath, filePath, includePrivate)) as {
+      status?: string;
+      data?: OutlineSymbol[];
+    };
 
     // Format as text output for MCP tool consumption
     if (result.status !== 'unavailable' && result.data) {
@@ -111,8 +114,9 @@ export default function createCodeIntelligenceRouter(
   router.get(
     '/code-intelligence/references',
     localhostOnly,
-    (req: Request, res: Response): void => {
+    async (req: Request, res: Response) => {
       if (!ensureReady(res)) return;
+      const qe = getQueryProxy()!;
 
       const projectPath = (req.query.project_path as string) || '';
       const symbol = (req.query.symbol as string) || '';
@@ -128,7 +132,7 @@ export default function createCodeIntelligenceRouter(
       }
 
       ensureProjectWatched(projectPath);
-      const result = queryEngine!.getReferences(projectPath, symbol, kind, limit);
+      const result = await qe.getReferences(projectPath, symbol, kind, limit);
       res.json(result);
     }
   );
@@ -138,8 +142,9 @@ export default function createCodeIntelligenceRouter(
   router.get(
     '/code-intelligence/dependencies',
     localhostOnly,
-    (req: Request, res: Response): void => {
+    async (req: Request, res: Response) => {
       if (!ensureReady(res)) return;
+      const qe = getQueryProxy()!;
 
       const projectPath = (req.query.project_path as string) || '';
       const rawFilePath = (req.query.path as string) || '';
@@ -163,15 +168,16 @@ export default function createCodeIntelligenceRouter(
         : 'both';
 
       ensureProjectWatched(projectPath);
-      const result = queryEngine!.getDependencies(projectPath, filePath, dir, depth);
+      const result = await qe.getDependencies(projectPath, filePath, dir, depth);
       res.json(result);
     }
   );
 
   // ── GET /api/internal/code-intelligence/search ────────────────────────────
 
-  router.get('/code-intelligence/search', localhostOnly, (req: Request, res: Response): void => {
+  router.get('/code-intelligence/search', localhostOnly, async (req: Request, res: Response) => {
     if (!ensureReady(res)) return;
+    const qe = getQueryProxy()!;
 
     const projectPath = (req.query.project_path as string) || '';
     const query = (req.query.query as string) || '';
@@ -185,13 +191,13 @@ export default function createCodeIntelligenceRouter(
     }
 
     ensureProjectWatched(projectPath);
-    const result = queryEngine!.searchSymbols(projectPath, query, kind, exportedOnly, limit);
+    const result = await qe.searchSymbols(projectPath, query, kind, exportedOnly, limit);
     res.json(result);
   });
 
   // ── GET /api/internal/code-intelligence/stats ──────────────────────────────
 
-  router.get('/code-intelligence/stats', localhostOnly, (req: Request, res: Response): void => {
+  router.get('/code-intelligence/stats', localhostOnly, async (req: Request, res: Response) => {
     const service = getCodeIntelligenceService();
     if (!service || !service.isReady()) {
       res.status(503).json({
@@ -204,49 +210,12 @@ export default function createCodeIntelligenceRouter(
     const projectPath = req.query.project_path as string | undefined;
 
     try {
-      // DB file size
-      let dbSizeBytes: number | null = null;
-      try {
-        const stat = fs.statSync(service.getDbPath());
-        dbSizeBytes = stat.size;
-      } catch {
-        // DB file may not exist yet
+      const stats = (await service.getStats(projectPath)) as Record<string, unknown>;
+      // Add human-readable size
+      if (stats.dbSizeBytes != null) {
+        stats.dbSizeHuman = formatBytes(stats.dbSizeBytes as number);
       }
-
-      const store = service.getStore();
-
-      if (projectPath) {
-        // Project-specific stats
-        const project = store.getProject(projectPath);
-        if (!project) {
-          res.json({
-            dbSizeBytes,
-            dbSizeHuman: dbSizeBytes !== null ? formatBytes(dbSizeBytes) : null,
-            project: null,
-            hint: `Project not indexed: ${projectPath}`,
-          });
-          return;
-        }
-
-        const stats = store.getProjectStats(project.id);
-        res.json({
-          dbSizeBytes,
-          dbSizeHuman: dbSizeBytes !== null ? formatBytes(dbSizeBytes) : null,
-          project: {
-            path: project.path,
-            name: project.name,
-            ...stats,
-          },
-        });
-      } else {
-        // Global stats
-        const globalStats = store.getGlobalStats();
-        res.json({
-          dbSizeBytes,
-          dbSizeHuman: dbSizeBytes !== null ? formatBytes(dbSizeBytes) : null,
-          ...globalStats,
-        });
-      }
+      res.json(stats);
     } catch (err) {
       log.error('Error fetching code intelligence stats', { err });
       res.status(500).json({ error: 'Failed to fetch stats' });
@@ -255,8 +224,9 @@ export default function createCodeIntelligenceRouter(
 
   // ── GET /api/internal/code-intelligence/impact ────────────────────────────
 
-  router.get('/code-intelligence/impact', localhostOnly, (req: Request, res: Response): void => {
+  router.get('/code-intelligence/impact', localhostOnly, async (req: Request, res: Response) => {
     if (!ensureReady(res)) return;
+    const qe = getQueryProxy()!;
 
     const projectPath = (req.query.project_path as string) || '';
     const symbol = (req.query.symbol as string) || '';
@@ -280,7 +250,7 @@ export default function createCodeIntelligenceRouter(
       : 'downstream';
 
     ensureProjectWatched(projectPath);
-    const result = queryEngine!.getImpact(projectPath, symbol, {
+    const result = await qe.getImpact(projectPath, symbol, {
       direction: dir,
       maxDepth,
       minConfidence,
@@ -295,8 +265,9 @@ export default function createCodeIntelligenceRouter(
   router.get(
     '/code-intelligence/detect-changes',
     localhostOnly,
-    (req: Request, res: Response): void => {
+    async (req: Request, res: Response) => {
       if (!ensureReady(res)) return;
+      const qe = getQueryProxy()!;
 
       const projectPath = (req.query.project_path as string) || '';
       const scope = (req.query.scope as string) || 'all';
@@ -327,7 +298,7 @@ export default function createCodeIntelligenceRouter(
         : 'all';
 
       ensureProjectWatched(projectPath);
-      const result = queryEngine!.getDetectChanges(projectPath, {
+      const result = await qe.getDetectChanges(projectPath, {
         scope: validScope,
         baseRef,
         expandImpact,
@@ -339,8 +310,9 @@ export default function createCodeIntelligenceRouter(
 
   // ── GET /api/internal/code-intelligence/callgraph ─────────────────────────
 
-  router.get('/code-intelligence/callgraph', localhostOnly, (req: Request, res: Response): void => {
+  router.get('/code-intelligence/callgraph', localhostOnly, async (req: Request, res: Response) => {
     if (!ensureReady(res)) return;
+    const qe = getQueryProxy()!;
 
     const projectPath = (req.query.project_path as string) || '';
     const symbol = (req.query.symbol as string) || '';
@@ -360,7 +332,7 @@ export default function createCodeIntelligenceRouter(
       : 'both';
 
     ensureProjectWatched(projectPath);
-    const result = queryEngine!.getCallGraph(projectPath, symbol, {
+    const result = await qe.getCallGraph(projectPath, symbol, {
       direction: dir,
       depth,
       includeTests,
@@ -375,8 +347,9 @@ export default function createCodeIntelligenceRouter(
     '/code-intelligence/rename',
     localhostOnly,
     express.json(),
-    (req: Request, res: Response): void => {
+    async (req: Request, res: Response) => {
       if (!ensureReady(res)) return;
+      const qe = getQueryProxy()!;
 
       const { projectPath, symbol, newName, dryRun, includeTextSearch, file } = req.body ?? {};
 
@@ -391,7 +364,7 @@ export default function createCodeIntelligenceRouter(
       }
 
       ensureProjectWatched(projectPath);
-      const result = queryEngine!.getRename(projectPath, symbol, newName, {
+      const result = await qe.getRename(projectPath, symbol, newName, {
         dryRun: dryRun !== false,
         includeTextSearch: includeTextSearch !== false,
         file: typeof file === 'string' ? file : undefined,

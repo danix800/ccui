@@ -218,6 +218,29 @@ export class CodeIntelligenceService {
     return this.store;
   }
 
+  /** Get aggregated stats (for routes — avoids exposing the store directly) */
+  async getStats(projectPath?: string): Promise<Record<string, unknown>> {
+    let dbSizeBytes: number | null = null;
+    try {
+      const stat = fs.statSync(this.dbPath);
+      dbSizeBytes = stat.size;
+    } catch {
+      // DB file may not exist yet
+    }
+
+    if (projectPath) {
+      const project = this.store.getProject(projectPath);
+      if (!project) {
+        return { dbSizeBytes, project: null, hint: `Project not indexed: ${projectPath}` };
+      }
+      const stats = this.store.getProjectStats(project.id);
+      return { dbSizeBytes, project: { path: project.path, name: project.name, ...stats } };
+    }
+
+    const globalStats = this.store.getGlobalStats();
+    return { dbSizeBytes, ...globalStats };
+  }
+
   /** Get the watcher status for a project */
   getWatcherStatus(projectPath: string): { status: WatcherStatus; reason: string | null } {
     const watcher = this.watchers.get(projectPath);
