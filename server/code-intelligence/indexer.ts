@@ -27,7 +27,7 @@ const log = createLogger(import.meta.url);
  * Bump this whenever the dep-resolution logic changes so that existing
  * indexed files get their hashes reset and are re-indexed automatically.
  */
-export const INDEXER_VERSION = '6';
+export const INDEXER_VERSION = '7';
 
 /** Intermediate result from phase-1 parsing */
 interface ParsedFile {

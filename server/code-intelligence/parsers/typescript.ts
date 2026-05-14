@@ -243,7 +243,24 @@ function createTypeScriptParser(languageId: string, extensions: string[]): Langu
           }
 
           case 'export_statement': {
-            // Recurse into export statement children
+            // Handle "export default <identifier>" — retroactively mark the symbol as exported.
+            // This is the dominant pattern in React/TSX: const Foo = () => {}; export default Foo;
+            const hasDefault = node.children.some((c) => c.type === 'default');
+            if (hasDefault) {
+              const identChild = node.namedChildren.find((c) => c.type === 'identifier');
+              if (identChild) {
+                const name = nodeText(identChild);
+                const existing = symbols.find((s) => s.name === name && !s.parentName);
+                if (existing) {
+                  existing.exported = true;
+                  existing.isDefaultExport = true;
+                }
+                return;
+              }
+            }
+
+            // Recurse into export statement children for other patterns
+            // (e.g. export function foo, export class Bar)
             for (const child of node.namedChildren) {
               visitNode(child, parentClassName);
             }
