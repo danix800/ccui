@@ -1940,20 +1940,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           {/* Draggable FAB + Scroll buttons container — rendered outside Messages Area to avoid CSS containment issues */}
           {chatMessages.length > 0 && (
             <div
-              className={`fixed z-50 group/fab-zone ${isFabDragging ? '' : 'transition-shadow duration-200'}`}
-              style={{
-                ...fabStyle,
-                cursor: isFabDragging ? 'grabbing' : 'grab',
-                userSelect: isFabDragging ? 'none' : undefined,
-                touchAction: 'none',
-              }}
-              onPointerDown={(e) => {
-                // Don't initiate drag when clicking on buttons
-                if ((e.target as HTMLElement).closest('button')) return;
-                handleFabPointerDown(e);
-              }}
+              className={`fixed z-50 pointer-events-none group/fab-zone ${isFabDragging ? '' : 'transition-shadow duration-200'}`}
+              style={fabStyle}
             >
-              <div className="flex items-center gap-1 p-1 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg border border-gray-200/60 dark:border-gray-700/60 hover:shadow-xl hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200">
+              <div
+                className="pointer-events-auto flex items-center gap-1 p-1 rounded-full bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm shadow-lg border border-gray-200/60 dark:border-gray-700/60 hover:shadow-xl hover:border-gray-300 dark:hover:border-gray-600 transition-all duration-200"
+                style={{
+                  cursor: isFabDragging ? 'grabbing' : 'grab',
+                  userSelect: isFabDragging ? 'none' : undefined,
+                  touchAction: 'none',
+                }}
+                onPointerDown={(e) => {
+                  // Don't initiate drag when clicking on buttons
+                  if ((e.target as HTMLElement).closest('button')) return;
+                  handleFabPointerDown(e);
+                }}
+              >
                 {/* Drag grip — dedicated touch target for mobile drag; double-tap to reset to bottom-right */}
                 <div
                   className="w-8 h-8 rounded-full text-gray-300 dark:text-gray-600 flex items-center justify-center flex-shrink-0 cursor-grab active:cursor-grabbing"
