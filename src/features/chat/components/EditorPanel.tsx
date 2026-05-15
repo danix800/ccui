@@ -44,7 +44,7 @@ export default function EditorPanel({
   const { isDarkMode } = useTheme();
   const [editorPort, setEditorPort] = useState<number | null>(null);
   const [connectionMode, setConnectionMode] = useState(
-    () => localStorage.getItem('editorConnectionMode') || 'proxy'
+    () => localStorage.getItem('editorConnectionMode') || 'direct'
   );
   const [iframeKey, setIframeKey] = useState(0);
 
