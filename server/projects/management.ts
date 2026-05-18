@@ -15,7 +15,7 @@ import { appSessionDb } from '@server/database/app-sessions';
 import { shutdownServeInstance } from '@server/opencode-serve';
 import { getSessions } from '@server/projects/claude-sessions';
 import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
-import { loadProjectConfig, saveProjectConfig } from '@server/projects/config';
+import { loadProjectConfig, updateProjectConfig } from '@server/projects/config';
 import { extractProjectDirectory, generateDisplayName } from '@server/projects/discovery';
 import { cleanupProjectSessions } from '@server/services/cleanup-service';
 import { createLogger } from '@server/utils/logger';
@@ -72,17 +72,17 @@ async function addProjectManually(
   // Allow adding projects even if the directory exists - this enables tracking
   // existing Claude Code or Cursor projects in the UI
 
-  // Add to config as manually added project
-  config[projectName] = {
-    manuallyAdded: true,
-    originalPath: absolutePath,
-  };
-
-  if (displayName) {
-    config[projectName].displayName = displayName;
-  }
-
-  await saveProjectConfig(config);
+  // Add to config as manually added project (atomic read-modify-write)
+  await updateProjectConfig((cfg) => {
+    cfg[projectName] = {
+      manuallyAdded: true,
+      originalPath: absolutePath,
+    };
+    if (displayName) {
+      cfg[projectName].displayName = displayName;
+    }
+    return cfg;
+  });
 
   return {
     name: projectName,
@@ -98,18 +98,17 @@ async function addProjectManually(
 
 // Rename a project's display name
 async function renameProject(projectName: string, newDisplayName: string): Promise<boolean> {
-  const config = await loadProjectConfig();
-
-  if (!newDisplayName || newDisplayName.trim() === '') {
-    // Remove custom name if empty, will fall back to auto-generated
-    delete config[projectName];
-  } else {
-    // Set custom display name
-    config[projectName] = config[projectName] || {};
-    config[projectName].displayName = newDisplayName.trim();
-  }
-
-  await saveProjectConfig(config);
+  await updateProjectConfig((config) => {
+    if (!newDisplayName || newDisplayName.trim() === '') {
+      // Remove custom name if empty, will fall back to auto-generated
+      delete config[projectName];
+    } else {
+      // Set custom display name
+      config[projectName] = config[projectName] || {};
+      config[projectName].displayName = newDisplayName.trim();
+    }
+    return config;
+  });
   return true;
 }
 
@@ -210,9 +209,11 @@ async function deleteProject(projectName: string, force: boolean = false): Promi
       }
     }
 
-    // Remove from project config
-    delete config[projectName];
-    await saveProjectConfig(config);
+    // Remove from project config (atomic read-modify-write)
+    await updateProjectConfig((cfg) => {
+      delete cfg[projectName];
+      return cfg;
+    });
 
     return true;
   } catch (error) {

@@ -11,6 +11,7 @@ export {
   clearProjectDirectoryCache,
   loadProjectConfig,
   saveProjectConfig,
+  updateProjectConfig,
 } from '@server/projects/config';
 
 export type { ProjectConfig } from '@server/projects/config';

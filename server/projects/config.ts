@@ -82,6 +82,40 @@ function migrateIfNeeded(): void {
 // Cache for extracted project directories
 const projectDirectoryCache = new Map<string, string>();
 
+// ======================= Config Mutex ========================
+
+// In-process mutex to serialize config read-modify-write operations,
+// preventing concurrent writes from losing entries.
+let configLock: Promise<void> = Promise.resolve();
+
+function acquireConfigLock(): { promise: Promise<void>; release: () => void } {
+  let release!: () => void;
+  const next = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const promise = configLock;
+  configLock = configLock.then(() => next);
+  return { promise, release };
+}
+
+/**
+ * Atomically read-modify-write the project config under a mutex.
+ * Prevents concurrent operations from overwriting each other's changes.
+ */
+async function updateProjectConfig(
+  mutator: (config: ProjectConfig) => ProjectConfig
+): Promise<void> {
+  const { promise, release } = acquireConfigLock();
+  await promise;
+  try {
+    const config = await loadProjectConfig();
+    const updated = mutator(config);
+    await saveProjectConfig(updated);
+  } finally {
+    release();
+  }
+}
+
 // ======================= Functions ========================
 
 // Clear cache when needed (called when project files change)
@@ -121,6 +155,12 @@ async function saveProjectConfig(config: ProjectConfig): Promise<void> {
   await fsPromises.writeFile(configPath, JSON.stringify(config, null, 2), 'utf8');
 }
 
-export { clearProjectDirectoryCache, loadProjectConfig, saveProjectConfig, projectDirectoryCache };
+export {
+  clearProjectDirectoryCache,
+  loadProjectConfig,
+  saveProjectConfig,
+  updateProjectConfig,
+  projectDirectoryCache,
+};
 
 export type { ProjectConfig };

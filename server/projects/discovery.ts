@@ -426,28 +426,19 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
         // Only one cwd, use it
         extractedPath = Array.from(cwdCounts.keys())[0];
       } else {
-        // Multiple cwd values - find the project root (shortest common ancestor)
-        // Sort by path length (shortest first) to find the root directory
-        const cwds = Array.from(cwdCounts.keys()).sort((a, b) => a.length - b.length);
+        // Multiple cwd values — use the most frequent CWD as the project directory.
+        // When sessions change CWD (e.g., via EnterWorktree), the primary project
+        // directory will have far more CWD entries than a temporary worktree CWD.
+        const sortedByCount = Array.from(cwdCounts.entries()).sort((a, b) => b[1] - a[1]);
+        const topCwd = sortedByCount[0];
 
-        // Try to find the shortest path that is a parent of all (or most) others
-        let bestRoot: string | null = null;
-        for (const candidate of cwds) {
-          const candidateWithSlash = candidate.endsWith('/') ? candidate : candidate + '/';
-          const childCount = cwds.filter(
-            (cwd) => cwd === candidate || cwd.startsWith(candidateWithSlash)
-          ).length;
-          // If this path is a parent of all other CWDs, it's the project root
-          if (childCount === cwds.length) {
-            bestRoot = candidate;
-            break;
-          }
-        }
-
-        if (bestRoot) {
-          extractedPath = bestRoot;
-        } else {
-          // No single CWD is ancestor of all — compute longest common directory prefix
+        if (sortedByCount.length > 1 && topCwd[1] === sortedByCount[1][1]) {
+          // Tie in counts — fall back to longest common directory prefix
+          log.debug('CWD frequency tie, falling back to common prefix', {
+            projectName,
+            tiedCwds: sortedByCount.filter(([, c]) => c === topCwd[1]).map(([p]) => p),
+          });
+          const cwds = sortedByCount.map(([p]) => p);
           const segments = cwds.map((cwd) => cwd.split('/'));
           const commonParts: string[] = [];
           for (let i = 0; i < segments[0].length; i++) {
@@ -459,6 +450,14 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
             }
           }
           extractedPath = commonParts.join('/') || cwds[0];
+        } else {
+          extractedPath = topCwd[0];
+          log.debug('Resolved project directory by most-frequent CWD', {
+            projectName,
+            extractedPath,
+            count: topCwd[1],
+            totalCwds: sortedByCount.length,
+          });
         }
       }
     }
@@ -737,23 +736,35 @@ async function getProjects(
     const normalizedPath = path.resolve(projectPath);
 
     if (uniqueProjects.has(normalizedPath)) {
-      // If duplicate found, merge sessions and keep the one with more data
       const existing = uniqueProjects.get(normalizedPath)!;
-      const existingSessionCount =
-        (existing.sessions?.length || 0) +
-        (existing.cursorSessions?.length || 0) +
-        (existing.codexSessions?.length || 0) +
-        (existing.opencodeSessions?.length || 0);
-      const newSessionCount =
-        (project.sessions?.length || 0) +
-        (project.cursorSessions?.length || 0) +
-        (project.codexSessions?.length || 0) +
-        (project.opencodeSessions?.length || 0);
 
-      if (newSessionCount > existingSessionCount) {
-        uniqueProjects.set(normalizedPath, project);
+      if (existing.name !== project.name) {
+        // Different project names resolved to the same path — likely a worktree
+        // session whose CWD was misresolved. Keep both to avoid data loss.
+        log.warn('Duplicate path with different project names — keeping both', {
+          normalizedPath,
+          existingName: existing.name,
+          newName: project.name,
+        });
+        // Use a disambiguation key so both survive in the map
+        uniqueProjects.set(`${normalizedPath}#${project.name}`, project);
+      } else {
+        // Same name, same path — true duplicate. Keep the one with more sessions.
+        const existingSessionCount =
+          (existing.sessions?.length || 0) +
+          (existing.cursorSessions?.length || 0) +
+          (existing.codexSessions?.length || 0) +
+          (existing.opencodeSessions?.length || 0);
+        const newSessionCount =
+          (project.sessions?.length || 0) +
+          (project.cursorSessions?.length || 0) +
+          (project.codexSessions?.length || 0) +
+          (project.opencodeSessions?.length || 0);
+
+        if (newSessionCount > existingSessionCount) {
+          uniqueProjects.set(normalizedPath, project);
+        }
       }
-      // If existing has more or equal sessions, keep it
     } else {
       uniqueProjects.set(normalizedPath, project);
     }
