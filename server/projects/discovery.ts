@@ -438,7 +438,7 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
             projectName,
             tiedCwds: sortedByCount.filter(([, c]) => c === topCwd[1]).map(([p]) => p),
           });
-          const cwds = sortedByCount.map(([p]) => p);
+          const cwds = sortedByCount.filter(([, c]) => c === topCwd[1]).map(([p]) => p);
           const segments = cwds.map((cwd) => cwd.split('/'));
           const commonParts: string[] = [];
           for (let i = 0; i < segments[0].length; i++) {
