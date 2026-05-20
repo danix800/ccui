@@ -1,6 +1,7 @@
 import { BookOpen } from 'lucide-react';
 import React, { useCallback } from 'react';
 
+import { isMarkdownFile, stripLineNumbers } from '@/components/shared/markdownReaderUtils';
 import { useMarkdownReaderOptional } from '@/contexts/MarkdownReaderContext';
 
 interface MarkdownReaderButtonProps {
@@ -12,21 +13,6 @@ interface MarkdownReaderButtonProps {
   content: string;
   /** Additional CSS classes */
   className?: string;
-}
-
-const MD_EXTENSIONS = new Set(['.md', '.mdx']);
-
-function isMarkdownFile(filePath: string): boolean {
-  const ext = filePath.toLowerCase().match(/\.[^.]+$/)?.[0] ?? '';
-  return MD_EXTENSIONS.has(ext);
-}
-
-/**
- * Strip `cat -n` style line number prefixes from Read tool output.
- * Format: optional whitespace, digits, then a tab — e.g. "     1\tactual content"
- */
-function stripLineNumbers(text: string): string {
-  return text.replace(/^\s*\d+\t/gm, '');
 }
 
 const MarkdownReaderButton: React.FC<MarkdownReaderButtonProps> = ({
