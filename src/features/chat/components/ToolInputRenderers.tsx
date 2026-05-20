@@ -65,7 +65,7 @@ export function renderEditToolInput(
           <MarkdownReaderButton
             filePath={editInput.file_path}
             title={editInput.file_path.split('/').pop() ?? editInput.file_path}
-            projectName={selectedProject?.name ?? ''}
+            projectPath={selectedProject?.path ?? ''}
           />
         </ToolSummary>
       }
@@ -115,7 +115,7 @@ export function renderWriteToolInput(
           <MarkdownReaderButton
             filePath={writeInput.file_path}
             title={writeInput.file_path.split('/').pop() ?? writeInput.file_path}
-            projectName={selectedProject?.name ?? ''}
+            projectPath={selectedProject?.path ?? ''}
           />
         </ToolSummary>
       }

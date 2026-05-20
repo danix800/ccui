@@ -2,15 +2,15 @@ import { BookOpen, Loader2 } from 'lucide-react';
 import React, { useCallback, useState } from 'react';
 
 import { useMarkdownReaderOptional } from '@/contexts/MarkdownReaderContext';
-import { authenticatedFetch } from '@/utils/api';
+import { api } from '@/utils/api';
 
 interface MarkdownReaderButtonProps {
   /** File path — button only renders for .md/.mdx files */
   filePath: string;
   /** Title shown in the reader overlay */
   title: string;
-  /** Project name for /api/read-file */
-  projectName: string;
+  /** Project path for api.readFile */
+  projectPath: string;
   /** Additional CSS classes */
   className?: string;
 }
@@ -25,7 +25,7 @@ function isMarkdownFile(filePath: string): boolean {
 const MarkdownReaderButton: React.FC<MarkdownReaderButtonProps> = ({
   filePath,
   title,
-  projectName,
+  projectPath,
   className = '',
 }) => {
   const ctx = useMarkdownReaderOptional();
@@ -39,16 +39,14 @@ const MarkdownReaderButton: React.FC<MarkdownReaderButtonProps> = ({
 
       setLoading(true);
       try {
-        const response = await authenticatedFetch(
-          `/api/read-file?project=${encodeURIComponent(projectName)}&file=${encodeURIComponent(filePath)}`
-        );
+        const response = await api.readFile(projectPath, filePath);
         const data = await response.json();
         ctx.openReader(data.content || '', title);
       } finally {
         setLoading(false);
       }
     },
-    [ctx, projectName, filePath, title]
+    [ctx, projectPath, filePath, title]
   );
 
   if (!ctx || !isMarkdownFile(filePath)) return null;
