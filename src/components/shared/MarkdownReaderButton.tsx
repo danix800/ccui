@@ -1,16 +1,15 @@
-import { BookOpen, Loader2 } from 'lucide-react';
-import React, { useCallback, useState } from 'react';
+import { BookOpen } from 'lucide-react';
+import React, { useCallback } from 'react';
 
 import { useMarkdownReaderOptional } from '@/contexts/MarkdownReaderContext';
-import { api } from '@/utils/api';
 
 interface MarkdownReaderButtonProps {
   /** File path — button only renders for .md/.mdx files */
   filePath: string;
   /** Title shown in the reader overlay */
   title: string;
-  /** Project path for api.readFile */
-  projectPath: string;
+  /** Raw content to display (may contain cat-n line number prefixes) */
+  content: string;
   /** Additional CSS classes */
   className?: string;
 }
@@ -22,31 +21,30 @@ function isMarkdownFile(filePath: string): boolean {
   return MD_EXTENSIONS.has(ext);
 }
 
+/**
+ * Strip `cat -n` style line number prefixes from Read tool output.
+ * Format: optional whitespace, digits, then a tab — e.g. "     1\tactual content"
+ */
+function stripLineNumbers(text: string): string {
+  return text.replace(/^\s*\d+\t/gm, '');
+}
+
 const MarkdownReaderButton: React.FC<MarkdownReaderButtonProps> = ({
   filePath,
   title,
-  projectPath,
+  content,
   className = '',
 }) => {
   const ctx = useMarkdownReaderOptional();
-  const [loading, setLoading] = useState(false);
 
   const handleClick = useCallback(
-    async (e: React.MouseEvent) => {
+    (e: React.MouseEvent) => {
       e.preventDefault();
       e.stopPropagation();
       if (!ctx) return;
-
-      setLoading(true);
-      try {
-        const response = await api.readFile(projectPath, filePath);
-        const data = await response.json();
-        ctx.openReader(data.content || '', title);
-      } finally {
-        setLoading(false);
-      }
+      ctx.openReader(stripLineNumbers(content), title);
     },
-    [ctx, projectPath, filePath, title]
+    [ctx, content, title]
   );
 
   if (!ctx || !isMarkdownFile(filePath)) return null;
@@ -55,16 +53,11 @@ const MarkdownReaderButton: React.FC<MarkdownReaderButtonProps> = ({
     <button
       type="button"
       onClick={handleClick}
-      disabled={loading}
-      className={`p-1 rounded-md transition-all text-gray-400 hover:text-blue-500 dark:text-gray-500 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 ${className}`}
+      className={`p-1 rounded-md transition-all text-gray-400 hover:text-blue-500 dark:text-gray-500 dark:hover:text-blue-400 hover:bg-gray-100 dark:hover:bg-gray-800 ${className}`}
       title="Markdown Preview"
       aria-label="Markdown Preview"
     >
-      {loading ? (
-        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-      ) : (
-        <BookOpen className="w-3.5 h-3.5" />
-      )}
+      <BookOpen className="w-3.5 h-3.5" />
     </button>
   );
 };
