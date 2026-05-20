@@ -60,6 +60,7 @@ interface ReadToolCardProps {
   content: string | null;
   autoExpandTools: boolean;
   onFileOpen?: OnFileOpenCallback;
+  projectName: string;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -69,6 +70,7 @@ function ReadToolCard({
   content,
   autoExpandTools,
   onFileOpen,
+  projectName,
 }: ReadToolCardProps): JSX.Element {
   const showToggle = content != null && content.length > 0 && !isImageFile(filePath);
 
@@ -103,7 +105,7 @@ function ReadToolCard({
           >
             {filename}
           </button>
-          <MarkdownReaderButton filePath={filePath} title={filename} content={content ?? ''} />
+          <MarkdownReaderButton filePath={filePath} title={filename} projectName={projectName} />
         </div>
       </div>
     );
@@ -143,7 +145,7 @@ function ReadToolCard({
         >
           {filename}
         </button>
-        <MarkdownReaderButton filePath={filePath} title={filename} content={content ?? ''} />
+        <MarkdownReaderButton filePath={filePath} title={filename} projectName={projectName} />
       </summary>
       <div className="mt-2">
         <pre className="text-xs font-mono bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 rounded p-2 overflow-x-auto whitespace-pre">
@@ -168,7 +170,7 @@ export function renderReadTool(
   tool: ToolObject,
   _createDiff?: CreateDiffFunction,
   onFileOpen?: OnFileOpenCallback,
-  _selectedProject?: SelectedProject | null,
+  selectedProject?: SelectedProject | null,
   _t?: TranslationFunction,
   autoExpandTools?: boolean
 ): JSX.Element {
@@ -210,6 +212,7 @@ export function renderReadTool(
         content={fileContent}
         autoExpandTools={autoExpandTools ?? false}
         onFileOpen={onFileOpen}
+        projectName={selectedProject?.name ?? ''}
       />
     );
   }

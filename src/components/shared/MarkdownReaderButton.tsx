@@ -2,16 +2,15 @@ import { BookOpen, Loader2 } from 'lucide-react';
 import React, { useCallback, useState } from 'react';
 
 import { useMarkdownReaderOptional } from '@/contexts/MarkdownReaderContext';
+import { authenticatedFetch } from '@/utils/api';
 
 interface MarkdownReaderButtonProps {
   /** File path — button only renders for .md/.mdx files */
   filePath: string;
   /** Title shown in the reader overlay */
   title: string;
-  /** Synchronous content (for Read/Write tools) */
-  content?: string;
-  /** Async content fetcher (for Edit tool where file must be re-read) */
-  fetchContent?: () => Promise<string>;
+  /** Project name for /api/read-file */
+  projectName: string;
   /** Additional CSS classes */
   className?: string;
 }
@@ -26,8 +25,7 @@ function isMarkdownFile(filePath: string): boolean {
 const MarkdownReaderButton: React.FC<MarkdownReaderButtonProps> = ({
   filePath,
   title,
-  content,
-  fetchContent,
+  projectName,
   className = '',
 }) => {
   const ctx = useMarkdownReaderOptional();
@@ -39,22 +37,18 @@ const MarkdownReaderButton: React.FC<MarkdownReaderButtonProps> = ({
       e.stopPropagation();
       if (!ctx) return;
 
-      if (content != null) {
-        ctx.openReader(content, title);
-        return;
-      }
-
-      if (fetchContent) {
-        setLoading(true);
-        try {
-          const fetched = await fetchContent();
-          ctx.openReader(fetched, title);
-        } finally {
-          setLoading(false);
-        }
+      setLoading(true);
+      try {
+        const response = await authenticatedFetch(
+          `/api/read-file?project=${encodeURIComponent(projectName)}&file=${encodeURIComponent(filePath)}`
+        );
+        const data = await response.json();
+        ctx.openReader(data.content || '', title);
+      } finally {
+        setLoading(false);
       }
     },
-    [content, fetchContent, ctx, title]
+    [ctx, projectName, filePath, title]
   );
 
   if (!ctx || !isMarkdownFile(filePath)) return null;

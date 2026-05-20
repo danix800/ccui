@@ -16,7 +16,6 @@ import {
   ToolSummary,
   FileButton,
 } from '@/features/chat/components/ToolInputCard';
-import { authenticatedFetch } from '@/utils/api';
 
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { ProjectViewModel } from '@shared/models';
@@ -57,14 +56,6 @@ export function renderEditToolInput(
   const fileHandler = createEditFileHandler(editInput, onFileOpen, selectedProject);
   const diffLines = createDiff(editInput.old_string, editInput.new_string);
 
-  const fetchFileContent = async (): Promise<string> => {
-    const response = await authenticatedFetch(
-      `/api/read-file?project=${encodeURIComponent(selectedProject?.name || '')}&file=${encodeURIComponent(editInput.file_path)}`
-    );
-    const data = await response.json();
-    return data.content || '';
-  };
-
   return (
     <ToolInputCard
       open={autoExpandTools}
@@ -74,7 +65,7 @@ export function renderEditToolInput(
           <MarkdownReaderButton
             filePath={editInput.file_path}
             title={editInput.file_path.split('/').pop() ?? editInput.file_path}
-            fetchContent={fetchFileContent}
+            projectName={selectedProject?.name ?? ''}
           />
         </ToolSummary>
       }
@@ -124,7 +115,7 @@ export function renderWriteToolInput(
           <MarkdownReaderButton
             filePath={writeInput.file_path}
             title={writeInput.file_path.split('/').pop() ?? writeInput.file_path}
-            content={writeInput.content}
+            projectName={selectedProject?.name ?? ''}
           />
         </ToolSummary>
       }
