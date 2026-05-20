@@ -54,3 +54,8 @@ export function useMarkdownReader(): MarkdownReaderContextValue {
   }
   return ctx;
 }
+
+/** Returns null instead of throwing when used outside MarkdownReaderProvider */
+export function useMarkdownReaderOptional(): MarkdownReaderContextValue | null {
+  return useContext(MarkdownReaderContext);
+}

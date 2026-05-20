@@ -1,5 +1,6 @@
 import React from 'react';
 
+import MarkdownReaderButton from '@/components/shared/MarkdownReaderButton';
 import TodoList from '@/components/TodoList';
 
 /** Tool object interface for render functions */
@@ -102,6 +103,7 @@ function ReadToolCard({
           >
             {filename}
           </button>
+          <MarkdownReaderButton filePath={filePath} title={filename} content={content ?? ''} />
         </div>
       </div>
     );
@@ -141,6 +143,7 @@ function ReadToolCard({
         >
           {filename}
         </button>
+        <MarkdownReaderButton filePath={filePath} title={filename} content={content ?? ''} />
       </summary>
       <div className="mt-2">
         <pre className="text-xs font-mono bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 rounded p-2 overflow-x-auto whitespace-pre">
