@@ -71,8 +71,12 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         });
         res.status(201).json({ success: true, data: list });
       } catch (error) {
+        const msg = (error as Error).message;
+        if (msg.includes('missing required')) {
+          return res.status(400).json({ error: msg });
+        }
         log.error('create feature list error', { err: error });
-        res.status(500).json({ error: (error as Error).message });
+        res.status(500).json({ error: msg });
       }
     }
   );
@@ -338,8 +342,12 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         }
         res.status(201).json({ success: true, data: dep });
       } catch (error) {
+        const msg = (error as Error).message;
+        if (msg.includes('not found')) {
+          return res.status(400).json({ error: msg });
+        }
         log.error('add dependency error', { err: error });
-        res.status(500).json({ error: (error as Error).message });
+        res.status(500).json({ error: msg });
       }
     }
   );

@@ -416,6 +416,38 @@ export const harnessDb = {
 
     const scopeFilesJson = scopeFiles ? JSON.stringify(scopeFiles) : null;
 
+    // Validate feature items
+    const knownFields = new Set([
+      'name',
+      'description',
+      'acceptanceCriteria',
+      'acceptance_criteria',
+      'brief',
+      'scopeFiles',
+      'scope_files',
+      'assignedSessionId',
+    ]);
+    const warnings: string[] = [];
+    for (let i = 0; i < features.length; i++) {
+      const f = features[i];
+      if (!f.name || typeof f.name !== 'string' || !f.name.trim()) {
+        throw new Error(
+          `Feature item at index ${i} is missing required "name" field. ` +
+            `Got keys: [${Object.keys(f).join(', ')}]. ` +
+            `Each feature must have: {name: string, description?: string, acceptance_criteria?: string}`
+        );
+      }
+      const unknownKeys = Object.keys(f).filter((k) => !knownFields.has(k));
+      if (unknownKeys.length > 0) {
+        warnings.push(
+          `Feature "${f.name}": unknown fields [${unknownKeys.join(', ')}] will be ignored`
+        );
+      }
+    }
+    if (warnings.length > 0) {
+      log.warn('fl_create feature validation warnings', { warnings });
+    }
+
     const insertList = db.prepare(
       'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
     );
@@ -1157,6 +1189,22 @@ export const harnessDb = {
     dependsOnType: DependencyEntityType,
     dependsOnId: string
   ): HarnessDependency | null {
+    // Validate that both entities exist
+    const sourceExists = this._entityExists(sourceType, sourceId);
+    if (!sourceExists) {
+      throw new Error(
+        `Source entity not found: ${sourceType} "${sourceId}". ` +
+          `Ensure the ID exists before creating a dependency.`
+      );
+    }
+    const dependsOnExists = this._entityExists(dependsOnType, dependsOnId);
+    if (!dependsOnExists) {
+      throw new Error(
+        `Depends-on entity not found: ${dependsOnType} "${dependsOnId}". ` +
+          `Ensure the ID exists before creating a dependency.`
+      );
+    }
+
     const result = db
       .prepare(
         'INSERT OR IGNORE INTO harness_dependencies (id, source_type, source_id, depends_on_type, depends_on_id) VALUES (?, ?, ?, ?, ?)'
@@ -1318,6 +1366,15 @@ export const harnessDb = {
       .prepare('SELECT feature_list_id FROM feature_items WHERE id = ? AND deleted_at IS NULL')
       .get(entityId) as { feature_list_id: string } | undefined;
     return item?.feature_list_id ?? null;
+  },
+
+  /** Check if a feature_list or feature_item entity exists (not soft-deleted). */
+  _entityExists(entityType: DependencyEntityType, entityId: string): boolean {
+    const table = entityType === 'feature_list' ? 'feature_lists' : 'feature_items';
+    const row = db
+      .prepare(`SELECT id FROM ${table} WHERE id = ? AND deleted_at IS NULL`)
+      .get(entityId);
+    return !!row;
   },
 
   // ── Soft Delete Operations ──
