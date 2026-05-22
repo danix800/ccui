@@ -14,7 +14,9 @@ import React from 'react';
 
 import SessionStatusIndicator from '@/components/SessionStatusIndicator';
 import GitStatusMarkers from '@/components/sidebar/components/GitStatusMarkers';
+import ScheduledTasksPopover from '@/components/sidebar/components/ScheduledTasksPopover';
 import { Button } from '@/components/ui/button';
+import { useScheduledTasks } from '@/hooks/useScheduledTasks';
 import { cn } from '@/utils/twUtils';
 
 import type { TFunction } from '@/utils/sidebarUtils';
@@ -68,6 +70,8 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
   handleTouchClick,
   t,
 }) => {
+  const { tasks, loading, refresh } = useScheduledTasks(project.path);
+
   return (
     <Button
       variant="ghost"
@@ -198,6 +202,9 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
           </>
         ) : (
           <>
+            {tasks.length > 0 && (
+              <ScheduledTasksPopover tasks={tasks} loading={loading} onRefresh={refresh} t={t} />
+            )}
             {!isAIMaster && (
               <div
                 className={cn(

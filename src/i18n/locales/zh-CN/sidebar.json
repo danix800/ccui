@@ -147,5 +147,20 @@
     "noMatch": "未找到匹配的会话",
     "noAvailable": "无可用会话",
     "close": "关闭"
+  },
+  "scheduledTasks": {
+    "title": "定时任务",
+    "tooltip": "{{count}} 个定时任务",
+    "now": "就绪",
+    "status": {
+      "active": "运行中",
+      "suspended": "已暂停"
+    },
+    "tags": {
+      "recurring": "循环",
+      "oneShot": "一次性",
+      "durable": "持久",
+      "sessionOnly": "仅会话"
+    }
   }
 }

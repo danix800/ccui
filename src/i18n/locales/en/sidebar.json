@@ -147,5 +147,20 @@
     "noMatch": "No matching sessions",
     "noAvailable": "No available sessions",
     "close": "Close"
+  },
+  "scheduledTasks": {
+    "title": "Scheduled Tasks",
+    "tooltip": "{{count}} scheduled task(s)",
+    "now": "now",
+    "status": {
+      "active": "active",
+      "suspended": "suspended"
+    },
+    "tags": {
+      "recurring": "recurring",
+      "oneShot": "one-shot",
+      "durable": "durable",
+      "sessionOnly": "session-only"
+    }
   }
 }

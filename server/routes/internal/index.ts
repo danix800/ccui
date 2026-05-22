@@ -15,6 +15,7 @@ import createNotebooksRouter from '@server/routes/internal/notebooks';
 import createOrchestrationRouter from '@server/routes/internal/orchestration';
 import createProjectsRouter from '@server/routes/internal/projects';
 import createResponseMetricsRouter from '@server/routes/internal/response-metrics';
+import createScheduledTasksRouter from '@server/routes/internal/scheduled-tasks';
 import createSessionsRouter from '@server/routes/internal/sessions';
 import createTokenUsageRouter from '@server/routes/internal/token-usage';
 
@@ -63,6 +64,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const mcpToolsRouter = createMcpToolsRouter(authDeps);
   const actionUsageRouter = createActionUsageRouter(authDeps);
   const responseMetricsRouter = createResponseMetricsRouter(authDeps);
+  const scheduledTasksRouter = createScheduledTasksRouter(authDeps);
 
   // Use the routers
   router.use('/', projectsRouter);
@@ -81,6 +83,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', mcpToolsRouter);
   router.use('/', actionUsageRouter);
   router.use('/', responseMetricsRouter);
+  router.use('/', scheduledTasksRouter);
 
   return router;
 }
