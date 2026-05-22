@@ -1873,7 +1873,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                               onRegisterUnifiedImage={registerImage}
                               onPreviewImage={handlePreviewImage}
                               onKnowledgeFeedback={handleKnowledgeFeedback}
-                              sessionId={currentSessionId ?? undefined}
+                              sessionId={selectedSession?.id ?? currentSessionId ?? undefined}
                               turnIndex={
                                 isTurnEnd(index) && turnIndexByMessageIndex[index] >= 0
                                   ? turnIndexByMessageIndex[index]
