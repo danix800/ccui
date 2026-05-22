@@ -147,6 +147,14 @@ try:
 except Exception as _e:
     _log(f"FAILED to load media: {_e}")
 
+try:
+    import markdown_tools  # noqa: E402
+    _tools = markdown_tools.get_tools(CLAUDE_CODE_UI_URL, get_headers, _log)
+    _ACTIONS.update(_tools)
+    _log(f"  +markdown_tools: {list(_tools.keys())}")
+except Exception as _e:
+    _log(f"FAILED to load markdown_tools: {_e}")
+
 _log(f"_ACTIONS registry built: {len(_ACTIONS)} actions")
 
 
@@ -270,6 +278,7 @@ _MODULE_GROUPS: list[tuple[str, str]] = [
     ("knowledge_tools", "Knowledge"),
     ("archaeology_tools", "Archaeology"),
     ("code_intelligence_tools", "Code Intelligence"),
+    ("markdown_tools", "Code Intelligence"),
     ("harness_tools", "Harness"),
     ("notebook", "Notebooks"),
     ("media", "Media"),
@@ -285,7 +294,7 @@ def _derive_action_groups() -> dict[str, list[str]]:
     for mod_name, group_name in _MODULE_GROUPS:
         mod = sys.modules.get(mod_name)
         if not mod or not hasattr(mod, "get_tools"):
-            groups[group_name] = []
+            groups.setdefault(group_name, [])
             continue
         # Get the set of action names this module provides
         try:
@@ -297,7 +306,7 @@ def _derive_action_groups() -> dict[str, list[str]]:
             keys = set()
         # Only include actions that are actually in _ACTIONS
         module_actions = [k for k in keys if k in _ACTIONS and k not in assigned]
-        groups[group_name] = sorted(module_actions)
+        groups.setdefault(group_name, []).extend(sorted(module_actions))
         assigned.update(module_actions)
 
     # Any unassigned actions go into an "Other" group
