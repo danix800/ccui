@@ -27,7 +27,7 @@ interface CronFields {
  * Parse a single cron field into an array of matching values.
  * Supports: *, specific values, ranges (1-5), steps (star/5, 1-10/2), and lists (1,3,5).
  */
-function parseCronField(field: string, min: number, max: number): number[] {
+export function parseCronField(field: string, min: number, max: number): number[] {
   const values: number[] = [];
 
   for (const part of field.split(',')) {
@@ -84,7 +84,7 @@ function parseCronField(field: string, min: number, max: number): number[] {
 }
 
 /** Parse a 5-field cron expression into structured fields. */
-function parseCronExpression(cron: string): CronFields | null {
+export function parseCronExpression(cron: string): CronFields | null {
   const parts = cron.trim().split(/\s+/);
   if (parts.length !== 5) return null;
 
@@ -102,7 +102,7 @@ function parseCronExpression(cron: string): CronFields | null {
 }
 
 /** Calculate the next fire time from a cron expression, starting from `after`. */
-function getNextFireTime(cron: string, after: Date = new Date()): Date | null {
+export function getNextFireTime(cron: string, after: Date = new Date()): Date | null {
   const fields = parseCronExpression(cron);
   if (!fields) return null;
 
@@ -136,7 +136,7 @@ function getNextFireTime(cron: string, after: Date = new Date()): Date | null {
 }
 
 /** Convert a cron expression to a human-readable string. */
-function cronToHuman(cron: string): string {
+export function cronToHuman(cron: string): string {
   const parts = cron.trim().split(/\s+/);
   if (parts.length !== 5) return cron;
 
