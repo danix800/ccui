@@ -227,9 +227,9 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     # -------------------------------------------------------------------------
 
     async def create_feature_list(
-        session_id: str,
         name: str,
         features: list[dict],
+        session_id: Optional[str] = None,
         description: Optional[str] = None,
         brief: Optional[str] = None,
         scope_files: Optional[list[str]] = None,
@@ -241,15 +241,20 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         Each feature becomes a trackable item (pending -> in_progress -> completed).
 
         Args:
-            session_id: YOUR (Planner's) session ID, not the Generator's.
             name: A short name for this feature list (required).
             features: List of dicts with 'name' (required), 'description', 'acceptance_criteria', 'brief', 'scope_files', 'assigned_session_id'
+            session_id: Optional session ID. Defaults to current session (APP_SESSION_ID env var).
             description: Optional longer description of the feature list's purpose.
             brief: Optional FL-level task brief (goal, context, constraints).
             scope_files: Optional FL-level list of relevant file paths.
             project_path: Optional project path for context
         """
         try:
+            if not session_id or not session_id.strip():
+                session_id = os.environ.get("APP_SESSION_ID", "")
+            if not session_id or not session_id.strip():
+                return "Error: session_id is required. Pass it explicitly or ensure APP_SESSION_ID is set."
+            session_id = session_id.strip()
             list_id = f"fl-{uuid.uuid4().hex[:12]}"
             converted_features = []
             for f in features:

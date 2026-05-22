@@ -1,5 +1,6 @@
 import express from 'express';
 
+import { sessionMetadataDb } from '@server/database/sessions';
 import { harnessDb, normalizeCompletionPayload } from '@server/harness/database/harness-db';
 import { queryObservability } from '@server/harness/observability/query-router';
 import { createLogger } from '@server/utils/logger';
@@ -57,6 +58,13 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           return res
             .status(400)
             .json({ error: 'id, sessionId, name, and features[] are required' });
+        }
+        // Validate session exists
+        const session = sessionMetadataDb.getSessionMetadata(sessionId);
+        if (!session) {
+          return res
+            .status(400)
+            .json({ error: `Session "${sessionId}" not found. Provide a valid session ID.` });
         }
         const list = harnessDb.createFeatureList({
           id,

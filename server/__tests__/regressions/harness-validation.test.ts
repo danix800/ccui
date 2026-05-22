@@ -7,15 +7,22 @@ import testUtils from '@root/server/__tests__/setup';
  *
  * - fl_create accepted features without a `name` field, causing silent DB
  *   inserts with NULL names (hard to diagnose downstream).
+ * - fl_create accepted non-existent session IDs, producing orphan feature
+ *   lists shown as "Unknown" in the task panel.
  * - add_dep accepted arbitrary entity IDs without checking existence,
  *   creating orphan dependency rows.
  *
- * Fix: validate feature `name` in fl_create and entity existence in add_dep,
- * returning 400 with descriptive messages.
+ * Fix: validate feature `name` and session existence in fl_create,
+ * validate entity existence in add_dep, returning 400 with descriptive messages.
  */
 
 const BASE = testUtils.TEST_CONFIG.BASE_URL;
 const HARNESS = '/api/internal/harness';
+const SESSIONS = '/api/internal/sessions';
+
+// A known-valid session ID, seeded in beforeAll.
+const VALID_SESSION_ID = 'test-harness-valid-session';
+const PROJECT_PATH = '/tmp/test-project';
 
 function uniqueId(prefix = 'fl') {
   return `${prefix}-regress-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -24,6 +31,16 @@ function uniqueId(prefix = 'fl') {
 describe('Regression: harness input validation', () => {
   beforeAll(async () => {
     await testUtils.getAuthToken();
+    // Seed a valid session in session_metadata so fl_create can pass session validation
+    await request(BASE).post(`${SESSIONS}/register-metadata`).send({
+      sessionId: VALID_SESSION_ID,
+      projectPath: PROJECT_PATH,
+    });
+    // Also seed the session IDs used in the dependency tests
+    await request(BASE).post(`${SESSIONS}/register-metadata`).send({
+      sessionId: 'test-dep-validation',
+      projectPath: PROJECT_PATH,
+    });
   });
 
   // ── fl_create: feature name validation ──
@@ -34,7 +51,7 @@ describe('Regression: harness input validation', () => {
         .post(`${HARNESS}/feature-lists`)
         .send({
           id: uniqueId(),
-          sessionId: 'test-validation',
+          sessionId: VALID_SESSION_ID,
           name: 'Validation Test FL',
           features: [{ description: 'no name field' }],
         })
@@ -48,7 +65,7 @@ describe('Regression: harness input validation', () => {
         .post(`${HARNESS}/feature-lists`)
         .send({
           id: uniqueId(),
-          sessionId: 'test-validation',
+          sessionId: VALID_SESSION_ID,
           name: 'Validation Test FL',
           features: [{ name: '' }],
         })
@@ -62,7 +79,7 @@ describe('Regression: harness input validation', () => {
         .post(`${HARNESS}/feature-lists`)
         .send({
           id: uniqueId(),
-          sessionId: 'test-validation',
+          sessionId: VALID_SESSION_ID,
           name: 'Validation Test FL',
           features: [{ name: '   ' }],
         })
@@ -76,7 +93,7 @@ describe('Regression: harness input validation', () => {
         .post(`${HARNESS}/feature-lists`)
         .send({
           id: uniqueId(),
-          sessionId: 'test-validation',
+          sessionId: VALID_SESSION_ID,
           name: 'Validation Test FL',
           features: [{ name: 'Valid Feature' }, { description: 'missing name at index 1' }],
         })
@@ -91,7 +108,7 @@ describe('Regression: harness input validation', () => {
         .post(`${HARNESS}/feature-lists`)
         .send({
           id: flId,
-          sessionId: 'test-validation',
+          sessionId: VALID_SESSION_ID,
           name: 'Valid FL',
           features: [{ name: 'Feature A', description: 'first' }, { name: 'Feature B' }],
         })
@@ -99,6 +116,39 @@ describe('Regression: harness input validation', () => {
 
       expect(res.body.success).toBe(true);
       expect(res.body.data.items).toHaveLength(2);
+    });
+  });
+
+  // ── fl_create: session existence validation ──
+
+  describe('fl_create rejects non-existent session IDs', () => {
+    it('should return 400 when session_id does not exist', async () => {
+      const res = await request(BASE)
+        .post(`${HARNESS}/feature-lists`)
+        .send({
+          id: uniqueId(),
+          sessionId: 'nonexistent-session-id',
+          name: 'Orphan FL',
+          features: [{ name: 'Feature' }],
+        })
+        .expect(400);
+
+      expect(res.body.error).toContain('not found');
+    });
+
+    it('should succeed when session_id exists', async () => {
+      const flId = uniqueId();
+      const res = await request(BASE)
+        .post(`${HARNESS}/feature-lists`)
+        .send({
+          id: flId,
+          sessionId: VALID_SESSION_ID,
+          name: 'FL with valid session',
+          features: [{ name: 'Feature' }],
+        })
+        .expect(201);
+
+      expect(res.body.success).toBe(true);
     });
   });
 
