@@ -19,14 +19,14 @@ const TEST_PORT = Number(process.env.TEST_PORT || DEFAULT_TEST_PORT);
 const SERVER_STATE_FILE = path.join(__dirname, '.test-server-state.json');
 
 /**
- * Seed session_metadata rows so harness tests can create feature lists.
- * fl_create validates that sessionId exists in session_metadata; without these
+ * Seed app_sessions rows so harness tests can create feature lists.
+ * fl_create validates that sessionId exists in app_sessions; without these
  * seeds, any test calling POST /harness/feature-lists would get 400.
  *
  * Uses a separate better-sqlite3 connection (WAL mode handles concurrency with
  * the running test server process).
  */
-function seedTestSessionMetadata(dbPath) {
+function seedTestAppSessions(dbPath) {
   const testSessionIds = [
     'test-session-1', 'test-session-2',
     'test-validation', 'test-dep-validation',
@@ -41,7 +41,7 @@ function seedTestSessionMetadata(dbPath) {
   const db = new Database(dbPath);
   db.pragma('busy_timeout = 5000');
   const stmt = db.prepare(
-    'INSERT OR IGNORE INTO session_metadata (session_id, project_path) VALUES (?, ?)'
+    'INSERT OR IGNORE INTO app_sessions (app_session_id, project_path) VALUES (?, ?)'
   );
   for (const sid of testSessionIds) {
     stmt.run(sid, '/tmp/test-project');
@@ -168,9 +168,9 @@ export async function setup() {
           clearTimeout(timeout);
           console.log(`Test server is ready on port ${actualPort}`);
 
-          // Seed session_metadata for harness tests that call fl_create.
-          // fl_create validates sessionId exists in session_metadata.
-          seedTestSessionMetadata(testDbPath);
+          // Seed app_sessions for harness tests that call fl_create.
+          // fl_create validates sessionId exists in app_sessions.
+          seedTestAppSessions(testDbPath);
 
           resolve();
         }
