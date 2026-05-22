@@ -635,12 +635,13 @@ function handleSessionStatus(
     onSessionNotProcessing,
   } = deps;
 
-  // Update loading state based on processing status
-  setIsLoading(event.isProcessing);
-  setCanAbortSession(event.isProcessing);
-
-  // Update provider-specific status
-  setClaudeStatus(event.isProcessing ? 'processing' : null);
+  // Update loading/abort state ONLY for the session the user is currently viewing
+  // (or when sessionId is absent / no active view — same guard as streaming/compacting)
+  if (!event.sessionId || !activeViewSessionId || activeViewSessionId === event.sessionId) {
+    setIsLoading(event.isProcessing);
+    setCanAbortSession(event.isProcessing);
+    setClaudeStatus(event.isProcessing ? 'processing' : null);
+  }
 
   // When a session starts processing again, clear its aborted flag
   if (event.isProcessing && event.sessionId) {
