@@ -67,7 +67,7 @@
     "fts:install": "bash scripts/download-fts5-simple.sh",
     "postinstall": "scripts/postinstall-fts5.sh && node scripts/patch-clear-tool-uses.js && node scripts/patch-mcp-description-limit.js && cd mcp-server && ./setup.sh",
     "setup-mcp": "cd mcp-server && ./setup.sh",
-    "prepare": "husky"
+    "prepare": "husky || true"
   },
   "keywords": [
     "claude coode",
