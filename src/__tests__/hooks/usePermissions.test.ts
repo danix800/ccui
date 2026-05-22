@@ -348,6 +348,7 @@ describe('usePermissionHandling', () => {
       expect(props.sendMessage).toHaveBeenCalledWith({
         type: 'claude-permission-response',
         requestId: 'req-1',
+        sessionId: 'session-1',
         allow: true,
         updatedInput: undefined,
         message: undefined,

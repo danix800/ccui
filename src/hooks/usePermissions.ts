@@ -190,9 +190,13 @@ export function usePermissionHandling({
       }
 
       validIds.forEach((requestId) => {
+        // Look up the sessionId from the pending request so the server routes the
+        // response to the correct CLI session (prevents session-crossing).
+        const matchingReq = pendingPermissionRequests.find((req) => req.requestId === requestId);
         const message: ClaudePermissionResponseCommand = {
           type: 'claude-permission-response',
           requestId,
+          sessionId: matchingReq?.sessionId,
           allow: Boolean(decision?.allow),
           updatedInput: decision?.updatedInput,
           message: decision?.message,
@@ -209,7 +213,7 @@ export function usePermissionHandling({
         return next;
       });
     },
-    [sendMessage, setPendingPermissionRequests, setClaudeStatus]
+    [sendMessage, pendingPermissionRequests, setPendingPermissionRequests, setClaudeStatus]
   );
 
   return {

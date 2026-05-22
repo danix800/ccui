@@ -107,6 +107,7 @@ export const WsClaudePermissionResponseSchema = z
   .object({
     type: z.literal('claude-permission-response'),
     requestId: z.string().optional(),
+    sessionId: z.string().optional(),
     allow: z.boolean().optional(),
     updatedInput: z.unknown().optional(),
     message: z.string().optional(),
