@@ -48,3 +48,56 @@ def _parse_markdown(content: str) -> tuple[list[dict], list[dict]]:
             })
 
     return headings, links
+
+
+def _compute_line_ranges(
+    headings: list[dict], total_lines: int
+) -> list[tuple[int, int]]:
+    """Compute (start, end) line range for each heading.
+
+    Range extends from the heading line to the line before the next
+    heading of the same or higher level, or EOF.
+    """
+    ranges: list[tuple[int, int]] = []
+    for i, h in enumerate(headings):
+        start = h["line"]
+        end = total_lines
+        for j in range(i + 1, len(headings)):
+            if headings[j]["level"] <= h["level"]:
+                end = headings[j]["line"] - 1
+                break
+        ranges.append((start, end))
+    return ranges
+
+
+def _format_outline(
+    filename: str,
+    headings: list[dict],
+    links: list[dict],
+    total_lines: int,
+) -> str:
+    """Format headings and links into a readable outline string."""
+    h_label = "heading" if len(headings) == 1 else "headings"
+    l_label = "link" if len(links) == 1 else "links"
+    lines = [f"{filename} ({len(headings)} {h_label}, {len(links)} {l_label})", ""]
+
+    if headings:
+        ranges = _compute_line_ranges(headings, total_lines)
+        for h, (start, end) in zip(headings, ranges):
+            prefix = "#" * h["level"] + " " + h["text"]
+            range_str = f"L{start}" if start == end else f"L{start}-L{end}"
+            read_hint = f"  [read: offset={start}, limit={end - start + 1}]"
+            lines.append(f"{prefix:<50} {range_str}{read_hint}")
+
+    if links:
+        lines.append("")
+        lines.append("Links:")
+        max_url_len = 60
+        for lnk in links:
+            url_display = lnk["url"]
+            if len(url_display) > max_url_len:
+                url_display = url_display[: max_url_len - 3] + "..."
+            link_str = f"[{lnk['text']}]({url_display})"
+            lines.append(f"  {link_str:<50} L{lnk['line']}")
+
+    return "\n".join(lines)

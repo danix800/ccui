@@ -101,3 +101,68 @@ def test_tilde_code_fence():
     assert len(headings) == 2
     assert headings[0]["text"] == "Title"
     assert headings[1]["text"] == "Section"
+
+
+from markdown_tools import _format_outline
+
+
+def test_format_outline_full():
+    """Formatted output includes headings with line ranges and read hints."""
+    content = """# Title
+
+Intro text.
+
+## Section One
+
+Content A.
+
+### Sub A
+
+Detail.
+
+## Section Two
+
+Content B.
+"""
+    headings, links = _parse_markdown(content)
+    total_lines = len(content.splitlines())
+    output = _format_outline("doc.md", headings, links, total_lines)
+
+    assert "doc.md (4 headings, 0 links)" in output
+    assert "# Title" in output
+    assert "## Section One" in output
+    assert "### Sub A" in output
+    assert "## Section Two" in output
+    assert "[read: offset=" in output
+    assert "Links:" not in output
+
+
+def test_format_outline_with_links():
+    """Links section appears when links exist."""
+    content = """# Doc
+
+See [API](./api.md) here.
+"""
+    headings, links = _parse_markdown(content)
+    total_lines = len(content.splitlines())
+    output = _format_outline("readme.md", headings, links, total_lines)
+
+    assert "readme.md (1 heading, 1 link)" in output
+    assert "Links:" in output
+    assert "[API](./api.md)" in output
+
+
+def test_format_outline_empty():
+    """Empty file produces minimal output."""
+    output = _format_outline("empty.md", [], [], 0)
+    assert "empty.md (0 headings, 0 links)" in output
+
+
+def test_format_long_url_truncated():
+    """URLs longer than 60 chars are truncated in display."""
+    content = "See [docs](https://example.com/very/long/path/that/exceeds/sixty/characters/in/total/length).\n"
+    headings, links = _parse_markdown(content)
+    total_lines = 1
+    output = _format_outline("test.md", headings, links, total_lines)
+
+    assert "..." in output
