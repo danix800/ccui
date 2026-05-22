@@ -18,11 +18,10 @@ import testUtils from '@root/server/__tests__/setup';
 
 const BASE = testUtils.TEST_CONFIG.BASE_URL;
 const HARNESS = '/api/internal/harness';
-const SESSIONS = '/api/internal/sessions';
 
-// A known-valid session ID, seeded in beforeAll.
-const VALID_SESSION_ID = 'test-harness-valid-session';
-const PROJECT_PATH = '/tmp/test-project';
+// These session IDs are pre-seeded in jest.globalSetup.js
+const VALID_SESSION_ID = 'test-validation';
+const DEP_SESSION_ID = 'test-dep-validation';
 
 function uniqueId(prefix = 'fl') {
   return `${prefix}-regress-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -31,16 +30,6 @@ function uniqueId(prefix = 'fl') {
 describe('Regression: harness input validation', () => {
   beforeAll(async () => {
     await testUtils.getAuthToken();
-    // Seed a valid session in session_metadata so fl_create can pass session validation
-    await request(BASE).post(`${SESSIONS}/register-metadata`).send({
-      sessionId: VALID_SESSION_ID,
-      projectPath: PROJECT_PATH,
-    });
-    // Also seed the session IDs used in the dependency tests
-    await request(BASE).post(`${SESSIONS}/register-metadata`).send({
-      sessionId: 'test-dep-validation',
-      projectPath: PROJECT_PATH,
-    });
   });
 
   // ── fl_create: feature name validation ──
@@ -164,7 +153,7 @@ describe('Regression: harness input validation', () => {
         .post(`${HARNESS}/feature-lists`)
         .send({
           id: flId,
-          sessionId: 'test-dep-validation',
+          sessionId: DEP_SESSION_ID,
           name: 'Dep Validation FL',
           features: [{ name: 'Real Item' }],
         })
@@ -220,13 +209,12 @@ describe('Regression: harness input validation', () => {
     });
 
     it('should succeed when both entities exist', async () => {
-      // Create a second FL to use as dependency target
       const fl2 = uniqueId();
       const res2 = await request(BASE)
         .post(`${HARNESS}/feature-lists`)
         .send({
           id: fl2,
-          sessionId: 'test-dep-validation',
+          sessionId: DEP_SESSION_ID,
           name: 'Dep Target FL',
           features: [{ name: 'Target Item' }],
         })

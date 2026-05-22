@@ -1045,28 +1045,6 @@ export default function createSessionsRouter(dependencies: SessionsDependencies)
     }
   );
 
-  // Register session metadata (lightweight — no SDK session started).
-  // Used by tests and internal tooling that need a valid sessionId in the DB
-  // without launching a full Claude SDK session.
-  router.post(
-    '/sessions/register-metadata',
-    localhostOnly,
-    express.json(),
-    (req: Request, res: Response) => {
-      try {
-        const { sessionId, projectPath } = req.body;
-        if (!sessionId || !projectPath) {
-          return res.status(400).json({ error: 'sessionId and projectPath are required' });
-        }
-        const result = sessionMetadataDb.saveSessionMetadata(sessionId, projectPath);
-        res.json({ success: true, data: result });
-      } catch (error) {
-        log.error('register session metadata error', { err: error });
-        res.status(500).json({ error: (error as Error).message });
-      }
-    }
-  );
-
   // Abort a session
   router.post('/sessions/:sessionId/abort', localhostOnly, async (req: Request, res: Response) => {
     const { sessionId: rawSessionId } = req.params;

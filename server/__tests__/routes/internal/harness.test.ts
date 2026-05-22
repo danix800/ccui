@@ -14,25 +14,6 @@ import testUtils from '@root/server/__tests__/setup';
 
 const BASE = testUtils.TEST_CONFIG.BASE_URL;
 const HARNESS = '/api/internal/harness';
-const SESSIONS = '/api/internal/sessions';
-
-// All session IDs used in fl_create calls below — must be seeded in session_metadata
-const FL_CREATE_SESSION_IDS = [
-  'test-session-1',
-  'test-session-2',
-  'planner-1',
-  'planner-dep',
-  'budget-planner',
-  'budget-planner-2',
-  'assign-planner',
-  'lock-planner',
-  'unlock-planner',
-  'dep-planner',
-  'dep-planner-2',
-  'dep-get-planner',
-  'approval-planner-1',
-  'approval-planner-2',
-];
 
 function uniqueId(prefix = 'fl') {
   return `${prefix}-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -42,15 +23,6 @@ describe('Harness PGE task decomposition routes', () => {
   beforeAll(async () => {
     // Ensure test server is authenticated (some internal routes may check auth)
     await testUtils.getAuthToken();
-    // Seed session metadata for all session IDs used by fl_create in this test file.
-    // fl_create validates that sessionId exists in session_metadata.
-    await Promise.all(
-      FL_CREATE_SESSION_IDS.map((sid) =>
-        request(BASE)
-          .post(`${SESSIONS}/register-metadata`)
-          .send({ sessionId: sid, projectPath: '/tmp/test-project' })
-      )
-    );
   });
 
   // ── Feature list creation with new fields ──
