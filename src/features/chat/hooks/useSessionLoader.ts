@@ -303,8 +303,10 @@ export function useSessionLoader<TChatMessage>({
             // Reset loading state when switching sessions (unless the new session is processing)
             // The restore effect will set it back to true if needed
             setIsLoading(false);
-            // Reset session-specific UI state to prevent state leaking to the new session
-            setPendingPermissionRequests([]);
+            // NOTE: pendingPermissionRequests is intentionally NOT cleared here.
+            // Requests are scoped by sessionId — MessageComponent and usePermissions
+            // filter by the viewed session, so other sessions' pending prompts must
+            // survive across session switches.
             setIsCompacting(false);
             setPermissionMode('default');
             setShowRewindSelector(false);
