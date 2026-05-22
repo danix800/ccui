@@ -1,5 +1,6 @@
 """Markdown outline tool — extracts heading hierarchy and links from .md files."""
 
+import os
 import re
 from typing import Optional
 
@@ -101,3 +102,45 @@ def _format_outline(
             lines.append(f"  {link_str:<50} L{lnk['line']}")
 
     return "\n".join(lines)
+
+
+def get_tools(url, headers_fn, log_fn) -> dict:
+    """Return {name: async_fn} for MCP registration."""
+
+    from_project_path = os.getcwd()
+
+    async def md_outline(path: str, project_path: Optional[str] = None) -> str:
+        """Get the structural outline of a Markdown file: heading hierarchy with line ranges and links.
+
+        Much cheaper than reading the full file. Use this to understand document structure before deciding which sections to read.
+
+        Args:
+            path: File path (absolute, or relative to project root)
+            project_path: Project root path (defaults to caller's project)
+        """
+        proj = project_path or from_project_path
+
+        file_path = path if os.path.isabs(path) else os.path.join(proj, path)
+
+        if not file_path.lower().endswith((".md", ".markdown", ".mdx")):
+            return f"Not a Markdown file: {path}"
+
+        try:
+            with open(file_path, "r", encoding="utf-8") as f:
+                content = f.read()
+        except FileNotFoundError:
+            return f"File not found: {path}"
+        except Exception as e:
+            return f"Error reading file: {e}"
+
+        if not content.strip():
+            filename = os.path.basename(file_path)
+            return f"{filename} (0 headings, 0 links)"
+
+        headings, links = _parse_markdown(content)
+        total_lines = len(content.splitlines())
+        filename = os.path.basename(file_path)
+
+        return _format_outline(filename, headings, links, total_lines)
+
+    return {"md_outline": md_outline}

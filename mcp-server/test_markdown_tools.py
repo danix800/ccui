@@ -166,3 +166,79 @@ def test_format_long_url_truncated():
     output = _format_outline("test.md", headings, links, total_lines)
 
     assert "..." in output
+
+
+from markdown_tools import get_tools
+
+
+@pytest.fixture
+def sample_md_file():
+    """Create a temp .md file for integration testing."""
+    content = """# Project README
+
+## Installation
+
+Run `npm install`.
+
+## Usage
+
+See [API docs](./docs/api.md) for details.
+
+### CLI
+
+Use `npx myapp`.
+
+### Library
+
+Import and use.
+
+## License
+
+MIT.
+"""
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".md", delete=False, dir=tempfile.gettempdir()
+    ) as f:
+        f.write(content)
+        path = f.name
+    yield path
+    os.unlink(path)
+
+
+@pytest.mark.asyncio
+async def test_md_outline_full_flow(sample_md_file):
+    """md_outline reads a file and returns formatted outline."""
+    tools = get_tools("http://unused", lambda: {}, lambda msg: None)
+    md_outline_fn = tools["md_outline"]
+    result = await md_outline_fn(path=sample_md_file)
+
+    assert "6 headings, 1 link" in result
+    assert "# Project README" in result
+    assert "## Installation" in result
+    assert "### CLI" in result
+    assert "[API docs](./docs/api.md)" in result
+    assert "[read: offset=" in result
+
+
+@pytest.mark.asyncio
+async def test_md_outline_file_not_found():
+    """md_outline returns error for missing file."""
+    tools = get_tools("http://unused", lambda: {}, lambda msg: None)
+    md_outline_fn = tools["md_outline"]
+    result = await md_outline_fn(path="/nonexistent/file.md")
+    assert "File not found" in result
+
+
+@pytest.mark.asyncio
+async def test_md_outline_not_markdown():
+    """md_outline returns error for non-.md file."""
+    with tempfile.NamedTemporaryFile(suffix=".py", delete=False) as f:
+        f.write(b"print('hello')")
+        path = f.name
+    try:
+        tools = get_tools("http://unused", lambda: {}, lambda msg: None)
+        md_outline_fn = tools["md_outline"]
+        result = await md_outline_fn(path=path)
+        assert "Not a Markdown file" in result
+    finally:
+        os.unlink(path)
