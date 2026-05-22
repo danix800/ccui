@@ -400,7 +400,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     onPreviewImage,
     pendingPermissionRequests,
     onKnowledgeFeedback,
-    sessionId: _sessionId,
+    sessionId,
     turnIndex,
     turnReview,
     turnReviewSubmitting,
@@ -860,9 +860,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
 
       // Handle AskUserQuestion - interactive question component
       if (toolNameStr === 'AskUserQuestion') {
-        // Find matching pending permission request for this tool call
+        // Find matching pending permission request for this tool call AND session
         const matchingRequest = (pendingPermissionRequests || []).find(
-          (req) => req.toolName === 'AskUserQuestion'
+          (req) => req.toolName === 'AskUserQuestion' && req.sessionId === sessionId
         );
 
         return (
