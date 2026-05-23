@@ -37,6 +37,7 @@ const mockCreateInterface = jest.fn<() => typeof mockRlInterface>(() => mockRlIn
 const mockFsPromises = {
   readdir: jest.fn<() => Promise<unknown>>(),
   access: jest.fn<() => Promise<void>>(),
+  mkdir: jest.fn<() => Promise<unknown>>().mockResolvedValue(undefined),
 };
 
 const mockCreateReadStream = jest.fn<() => EventEmitter>(() => new EventEmitter());

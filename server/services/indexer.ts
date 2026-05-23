@@ -122,6 +122,7 @@ class MessageIndexer {
   // Get all project directories
   async getProjectDirectories(): Promise<string[]> {
     try {
+      await fs.mkdir(this.CLAUDE_PROJECTS_PATH, { recursive: true });
       const entries = await fs.readdir(this.CLAUDE_PROJECTS_PATH, { withFileTypes: true });
       return entries
         .filter((entry) => entry.isDirectory())
