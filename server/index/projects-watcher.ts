@@ -80,6 +80,7 @@ export async function setupProjectsWatcher(): Promise<void> {
   }
 
   try {
+    fs.mkdirSync(claudeProjectsPath, { recursive: true });
     const projectsWatcher = fs.watch(claudeProjectsPath, { recursive: true, persistent: true });
     setProjectsWatcher(projectsWatcher);
 
