@@ -98,7 +98,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                 <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white whitespace-nowrap overflow-x-auto scrollbar-hide">
                   {selectedSession.summary || 'New Session'}
                 </h2>
-                <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between gap-1">
+                <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1">
                   <span className="truncate">
                     {selectedProject!.displayName}
                     {selectedProject?.gitInfo && (
@@ -111,15 +111,16 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                     )}
                   </span>
                   {bookmarkState && (
-                    <div className="relative flex-shrink-0">
+                    <div className="flex-shrink-0">
                       <button
                         ref={bookmarkBtnRef}
                         onClick={() => setShowBookmarks(!showBookmarks)}
                         className="relative p-0.5 rounded text-gray-400 hover:text-blue-500 transition-colors"
+                        title="Bookmarks"
                       >
                         <BookmarkIcon className="w-3.5 h-3.5" />
                         {bookmarkState.count > 0 && (
-                          <span className="absolute -top-1 -right-1 min-w-4 h-4 text-[10px] bg-blue-500 text-white rounded-full flex items-center justify-center leading-none">
+                          <span className="absolute -top-0.5 -right-1 min-w-3.5 h-3.5 text-[9px] bg-blue-500 text-white rounded-full flex items-center justify-center leading-none">
                             {bookmarkState.count}
                           </span>
                         )}
@@ -131,6 +132,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                           onNavigate={bookmarkState.onNavigate}
                           onRemove={bookmarkState.onRemove}
                           onClose={() => setShowBookmarks(false)}
+                          anchorRef={bookmarkBtnRef}
                         />
                       )}
                     </div>

@@ -1,5 +1,6 @@
 import { Bookmark, X } from 'lucide-react';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import type { Bookmark as BookmarkType } from '@/hooks/useBookmarks';
@@ -11,6 +12,8 @@ interface BookmarksPopoverProps {
   onNavigate: (messageId: string, messageIndex?: number) => void;
   onRemove: (messageId: string) => void;
   onClose: () => void;
+  /** Ref to the trigger button — used for positioning and click-outside exclusion */
+  anchorRef: React.RefObject<HTMLButtonElement | null>;
 }
 
 function getMessagePreview(
@@ -47,20 +50,39 @@ const BookmarksPopover: React.FC<BookmarksPopoverProps> = ({
   onNavigate,
   onRemove,
   onClose,
+  anchorRef,
 }) => {
   const { t } = useTranslation();
   const popoverRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
-  // Close on click outside
+  // Calculate position from anchor element — open rightward, clamp to viewport
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const popoverWidth = 320; // w-80
+    // Left-align to anchor; clamp so it doesn't overflow the right edge
+    const left = Math.min(rect.left, window.innerWidth - popoverWidth - 8);
+    setPos({ top: rect.bottom + 4, left: Math.max(8, left) });
+  }, [anchorRef]);
+
+  // Close on click outside (exclude both popover and anchor button)
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        popoverRef.current &&
+        !popoverRef.current.contains(target) &&
+        anchorRef.current &&
+        !anchorRef.current.contains(target)
+      ) {
         onClose();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [onClose]);
+  }, [onClose, anchorRef]);
 
   // Close on Escape
   useEffect(() => {
@@ -71,10 +93,11 @@ const BookmarksPopover: React.FC<BookmarksPopoverProps> = ({
     return () => document.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       ref={popoverRef}
-      className="absolute top-full right-0 mt-1 z-50 w-80 max-h-96 overflow-y-auto bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg"
+      style={{ top: pos.top, left: pos.left }}
+      className="fixed z-50 w-80 max-h-96 overflow-y-auto bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg"
     >
       {/* Header */}
       <div className="sticky top-0 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-3 py-2 flex items-center justify-between">
@@ -89,16 +112,20 @@ const BookmarksPopover: React.FC<BookmarksPopoverProps> = ({
         </button>
       </div>
 
-      {/* List */}
+      {/* List — sorted by message position in chat */}
       {bookmarks.length === 0 ? (
         <div className="px-3 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
           {t('bookmarks.empty', '暂无收藏')}
         </div>
       ) : (
         <div className="py-1">
-          {bookmarks.map((bm) => {
-            const { text, index, notLoaded } = getMessagePreview(bm.messageId, chatMessages);
-            return (
+          {bookmarks
+            .map((bm) => ({
+              bm,
+              preview: getMessagePreview(bm.messageId, chatMessages),
+            }))
+            .sort((a, b) => a.preview.index - b.preview.index)
+            .map(({ bm, preview: { text, index, notLoaded } }) => (
               <div
                 key={bm.id}
                 className="group/bm flex items-start gap-2 px-3 py-2 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
@@ -133,11 +160,11 @@ const BookmarksPopover: React.FC<BookmarksPopoverProps> = ({
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
-            );
-          })}
+            ))}
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };
 

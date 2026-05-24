@@ -1,4 +1,4 @@
-import { ThumbsDown, ThumbsUp, X } from 'lucide-react';
+import { Bookmark, BookmarkCheck, Loader2, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import React, { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -31,6 +31,10 @@ interface MessageTimestampProps {
   turnReviewSubmitting?: boolean;
   onTurnReviewSubmit?: (turnIndex: number, rating: 'good' | 'poor', reason?: string) => void;
   onTurnReviewDelete?: (turnIndex: number) => void;
+  // Bookmark props
+  isBookmarked?: boolean;
+  bookmarkToggling?: boolean;
+  onBookmarkToggle?: () => void;
 }
 
 /**
@@ -48,6 +52,9 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
   turnReviewSubmitting,
   onTurnReviewSubmit,
   onTurnReviewDelete,
+  isBookmarked,
+  bookmarkToggling,
+  onBookmarkToggle,
 }: MessageTimestampProps) => {
   const { t } = useTranslation('chat');
   const yesterdayLabel = t('common:time.yesterday');
@@ -191,6 +198,28 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
               variant="message"
               className="opacity-0 group-hover:opacity-100 transition-opacity"
             />
+          )}
+          {/* Bookmark toggle button — hidden for tool-use messages */}
+          {onBookmarkToggle && !message.isToolUse && (
+            <button
+              type="button"
+              onClick={onBookmarkToggle}
+              disabled={bookmarkToggling}
+              className={`transition-all ${
+                isBookmarked
+                  ? 'text-blue-500 dark:text-blue-400 opacity-100'
+                  : 'text-gray-400 dark:text-gray-500 opacity-0 group-hover:opacity-100 hover:text-gray-600 dark:hover:text-gray-300'
+              } ${bookmarkToggling ? 'opacity-50 cursor-wait' : ''}`}
+              aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
+            >
+              {bookmarkToggling ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : isBookmarked ? (
+                <BookmarkCheck className="w-3.5 h-3.5" />
+              ) : (
+                <Bookmark className="w-3.5 h-3.5" />
+              )}
+            </button>
           )}
         </div>
       </div>

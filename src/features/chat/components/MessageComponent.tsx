@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck, Info, Loader2 } from 'lucide-react';
+import { Info } from 'lucide-react';
 import React, { memo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -1450,28 +1450,6 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         data-role={message?.type}
         className={`chat-message ${messageType} ${isGrouped ? 'grouped' : ''} px-3 sm:px-0 ${isConsecutiveThinking ? '-mt-2 sm:-mt-3' : ''} group/msg relative`}
       >
-        {/* Bookmark toggle button */}
-        {onBookmarkToggle && (
-          <button
-            type="button"
-            onClick={() => onBookmarkToggle(String(message.id ?? message.timestamp ?? ''))}
-            disabled={bookmarkToggling}
-            className={`absolute right-1 top-1 z-10 p-1 rounded transition-all ${
-              isBookmarked
-                ? 'text-blue-500 dark:text-blue-400 opacity-100'
-                : 'text-gray-400 dark:text-gray-500 opacity-0 group-hover/msg:opacity-100 hover:text-gray-600 dark:hover:text-gray-300'
-            } ${bookmarkToggling ? 'opacity-50 cursor-wait' : ''}`}
-            aria-label={isBookmarked ? 'Remove bookmark' : 'Add bookmark'}
-          >
-            {bookmarkToggling ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : isBookmarked ? (
-              <BookmarkCheck className="w-4 h-4" />
-            ) : (
-              <Bookmark className="w-4 h-4" />
-            )}
-          </button>
-        )}
         <div className="w-full group">
           {!isGrouped && (
             <div className="flex items-center space-x-3 mb-2">
@@ -1560,6 +1538,13 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 turnReviewSubmitting={turnReviewSubmitting}
                 onTurnReviewSubmit={onTurnReviewSubmit}
                 onTurnReviewDelete={onTurnReviewDelete}
+                isBookmarked={isBookmarked}
+                bookmarkToggling={bookmarkToggling}
+                onBookmarkToggle={
+                  onBookmarkToggle
+                    ? () => onBookmarkToggle(String(message.id ?? message.timestamp ?? ''))
+                    : undefined
+                }
               />
             )}
           </div>
