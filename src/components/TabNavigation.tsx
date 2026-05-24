@@ -2,15 +2,18 @@
  * TabNavigation.jsx - Tab navigation component
  */
 
-import { GitBranch } from 'lucide-react';
-import React from 'react';
+import { Bookmark as BookmarkIcon, GitBranch } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import BookmarksPopover from '@/components/BookmarksPopover';
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 import Tooltip from '@/components/Tooltip';
+
+import type { Bookmark } from '@/hooks/useBookmarks';
 
 type SelectedProject = {
   displayName?: string;
@@ -24,6 +27,13 @@ type SelectedSession = {
 
 interface TabNavigationProps {
   activeTab: string;
+  bookmarkState?: {
+    count: number;
+    list: Bookmark[];
+    chatMessages: Array<{ id?: string | number; content?: string | unknown }>;
+    onNavigate: (messageId: string, messageIndex?: number) => void;
+    onRemove: (messageId: string) => void;
+  } | null;
   isMobile?: boolean;
   onMenuClick?: () => void;
   selectedProject?: SelectedProject;
@@ -35,6 +45,7 @@ interface TabNavigationProps {
 const TabNavigation: React.FC<TabNavigationProps> = ({
   activeTab,
   setActiveTab,
+  bookmarkState,
   selectedSession,
   selectedProject,
   shouldShowTasksTab,
@@ -42,6 +53,8 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
   onMenuClick,
 }) => {
   const { t } = useTranslation();
+  const [showBookmarks, setShowBookmarks] = useState(false);
+  const bookmarkBtnRef = useRef<HTMLButtonElement>(null);
 
   return (
     <div className="flex items-center justify-between relative">
@@ -85,15 +98,42 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                 <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-white whitespace-nowrap overflow-x-auto scrollbar-hide">
                   {selectedSession.summary || 'New Session'}
                 </h2>
-                <div className="text-xs text-gray-500 dark:text-gray-400 truncate">
-                  {selectedProject!.displayName}
-                  {selectedProject?.gitInfo && (
-                    <span
-                      className={`ml-1 text-gray-400 dark:text-gray-500${selectedProject.gitInfo.isWorktree ? ' italic' : ''}`}
-                    >
-                      • <GitBranch className="w-3 h-3 inline -mt-px" />{' '}
-                      {selectedProject.gitInfo.branch}
-                    </span>
+                <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center justify-between gap-1">
+                  <span className="truncate">
+                    {selectedProject!.displayName}
+                    {selectedProject?.gitInfo && (
+                      <span
+                        className={`ml-1 text-gray-400 dark:text-gray-500${selectedProject.gitInfo.isWorktree ? ' italic' : ''}`}
+                      >
+                        • <GitBranch className="w-3 h-3 inline -mt-px" />{' '}
+                        {selectedProject.gitInfo.branch}
+                      </span>
+                    )}
+                  </span>
+                  {bookmarkState && (
+                    <div className="relative flex-shrink-0">
+                      <button
+                        ref={bookmarkBtnRef}
+                        onClick={() => setShowBookmarks(!showBookmarks)}
+                        className="relative p-0.5 rounded text-gray-400 hover:text-blue-500 transition-colors"
+                      >
+                        <BookmarkIcon className="w-3.5 h-3.5" />
+                        {bookmarkState.count > 0 && (
+                          <span className="absolute -top-1 -right-1 min-w-4 h-4 text-[10px] bg-blue-500 text-white rounded-full flex items-center justify-center leading-none">
+                            {bookmarkState.count}
+                          </span>
+                        )}
+                      </button>
+                      {showBookmarks && (
+                        <BookmarksPopover
+                          bookmarks={bookmarkState.list}
+                          chatMessages={bookmarkState.chatMessages}
+                          onNavigate={bookmarkState.onNavigate}
+                          onRemove={bookmarkState.onRemove}
+                          onClose={() => setShowBookmarks(false)}
+                        />
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
