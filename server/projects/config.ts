@@ -28,6 +28,7 @@ interface ProjectConfig {
     manuallyAdded?: boolean;
     originalPath?: string;
     path?: string;
+    isAIMaster?: boolean;
   };
 }
 
