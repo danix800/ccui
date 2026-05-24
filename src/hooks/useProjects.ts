@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useLoadingProgress } from '@/hooks/useAppUtilities';
 import { api, authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
-import { createProjectFilter } from '@/utils/projectFilter';
+import { createVirtualAIMaster } from '@/utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '@/utils/projectUpdateStrategy';
 import {
   AiMasterWorkspaceInfoSchema,
@@ -104,13 +104,10 @@ export const useProjects = () => {
           // AI Master workspace not ready yet - this is expected on first load
         }
 
+        // Add virtual AI Master entry — backend already filters AI Master from the list
         const currentAIMasterPath = currentAIMasterPathRef.current;
-        const projectFilter = createProjectFilter(currentAIMasterPath);
-
-        // Filter AI Master projects and add virtual entry if needed
-        data = projectFilter.filterAIMasterProjects(data);
-        if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(data)) {
-          const virtualAIMaster = projectFilter.createVirtualAIMaster();
+        if (currentAIMasterPath) {
+          const virtualAIMaster = createVirtualAIMaster(currentAIMasterPath);
           if (virtualAIMaster) {
             data.unshift(virtualAIMaster);
           }
@@ -180,12 +177,9 @@ export const useProjects = () => {
 
         // Apply AI Master filtering (same as fetchProjects)
         const currentAIMasterPath = currentAIMasterPathRef.current;
-        const projectFilter = createProjectFilter(currentAIMasterPath);
-        freshProjects = projectFilter.filterAIMasterProjects(freshProjects);
-
-        // Add virtual AI Master if needed
-        if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(freshProjects)) {
-          const virtualAIMaster = projectFilter.createVirtualAIMaster();
+        // Add virtual AI Master entry — backend already filters AI Master from the list
+        if (currentAIMasterPath) {
+          const virtualAIMaster = createVirtualAIMaster(currentAIMasterPath);
           if (virtualAIMaster) {
             freshProjects.unshift(virtualAIMaster);
           }
@@ -246,14 +240,11 @@ export const useProjects = () => {
       const hasActive = hasActiveSession(selectedSession, activeSessions);
 
       if (hasActive) {
-        const currentAIMasterPath = currentAIMasterPathRef.current;
-        const projectFilter = createProjectFilter(currentAIMasterPath);
-        const filteredProjects = projectFilter.filterAIMasterProjects(updatedProjects);
         const currentProjects = projectsRef.current;
 
         const isAdditiveUpdate = isUpdateAdditive(
           currentProjects,
-          filteredProjects,
+          updatedProjects,
           selectedProject,
           selectedSession
         );
@@ -263,14 +254,11 @@ export const useProjects = () => {
         }
       }
 
-      // Update projects state with filtered data from WebSocket
+      // Add virtual AI Master entry — backend already filters AI Master from the list
       const currentAIMasterPath = currentAIMasterPathRef.current;
-      const projectFilter = createProjectFilter(currentAIMasterPath);
-      const filteredUpdatedProjects = projectFilter.filterAIMasterProjects(updatedProjects);
-
-      // Add virtual AI Master if needed (same as fetchProjects/refreshProjects)
-      if (currentAIMasterPath && !projectFilter.hasCurrentAIMaster(filteredUpdatedProjects)) {
-        const virtualAIMaster = projectFilter.createVirtualAIMaster();
+      const filteredUpdatedProjects = [...updatedProjects];
+      if (currentAIMasterPath) {
+        const virtualAIMaster = createVirtualAIMaster(currentAIMasterPath);
         if (virtualAIMaster) {
           filteredUpdatedProjects.unshift(virtualAIMaster);
         }
