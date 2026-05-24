@@ -86,7 +86,7 @@ export const useProjects = () => {
           return [];
         }
 
-        let data: ProjectListItem[] = parsed.data;
+        const data: ProjectListItem[] = parsed.data;
 
         // Get current server's AI Master workspace path
         try {
@@ -173,7 +173,7 @@ export const useProjects = () => {
           return [];
         }
 
-        let freshProjects: ProjectListItem[] = parsed.data;
+        const freshProjects: ProjectListItem[] = parsed.data;
 
         // Apply AI Master filtering (same as fetchProjects)
         const currentAIMasterPath = currentAIMasterPathRef.current;

@@ -157,7 +157,6 @@ function resolveToolApproval(requestId: string, decision: ApprovalDecision): voi
 
 // AI Master workspace for file-based permission hooks
 
-
 const FILE_PERMISSION_POLL_INTERVAL_MS = 500;
 
 /**
