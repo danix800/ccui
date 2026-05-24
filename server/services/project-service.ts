@@ -318,6 +318,9 @@ class ProjectService {
     }
 
     // Filter out AI Master projects — they are managed separately via /api/ai-master/workspace
+    // Two-pronged approach:
+    //  1. Exact match via project-config.json registration (handles symlink-resolved paths)
+    //  2. Path suffix match for /.claude-code-ui/ai-master (catches AI Masters from other instances)
     const projectConfig = await loadProjectConfig();
     const aiMasterPaths = new Set(
       Object.values(projectConfig)
@@ -325,9 +328,10 @@ class ProjectService {
         .map((c) => c.originalPath)
         .filter((p): p is string => !!p)
     );
-    if (aiMasterPaths.size > 0) {
-      result = result.filter((p) => !aiMasterPaths.has(p.path));
-    }
+    const AI_MASTER_DIR_SUFFIX = '/.claude-code-ui/ai-master';
+    result = result.filter(
+      (p) => !aiMasterPaths.has(p.path) && !p.path.endsWith(AI_MASTER_DIR_SUFFIX)
+    );
 
     // Update cache
     this.projectCache.set(cacheKey, {
