@@ -53,8 +53,17 @@ export type SessionStatus = (typeof SESSION_STATUS)[keyof typeof SESSION_STATUS]
 export const PORT_RETRY_RANGE = 100;
 
 // AI Master workspace directory - project-level for worktree isolation
-// Uses process.cwd() to support multiple worktrees with independent AI Master configs
-export const AI_MASTER_WORKSPACE = path.join(process.cwd(), '.claude-code-ui', 'ai-master');
+// Resolve symlinks at the .claude-code-ui level to match Claude CLI's realpath behavior.
+// The ai-master/ subdirectory may not exist yet (created by ensureAIMasterWorkspace),
+// but .claude-code-ui/ is created by entrypoint scripts before the server starts.
+const _ccuiDataDir = path.join(process.cwd(), '.claude-code-ui');
+let _resolvedCcuiDataDir: string;
+try {
+  _resolvedCcuiDataDir = fs.realpathSync(_ccuiDataDir);
+} catch {
+  _resolvedCcuiDataDir = _ccuiDataDir;
+}
+export const AI_MASTER_WORKSPACE = path.join(_resolvedCcuiDataDir, 'ai-master');
 
 // Get the server directory path
 export function getServerDir(): string {
