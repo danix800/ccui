@@ -310,6 +310,17 @@ CREATE TABLE IF NOT EXISTS session_turn_reviews (
 CREATE INDEX IF NOT EXISTS idx_turn_reviews_session ON session_turn_reviews(session_id);
 CREATE INDEX IF NOT EXISTS idx_turn_reviews_rating ON session_turn_reviews(rating);
 
+-- Message bookmarks for quick navigation within a session
+CREATE TABLE IF NOT EXISTS message_bookmarks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(session_id, message_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_bookmarks_session ON message_bookmarks(session_id);
+
 -- ══════════════════════════════════════════════════════════════
 -- Harness Engineering Tables
 -- ══════════════════════════════════════════════════════════════
