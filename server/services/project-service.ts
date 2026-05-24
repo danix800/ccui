@@ -11,6 +11,7 @@ import { toProjectListItem } from '@server/adapters/project-list-item';
 import { toSessionListItem } from '@server/adapters/session-list-item';
 import { sessionLinksDb } from '@server/database/knowledge';
 import { harnessDb } from '@server/harness/database/harness-db';
+import { loadProjectConfig } from '@server/projects/config';
 import {
   getProjects as getProjectsData,
   addProjectManually as addProject,
@@ -314,6 +315,18 @@ class ProjectService {
           }
         })
       );
+    }
+
+    // Filter out AI Master projects — they are managed separately via /api/ai-master/workspace
+    const projectConfig = await loadProjectConfig();
+    const aiMasterPaths = new Set(
+      Object.values(projectConfig)
+        .filter((c) => c.isAIMaster)
+        .map((c) => c.originalPath)
+        .filter((p): p is string => !!p)
+    );
+    if (aiMasterPaths.size > 0) {
+      result = result.filter((p) => !aiMasterPaths.has(p.path));
     }
 
     // Update cache
