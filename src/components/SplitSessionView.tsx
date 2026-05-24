@@ -20,6 +20,7 @@ import { usePanelManagement } from '@/hooks/usePanelManagement';
 import { useProjectSessionSync } from '@/hooks/useProjects';
 import { useSplitViewState } from '@/hooks/useSplitViewState';
 
+import type { BookmarkState } from '@/hooks/useBookmarks';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
@@ -83,6 +84,9 @@ interface SplitSessionViewProps {
   externalProjectSelect: ProjectViewModel | null; // Project selected from sidebar
   externalSessionSelect: SessionListItem | null; // Session selected from sidebar
   onExternalSelectHandled: () => void; // Callback to clear the external selection after handling
+
+  // Bookmark state notification
+  onBookmarkStateChange?: (state: BookmarkState | null) => void;
 }
 
 // Minimum panel width in pixels (reserved for future use)
@@ -126,6 +130,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
   externalProjectSelect, // Project selected from sidebar
   externalSessionSelect, // Session selected from sidebar
   onExternalSelectHandled, // Callback to clear the external selection after handling
+  onBookmarkStateChange,
 }) => {
   // Removed unused t from useTranslation
   const containerRef = useRef<HTMLDivElement>(null);
@@ -211,6 +216,7 @@ const SplitSessionView: React.FC<SplitSessionViewProps> = ({
               onShowAllTasks={onShowAllTasks}
               isSplitEnabled={isSplitEnabled}
               onSplitChange={onSplitChange}
+              onBookmarkStateChange={onBookmarkStateChange}
             />
           </ErrorBoundary>
         </div>

@@ -11,7 +11,7 @@
  * No session protection logic is implemented here - it's purely a props bridge.
  */
 
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 import ContentPanels from '@/components/ContentPanels';
 import EmptyProjectScreen from '@/components/EmptyProjectScreen';
@@ -22,6 +22,7 @@ import { useTaskState } from '@/features/taskmaster/hooks/useTaskOperations';
 import { useEditorState } from '@/hooks/useEditorState';
 import { useTerminalState } from '@/hooks/useTerminalState';
 
+import type { BookmarkState } from '@/hooks/useBookmarks';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
@@ -118,6 +119,7 @@ const MainContent: React.FC<MainContentProps> = ({
   const editorState = useEditorState();
   const taskState = useTaskState();
   const terminalState = useTerminalState();
+  const [bookmarkState, setBookmarkState] = useState<BookmarkState | null>(null);
 
   // Listen for terminal toggle events from FAB in ChatInterface
   const handleTerminalToggle = useCallback(() => {
@@ -195,6 +197,7 @@ const MainContent: React.FC<MainContentProps> = ({
             shouldShowTasksTab={taskState.shouldShowTasksTab}
             isMobile={isMobile}
             onMenuClick={onMenuClick}
+            bookmarkState={bookmarkState}
           />
         </div>
       )}
@@ -246,6 +249,7 @@ const MainContent: React.FC<MainContentProps> = ({
             handleShowPRDEditor={taskState.handleShowPRDEditor}
             existingPRDs={taskState.existingPRDs}
             handleRefreshPRDs={taskState.handleRefreshPRDs}
+            onBookmarkStateChange={setBookmarkState}
           />
         </div>
 

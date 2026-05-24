@@ -13,6 +13,7 @@ import GitPanel from '@/features/git/components/GitPanel';
 import TaskList from '@/features/taskmaster/components/TaskList';
 
 import type { PRDFile, Task } from '@/features/taskmaster/types';
+import type { BookmarkState } from '@/hooks/useBookmarks';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { InboundWsEventWithMeta } from '@/utils/websocket';
@@ -85,6 +86,9 @@ interface ContentPanelsProps {
   handleShowPRDEditor?: () => void;
   existingPRDs?: PRDFile[];
   handleRefreshPRDs?: () => void;
+
+  // Bookmark state notification
+  onBookmarkStateChange?: (state: BookmarkState | null) => void;
 }
 
 const ContentPanels: React.FC<ContentPanelsProps> = ({
@@ -130,6 +134,7 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
   handleShowPRDEditor,
   existingPRDs,
   handleRefreshPRDs,
+  onBookmarkStateChange,
 }) => {
   return (
     <>
@@ -167,6 +172,7 @@ const ContentPanels: React.FC<ContentPanelsProps> = ({
             externalProjectSelect={externalProjectSelect}
             externalSessionSelect={externalSessionSelect}
             onExternalSelectHandled={onExternalSelectHandled}
+            onBookmarkStateChange={onBookmarkStateChange}
           />
         </ErrorBoundary>
       </div>

@@ -18,8 +18,8 @@ export interface Bookmark {
 export interface BookmarkState {
   count: number;
   list: Bookmark[];
-  chatMessages: unknown[];
-  onNavigate: (messageId: string) => void;
+  chatMessages: Array<{ id?: string | number; content?: string | unknown }>;
+  onNavigate: (messageId: string, messageIndex?: number) => void;
   onRemove: (messageId: string) => void;
 }
 

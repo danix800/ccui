@@ -55,6 +55,7 @@ import {
 import { useSessionMessages } from '@/features/chat/hooks/useSessionMessages';
 import { useSessionOutline } from '@/features/chat/hooks/useSessionOutline';
 import { PresentationOverlay, usePresentationMode } from '@/features/presentation';
+import { useBookmarks } from '@/hooks/useBookmarks';
 import { useCacheTtl } from '@/hooks/useCacheTtl';
 import { useCanvasState } from '@/hooks/useCanvasState';
 import { useCommandHandling } from '@/hooks/useCommandHandling';
@@ -82,6 +83,7 @@ import { isRecord } from '@shared/utils/record';
 const log = createLogger('ChatInterface');
 
 import type { PendingViewSession, TokenBudget } from '@/features/chat/types';
+import type { BookmarkState } from '@/hooks/useBookmarks';
 import type { DiffInfo } from '@/hooks/useCodeEditor';
 import type { UnifiedImage } from '@/hooks/useImageOperations';
 import type { KnowledgeEntry } from '@/hooks/useKnowledge';
@@ -185,6 +187,9 @@ interface ChatInterfaceProps {
   isFocused?: boolean;
   isSplitEnabled?: boolean;
   onSplitChange?: (enabled: boolean) => void;
+
+  // Bookmark state notification
+  onBookmarkStateChange?: (state: BookmarkState | null) => void;
 }
 
 // Constants
@@ -327,6 +332,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
   isFocused = true,
   isSplitEnabled = false,
   onSplitChange,
+  onBookmarkStateChange,
 }) => {
   const { t } = useTranslation('chat');
   const [input, setInput] = useState<string>(() => {
@@ -400,6 +406,30 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       fetchTurnReviews(currentSessionId);
     }
   }, [currentSessionId, fetchTurnReviews]);
+
+  // Bookmarks
+  const {
+    bookmarks,
+    bookmarkList,
+    toggling: bookmarkToggling,
+    fetchBookmarks,
+    toggleBookmark,
+  } = useBookmarks();
+
+  useEffect(() => {
+    if (currentSessionId) {
+      fetchBookmarks(currentSessionId);
+    }
+  }, [currentSessionId, fetchBookmarks]);
+
+  const handleBookmarkToggle = useCallback(
+    (messageId: string) => {
+      if (currentSessionId) {
+        toggleBookmark(currentSessionId, messageId);
+      }
+    },
+    [currentSessionId, toggleBookmark]
+  );
 
   const [showOutline, setShowOutline] = useState(
     () => localStorage.getItem('showOutline') === 'true'
@@ -687,6 +717,21 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
 
   // isNearBottom derived from virtuoso's atBottomStateChange (replaces scroll-based check)
   const isNearBottom = useCallback(() => !isUserScrolledUp, [isUserScrolledUp]);
+
+  // Notify parent about bookmark state changes
+  useEffect(() => {
+    if (bookmarkList.length > 0) {
+      onBookmarkStateChange?.({
+        count: bookmarkList.length,
+        list: bookmarkList,
+        chatMessages: chatMessages,
+        onNavigate: scrollToMessage,
+        onRemove: handleBookmarkToggle,
+      });
+    } else {
+      onBookmarkStateChange?.(null);
+    }
+  }, [bookmarkList, chatMessages, scrollToMessage, handleBookmarkToggle, onBookmarkStateChange]);
 
   // --- Dynamic defaultItemHeight from localStorage ---
   const [storedItemHeight] = useState(getDefaultItemHeight);
@@ -1874,6 +1919,11 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                               onPreviewImage={handlePreviewImage}
                               onKnowledgeFeedback={handleKnowledgeFeedback}
                               sessionId={selectedSession?.id ?? currentSessionId ?? undefined}
+                              isBookmarked={bookmarks.has(String(message?.id ?? ''))}
+                              bookmarkToggling={
+                                bookmarkToggling[String(message?.id ?? '')] ?? false
+                              }
+                              onBookmarkToggle={handleBookmarkToggle}
                               turnIndex={
                                 isTurnEnd(index) && turnIndexByMessageIndex[index] >= 0
                                   ? turnIndexByMessageIndex[index]
