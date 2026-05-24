@@ -6,6 +6,7 @@ import * as crypto from 'crypto';
 import { promises as fs } from 'fs';
 import * as path from 'path';
 
+import { AI_MASTER_WORKSPACE } from '@server/index/config';
 import { createLogger } from '@server/utils/logger';
 import { isPlainRecord } from '@shared/utils/record';
 
@@ -155,7 +156,7 @@ function resolveToolApproval(requestId: string, decision: ApprovalDecision): voi
 }
 
 // AI Master workspace for file-based permission hooks
-const AI_MASTER_WORKSPACE = path.join(process.cwd(), '.claude-code-ui', 'ai-master');
+
 
 const FILE_PERMISSION_POLL_INTERVAL_MS = 500;
 
