@@ -9,7 +9,9 @@ import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 import { AI_MASTER_WORKSPACE } from '@server/index/config';
+import { updateProjectConfig } from '@server/projects/config';
 import { createLogger } from '@server/utils/logger';
+import { pathToProjectName } from '@shared/utils/project-name';
 
 const log = createLogger(import.meta.url);
 
@@ -94,6 +96,19 @@ export async function ensureAIMasterWorkspace(_PORT: number): Promise<string | n
   const PORT = _PORT;
   try {
     await fsPromises.mkdir(AI_MASTER_WORKSPACE, { recursive: true });
+
+    // Register AI Master in project config so the backend can filter it
+    // from the regular projects list. Uses the resolved path from config.ts.
+    const aiMasterProjectName = pathToProjectName(AI_MASTER_WORKSPACE);
+    await updateProjectConfig((cfg) => {
+      cfg[aiMasterProjectName] = {
+        ...cfg[aiMasterProjectName],
+        originalPath: AI_MASTER_WORKSPACE,
+        isAIMaster: true,
+      };
+      return cfg;
+    });
+    log.info('AI Master registered in project config', { path: AI_MASTER_WORKSPACE });
 
     // Create test-sessions directory for testing purposes
     const testSessionsDir = path.join(path.dirname(AI_MASTER_WORKSPACE), 'test-sessions');
