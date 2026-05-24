@@ -57,6 +57,7 @@ import {
 import appSessionRepository from '@server/repositories/app-session';
 import agentRoutes from '@server/routes/agent';
 import authRoutes from '@server/routes/auth';
+import bookmarksRoutes from '@server/routes/bookmarks';
 import cliAuthRoutes from '@server/routes/cli-auth';
 import codexRoutes from '@server/routes/codex';
 import commandsRoutes from '@server/routes/commands';
@@ -596,6 +597,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Turn Review Routes (protected)
   app.use('/api/turn-reviews', authenticateToken, turnReviewsRoutes);
+
+  // Bookmark Routes (protected)
+  app.use('/api/bookmarks', authenticateToken, bookmarksRoutes);
 
   // Codex API Routes (protected)
   app.use('/api/codex', authenticateToken, codexRoutes);
