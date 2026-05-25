@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { useLoadingProgress } from '@/hooks/useAppUtilities';
 import { api, authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
-import { createVirtualAIMaster } from '@/utils/projectFilter';
 import { isUpdateAdditive, hasActiveSession } from '@/utils/projectUpdateStrategy';
 import {
   AiMasterWorkspaceInfoSchema,
@@ -88,7 +87,7 @@ export const useProjects = () => {
 
         const data: ProjectListItem[] = parsed.data;
 
-        // Get current server's AI Master workspace path
+        // Store AI Master workspace path for reference (used by isAIMasterProject)
         try {
           const aiMasterResponse = await authenticatedFetch('/api/ai-master/workspace');
           if (aiMasterResponse.ok) {
@@ -102,15 +101,6 @@ export const useProjects = () => {
           }
         } catch (_error) {
           // AI Master workspace not ready yet - this is expected on first load
-        }
-
-        // Add virtual AI Master entry — backend already filters AI Master from the list
-        const currentAIMasterPath = currentAIMasterPathRef.current;
-        if (currentAIMasterPath) {
-          const virtualAIMaster = createVirtualAIMaster(currentAIMasterPath);
-          if (virtualAIMaster) {
-            data.unshift(virtualAIMaster);
-          }
         }
 
         // Optimize to preserve object references when data hasn't changed
@@ -175,15 +165,7 @@ export const useProjects = () => {
 
         const freshProjects: ProjectListItem[] = parsed.data;
 
-        // Apply AI Master filtering (same as fetchProjects)
-        const currentAIMasterPath = currentAIMasterPathRef.current;
-        // Add virtual AI Master entry — backend already filters AI Master from the list
-        if (currentAIMasterPath) {
-          const virtualAIMaster = createVirtualAIMaster(currentAIMasterPath);
-          if (virtualAIMaster) {
-            freshProjects.unshift(virtualAIMaster);
-          }
-        }
+        // Backend handles AI Master: keeps current instance (marked virtual), filters others
 
         setProjects((prevProjects: ProjectListItem[]) => {
           const hasChanges =
@@ -254,19 +236,10 @@ export const useProjects = () => {
         }
       }
 
-      // Add virtual AI Master entry — backend already filters AI Master from the list
-      const currentAIMasterPath = currentAIMasterPathRef.current;
-      const filteredUpdatedProjects = [...updatedProjects];
-      if (currentAIMasterPath) {
-        const virtualAIMaster = createVirtualAIMaster(currentAIMasterPath);
-        if (virtualAIMaster) {
-          filteredUpdatedProjects.unshift(virtualAIMaster);
-        }
-      }
+      // Backend handles AI Master: keeps current instance (marked virtual), filters others
+      setProjects(updatedProjects);
 
-      setProjects(filteredUpdatedProjects);
-
-      return { shouldUpdate: true, projects: filteredUpdatedProjects };
+      return { shouldUpdate: true, projects: updatedProjects };
     },
     []
   ); // Using refs and imported utilities

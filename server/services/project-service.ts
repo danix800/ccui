@@ -317,21 +317,32 @@ class ProjectService {
       );
     }
 
-    // Filter out AI Master projects — they are managed separately via /api/ai-master/workspace
-    // Two-pronged approach:
-    //  1. Exact match via project-config.json registration (handles symlink-resolved paths)
-    //  2. Path suffix match for /.claude-code-ui/ai-master (catches AI Masters from other instances)
+    // Handle AI Master projects:
+    // - Current instance's AI Master: keep it with sessions but mark as virtual
+    // - Other instances' AI Masters: filter them out entirely
     const projectConfig = await loadProjectConfig();
-    const aiMasterPaths = new Set(
+    const currentAIMasterPaths = new Set(
       Object.values(projectConfig)
         .filter((c) => c.isAIMaster)
         .map((c) => c.originalPath)
         .filter((p): p is string => !!p)
     );
     const AI_MASTER_DIR_SUFFIX = '/.claude-code-ui/ai-master';
-    result = result.filter(
-      (p) => !aiMasterPaths.has(p.path) && !p.path.endsWith(AI_MASTER_DIR_SUFFIX)
-    );
+    result = result
+      .filter((p) => {
+        // Keep current instance's AI Master
+        if (currentAIMasterPaths.has(p.path)) return true;
+        // Filter other instances' AI Masters by path suffix
+        if (p.path.endsWith(AI_MASTER_DIR_SUFFIX)) return false;
+        return true;
+      })
+      .map((p) => {
+        // Mark current instance's AI Master as virtual with proper display name
+        if (currentAIMasterPaths.has(p.path)) {
+          return { ...p, displayName: 'AI Master', isVirtual: true };
+        }
+        return p;
+      });
 
     // Update cache
     this.projectCache.set(cacheKey, {
