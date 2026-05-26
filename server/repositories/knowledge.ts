@@ -488,12 +488,12 @@ class KnowledgeRepository {
 
     // ── Extraction (Archaeology) stats ──────────────────────────────────
 
-    // Source type breakdown
+    // Source type breakdown (filtered by time window)
     const sourceTypeRows = db
       .prepare(
-        `SELECT source_type, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deprecated' GROUP BY source_type`
+        `SELECT source_type, COUNT(*) as cnt FROM knowledge_entries WHERE status != 'deprecated' AND created_at > datetime('now', ?) GROUP BY source_type`
       )
-      .all() as Array<{ source_type: string; cnt: number }>;
+      .all(daysStr) as Array<{ source_type: string; cnt: number }>;
     const sourceBreakdown: Record<string, number> = {};
     for (const row of sourceTypeRows) {
       sourceBreakdown[row.source_type] = row.cnt;
@@ -510,32 +510,42 @@ class KnowledgeRepository {
     };
 
     try {
-      // totalExtracted — count entries with source_type='extraction',
+      // totalExtracted — count entries with source_type='extraction' within time window,
       // falling back to extraction_progress.extracted_count sum if none found
       // (archaeology agents may save with default source_type='session')
       const extractedRow = db
-        .prepare(`SELECT COUNT(*) as cnt FROM knowledge_entries WHERE source_type = 'extraction'`)
-        .get() as { cnt: number };
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_entries WHERE source_type = 'extraction' AND created_at > datetime('now', ?)`
+        )
+        .get(daysStr) as { cnt: number };
       if (extractedRow.cnt > 0) {
         extraction.totalExtracted = extractedRow.cnt;
       } else {
         const progressSum = db
-          .prepare(`SELECT COALESCE(SUM(extracted_count), 0) as total FROM extraction_progress`)
-          .get() as { total: number };
+          .prepare(
+            `SELECT COALESCE(SUM(extracted_count), 0) as total FROM extraction_progress WHERE last_processed_at > datetime('now', ?)`
+          )
+          .get(daysStr) as { total: number };
         extraction.totalExtracted = progressSum.total;
       }
 
-      // sessionsProcessed + pendingSessions
-      const progressRow = db
-        .prepare(
-          `SELECT
-             COUNT(CASE WHEN processed_up_to > 0 THEN 1 END) as processed,
-             COUNT(CASE WHEN total_messages = 0 OR processed_up_to < total_messages THEN 1 END) as pending
-           FROM extraction_progress`
-        )
-        .get() as { processed: number; pending: number };
-      extraction.sessionsProcessed = progressRow.processed;
-      extraction.pendingSessions = progressRow.pending;
+      // sessionsProcessed (within time window) + pendingSessions (global — always want full count)
+      const processedCount = (
+        db
+          .prepare(
+            `SELECT COUNT(*) as cnt FROM extraction_progress WHERE processed_up_to > 0 AND last_processed_at > datetime('now', ?)`
+          )
+          .get(daysStr) as { cnt: number }
+      ).cnt;
+      const pendingCount = (
+        db
+          .prepare(
+            `SELECT COUNT(*) as cnt FROM extraction_progress WHERE total_messages = 0 OR processed_up_to < total_messages`
+          )
+          .get() as { cnt: number }
+      ).cnt;
+      extraction.sessionsProcessed = processedCount;
+      extraction.pendingSessions = pendingCount;
 
       // survivalRate (entries older than 30 days)
       const survivalRow = db
@@ -551,14 +561,15 @@ class KnowledgeRepository {
       extraction.survivalRate =
         survivalRow.total > 0 ? survivalRow.survived / survivalRow.total : 0;
 
-      // avgCurrentConfidence
+      // avgCurrentConfidence (for extraction entries created within time window)
       const confRow = db
         .prepare(
           `SELECT COALESCE(AVG(confidence), 0) as avg_conf
            FROM knowledge_entries
-           WHERE source_type = 'extraction' AND status = 'active'`
+           WHERE source_type = 'extraction' AND status = 'active'
+             AND created_at > datetime('now', ?)`
         )
-        .get() as { avg_conf: number };
+        .get(daysStr) as { avg_conf: number };
       extraction.avgCurrentConfidence = confRow.avg_conf;
 
       // citationRate — cross-reference extraction entry IDs with injection events
