@@ -60,17 +60,23 @@ const { default: knowledgeLifecycle } = await import('@server/services/knowledge
 const ZERO_STATS = {
   decayed: 0,
   deprecated: 0,
+  resolved: 0,
+  merged: 0,
+  conflictsDetected: 0,
+  normalized: 0,
   purgedDeprecated: 0,
   purgedDeleted: 0,
-  resolved: 0,
 };
 
 const SOME_STATS = {
   decayed: 3,
   deprecated: 1,
+  resolved: 5,
+  merged: 0,
+  conflictsDetected: 0,
+  normalized: 0,
   purgedDeprecated: 2,
   purgedDeleted: 0,
-  resolved: 5,
 };
 
 const CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours

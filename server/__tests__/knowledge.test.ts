@@ -680,9 +680,12 @@ describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
     expect(stats).toEqual({
       decayed: 0,
       deprecated: 0,
+      resolved: 0,
+      merged: 0,
+      conflictsDetected: 0,
+      normalized: 0,
       purgedDeprecated: 0,
       purgedDeleted: 0,
-      resolved: 0,
     });
   });
 
@@ -767,9 +770,12 @@ describe('Layer 1.5 — Cleanup Job (runKnowledgeCleanup)', () => {
     expect(stats2).toEqual({
       decayed: 0,
       deprecated: 0,
+      resolved: 0,
+      merged: 0,
+      conflictsDetected: 0,
+      normalized: 0,
       purgedDeprecated: 0,
       purgedDeleted: 0,
-      resolved: 0,
     });
   });
 });

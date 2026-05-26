@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { db } from '@server/database/connection';
 import { knowledgeDb, sessionLinksDb } from '@server/database/knowledge';
+import { contentSimilarity } from '@server/utils/content-similarity';
 import { createLogger } from '@server/utils/logger';
 
 import type {
@@ -20,18 +21,6 @@ const log = createLogger(import.meta.url);
 
 // Minimum Jaccard similarity to include in warnings
 const SIMILARITY_THRESHOLD = 0.3;
-
-/**
- * Compute a simple content overlap ratio between two strings.
- * Uses word-level Jaccard similarity.
- */
-function contentSimilarity(a: string, b: string): number {
-  const wordsA = new Set(a.toLowerCase().split(/\W+/).filter(Boolean));
-  const wordsB = new Set(b.toLowerCase().split(/\W+/).filter(Boolean));
-  const intersection = new Set([...wordsA].filter((w) => wordsB.has(w)));
-  const union = new Set([...wordsA, ...wordsB]);
-  return union.size === 0 ? 0 : intersection.size / union.size;
-}
 
 export interface SimilarEntry {
   entry: KnowledgeEntry;

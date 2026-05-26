@@ -146,7 +146,11 @@ export type KnowledgeEventType =
   | 'extraction_archaeology'
   | 'feedback_relevance'
   | 'feedback_quality'
-  | 'potential_duplicate';
+  | 'potential_duplicate'
+  // Knowledge hygiene events
+  | 'auto_merge'
+  | 'auto_conflict'
+  | 'normalization';
 
 export interface RecordEventOptions {
   eventType: KnowledgeEventType;
@@ -581,6 +585,44 @@ const knowledgeDb = {
     query += ' WHERE id = ?';
     const result = db.prepare(query).run(...params) as { changes: number };
     return result.changes > 0;
+  },
+
+  // Append a supersedes relationship (merge winner absorbs loser)
+  appendSupersedes: (winnerId: string, loserId: string): void => {
+    const row = db
+      .prepare('SELECT supersedes FROM knowledge_entries WHERE id = ?')
+      .get(winnerId) as { supersedes: string | null } | undefined;
+    const existing: string[] = row?.supersedes ? (JSON.parse(row.supersedes) as string[]) : [];
+    if (!existing.includes(loserId)) {
+      existing.push(loserId);
+      db.prepare(
+        `UPDATE knowledge_entries SET supersedes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+      ).run(JSON.stringify(existing), winnerId);
+    }
+  },
+
+  // Get all active non-seed entries for hygiene scans
+  getActiveNonSeedEntries: (): Array<{
+    id: string;
+    content: string;
+    scope: string;
+    category: string;
+    confidence: number;
+  }> => {
+    return db
+      .prepare(
+        `SELECT id, content, scope, category, confidence
+       FROM knowledge_entries
+       WHERE status = 'active' AND source_type != 'seed'
+       ORDER BY scope, category, confidence DESC`
+      )
+      .all() as Array<{
+      id: string;
+      content: string;
+      scope: string;
+      category: string;
+      confidence: number;
+    }>;
   },
 
   // Full-text search with scope/category filters
@@ -1933,4 +1975,12 @@ export interface KnowledgeDb {
     dates: string[];
     series: Record<string, (number | null)[]>;
   };
+  appendSupersedes: (winnerId: string, loserId: string) => void;
+  getActiveNonSeedEntries: () => Array<{
+    id: string;
+    content: string;
+    scope: string;
+    category: string;
+    confidence: number;
+  }>;
 }
