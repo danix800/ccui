@@ -6,6 +6,7 @@ import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import { createLogger } from '@server/utils/logger';
+import { resolveProjectId } from '@server/utils/project-identity';
 
 import type { KnowledgeCategory, KnowledgeScope, KnowledgeDb } from '@server/database/knowledge';
 import type { Request, Response, Router } from 'express';
@@ -61,7 +62,8 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       category,
       title,
       scope,
-      projectId,
+      projectId: rawProjectId,
+      projectPath,
       branch,
       tags,
       confidence,
@@ -91,9 +93,27 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
       });
       return;
     }
-    if (typeof scope === 'string' && scope.startsWith('project:') && !projectId) {
-      res.status(400).json({ error: 'project_id is required when scope is project-scoped' });
+    if (
+      typeof scope === 'string' &&
+      scope.startsWith('project:') &&
+      !rawProjectId &&
+      !projectPath
+    ) {
+      res
+        .status(400)
+        .json({ error: 'project_id or project_path is required when scope is project-scoped' });
       return;
+    }
+
+    // Resolve projectId: explicit value takes priority, then auto-resolve from projectPath
+    let projectId = rawProjectId;
+    if (!projectId && typeof projectPath === 'string') {
+      try {
+        projectId = resolveProjectId(projectPath);
+        log.debug('Knowledge: resolved projectId from projectPath', { projectPath, projectId });
+      } catch (err) {
+        log.warn('Knowledge: failed to resolve projectId from projectPath', { projectPath, err });
+      }
     }
 
     try {

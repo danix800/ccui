@@ -21,7 +21,7 @@
   },
   {
     "title": "Archaeology Extraction Workflow",
-    "content": "Archaeology Extraction Workflow:\n\n**准备阶段（任务开始前必须执行）**\n\n0. 查看注入的 `<shared-knowledge-catalog>`，对标题相关的条目调用 `mem_get(entry_ids=[...])` 读取完整内容。尤其要读取与考古流程、知识提取质量标准相关的条目，确保对准流程和质量标准。\n\n**执行阶段（每次处理一个会话）**\n\n1. 调用 `arch_pending` 获取待处理会话列表\n2. 选择第一个待处理会话\n3. 调用 `arch_msgs` 分批读取消息（每批 limit=20，避免一次性读取过多）\n4. 阅读消息内容，识别值得持久化的知识类型：pattern/decision/gotcha/preference/fact\n5. 调用 `mem_save` 保存条目（注意 scope 和 project_id 参数的描述，正确设置作用域）\n6. 调用 `arch_mark` 标记进度（使用最后一条消息的 cursor 值）\n7. 暂停，等待用户确认后再处理下一个会话\n\n**注意事项**\n- 每条消息自带 cursor 字段，直接传给 arch_mark\n- 大会话按批次处理（limit=20），每批读完后立即提取，不要连续读多批再提取\n- 不应提取：一次性调试信息、过于具体的修复步骤、会话上下文信息",
+    "content": "Archaeology Extraction Workflow:\n\n**准备阶段（任务开始前必须执行）**\n\n0. 查看注入的 `<shared-knowledge-catalog>`，对标题相关的条目调用 `mem_get(entry_ids=[...])` 读取完整内容。尤其要读取与考古流程、知识提取质量标准相关的条目，确保对准流程和质量标准。\n\n**执行阶段（每次处理一个会话）**\n\n1. 调用 `arch_pending` 获取待处理会话列表\n2. 选择第一个待处理会话\n3. 调用 `arch_msgs` 分批读取消息（每批 limit=20，避免一次性读取过多）\n4. 阅读消息内容，识别值得持久化的知识类型：pattern/decision/gotcha/preference/fact\n5. 调用 `mem_save` 保存条目（使用 `project_path` 参数让后端自动解析项目身份，无需手动提供 `project_id`）\n6. 调用 `arch_mark` 标记进度（使用最后一条消息的 cursor 值）\n7. 暂停，等待用户确认后再处理下一个会话\n\n**注意事项**\n- 每条消息自带 cursor 字段，直接传给 arch_mark\n- 大会话按批次处理（limit=20），每批读完后立即提取，不要连续读多批再提取\n- 不应提取：一次性调试信息、过于具体的修复步骤、会话上下文信息",
     "category": "pattern",
     "scope": "global",
     "tags": ["archaeology", "extraction", "workflow", "knowledge-store"],

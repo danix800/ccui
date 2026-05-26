@@ -82,6 +82,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         evidence: list[str] = [],
         supersedes: list[str] = [],
         project_id: Optional[str] = None,
+        project_path: Optional[str] = None,
         branch: Optional[str] = None,
         source_type: str = "session",
         source_tool: Optional[str] = None,
@@ -113,7 +114,10 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             evidence: File:line references (e.g. ["src/ws.ts:42"])
             supersedes: Entry IDs this replaces
             project_id: Normalized git remote (e.g. "github.com/user/repo").
-                Required when scope is 'project:...'.
+                Required when scope is 'project:...' (unless project_path is provided).
+            project_path: Absolute path to the project directory (e.g. "/Users/me/Sources/my-project").
+                The backend will auto-resolve this to a canonical project_id via git remote.
+                Use this when you don't know the project_id but have the project path.
             branch: Branch name (for scope 'branch:...')
             source_type: 'session' (default) | 'extraction' | 'human'
             source_tool: 'claude-code' | 'codex' | 'opencode' | 'manual'
@@ -134,6 +138,8 @@ def get_tools(url, headers_fn, log_fn) -> dict:
                 }
                 if project_id:
                     payload["projectId"] = project_id
+                if project_path:
+                    payload["projectPath"] = project_path
                 if branch:
                     payload["branch"] = branch
                 if source_tool:

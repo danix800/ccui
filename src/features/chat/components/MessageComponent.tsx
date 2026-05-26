@@ -1312,7 +1312,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
               if (REF_ACTIONS.has(actionName)) {
                 entries = parseKnowledgeToolResult(toolResultObj);
               } else if (SAVE_ACTIONS.has(actionName)) {
-                entries = parseSaveKnowledgeResult(toolResultObj, input);
+                entries = parseSaveKnowledgeResult(toolResultObj, ccui?.params ?? input);
                 variant = 'save';
               }
               if (entries.length > 0) {
