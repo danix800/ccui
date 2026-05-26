@@ -131,7 +131,24 @@ export const ContentPopover: React.FC<{
     el.style.visibility = 'visible';
   }, [show, displayContent, loading]);
 
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelClose = useCallback(() => {
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+  }, []);
+
+  const scheduleClose = useCallback(() => {
+    cancelClose();
+    closeTimeoutRef.current = setTimeout(() => {
+      setShow(false);
+    }, 150);
+  }, [cancelClose]);
+
   const handleEnter = useCallback(() => {
+    cancelClose();
     timeoutRef.current = setTimeout(() => {
       setShow(true);
 
@@ -164,17 +181,18 @@ export const ContentPopover: React.FC<{
         }
       }
     }, 300);
-  }, [canFetch, entryId, fetchedContent]);
+  }, [cancelClose, canFetch, entryId, fetchedContent]);
 
   const handleLeave = useCallback(() => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    setShow(false);
-  }, []);
+    scheduleClose();
+  }, [scheduleClose]);
 
-  // Clean up timeout on unmount
+  // Clean up timeouts on unmount
   useEffect(() => {
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (closeTimeoutRef.current) clearTimeout(closeTimeoutRef.current);
     };
   }, []);
 
@@ -195,6 +213,8 @@ export const ContentPopover: React.FC<{
         createPortal(
           <div
             ref={popoverRef}
+            onMouseEnter={cancelClose}
+            onMouseLeave={scheduleClose}
             style={{ visibility: 'hidden' }}
             className="fixed z-[9999] w-[28rem] max-w-[90vw] overflow-y-auto p-3 rounded-lg shadow-lg border
               bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-600
