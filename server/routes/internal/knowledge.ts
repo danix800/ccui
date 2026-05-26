@@ -4,6 +4,7 @@ import { appSessionDb } from '@server/database/app-sessions';
 import { knowledgeDb } from '@server/database/knowledge';
 import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
+import { consolidateKnowledge } from '@server/services/knowledge-consolidation';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import { createLogger } from '@server/utils/logger';
 import { resolveProjectId } from '@server/utils/project-identity';
@@ -777,6 +778,37 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
         res.json({ success: true, deleted });
       } catch (error) {
         log.error('Knowledge: delete session link error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // ============================================================================
+  // POST /api/internal/knowledge/consolidate — second-order extraction
+  // ============================================================================
+  router.post(
+    '/knowledge/consolidate',
+    localhostOnly,
+    express.json(),
+    async (req: Request, res: Response): Promise<void> => {
+      try {
+        const { scope, category, minEntries, dryRun } = req.body as {
+          scope?: string;
+          category?: string;
+          minEntries?: number;
+          dryRun?: boolean;
+        };
+
+        const result = await consolidateKnowledge({
+          scope,
+          category,
+          minEntries,
+          dryRun,
+        });
+
+        res.json({ success: true, ...result });
+      } catch (error) {
+        log.error('Knowledge consolidation error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }
