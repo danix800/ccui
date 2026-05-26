@@ -89,6 +89,7 @@ function extractAnswersFromResult(
   const answers: Record<string, string> = {};
 
   for (const q of questions) {
+    if (!q.question) continue;
     // Try to find "{question text}" followed by an answer in the result
     // Common formats: "question: answer", "question → answer", etc.
     const escaped = q.question.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
