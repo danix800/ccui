@@ -551,6 +551,64 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         except Exception as e:
             return f"Error deleting knowledge entry: {str(e)}"
 
+    async def consolidate_knowledge(
+        scope: str = "global",
+        category: Optional[str] = None,
+        min_entries: int = 5,
+        dry_run: bool = False,
+    ) -> str:
+        """
+        Consolidate knowledge entries: cluster by shared tags and extract higher-order patterns using LLM.
+        Creates new 'pattern' entries from groups of related facts/decisions.
+
+        Entries with sourceType 'consolidation' are excluded from re-consolidation to avoid recursion.
+        Each cluster needs >= 3 entries sharing >= 2 tags. Max 50 source entries per run.
+
+        Args:
+            scope: Scope to consolidate (default 'global')
+            category: Optional category filter (pattern | decision | gotcha | preference | fact)
+            min_entries: Minimum entries required to attempt consolidation (default 5)
+            dry_run: If true, preview clusters and potential patterns without saving (default false)
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                payload = {"scope": scope, "minEntries": min_entries, "dryRun": dry_run}
+                if category:
+                    payload["category"] = category
+
+                response = await client.post(
+                    f"{url}/api/internal/knowledge/consolidate",
+                    headers=headers_fn(),
+                    json=payload,
+                    timeout=60.0,
+                )
+                if response.status_code == 200:
+                    data = response.json()
+                    clusters = data.get("clustersFound", 0)
+                    created = data.get("patternsCreated", 0)
+                    patterns = data.get("patterns", [])
+
+                    mode = "DRY RUN" if dry_run else "LIVE"
+                    lines = [f"# Knowledge Consolidation ({mode})\n"]
+                    lines.append(f"Clusters found: {clusters}")
+                    lines.append(f"Patterns {'identified' if dry_run else 'created'}: {created}\n")
+
+                    for i, p in enumerate(patterns, 1):
+                        cluster = p.get("cluster", {})
+                        lines.append(f"## Pattern {i}: {p.get('title', 'Untitled')}")
+                        lines.append(f"  Tags: {', '.join(cluster.get('sharedTags', []))}")
+                        lines.append(f"  Source entries: {cluster.get('entryCount', 0)}")
+                        lines.append(f"  Content: {p.get('content', '')}\n")
+
+                    if not patterns:
+                        lines.append("No patterns extracted (LLM found no consolidatable patterns).")
+
+                    return "\n".join(lines)
+                else:
+                    return f"Error: HTTP {response.status_code} — {response.text[:200]}"
+        except Exception as e:
+            return f"Error consolidating knowledge: {str(e)}"
+
     async def knowledge_metrics(days: int = 7) -> str:
         """
         Get knowledge store metrics: inventory, activity, and lifecycle stats.
@@ -622,6 +680,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         "mem_reinforce": reinforce_knowledge,
         "mem_cleanup": cleanup_knowledge,
         "mem_delete": delete_knowledge,
+        "mem_consolidate": consolidate_knowledge,
         "mem_metrics": knowledge_metrics,
     }
 
