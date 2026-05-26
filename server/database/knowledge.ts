@@ -16,7 +16,7 @@ export type KnowledgeScope =
   | `session:${string}`;
 export type KnowledgeCategory = 'pattern' | 'decision' | 'gotcha' | 'preference' | 'fact';
 export type KnowledgeStatus = 'active' | 'deprecated' | 'contested' | 'deleted';
-export type KnowledgeSourceType = 'session' | 'human' | 'extraction' | 'seed';
+export type KnowledgeSourceType = 'session' | 'human' | 'extraction' | 'seed' | 'consolidation';
 
 export interface KnowledgeEntryRow {
   id: string;
@@ -150,7 +150,8 @@ export type KnowledgeEventType =
   // Knowledge hygiene events
   | 'auto_merge'
   | 'auto_conflict'
-  | 'normalization';
+  | 'normalization'
+  | 'consolidation';
 
 export interface RecordEventOptions {
   eventType: KnowledgeEventType;
