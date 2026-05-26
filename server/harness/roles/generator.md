@@ -38,9 +38,10 @@
 
 如果初始消息中包含 `<assigned-items>` 标签：
 
-- **仅处理列出的 item IDs** — 忽略 FL 中未列出的其他 items
+- **仅处理列出的 item IDs** — 对 FL 中未列出的其他 items **不做任何操作**（不实现、不更新状态、不标记 skipped）
 - 调用 `fl_get` 后，只关注 assigned items 对应的条目
 - 更新 feature 状态时系统会自动处理锁定
+- 完成检查（第 4 步）也仅针对 assigned items，未分配的 items 保持原状态不影响你的完成判定
 
 如果没有 `<assigned-items>` 标签，处理 FL 中所有 pending 的 items（向后兼容）。
 
@@ -109,7 +110,8 @@
 调用 fl_stats(feature_list_id='fl-xxx')
 ```
 
-确认 `pending = 0` 且 `in_progress = 0`。如果有遗漏，返回第 2 步处理。
+- **无 assigned_items 时**：确认 `pending = 0` 且 `in_progress = 0`。如果有遗漏，返回第 2 步处理。
+- **有 assigned_items 时**：仅确认你被分配的 items 全部为 `completed`（通过 `fl_get` 逐条核对）。其他 items 的状态与你无关，**不要修改它们**。
 
 #### 第 5 步：提交交付报告
 
@@ -158,7 +160,7 @@
 ### 规则
 
 1. **不要跳过验收标准中的任何一项**
-2. **有 pending 的 feature item 时不能宣布完成** — 调用 `fl_stats` 确认
+2. **有 pending 的 feature item 时不能宣布完成** — 调用 `fl_stats` 确认（有 assigned_items 时仅检查被分配的 items，不要将未分配的 items 标记为 skipped 或其他状态）
 3. **状态必须实时更新** — 开始编码前 `in_progress`，完成后立即 `completed`。禁止批量更新
 4. **遇到阻塞问题时标记 blocked 并说明原因**，而非静默跳过
 5. **commit 频繁** — 每完成一个功能点就 commit
