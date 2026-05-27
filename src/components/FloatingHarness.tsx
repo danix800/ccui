@@ -35,6 +35,7 @@ import type {
   HarnessEvent,
   HarnessReport,
   HarnessSession,
+  ValidationPayload,
 } from '@shared/types/harness';
 import type { CSSProperties } from 'react';
 
@@ -500,6 +501,82 @@ function EvaluationReportSection({
   );
 }
 
+function ValidationReportSection({
+  report,
+  sessions,
+}: {
+  report: HarnessReport;
+  sessions: HarnessSession[];
+}) {
+  const payload = report.payload as ValidationPayload;
+  const session = sessions.find((s) => s.sessionId === report.sessionId);
+  const passCount = payload.testResults?.filter((r) => r.verdict === 'pass').length ?? 0;
+  const total = payload.testResults?.length ?? 0;
+  const allPass = passCount === total && total > 0;
+  return (
+    <div className="border border-gray-200 dark:border-gray-700 rounded-md p-3 space-y-2">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
+            Validation Report
+          </span>
+          <span className="text-[10px] text-gray-400 dark:text-gray-500">
+            {timeAgo(report.createdAt)}
+          </span>
+          {session && (
+            <Badge variant="secondary" className="text-[10px]">
+              {session.role}
+            </Badge>
+          )}
+        </div>
+        <Badge variant={allPass ? 'success' : 'destructive'}>
+          {passCount}/{total} passed
+        </Badge>
+      </div>
+
+      {/* Test results */}
+      {payload.testResults && payload.testResults.length > 0 && (
+        <div className="space-y-1.5">
+          <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Test Results</span>
+          <div className="space-y-1.5">
+            {payload.testResults.map((result, i) => (
+              <div
+                key={result.criterionId ?? i}
+                className="border border-gray-100 dark:border-gray-800 rounded p-2 space-y-0.5"
+              >
+                <div className="flex items-center gap-1.5">
+                  <PassFailIcon status={result.verdict} />
+                  <span className="text-xs font-medium text-gray-700 dark:text-gray-200">
+                    {result.description}
+                  </span>
+                </div>
+                {result.evidence && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400 ml-5">{result.evidence}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Summary */}
+      {payload.summary && (
+        <div className="text-xs text-gray-500 dark:text-gray-400 border-t border-gray-200 dark:border-gray-700 pt-2 mt-2">
+          {payload.summary}
+        </div>
+      )}
+
+      {/* Browser session / app URL */}
+      {(payload.browserSession || payload.appUrl) && (
+        <div className="flex items-center gap-3 text-[10px] text-gray-400 dark:text-gray-500">
+          {payload.browserSession && <span>Session: {payload.browserSession}</span>}
+          {payload.appUrl && <span>URL: {payload.appUrl}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ReportsTab({
   reports,
   cycleSummary,
@@ -511,6 +588,7 @@ export function ReportsTab({
 }) {
   const completions = reports.filter((r) => r.type === 'completion');
   const evaluations = reports.filter((r) => r.type === 'evaluation');
+  const validations = reports.filter((r) => r.type === 'validation');
   return (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto h-full">
       {cycleSummary?.cycleEndedAt && <PGECycleSummaryCard summary={cycleSummary} />}
@@ -519,6 +597,9 @@ export function ReportsTab({
       ))}
       {evaluations.map((r) => (
         <EvaluationReportSection key={r.id} report={r} sessions={sessions} />
+      ))}
+      {validations.map((r) => (
+        <ValidationReportSection key={r.id} report={r} sessions={sessions} />
       ))}
       {reports.length === 0 && (
         <div className="text-center text-xs text-gray-400 dark:text-gray-500 py-8">
