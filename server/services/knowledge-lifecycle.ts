@@ -1,5 +1,5 @@
 import { knowledgeDb, type KnowledgeDb } from '@server/database/knowledge';
-import { runKnowledgeCleanup } from '@server/jobs/knowledge-cleanup';
+import { runKnowledgeCleanup, type CleanupStats } from '@server/jobs/knowledge-cleanup';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { createLogger } from '@server/utils/logger';
 
@@ -14,13 +14,7 @@ const LAST_CLEANUP_KEY = 'last_cleanup_at';
 interface CleanupStatus {
   lastRunAt: number | null;
   lastRunResult: 'success' | 'error' | null;
-  lastRunStats: {
-    decayed: number;
-    deprecated: number;
-    purgedDeprecated: number;
-    purgedDeleted: number;
-    resolved: number;
-  } | null;
+  lastRunStats: CleanupStats | null;
   lastRunDurationMs: number | null;
   nextRunAt: number;
   isRunning: boolean;

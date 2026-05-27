@@ -1200,6 +1200,12 @@ const knowledgeDb = {
       autoExtractedCount: number;
       manualCount: number;
     };
+    hygiene: {
+      consolidationCount: number;
+      mergesLast24h: number;
+      conflictsLast24h: number;
+      normalizationsLast24h: number;
+    };
   } => {
     const daysStr = String(days);
 
@@ -1305,6 +1311,36 @@ const knowledgeDb = {
         .get() as { cnt: number }
     ).cnt;
 
+    // --- Hygiene ---
+    const consolidationCount = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_entries WHERE source_type = 'consolidation' AND status = 'active'`
+        )
+        .get() as { cnt: number }
+    ).cnt;
+    const mergesLast24h = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_events WHERE event_type = 'auto_merge' AND created_at > datetime('now', '-1 day')`
+        )
+        .get() as { cnt: number }
+    ).cnt;
+    const conflictsLast24h = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_events WHERE event_type = 'auto_conflict' AND created_at > datetime('now', '-1 day')`
+        )
+        .get() as { cnt: number }
+    ).cnt;
+    const normalizationsLast24h = (
+      db
+        .prepare(
+          `SELECT COUNT(*) as cnt FROM knowledge_events WHERE event_type = 'normalization' AND created_at > datetime('now', '-1 day')`
+        )
+        .get() as { cnt: number }
+    ).cnt;
+
     const toRecord = (rows: { cnt: number }[], key: string): Record<string, number> => {
       const result: Record<string, number> = {};
       for (const row of rows) {
@@ -1339,6 +1375,12 @@ const knowledgeDb = {
         contestedCount,
         autoExtractedCount,
         manualCount,
+      },
+      hygiene: {
+        consolidationCount,
+        mergesLast24h,
+        conflictsLast24h,
+        normalizationsLast24h,
       },
     };
   },
@@ -1616,6 +1658,37 @@ const knowledgeDb = {
           (
             db
               .prepare(`SELECT COUNT(*) as v FROM knowledge_entries WHERE status != 'deleted'`)
+              .get() as { v: number }
+          ).v,
+        ],
+        // ── Hygiene metrics ──
+        [
+          'consolidation_count',
+          (
+            db
+              .prepare(
+                `SELECT COUNT(*) as v FROM knowledge_entries WHERE source_type = 'consolidation' AND status = 'active'`
+              )
+              .get() as { v: number }
+          ).v,
+        ],
+        [
+          'merge_count_24h',
+          (
+            db
+              .prepare(
+                `SELECT COUNT(*) as v FROM knowledge_events WHERE event_type = 'auto_merge' AND created_at > datetime('now', '-1 day')`
+              )
+              .get() as { v: number }
+          ).v,
+        ],
+        [
+          'conflict_count_24h',
+          (
+            db
+              .prepare(
+                `SELECT COUNT(*) as v FROM knowledge_events WHERE event_type = 'auto_conflict' AND created_at > datetime('now', '-1 day')`
+              )
               .get() as { v: number }
           ).v,
         ],

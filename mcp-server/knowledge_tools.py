@@ -664,6 +664,15 @@ def get_tools(url, headers_fn, log_fn) -> dict:
                     lines.append(f"  Auto-extracted: {lc.get('autoExtractedCount', 0)}")
                     lines.append(f"  Manual saves: {lc.get('manualCount', 0)}")
 
+                    # Hygiene
+                    hy = d.get("hygiene", {})
+                    if hy:
+                        lines.append(f"\n## Hygiene")
+                        lines.append(f"  Consolidation entries: {hy.get('consolidationCount', 0)}")
+                        lines.append(f"  Merges (24h): {hy.get('mergesLast24h', 0)}")
+                        lines.append(f"  Conflicts (24h): {hy.get('conflictsLast24h', 0)}")
+                        lines.append(f"  Normalizations (24h): {hy.get('normalizationsLast24h', 0)}")
+
                     return "\n".join(lines)
                 else:
                     return f"Error: HTTP {response.status_code} — {response.text[:200]}"
