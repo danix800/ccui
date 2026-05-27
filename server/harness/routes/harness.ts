@@ -156,7 +156,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   );
 
-  // POST /harness/feature-lists/:id/criteria — Add/replace validation criteria
+  // POST /harness/feature-lists/:id/criteria — Append validation criteria
   router.post(
     '/harness/feature-lists/:id/criteria',
     localhostOnly,
@@ -164,18 +164,18 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     (req: Request, res: Response) => {
       try {
         const { id } = req.params;
-        const { criteria } = req.body;
+        const { criteria, featureId } = req.body;
         if (!criteria || !Array.isArray(criteria)) {
           return res.status(400).json({ error: 'criteria[] is required' });
         }
-        harnessDb.updateCriteria(id, criteria);
-        res.json({ success: true, criteriaCount: criteria.length });
+        const total = harnessDb.addCriteria(id, criteria, featureId);
+        res.json({ success: true, criteriaCount: total });
       } catch (error) {
         const msg = (error as Error).message;
         if (msg.includes('not found')) {
           return res.status(404).json({ error: msg });
         }
-        log.error('update criteria error', { err: error });
+        log.error('add criteria error', { err: error });
         res.status(500).json({ error: msg });
       }
     }

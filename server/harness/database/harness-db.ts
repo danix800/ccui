@@ -607,17 +607,52 @@ export const harnessDb = {
     return this.getFeatureList(listRow.id);
   },
 
-  /** Update validation criteria for a feature list. */
-  updateCriteria(listId: string, criteria: Criterion[]): void {
-    const result = db
-      .prepare(
-        'UPDATE feature_lists SET validation_criteria = ? WHERE id = ? AND deleted_at IS NULL'
-      )
-      .run(JSON.stringify(criteria), listId) as RunResult;
-    if (result.changes === 0) {
+  /** Append validation criteria to a feature list (FL-level) or feature item (item-level). */
+  addCriteria(listId: string, criteria: Criterion[], featureId?: string): number {
+    if (featureId) {
+      // Item-level: append to feature_items.acceptance_criteria
+      const row = db
+        .prepare(
+          'SELECT acceptance_criteria FROM feature_items WHERE id = ? AND feature_list_id = ? AND deleted_at IS NULL'
+        )
+        .get(featureId, listId) as { acceptance_criteria: string | null } | undefined;
+      if (!row) {
+        throw new Error(`Feature item "${featureId}" not found in list "${listId}"`);
+      }
+      const existing = parseCriteria(row.acceptance_criteria) ?? [];
+      const existingIds = new Set(existing.map((c) => c.id));
+      const merged = [...existing, ...criteria.filter((c) => !existingIds.has(c.id))];
+      db.prepare(
+        'UPDATE feature_items SET acceptance_criteria = ? WHERE id = ? AND feature_list_id = ? AND deleted_at IS NULL'
+      ).run(JSON.stringify(merged), featureId, listId);
+      log.info('item-level criteria appended', {
+        featureId,
+        listId,
+        added: merged.length - existing.length,
+        total: merged.length,
+      });
+      return merged.length;
+    }
+
+    // FL-level: append to feature_lists.validation_criteria
+    const row = db
+      .prepare('SELECT validation_criteria FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
+      .get(listId) as { validation_criteria: string | null } | undefined;
+    if (!row) {
       throw new Error(`Feature list "${listId}" not found`);
     }
-    log.info('validation criteria updated', { listId, criteriaCount: criteria.length });
+    const existing = parseCriteria(row.validation_criteria) ?? [];
+    const existingIds = new Set(existing.map((c) => c.id));
+    const merged = [...existing, ...criteria.filter((c) => !existingIds.has(c.id))];
+    db.prepare(
+      'UPDATE feature_lists SET validation_criteria = ? WHERE id = ? AND deleted_at IS NULL'
+    ).run(JSON.stringify(merged), listId);
+    log.info('FL-level criteria appended', {
+      listId,
+      added: merged.length - existing.length,
+      total: merged.length,
+    });
+    return merged.length;
   },
 
   /** Get validation criteria for a feature list. */
