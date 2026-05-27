@@ -469,6 +469,29 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           error: `invalid recommendation: '${recommendation}'. must be one of: ${[...VALID_RECOMMENDATIONS].join(', ')}`,
         });
       }
+      // Coverage validation: warn if evaluation is missing criteria results
+      if (type === 'evaluation' && featureListId) {
+        try {
+          const criteria = harnessDb.getCriteria(featureListId);
+          if (criteria && criteria.length > 0) {
+            const results = (payload as Record<string, unknown>).criteriaResults as
+              | Array<{ criterionId: string }>
+              | undefined;
+            const coveredIds = new Set((results ?? []).map((r) => r.criterionId));
+            const missing = criteria.filter((c) => !coveredIds.has(c.id));
+            if (missing.length > 0) {
+              log.warn('evaluation report missing criteria coverage', {
+                featureListId,
+                missingCriteria: missing.map((c) => c.id),
+                coveredCount: coveredIds.size,
+                totalCount: criteria.length,
+              });
+            }
+          }
+        } catch (err) {
+          log.warn('criteria coverage check failed', { err });
+        }
+      }
       const normalizedPayload =
         type === 'completion'
           ? normalizeCompletionPayload(payload as Record<string, unknown>)
