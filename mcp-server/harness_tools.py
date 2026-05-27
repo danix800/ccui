@@ -234,6 +234,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         brief: Optional[str] = None,
         scope_files: Optional[list[str]] = None,
         project_path: Optional[str] = None,
+        validation_criteria: Optional[list[dict]] = None,
+        max_iterations: Optional[int] = None,
     ) -> str:
         """
         Create a feature list to track implementation progress.
@@ -248,6 +250,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             brief: Optional FL-level task brief (goal, context, constraints).
             scope_files: Optional FL-level list of relevant file paths.
             project_path: Optional project path for context
+            validation_criteria: Optional list of validation criteria dicts with 'id', 'description', and optional 'type' ('automated'|'behavioral')
+            max_iterations: Optional max auto-heal iterations (default 3)
         """
         try:
             if not session_id or not session_id.strip():
@@ -289,6 +293,10 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 body["brief"] = brief
             if scope_files is not None:
                 body["scopeFiles"] = scope_files
+            if validation_criteria is not None:
+                body["validationCriteria"] = validation_criteria
+            if max_iterations is not None:
+                body["maxIterations"] = max_iterations
             async with httpx.AsyncClient() as client:
                 response = await client.post(
                     f"{claude_code_ui_url}/api/internal/harness/feature-lists",
@@ -302,6 +310,40 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     return f"Feature list created!\n\nList ID: {list_id}\nName: {name}\nSession: {session_id}\nFeatures: {item_count} items\n\nUse get_feature_list or get_feature_stats to check progress."
                 else:
                     return f"Error creating feature list: HTTP {response.status_code} - {response.text}"
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    async def add_criteria(
+        feature_list_id: str,
+        criteria: list[dict],
+    ) -> str:
+        """
+        Add or replace validation criteria for an existing feature list.
+
+        Each criterion has an 'id' and 'description', and an optional 'type' ('automated'|'behavioral').
+        Criteria are used by the Evaluator to verify Generator work.
+
+        Args:
+            feature_list_id: The feature list ID (e.g. 'fl-abc123').
+            criteria: List of criterion dicts: [{id, description, type?}, ...]
+        """
+        validation_err = await _validate_feature_list(feature_list_id)
+        if validation_err:
+            return validation_err
+
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/criteria",
+                    json={"criteria": criteria},
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code == 200:
+                    count = response.json().get("criteriaCount", len(criteria))
+                    return f"Validation criteria updated for {feature_list_id}.\nCriteria count: {count}"
+                else:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
         except Exception as e:
             return f"Error: {str(e)}"
 
@@ -1486,6 +1528,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         "fl_update": update_feature,
         "fl_get": get_feature_list,
         "fl_stats": get_feature_stats,
+        "fl_add_criteria": add_criteria,
         "report_gen": submit_completion,
         "report_eval": submit_evaluation,
         "get_report": get_report,

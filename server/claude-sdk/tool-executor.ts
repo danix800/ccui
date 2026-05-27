@@ -96,6 +96,7 @@ const HARNESS_SESSION_TOOLS = [
   'ccui_action(fl_update)',
   'ccui_action(fl_get)',
   'ccui_action(fl_stats)',
+  'ccui_action(fl_add_criteria)',
   'ccui_action(report_gen)',
   'ccui_action(report_eval)',
   'ccui_action(get_report)',

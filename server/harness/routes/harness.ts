@@ -53,6 +53,8 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           budgetClass,
           scopeFiles,
           features,
+          validationCriteria,
+          maxIterations,
         } = req.body;
         if (!id || !sessionId || !name || !features || !Array.isArray(features)) {
           return res
@@ -75,6 +77,8 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           brief,
           budgetClass,
           scopeFiles,
+          validationCriteria,
+          maxIterations,
           features,
         });
         res.status(201).json({ success: true, data: list });
@@ -148,6 +152,31 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       } catch (error) {
         log.error('get feature lists by session error', { err: error });
         res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // POST /harness/feature-lists/:id/criteria — Add/replace validation criteria
+  router.post(
+    '/harness/feature-lists/:id/criteria',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const { criteria } = req.body;
+        if (!criteria || !Array.isArray(criteria)) {
+          return res.status(400).json({ error: 'criteria[] is required' });
+        }
+        harnessDb.updateCriteria(id, criteria);
+        res.json({ success: true, criteriaCount: criteria.length });
+      } catch (error) {
+        const msg = (error as Error).message;
+        if (msg.includes('not found')) {
+          return res.status(404).json({ error: msg });
+        }
+        log.error('update criteria error', { err: error });
+        res.status(500).json({ error: msg });
       }
     }
   );
