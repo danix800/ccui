@@ -32,6 +32,8 @@ export interface FeatureList {
   brief: string | null;
   budgetClass: string | null;
   scopeFiles: string[] | null;
+  validationCriteria?: Criterion[];
+  maxIterations?: number;
   createdAt: string;
   items: FeatureItem[];
 }
@@ -74,6 +76,7 @@ export interface CompletionPayload {
   };
   outputs: string[];
   knownIssues: string[];
+  handoff?: HandoffReport;
 }
 
 export interface EvaluationPayload {
@@ -96,6 +99,7 @@ export interface EvaluationPayload {
     findings: EvaluatorIssue[];
   };
   summary: string;
+  criteriaResults?: CriterionResult[];
 }
 
 export interface EvaluatorIssue {
@@ -105,6 +109,37 @@ export interface EvaluatorIssue {
   line: number;
   description: string;
   suggestion: string;
+}
+
+// --- Validation Contract types ---
+
+export interface Criterion {
+  id: string;
+  description: string;
+  type?: 'automated' | 'behavioral'; // FL-level only; item-level omits type
+}
+
+export interface CriterionResult {
+  criterionId: string;
+  description: string;
+  verdict: 'pass' | 'fail';
+  evidence: string;
+  featureId?: string; // for item-level criteria
+}
+
+// --- Structured Handoff types ---
+
+export interface CommandRecord {
+  command: string;
+  exitCode: number;
+  summary: string;
+}
+
+export interface HandoffReport {
+  completedWork: string[];
+  undoneWork: string[];
+  commandsRun: CommandRecord[];
+  discoveredIssues: string[];
 }
 
 // ── Harness Sessions ──
@@ -134,7 +169,9 @@ export type HarnessEventType =
   | 'approved'
   | 'session_timeout'
   | 'dependency_added'
-  | 'dependency_resolved';
+  | 'dependency_resolved'
+  | 'auto_heal_triggered'
+  | 'max_iterations_reached';
 
 export interface HarnessEvent {
   id: number;
