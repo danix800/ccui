@@ -1747,9 +1747,10 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             feature_list_id: Optional feature list ID.
         """
         try:
-            if not feature_list_id:
-                try:
-                    async with httpx.AsyncClient() as client:
+            report_id = f"rpt-{uuid.uuid4().hex[:12]}"
+            async with httpx.AsyncClient() as client:
+                if not feature_list_id:
+                    try:
                         session_resp = await client.get(
                             f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
                             headers=get_headers(),
@@ -1758,11 +1759,9 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         if session_resp.status_code == 200:
                             session_data = session_resp.json().get("data", {})
                             feature_list_id = session_data.get("featureListId")
-                except Exception:
-                    pass
+                    except Exception:
+                        pass
 
-            report_id = f"rpt-{uuid.uuid4().hex[:12]}"
-            async with httpx.AsyncClient() as client:
                 response = await client.post(
                     f"{claude_code_ui_url}/api/internal/harness/reports",
                     json={
