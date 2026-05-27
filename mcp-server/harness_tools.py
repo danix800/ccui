@@ -1408,10 +1408,23 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         resolved_project_path = project_path or os.getcwd()
         resolved_task = task or "\u8bf7\u8bc4\u5ba1 Generator \u7684\u5b9e\u73b0\u3002"
 
+        # Fetch validation criteria from the feature list
+        criteria_tag = ""
+        try:
+            fl_data = await _get_feature_list_data(feature_list_id)
+            if fl_data:
+                criteria = fl_data.get("validationCriteria")
+                if criteria:
+                    criteria_json = json.dumps(criteria, ensure_ascii=False, indent=2)
+                    criteria_tag = f"\n<validation-criteria>\n{criteria_json}\n</validation-criteria>\n"
+        except Exception as e:
+            log(f"Warning: failed to fetch validation criteria: {e}")
+
         initial_message = (
             f"<role>evaluator</role>\n"
             f"<feature-list>{feature_list_id}</feature-list>\n"
-            f"<generator-session>{generator_session_id}</generator-session>\n\n"
+            f"<generator-session>{generator_session_id}</generator-session>\n"
+            f"{criteria_tag}\n"
             f"{resolved_task}"
         )
 
