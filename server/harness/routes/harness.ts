@@ -8,6 +8,7 @@ import { createLogger } from '@server/utils/logger';
 import type {
   DependencyEntityType,
   FeatureStatus,
+  HarnessEventType,
   HarnessSessionStatus,
   Recommendation,
   ReportType,
@@ -24,6 +25,22 @@ const VALID_FEATURE_STATUSES = new Set([
   'completed',
   'blocked',
   'skipped',
+]);
+const VALID_EVENT_TYPES = new Set<HarnessEventType>([
+  'feature_list_created',
+  'generator_started',
+  'completion_submitted',
+  'evaluator_started',
+  'evaluation_submitted',
+  'validator_started',
+  'validation_submitted',
+  'iteration_requested',
+  'approved',
+  'session_timeout',
+  'dependency_added',
+  'dependency_resolved',
+  'auto_heal_triggered',
+  'max_iterations_reached',
 ]);
 
 interface HarnessDependencies {
@@ -701,6 +718,11 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       const { featureListId, eventType, sessionId, payload } = req.body;
       if (!featureListId || !eventType) {
         return res.status(400).json({ error: 'featureListId and eventType are required' });
+      }
+      if (!VALID_EVENT_TYPES.has(eventType as HarnessEventType)) {
+        return res.status(400).json({
+          error: `invalid eventType: '${eventType}'. must be one of: ${[...VALID_EVENT_TYPES].join(', ')}`,
+        });
       }
       const event = harnessDb.createEvent({
         featureListId,
