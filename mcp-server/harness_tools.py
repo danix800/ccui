@@ -1277,14 +1277,13 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 # Count existing generator sessions for this FL
                 async with httpx.AsyncClient() as client:
                     sessions_resp = await client.get(
-                        f"{claude_code_ui_url}/api/internal/harness/sessions",
-                        params={"featureListId": feature_list_id, "role": "generator"},
+                        f"{claude_code_ui_url}/api/internal/harness/sessions/by-feature-list/{feature_list_id}",
                         headers=get_headers(),
                         timeout=10.0,
                     )
                     if sessions_resp.status_code == 200:
                         sessions = sessions_resp.json().get("data", [])
-                        iteration_count = len(sessions)
+                        iteration_count = len([s for s in sessions if s.get("role") == "generator"])
                         if iteration_count >= max_iterations:
                             # Emit max_iterations_reached event
                             try:
