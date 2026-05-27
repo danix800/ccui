@@ -128,7 +128,15 @@
       "test": "pass"
     },
     "outputs": ["file1.ts", "file2.ts"],
-    "knownIssues": []
+    "knownIssues": [],
+    "handoff": {
+      "completedWork": ["完成的工作1", "完成的工作2"],
+      "undoneWork": ["未完成的工作（如有）"],
+      "commandsRun": [
+        {"command": "npm run check", "exitCode": 0, "summary": "All checks passed"}
+      ],
+      "discoveredIssues": ["发现但未修复的问题（如有）"]
+    }
   },
   feature_list_id='fl-xxx'
 )
@@ -142,6 +150,11 @@
 - `selfEvaluation` — **必填对象**，必须运行项目质量检查（`npm run check`）并按检查项逐一报告 `"pass"` / `"fail"` / `"skip"`；不可省略
 - `outputs` — **字符串数组**，列出所有修改或新建的文件路径；不可为字符串
 - `knownIssues` — **字符串数组**，列出已知但未解决的问题；无问题时填 `[]`，不可为字符串
+- `handoff` — **结构化交接报告**，用于 Evaluator 和下一轮 Generator 参考：
+  - `completedWork` — 已完成的工作项列表
+  - `undoneWork` — 未完成的工作项列表（可为空）
+  - `commandsRun` — 执行过的命令记录 `{command, exitCode, summary}`
+  - `discoveredIssues` — 发现但未修复的问题
 
 #### 第 6 步：回调 Planner
 
