@@ -67,7 +67,7 @@ describe('CopyButton', () => {
   it('applies message variant class', () => {
     const { container } = render(<CopyButton text="hello" variant="message" />);
     const btn = container.querySelector('button')!;
-    expect(btn.className).toContain('p-1.5');
+    expect(btn.className).toContain('p-1');
   });
 
   it('applies user variant class', () => {
@@ -79,7 +79,7 @@ describe('CopyButton', () => {
   it('applies ghost variant class', () => {
     const { container } = render(<CopyButton text="hello" variant="ghost" />);
     const btn = container.querySelector('button')!;
-    expect(btn.className).toContain('p-1.5');
+    expect(btn.className).toContain('p-1');
   });
 
   it('applies additional className prop', () => {

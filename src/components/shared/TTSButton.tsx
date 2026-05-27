@@ -93,7 +93,7 @@ const TTSButton: React.FC<TTSButtonProps> = ({ contentId, text, className = '' }
     <button
       type="button"
       onClick={handleClick}
-      className={`p-1.5 rounded-md transition-all ${
+      className={`p-1 rounded-md transition-all ${
         isActive
           ? 'text-blue-500 dark:text-blue-400 !opacity-100'
           : 'text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'

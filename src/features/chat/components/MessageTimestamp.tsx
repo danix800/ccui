@@ -121,7 +121,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
             )}
           </span>
         </MessageMetadataTooltip>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           {/* Turn review buttons — visible on hover */}
           {hasTurnReview && !showInput && (
             <>
@@ -129,18 +129,22 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
                 // Already reviewed: show colored icon + delete button
                 <>
                   {turnReview.rating === 'good' ? (
-                    <ThumbsUp className="w-3 h-3 text-green-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <span className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity">
+                      <ThumbsUp className="w-3.5 h-3.5 text-green-500" />
+                    </span>
                   ) : (
-                    <ThumbsDown className="w-3 h-3 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                    <span className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity">
+                      <ThumbsDown className="w-3.5 h-3.5 text-red-500" />
+                    </span>
                   )}
                   {onTurnReviewDelete && (
                     <button
                       onClick={() => onTurnReviewDelete(turnIndex!)}
                       disabled={turnReviewSubmitting}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-30"
+                      className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-30"
                       title={t('turnReview.removeReview')}
                     >
-                      <X className="w-3 h-3" />
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </>
@@ -150,18 +154,18 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
                   <button
                     onClick={() => handleRate('good')}
                     disabled={turnReviewSubmitting}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-green-500 dark:hover:text-green-400 disabled:opacity-30"
+                    className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-green-500 dark:hover:text-green-400 disabled:opacity-30"
                     title={t('turnReview.good')}
                   >
-                    <ThumbsUp className="w-3 h-3" />
+                    <ThumbsUp className="w-3.5 h-3.5" />
                   </button>
                   <button
                     onClick={() => handleRate('poor')}
                     disabled={turnReviewSubmitting}
-                    className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-30"
+                    className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-30"
                     title={t('turnReview.poor')}
                   >
-                    <ThumbsDown className="w-3 h-3" />
+                    <ThumbsDown className="w-3.5 h-3.5" />
                   </button>
                 </>
               )}
@@ -171,7 +175,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
             <Link
               to={`/session/${jumpLink}`}
               title="Jump to session"
-              className="opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-blue-500 dark:hover:text-blue-400"
+              className="p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity text-gray-400 hover:text-blue-500 dark:hover:text-blue-400"
             >
               <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -205,7 +209,7 @@ const MessageTimestamp: React.FC<MessageTimestampProps> = ({
               type="button"
               onClick={onBookmarkToggle}
               disabled={bookmarkToggling}
-              className={`transition-all ${
+              className={`p-1 rounded-md transition-all ${
                 isBookmarked
                   ? 'text-blue-500 dark:text-blue-400 opacity-100'
                   : 'text-gray-400 dark:text-gray-500 opacity-0 group-hover:opacity-100 hover:text-gray-600 dark:hover:text-gray-300'
