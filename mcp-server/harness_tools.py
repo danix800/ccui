@@ -1615,6 +1615,228 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         except Exception as e:
             return f"Error: {str(e)}"
 
+    async def create_validator(
+        feature_list_id: str,
+        evaluator_session_id: str,
+        test_plan: list[dict],
+        app_url: Optional[str] = None,
+        project_path: Optional[str] = None,
+        model: str = "claude-opus-4-6",
+        permission_mode: str = "bypass_all",
+        parent_app_session_id: Optional[str] = None,
+        parent_project_path: Optional[str] = None,
+    ) -> str:
+        """
+        Create a Validator session for browser E2E testing.
+
+        Spawned by Evaluator to validate behavioral criteria requiring browser interaction.
+
+        Args:
+            feature_list_id: Required. The feature list being validated.
+            evaluator_session_id: Required. The Evaluator session that dispatched this Validator.
+            test_plan: Required. List of test cases derived from criteria.
+                Each item: {"criterionId": "vc-3", "description": "...", "steps": ["..."], "expected": "..."}
+            app_url: Optional application URL to test against.
+            project_path: Project path. Defaults to current working directory.
+            model: Model to use. Default: claude-opus-4-6.
+            permission_mode: Default: bypass_all (browser interaction requires full access).
+            parent_app_session_id: Evaluator's session ID (for callback).
+            parent_project_path: Evaluator's project path (for callback).
+        """
+        validation_err = await _validate_feature_list(feature_list_id)
+        if validation_err:
+            return validation_err
+
+        resolved_project_path = project_path or os.getcwd()
+
+        # Build test plan tag
+        test_plan_json = json.dumps(test_plan, ensure_ascii=False, indent=2)
+        test_plan_tag = f"\n<validation-test-plan>\n{test_plan_json}\n</validation-test-plan>\n"
+
+        app_url_info = ""
+        if app_url:
+            app_url_info = f"\nApplication URL: {app_url}\n"
+
+        initial_message = (
+            f"<role>validator</role>\n"
+            f"<feature-list>{feature_list_id}</feature-list>\n"
+            f"{test_plan_tag}"
+            f"{app_url_info}\n"
+            f"请按照测试计划逐条执行浏览器 E2E 验证。Evaluator session: {evaluator_session_id}"
+        )
+
+        if parent_app_session_id and parent_project_path:
+            initial_message += (
+                "\n<system-reminder>\n"
+                f"<!-- session-identity:parent session={parent_app_session_id} project={parent_project_path} -->\n"
+                f"When done, reply via send_msg(project_path=\"{parent_project_path}\", "
+                f"app_session_id=\"{parent_app_session_id}\", message=<summary>).\n"
+                "<!-- sender-type:session -->\n"
+                "</system-reminder>"
+            )
+
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{claude_code_ui_url}/api/internal/sessions/create",
+                    headers=get_headers(),
+                    json={
+                        "projectPath": resolved_project_path,
+                        "message": initial_message,
+                        "model": model,
+                        "permissionPolicy": {"mode": permission_mode},
+                        "fromProjectPath": os.getcwd(),
+                    },
+                    timeout=30.0,
+                )
+
+                if response.status_code != 200:
+                    return f"Error creating Validator session: HTTP {response.status_code} - {response.text}"
+
+                data = response.json()
+                request_id = data.get("requestId")
+                session_id = data.get("sessionId")
+
+                if not session_id and request_id:
+                    session_id = await _poll_session_id(client, request_id)
+
+                # Record validator_started event
+                if session_id and feature_list_id:
+                    try:
+                        await client.post(
+                            f"{claude_code_ui_url}/api/internal/harness/events",
+                            json={
+                                "featureListId": feature_list_id,
+                                "eventType": "validator_started",
+                                "sessionId": session_id,
+                                "payload": {
+                                    "evaluatorSessionId": evaluator_session_id,
+                                    "testCaseCount": len(test_plan),
+                                },
+                            },
+                            headers=get_headers(),
+                            timeout=10.0,
+                        )
+                    except Exception:
+                        pass
+
+                return (
+                    f"Validator session created!\n\n"
+                    f"Request ID: {request_id}\n"
+                    f"Session ID: {session_id or 'pending'}\n"
+                    f"Feature List: {feature_list_id}\n"
+                    f"Evaluator: {evaluator_session_id}\n"
+                    f"Test Cases: {len(test_plan)}\n"
+                    f"Project: {resolved_project_path}\n"
+                    f"Model: {model}"
+                )
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    async def submit_validation(
+        session_id: str,
+        payload: dict,
+        feature_list_id: Optional[str] = None,
+    ) -> str:
+        """
+        Submit a validation report with browser E2E test results.
+
+        Args:
+            session_id: Validator's own session ID.
+            payload: ValidationPayload — must contain testResults, summary, browserSession, appUrl, evaluatorSessionId.
+            feature_list_id: Optional feature list ID.
+        """
+        try:
+            if not feature_list_id:
+                try:
+                    async with httpx.AsyncClient() as client:
+                        session_resp = await client.get(
+                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                            headers=get_headers(),
+                            timeout=30.0,
+                        )
+                        if session_resp.status_code == 200:
+                            session_data = session_resp.json().get("data", {})
+                            feature_list_id = session_data.get("featureListId")
+                except Exception:
+                    pass
+
+            report_id = f"rpt-{uuid.uuid4().hex[:12]}"
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{claude_code_ui_url}/api/internal/harness/reports",
+                    json={
+                        "id": report_id,
+                        "sessionId": session_id,
+                        "type": "validation",
+                        "payload": payload,
+                        "featureListId": feature_list_id,
+                    },
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code == 201:
+                    test_results = payload.get("testResults", [])
+                    passed = sum(1 for r in test_results if r.get("verdict") == "pass")
+                    failed = sum(1 for r in test_results if r.get("verdict") == "fail")
+
+                    result_msg = (
+                        f"Validation report submitted!\n\n"
+                        f"Report ID: {report_id}\n"
+                        f"Tests: {passed} passed, {failed} failed out of {len(test_results)}\n"
+                        f"Summary: {payload.get('summary', 'N/A')}"
+                    )
+
+                    # Callback to Evaluator (not Planner)
+                    callback_note = ""
+                    evaluator_session_id = payload.get("evaluatorSessionId")
+                    if evaluator_session_id:
+                        try:
+                            # Look up evaluator's harness session to find project path
+                            eval_resp = await client.get(
+                                f"{claude_code_ui_url}/api/internal/harness/sessions/{evaluator_session_id}",
+                                headers=get_headers(),
+                                timeout=10.0,
+                            )
+                            if eval_resp.status_code == 200:
+                                # Use feature list's project path for callback
+                                if feature_list_id:
+                                    fl_resp = await client.get(
+                                        f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                                        headers=get_headers(),
+                                        timeout=10.0,
+                                    )
+                                    if fl_resp.status_code == 200:
+                                        project_path = fl_resp.json().get("data", {}).get("projectPath")
+                                        if project_path:
+                                            success, err = await _send_with_retry(
+                                                client,
+                                                f"{claude_code_ui_url}/api/internal/sessions/{evaluator_session_id}/message",
+                                                {
+                                                    "projectPath": project_path,
+                                                    "message": (
+                                                        f"Validator completed browser E2E testing. Report ID: {report_id}. "
+                                                        f"Results: {passed} passed, {failed} failed. "
+                                                        f"Use get_report(session_id='{session_id}', type='validation') to review."
+                                                    ),
+                                                    "fromProjectPath": os.getcwd(),
+                                                    "fromSessionId": os.environ.get("APP_SESSION_ID", ""),
+                                                },
+                                                get_headers(),
+                                            )
+                                            if success:
+                                                callback_note = "\nCallback sent to Evaluator."
+                                            else:
+                                                callback_note = f"\nWarning: callback to Evaluator failed ({err})."
+                        except Exception as e:
+                            callback_note = f"\nWarning: callback to Evaluator failed ({e})."
+
+                    return result_msg + callback_note
+                else:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
+        except Exception as e:
+            return f"Error: {str(e)}"
+
     async def get_pge_summary(
         feature_list_id: str,
     ) -> str:
@@ -1697,6 +1919,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         "validate_decomp": validate_decomposition,
         "new_generator": create_generator,
         "new_evaluator": create_evaluator,
+        "new_validator": create_validator,
+        "report_validation": submit_validation,
         "pge_summary": get_pge_summary,
     }
 
