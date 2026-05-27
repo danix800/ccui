@@ -1245,6 +1245,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         permission_mode: str = "bypass_all",
         parent_app_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
+        previous_evaluation_session_id: Optional[str] = None,
     ) -> str:
         """
         Create a Generator session with automatic role and feature-list injection.
@@ -1260,6 +1261,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             permission_mode: Permission mode. Default: bypass_all.
             parent_app_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
+            previous_evaluation_session_id: Optional. Evaluator session ID from previous iteration (for auto-heal fix context injection).
         """
         validation_err = await _validate_feature_list(feature_list_id)
         if validation_err:
@@ -1378,11 +1380,66 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         if assigned_items:
             assigned_items_tag = f"\n<assigned-items>{', '.join(assigned_items)}</assigned-items>\n"
 
+        # Fix context injection from previous evaluation
+        fix_context_tag = ""
+        if previous_evaluation_session_id:
+            try:
+                async with httpx.AsyncClient() as client:
+                    eval_resp = await client.get(
+                        f"{claude_code_ui_url}/api/internal/harness/reports/by-session/{previous_evaluation_session_id}",
+                        params={"type": "evaluation"},
+                        headers=get_headers(),
+                        timeout=10.0,
+                    )
+                    if eval_resp.status_code == 200:
+                        reports = eval_resp.json().get("data", [])
+                        if reports:
+                            eval_report = reports[-1]  # latest evaluation
+                            eval_payload = eval_report.get("payload", {})
+                            # Extract failed criteria
+                            failed_criteria = [
+                                r for r in eval_payload.get("criteriaResults", [])
+                                if r.get("verdict") == "fail"
+                            ]
+                            # Extract issues
+                            issues = eval_payload.get("issues", [])
+                            fix_data = {
+                                "previousEvaluationSessionId": previous_evaluation_session_id,
+                                "recommendation": eval_report.get("recommendation"),
+                                "failedCriteria": failed_criteria,
+                                "issues": issues[:20],  # cap to prevent context overflow
+                                "summary": eval_payload.get("summary", ""),
+                            }
+                            fix_json = json.dumps(fix_data, ensure_ascii=False, indent=2)
+                            fix_context_tag = f"\n<fix-context>\n{fix_json}\n</fix-context>\n"
+
+                            # Emit auto_heal_triggered event
+                            try:
+                                await client.post(
+                                    f"{claude_code_ui_url}/api/internal/harness/events",
+                                    json={
+                                        "featureListId": feature_list_id,
+                                        "eventType": "auto_heal_triggered",
+                                        "payload": {
+                                            "previousEvaluationSessionId": previous_evaluation_session_id,
+                                            "failedCriteriaCount": len(failed_criteria),
+                                            "issueCount": len(issues),
+                                        },
+                                    },
+                                    headers=get_headers(),
+                                    timeout=10.0,
+                                )
+                            except Exception:
+                                pass
+            except Exception as e:
+                log(f"Warning: failed to inject fix context: {e}")
+
         initial_message = (
             f"<role>generator</role>\n"
             f"<feature-list>{feature_list_id}</feature-list>\n"
             f"{brief_text}"
-            f"{assigned_items_tag}\n"
+            f"{assigned_items_tag}"
+            f"{fix_context_tag}\n"
             f"{task}"
         )
 

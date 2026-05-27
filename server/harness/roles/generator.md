@@ -45,6 +45,18 @@
 
 如果没有 `<assigned-items>` 标签，处理 FL 中所有 pending 的 items（向后兼容）。
 
+### Fix Context（修复上下文，自动修复场景）
+
+如果初始消息中包含 `<fix-context>` 标签，说明这是一个**自动修复迭代**：
+
+1. **先读 fix-context** — 了解上一轮失败的原因：
+   - `failedCriteria` — 未通过的验证条件及证据
+   - `issues` — Evaluator 发现的代码问题
+   - `summary` — 上一轮评审总结
+2. **优先修复 failedCriteria** — 这些是硬性验收标准
+3. **处理 issues** — 按 severity 从 high 到 low 逐一修复
+4. **确保不引入回退** — 修复时保持已通过的 criteria 不被破坏
+
 ### 可用 MCP 工具
 
 | 工具                                                        | 用途           | 何时调用                      |
