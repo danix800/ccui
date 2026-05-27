@@ -3,6 +3,7 @@ import { createLogger } from '@server/utils/logger';
 
 import type {
   CompletionPayload,
+  Criterion,
   DependencyEntityType,
   FeatureItem,
   FeatureList,
@@ -78,6 +79,8 @@ for (const { column, type } of [
   { column: 'brief', type: 'TEXT DEFAULT NULL' },
   { column: 'budget_class', type: 'TEXT DEFAULT NULL' },
   { column: 'scope_files', type: 'TEXT DEFAULT NULL' },
+  { column: 'validation_criteria', type: 'TEXT DEFAULT NULL' },
+  { column: 'max_iterations', type: 'INTEGER DEFAULT 3' },
 ]) {
   try {
     db.prepare(`ALTER TABLE feature_lists ADD COLUMN ${column} ${type}`).run();
@@ -163,6 +166,8 @@ interface FeatureListRow {
   brief: string | null;
   budget_class: string | null;
   scope_files: string | null;
+  validation_criteria: string | null;
+  max_iterations: number | null;
   created_at: string;
 }
 
@@ -247,6 +252,17 @@ function parseScopeFiles(raw: string | null): string[] | null {
   } catch {
     log.warn('invalid JSON in scope_files column', { raw: raw.slice(0, 100) });
     return null;
+  }
+}
+
+/** Safely parse a JSON Criterion[] column, returning undefined on invalid JSON. */
+function parseCriteria(raw: string | null): Criterion[] | undefined {
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as Criterion[];
+  } catch {
+    log.warn('invalid JSON in validation_criteria column', { raw: raw.slice(0, 100) });
+    return undefined;
   }
 }
 
@@ -351,6 +367,9 @@ export function normalizeCompletionPayload(raw: Record<string, unknown>): Comple
       : typeof raw.knownIssues === 'string'
         ? [raw.knownIssues]
         : [],
+    ...(raw.handoff && typeof raw.handoff === 'object'
+      ? { handoff: raw.handoff as CompletionPayload['handoff'] }
+      : {}),
   };
 
   // Log at debug level when normalization changed the shape
@@ -383,6 +402,8 @@ export interface CreateFeatureListInput {
   brief?: string | null;
   budgetClass?: string | null;
   scopeFiles?: string[] | null;
+  validationCriteria?: Criterion[];
+  maxIterations?: number;
   features: Array<{
     name: string;
     description?: string;
@@ -411,10 +432,14 @@ export const harnessDb = {
       brief = null,
       budgetClass = null,
       scopeFiles = null,
+      validationCriteria,
+      maxIterations,
       features,
     } = input;
 
     const scopeFilesJson = scopeFiles ? JSON.stringify(scopeFiles) : null;
+    const criteriaJson = validationCriteria ? JSON.stringify(validationCriteria) : null;
+    const maxIter = maxIterations ?? 3;
 
     // Validate feature items
     const knownFields = new Set([
@@ -449,7 +474,7 @@ export const harnessDb = {
     }
 
     const insertList = db.prepare(
-      'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files, validation_criteria, max_iterations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     const insertItem = db.prepare(
       'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria, brief, scope_files, assigned_session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
@@ -464,7 +489,9 @@ export const harnessDb = {
         description,
         brief,
         budgetClass,
-        scopeFilesJson
+        scopeFilesJson,
+        criteriaJson,
+        maxIter
       );
       const items: FeatureItem[] = [];
       for (let i = 0; i < features.length; i++) {
@@ -528,6 +555,8 @@ export const harnessDb = {
       brief,
       budgetClass,
       scopeFiles,
+      validationCriteria,
+      maxIterations: maxIter,
       createdAt: new Date().toISOString(),
       items,
     };
@@ -563,6 +592,8 @@ export const harnessDb = {
       brief: listRow.brief ?? null,
       budgetClass: listRow.budget_class ?? null,
       scopeFiles: parseScopeFiles(listRow.scope_files),
+      validationCriteria: parseCriteria(listRow.validation_criteria),
+      maxIterations: listRow.max_iterations ?? 3,
       createdAt: listRow.created_at,
       items: itemRows.map(toFeatureItem),
     };
@@ -574,6 +605,36 @@ export const harnessDb = {
       .get(sessionId) as FeatureListRow | undefined;
     if (!listRow) return undefined;
     return this.getFeatureList(listRow.id);
+  },
+
+  /** Update validation criteria for a feature list. */
+  updateCriteria(listId: string, criteria: Criterion[]): void {
+    const result = db
+      .prepare(
+        'UPDATE feature_lists SET validation_criteria = ? WHERE id = ? AND deleted_at IS NULL'
+      )
+      .run(JSON.stringify(criteria), listId) as RunResult;
+    if (result.changes === 0) {
+      throw new Error(`Feature list "${listId}" not found`);
+    }
+    log.info('validation criteria updated', { listId, criteriaCount: criteria.length });
+  },
+
+  /** Get validation criteria for a feature list. */
+  getCriteria(listId: string): Criterion[] | undefined {
+    const row = db
+      .prepare('SELECT validation_criteria FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
+      .get(listId) as { validation_criteria: string | null } | undefined;
+    if (!row) return undefined;
+    return parseCriteria(row.validation_criteria);
+  },
+
+  /** Get max_iterations for a feature list. */
+  getMaxIterations(listId: string): number {
+    const row = db
+      .prepare('SELECT max_iterations FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
+      .get(listId) as { max_iterations: number | null } | undefined;
+    return row?.max_iterations ?? 3;
   },
 
   /** Return all feature lists (with stats) for a given session. */
