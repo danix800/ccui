@@ -316,9 +316,10 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     async def add_criteria(
         feature_list_id: str,
         criteria: list[dict],
+        feature_id: Optional[str] = None,
     ) -> str:
         """
-        Add or replace validation criteria for an existing feature list.
+        Add validation criteria to a feature list or a specific feature item.
 
         Each criterion has an 'id' and 'description', and an optional 'type' ('automated'|'behavioral').
         Criteria are used by the Evaluator to verify Generator work.
@@ -326,16 +327,21 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         Args:
             feature_list_id: The feature list ID (e.g. 'fl-abc123').
             criteria: List of criterion dicts: [{id, description, type?}, ...]
+            feature_id: Optional feature item ID. When provided, criteria are added to that
+                        specific item's acceptance_criteria instead of the FL-level validation_criteria.
         """
         validation_err = await _validate_feature_list(feature_list_id)
         if validation_err:
             return validation_err
 
         try:
+            body: dict = {"criteria": criteria}
+            if feature_id is not None:
+                body["featureId"] = feature_id
             async with httpx.AsyncClient() as client:
                 response = await client.post(
                     f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/criteria",
-                    json={"criteria": criteria},
+                    json=body,
                     headers=get_headers(),
                     timeout=30.0,
                 )
