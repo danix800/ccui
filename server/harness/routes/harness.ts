@@ -16,7 +16,7 @@ import type { Request, Response, Router, NextFunction } from 'express';
 
 const log = createLogger(import.meta.url);
 
-const VALID_REPORT_TYPES = new Set(['completion', 'evaluation']);
+const VALID_REPORT_TYPES = new Set(['completion', 'evaluation', 'validation']);
 const VALID_RECOMMENDATIONS = new Set(['approve', 'require_fix', 'human_review']);
 const VALID_FEATURE_STATUSES = new Set([
   'pending',
@@ -510,7 +510,9 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
               ? ('completion_submitted' as const)
               : type === 'evaluation'
                 ? ('evaluation_submitted' as const)
-                : null;
+                : type === 'validation'
+                  ? ('validation_submitted' as const)
+                  : null;
           if (primaryEventType) {
             harnessDb.createEvent({
               featureListId: featureListIdForEvent,
@@ -561,7 +563,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       }
       // Auto-update harness session status to 'completed' when a report is submitted
       try {
-        if (type === 'completion' || type === 'evaluation') {
+        if (type === 'completion' || type === 'evaluation' || type === 'validation') {
           harnessDb.updateHarnessSessionStatus(sessionId, 'completed');
         }
       } catch (statusErr) {

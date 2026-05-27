@@ -796,10 +796,11 @@ export const harnessDb = {
         role: string;
         count: number;
       }>;
-      const sessionCount = { generator: 0, evaluator: 0 };
+      const sessionCount = { generator: 0, evaluator: 0, validator: 0 };
       for (const rc of roleCounts) {
         if (rc.role === 'generator') sessionCount.generator = rc.count;
         else if (rc.role === 'evaluator') sessionCount.evaluator = rc.count;
+        else if (rc.role === 'validator') sessionCount.validator = rc.count;
       }
 
       // latestEvent
