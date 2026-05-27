@@ -621,12 +621,48 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
                     callback_note = ""
                     if feature_list_id:
+                        # Build iteration context for auto-heal
+                        iteration_context = ""
+                        if recommendation == "require_fix":
+                            try:
+                                # Get current iteration from harness session
+                                session_resp = await client.get(
+                                    f"{claude_code_ui_url}/api/internal/harness/sessions/{related_session_id}",
+                                    headers=get_headers(),
+                                    timeout=10.0,
+                                )
+                                current_iteration = 1
+                                if session_resp.status_code == 200:
+                                    current_iteration = session_resp.json().get("data", {}).get("iteration", 1)
+
+                                # Get max_iterations and criteria from FL
+                                fl_data = await _get_feature_list_data(feature_list_id)
+                                max_iterations = 3
+                                failed_criteria_summary = ""
+                                if fl_data:
+                                    max_iterations = fl_data.get("maxIterations", 3)
+                                    criteria_results = payload.get("criteriaResults", [])
+                                    failed = [r for r in criteria_results if r.get("verdict") == "fail"]
+                                    if failed:
+                                        failed_ids = ", ".join(r.get("criterionId", "?") for r in failed)
+                                        failed_criteria_summary = f" Failed criteria: [{failed_ids}]."
+
+                                can_retry = current_iteration < max_iterations
+                                iteration_context = (
+                                    f"\n\nIteration context: {current_iteration}/{max_iterations}."
+                                    f"{failed_criteria_summary}"
+                                    f" {'Auto-heal eligible — dispatch new Generator with fix context.' if can_retry else 'Max iterations reached — requires human_review.'}"
+                                )
+                            except Exception as e:
+                                log(f"Warning: failed to build iteration context: {e}")
+
                         callback_note = await _callback_planner(
                             client,
                             feature_list_id,
                             f"Evaluator completed review. Report ID: {report_id}. "
                             f"Recommendation: {recommendation}. "
-                            f"Use get_report(session_id='{session_id}', type='evaluation') to review.",
+                            f"Use get_report(session_id='{session_id}', type='evaluation') to review."
+                            f"{iteration_context}",
                         )
 
                     return result_msg + callback_note
