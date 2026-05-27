@@ -334,6 +334,8 @@ CREATE TABLE IF NOT EXISTS feature_lists (
     brief TEXT DEFAULT NULL,
     budget_class TEXT DEFAULT NULL,
     scope_files TEXT DEFAULT NULL,
+    validation_criteria TEXT DEFAULT NULL,
+    max_iterations INTEGER DEFAULT 3,
     deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
