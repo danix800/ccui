@@ -49,7 +49,7 @@ export interface FeatureStats {
 
 // ── Harness Reports ──
 
-export type ReportType = 'completion' | 'evaluation';
+export type ReportType = 'completion' | 'evaluation' | 'validation';
 export type Recommendation = 'approve' | 'require_fix' | 'human_review';
 
 export interface HarnessReport {
@@ -58,7 +58,7 @@ export interface HarnessReport {
   type: ReportType;
   relatedSessionId: string | null;
   featureListId: string | null;
-  payload: CompletionPayload | EvaluationPayload;
+  payload: CompletionPayload | EvaluationPayload | ValidationPayload;
   recommendation: Recommendation | null;
   createdAt: string;
 }
@@ -142,6 +142,25 @@ export interface HandoffReport {
   discoveredIssues: string[];
 }
 
+// --- Validation (browser E2E) types ---
+
+export interface ValidationTestResult {
+  criterionId: string;
+  description: string;
+  verdict: 'pass' | 'fail';
+  evidence: string;
+  screenshots: string[];
+  steps: string[];
+}
+
+export interface ValidationPayload {
+  evaluatorSessionId: string;
+  testResults: ValidationTestResult[];
+  summary: string;
+  browserSession: string;
+  appUrl: string;
+}
+
 // ── Harness Sessions ──
 
 export type HarnessSessionStatus = 'active' | 'completed' | 'failed' | 'timed_out';
@@ -165,6 +184,8 @@ export type HarnessEventType =
   | 'completion_submitted'
   | 'evaluator_started'
   | 'evaluation_submitted'
+  | 'validator_started'
+  | 'validation_submitted'
   | 'iteration_requested'
   | 'approved'
   | 'session_timeout'
@@ -184,7 +205,7 @@ export interface HarnessEvent {
 
 // ── Role Injection ──
 
-export type HarnessRole = 'generator' | 'evaluator';
+export type HarnessRole = 'generator' | 'evaluator' | 'validator';
 
 // ── Cycle Summary ──
 
@@ -212,7 +233,7 @@ export interface FeatureListSummary {
   scopeFiles: string[] | null;
   createdAt: string;
   stats: FeatureStats;
-  sessionCount: { generator: number; evaluator: number };
+  sessionCount: { generator: number; evaluator: number; validator: number };
   latestEvent: { eventType: HarnessEventType; createdAt: string } | null;
   hasApprovedEvaluation: boolean;
 }
