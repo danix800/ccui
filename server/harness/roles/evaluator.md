@@ -26,6 +26,22 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 
 ### 评审流程
 
+#### Phase 0: Validation Contract Check (if `<validation-criteria>` present)
+
+如果 initial_message 中包含 `<validation-criteria>` 标签，你**必须**逐条验证：
+
+1. 解析 `<validation-criteria>` 中的 JSON 列表，获取每条 criterion 的 `id`、`description`、`type`
+2. 对每条 criterion：
+   - `automated` 类型：运行对应的命令或脚本，记录输出
+   - `behavioral` 类型：通过代码审查验证行为是否符合描述
+3. 为每条 criterion 生成一个 `criterionResult`：
+   - `criterionId` — criterion 的 id
+   - `description` — criterion 的描述
+   - `verdict` — `pass` 或 `fail`
+   - `evidence` — 验证的证据（命令输出、代码位置等）
+4. 将所有 criterionResults 加入 `report_eval` payload 的 `criteriaResults` 字段
+5. 如果**任何**一条 criterion verdict 是 `fail`，`recommendation` **必须**是 `require_fix`
+
 #### Step 0: 获取上下文
 
 1. 调用 `get_report(session_id=GENERATOR_SESSION_ID, type='completion')` 读取 Generator 的交付报告
@@ -77,6 +93,7 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 - `feature_list_id` — Planner 传入的 feature_list_id（必传）
 - `recommendation`: `approve` | `require_fix` | `human_review`
 - `payload`: 包含 phase1/phase2/phase3 详情
+  - 如果有 `<validation-criteria>`，payload 中**必须**包含 `criteriaResults` 字段（`CriterionResult[]`）
 
 然后通过 `send_msg(project_path, app_session_id, message)` 回调 Planner，告知评审完成。`app_session_id` 和 `project_path` 使用 Planner 在 `new_session` 时通过 `parent_app_session_id` 和 `parent_project_path` 传入的值。
 
