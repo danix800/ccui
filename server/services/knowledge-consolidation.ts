@@ -8,6 +8,7 @@
 
 import { knowledgeDb } from '@server/database/knowledge';
 import { clusterByTags } from '@server/utils/knowledge-clustering';
+import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { createLogger } from '@server/utils/logger';
 
 import type { KnowledgeCategory, KnowledgeScope } from '@server/database/knowledge';
@@ -81,7 +82,7 @@ If there is no meaningful pattern to extract, respond with exactly: NO_PATTERN`;
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
+        model: getInjectionConfig().llmModel,
         max_tokens: 300,
         messages: [{ role: 'user', content: prompt }],
       }),

@@ -9,6 +9,7 @@
 // Suggestion Prompt (adapted from Claude Code TUI)
 // ---------------------------------------------------------------------------
 
+import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -223,7 +224,7 @@ export async function generateSuggestion(
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
+        model: getInjectionConfig().llmModel,
         max_tokens: 50,
         messages,
       }),

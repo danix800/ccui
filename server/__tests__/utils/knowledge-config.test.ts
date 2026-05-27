@@ -57,6 +57,7 @@ beforeEach(() => {
   // Clear env vars between tests
   delete process.env.KNOWLEDGE_CATALOG_SIZE;
   delete process.env.KNOWLEDGE_LLM_SELECTION;
+  delete process.env.KNOWLEDGE_LLM_MODEL;
   delete process.env.KNOWLEDGE_LLM_TIMEOUT;
   delete process.env.KNOWLEDGE_AUTO_EXTRACT;
 });
@@ -66,8 +67,8 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('CONFIG_ITEMS', () => {
-  it('is an array with 6 items', () => {
-    expect(CONFIG_ITEMS).toHaveLength(6);
+  it('is an array with 7 items', () => {
+    expect(CONFIG_ITEMS).toHaveLength(7);
   });
 
   it('contains injection.enabled with boolean flag', () => {
@@ -91,6 +92,14 @@ describe('CONFIG_ITEMS', () => {
     expect(item).toBeDefined();
     expect(item!.step).toBeCloseTo(0.05);
     expect(item!.defaultValue).toBe(0.5);
+  });
+
+  it('contains injection.llm_model as enum type', () => {
+    const item = CONFIG_ITEMS.find((i) => i.key === 'injection.llm_model');
+    expect(item).toBeDefined();
+    expect(item!.type).toBe('enum');
+    expect(item!.enumOptions).toHaveLength(2);
+    expect(item!.defaultStringValue).toBe('claude-haiku-4-5-20251001');
   });
 
   it('contains extraction.auto_extract', () => {
@@ -123,6 +132,7 @@ describe('getInjectionConfig', () => {
     expect(config.enabled).toBe(true); // defaultValue=1 → true
     expect(config.catalogSize).toBe(10);
     expect(config.llmSelection).toBe(false); // defaultValue=0 → false
+    expect(config.llmModel).toBe('claude-haiku-4-5-20251001');
     expect(config.llmTimeout).toBe(10);
     expect(config.minConfidence).toBeCloseTo(0.5);
     expect(config.autoExtract).toBe(false); // defaultValue=0 → false
@@ -186,8 +196,8 @@ describe('getInjectionConfig', () => {
     mockGetConfig.mockReturnValue(null);
     getInjectionConfig(); // first call
     getInjectionConfig(); // second call — should use cache
-    // DB was called 6 times (once per config item) for first call only
-    expect(mockGetConfig).toHaveBeenCalledTimes(6);
+    // DB was called 7 times (once per config item) for first call only
+    expect(mockGetConfig).toHaveBeenCalledTimes(7);
   });
 
   it('re-queries DB after invalidateConfigCache()', () => {
@@ -195,8 +205,8 @@ describe('getInjectionConfig', () => {
     getInjectionConfig();
     invalidateConfigCache();
     getInjectionConfig();
-    // DB queried 12 times total (6 per call)
-    expect(mockGetConfig).toHaveBeenCalledTimes(12);
+    // DB queried 14 times total (7 per call)
+    expect(mockGetConfig).toHaveBeenCalledTimes(14);
   });
 
   it('handles DB exception gracefully (falls back to defaults)', () => {
@@ -267,6 +277,31 @@ describe('getAllConfigWithDefaults', () => {
     const result = getAllConfigWithDefaults();
     expect(result).toHaveLength(CONFIG_ITEMS.length);
   });
+
+  it('returns enum metadata for enum config items', () => {
+    mockGetAllConfig.mockReturnValue([]);
+    mockGetConfig.mockReturnValue(null);
+    const result = getAllConfigWithDefaults();
+    const llmModel = result.find((r) => r.key === 'injection.llm_model');
+    expect(llmModel).toBeDefined();
+    expect(llmModel!.type).toBe('enum');
+    expect(llmModel!.enumOptions).toHaveLength(2);
+    expect(llmModel!.stringValue).toBe('claude-haiku-4-5-20251001');
+  });
+
+  it('uses DB string value for enum config when available', () => {
+    mockGetAllConfig.mockReturnValue([
+      {
+        key: 'injection.llm_model',
+        value: 'claude-sonnet-4-6-20250514',
+        updatedAt: '2024-01-01',
+        updatedBy: 'human',
+      },
+    ]);
+    const result = getAllConfigWithDefaults();
+    const llmModel = result.find((r) => r.key === 'injection.llm_model');
+    expect(llmModel!.stringValue).toBe('claude-sonnet-4-6-20250514');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -325,6 +360,31 @@ describe('setConfigValue', () => {
     const result = setConfigValue('injection.enabled', 1);
     expect(result).toBeNull();
   });
+
+  it('accepts valid enum string for enum keys', () => {
+    mockSetConfig.mockReturnValue(undefined);
+    const result = setConfigValue('injection.llm_model', 'claude-sonnet-4-6-20250514');
+    expect(result).toBeNull();
+    expect(mockSetConfig).toHaveBeenCalledWith(
+      'injection.llm_model',
+      'claude-sonnet-4-6-20250514',
+      'human'
+    );
+  });
+
+  it('rejects invalid enum string for enum keys', () => {
+    const result = setConfigValue('injection.llm_model', 'invalid-model');
+    expect(typeof result).toBe('string');
+    expect(result).toContain('Invalid value');
+    expect(mockSetConfig).not.toHaveBeenCalled();
+  });
+
+  it('rejects number value for enum keys', () => {
+    const result = setConfigValue('injection.llm_model', 42);
+    expect(typeof result).toBe('string');
+    expect(result).toContain('must be a string');
+    expect(mockSetConfig).not.toHaveBeenCalled();
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -374,7 +434,7 @@ describe('invalidateConfigCache', () => {
     getInjectionConfig();
     invalidateConfigCache();
     getInjectionConfig();
-    // 6 keys * 2 calls = 12 total DB reads
-    expect(mockGetConfig.mock.calls.length).toBe(12);
+    // 7 keys * 2 calls = 14 total DB reads
+    expect(mockGetConfig.mock.calls.length).toBe(14);
   });
 });

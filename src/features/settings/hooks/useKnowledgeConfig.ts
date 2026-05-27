@@ -15,6 +15,9 @@ export interface ConfigItem {
   isBoolean: boolean;
   updatedAt: string | null;
   updatedBy: string;
+  type?: 'number' | 'enum';
+  enumOptions?: Array<{ value: string; label: string }>;
+  stringValue?: string;
 }
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -45,17 +48,23 @@ export function useKnowledgeConfig() {
     fetchConfigs();
   }, [fetchConfigs]);
 
-  const updateLocal = useCallback((key: string, value: number) => {
-    setConfigs((prev) => prev.map((c) => (c.key === key ? { ...c, value } : c)));
+  const updateLocal = useCallback((key: string, value: number | string) => {
+    setConfigs((prev) =>
+      prev.map((c) => {
+        if (c.key !== key) return c;
+        if (typeof value === 'string') return { ...c, stringValue: value };
+        return { ...c, value };
+      })
+    );
     setSaveStatus('idle');
   }, []);
 
   const save = useCallback(async () => {
     try {
       setSaveStatus('saving');
-      const payload: Record<string, number> = {};
+      const payload: Record<string, number | string> = {};
       for (const c of configs) {
-        payload[c.key] = c.value;
+        payload[c.key] = c.type === 'enum' ? (c.stringValue ?? '') : c.value;
       }
       const res = await authenticatedFetch('/api/settings/knowledge', {
         method: 'PUT',

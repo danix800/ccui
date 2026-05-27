@@ -121,6 +121,10 @@
       "label": "LLM Selection",
       "description": "Use LLM to filter relevant entries"
     },
+    "injection.llm_model": {
+      "label": "LLM Model",
+      "description": "Model used for knowledge filtering and consolidation"
+    },
     "extraction.auto_extract": {
       "label": "Auto Extract",
       "description": "Extract knowledge from session completions"

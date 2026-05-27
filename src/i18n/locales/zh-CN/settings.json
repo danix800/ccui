@@ -121,6 +121,10 @@
       "label": "LLM 筛选",
       "description": "使用 LLM 过滤相关条目"
     },
+    "injection.llm_model": {
+      "label": "LLM 模型",
+      "description": "知识筛选和整合所用的 LLM 模型"
+    },
     "extraction.auto_extract": {
       "label": "自动提取",
       "description": "从会话完成中提取知识"

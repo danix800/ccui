@@ -8,6 +8,7 @@
  * When disabled or when the API call fails, callers fall back to FTS ordering.
  */
 
+import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { createLogger } from '@server/utils/logger';
 
 import type { KnowledgeEntry } from '@server/database/knowledge';
@@ -70,7 +71,7 @@ Ordered by relevance (most relevant first). No explanation.`;
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify({
-        model: 'claude-haiku-4-5-20251001',
+        model: getInjectionConfig().llmModel,
         max_tokens: 200,
         messages: [{ role: 'user', content: prompt }],
       }),

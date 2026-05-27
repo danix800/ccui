@@ -101,6 +101,7 @@ const CONFIG_KEYS = [
   'injection.catalog_size',
   'injection.min_confidence',
   'injection.llm_selection',
+  'injection.llm_model',
   'injection.llm_timeout',
 ];
 
@@ -126,11 +127,33 @@ export default function KnowledgeTab() {
     if (!config) return null;
 
     // injection.enabled OFF → disable everything except the toggle itself
-    // injection.llm_selection OFF → additionally disable llm_timeout
+    // injection.llm_selection OFF → additionally disable llm_timeout and llm_model
     let disabled = key !== 'injection.enabled' && isDisabled;
-    if (key === 'injection.llm_timeout' && llmSelectionOff) disabled = true;
+    if ((key === 'injection.llm_timeout' || key === 'injection.llm_model') && llmSelectionOff)
+      disabled = true;
     const label = t(`knowledge.${key}.label`, key);
     const description = t(`knowledge.${key}.description`, '');
+
+    if (config.type === 'enum' && config.enumOptions) {
+      return (
+        <ConfigRow key={key} label={label} description={description}>
+          <select
+            value={config.stringValue ?? ''}
+            onChange={(e) => updateLocal(key, e.target.value)}
+            disabled={disabled}
+            className={`w-full px-2 py-1.5 text-sm rounded border border-border bg-background text-foreground ${
+              disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
+            }`}
+          >
+            {config.enumOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </ConfigRow>
+      );
+    }
 
     if (config.isBoolean) {
       return (

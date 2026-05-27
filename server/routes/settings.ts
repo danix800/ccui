@@ -707,15 +707,17 @@ router.get('/knowledge', async (_req: Request, res: Response): Promise<void> => 
 
 router.put('/knowledge', async (req: Request, res: Response): Promise<void> => {
   try {
-    const { configs } = req.body as { configs?: Record<string, number> };
+    const { configs } = req.body as { configs?: Record<string, number | string> };
     if (!configs || typeof configs !== 'object') {
       res.status(400).json({ error: 'Missing configs object in request body' });
       return;
     }
 
     for (const [key, value] of Object.entries(configs)) {
-      if (typeof value !== 'number' || isNaN(value)) {
-        res.status(400).json({ error: `Invalid value for ${key}: must be a number`, key, value });
+      if (typeof value !== 'number' && typeof value !== 'string') {
+        res
+          .status(400)
+          .json({ error: `Invalid value for ${key}: must be a number or string`, key, value });
         return;
       }
       const err = setConfigValue(key, value);

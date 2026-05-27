@@ -8,6 +8,7 @@ export interface InjectionConfig {
   enabled: boolean;
   catalogSize: number;
   llmSelection: boolean;
+  llmModel: string;
   llmTimeout: number;
   minConfidence: number;
   autoExtract: boolean;
@@ -21,6 +22,9 @@ export interface ConfigItemDef {
   maxBound: number;
   step: number;
   isBoolean: boolean;
+  type?: 'number' | 'enum';
+  enumOptions?: Array<{ value: string; label: string }>;
+  defaultStringValue?: string;
 }
 
 export const CONFIG_ITEMS: ConfigItemDef[] = [
@@ -50,6 +54,21 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
     maxBound: 1,
     step: 1,
     isBoolean: true,
+  },
+  {
+    key: 'injection.llm_model',
+    envVar: 'KNOWLEDGE_LLM_MODEL',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 0,
+    step: 0,
+    isBoolean: false,
+    type: 'enum',
+    enumOptions: [
+      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+      { value: 'claude-sonnet-4-6-20250514', label: 'Claude Sonnet 4.6' },
+    ],
+    defaultStringValue: 'claude-haiku-4-5-20251001',
   },
   {
     key: 'injection.llm_timeout',
@@ -93,6 +112,8 @@ export function invalidateConfigCache(): void {
 }
 
 function readValue(def: ConfigItemDef): number {
+  if (def.type === 'enum') return def.defaultValue; // enum uses readStringValue
+
   // 1. Config table
   try {
     const row = knowledgeDb.getConfig(def.key);
@@ -115,6 +136,24 @@ function readValue(def: ConfigItemDef): number {
   return def.defaultValue;
 }
 
+function readStringValue(def: ConfigItemDef): string {
+  // 1. Config table (SQLite dynamic typing — value column stores strings too)
+  try {
+    const row = knowledgeDb.getConfig(def.key);
+    if (row !== null && row.value !== undefined) return String(row.value);
+  } catch (err) {
+    log.warn('Failed to read knowledge config from DB', { key: def.key, err });
+  }
+
+  // 2. Environment variable
+  if (def.envVar && process.env[def.envVar] !== undefined) {
+    return process.env[def.envVar]!;
+  }
+
+  // 3. Hardcoded default
+  return def.defaultStringValue ?? '';
+}
+
 export function getInjectionConfig(): InjectionConfig {
   const now = Date.now();
   if (cachedConfig && now - cacheTimestamp < CACHE_TTL_MS) {
@@ -125,6 +164,7 @@ export function getInjectionConfig(): InjectionConfig {
     enabled: readValue(CONFIG_MAP.get('injection.enabled')!) === 1,
     catalogSize: readValue(CONFIG_MAP.get('injection.catalog_size')!),
     llmSelection: readValue(CONFIG_MAP.get('injection.llm_selection')!) === 1,
+    llmModel: readStringValue(CONFIG_MAP.get('injection.llm_model')!),
     llmTimeout: readValue(CONFIG_MAP.get('injection.llm_timeout')!),
     minConfidence: readValue(CONFIG_MAP.get('injection.min_confidence')!),
     autoExtract: readValue(CONFIG_MAP.get('extraction.auto_extract')!) === 1,
@@ -147,6 +187,9 @@ export function getAllConfigWithDefaults(): Array<{
   isBoolean: boolean;
   updatedAt: string | null;
   updatedBy: string;
+  type?: 'number' | 'enum';
+  enumOptions?: Array<{ value: string; label: string }>;
+  stringValue?: string;
 }> {
   const dbConfigs = new Map<
     string,
@@ -166,7 +209,7 @@ export function getAllConfigWithDefaults(): Array<{
 
   return CONFIG_ITEMS.map((def) => {
     const dbRow = dbConfigs.get(def.key);
-    return {
+    const base = {
       key: def.key,
       value: dbRow ? dbRow.value : readValue(def),
       minBound: def.minBound,
@@ -176,13 +219,35 @@ export function getAllConfigWithDefaults(): Array<{
       updatedAt: dbRow?.updatedAt ?? null,
       updatedBy: dbRow?.updatedBy ?? 'default',
     };
+
+    if (def.type === 'enum') {
+      return {
+        ...base,
+        type: 'enum' as const,
+        enumOptions: def.enumOptions,
+        stringValue: dbRow ? String(dbRow.value) : readStringValue(def),
+      };
+    }
+
+    return base;
   });
 }
 
 /** Validate and save a config value. Returns error string or null. */
-export function setConfigValue(key: string, value: number): string | null {
+export function setConfigValue(key: string, value: number | string): string | null {
   const def = CONFIG_MAP.get(key);
   if (!def) return `Unknown config key: ${key}`;
+
+  if (def.type === 'enum') {
+    if (typeof value !== 'string') return `Value for ${key} must be a string`;
+    const valid = def.enumOptions?.some((opt) => opt.value === value);
+    if (!valid) return `Invalid value "${value}" for ${key}`;
+    // Store string directly via SQLite dynamic typing
+    knowledgeDb.setConfig(key, value as unknown as number, 'human');
+    return null;
+  }
+
+  if (typeof value !== 'number' || isNaN(value)) return `Value for ${key} must be a number`;
   if (value < def.minBound || value > def.maxBound) {
     return `Value ${value} out of bounds [${def.minBound}, ${def.maxBound}] for ${key}`;
   }
