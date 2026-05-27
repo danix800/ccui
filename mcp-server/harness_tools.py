@@ -1267,6 +1267,48 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
         resolved_project_path = project_path or os.getcwd()
 
+        # Safety valve: check iteration count against maxIterations
+        try:
+            fl_data = await _get_feature_list_data(feature_list_id)
+            if fl_data:
+                max_iterations = fl_data.get("maxIterations", 3)
+                # Count existing generator sessions for this FL
+                async with httpx.AsyncClient() as client:
+                    sessions_resp = await client.get(
+                        f"{claude_code_ui_url}/api/internal/harness/sessions",
+                        params={"featureListId": feature_list_id, "role": "generator"},
+                        headers=get_headers(),
+                        timeout=10.0,
+                    )
+                    if sessions_resp.status_code == 200:
+                        sessions = sessions_resp.json().get("data", [])
+                        iteration_count = len(sessions)
+                        if iteration_count >= max_iterations:
+                            # Emit max_iterations_reached event
+                            try:
+                                await client.post(
+                                    f"{claude_code_ui_url}/api/internal/harness/events",
+                                    json={
+                                        "featureListId": feature_list_id,
+                                        "eventType": "max_iterations_reached",
+                                        "payload": {
+                                            "currentIteration": iteration_count,
+                                            "maxIterations": max_iterations,
+                                        },
+                                    },
+                                    headers=get_headers(),
+                                    timeout=10.0,
+                                )
+                            except Exception:
+                                pass
+                            return (
+                                f"Safety valve triggered: max iterations reached ({iteration_count}/{max_iterations}).\n"
+                                f"Feature list {feature_list_id} has already had {iteration_count} Generator sessions.\n"
+                                f"Recommendation: use human_review or increase max_iterations via fl_add_criteria."
+                            )
+        except Exception as e:
+            log(f"Warning: safety valve check failed: {e}")
+
         dep_warnings: list[str] = []
         try:
             async with httpx.AsyncClient() as client:

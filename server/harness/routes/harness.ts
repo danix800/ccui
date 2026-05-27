@@ -693,6 +693,26 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
 
   // ── Harness Events ──
 
+  // POST /harness/events — Create a harness event
+  router.post('/harness/events', localhostOnly, express.json(), (req: Request, res: Response) => {
+    try {
+      const { featureListId, eventType, sessionId, payload } = req.body;
+      if (!featureListId || !eventType) {
+        return res.status(400).json({ error: 'featureListId and eventType are required' });
+      }
+      const event = harnessDb.createEvent({
+        featureListId,
+        eventType,
+        sessionId: sessionId || null,
+        payload: payload || null,
+      });
+      res.status(201).json({ success: true, data: event });
+    } catch (error) {
+      log.error('create harness event error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
   // GET /harness/events/:featureListId
   router.get('/harness/events/:featureListId', localhostOnly, (req: Request, res: Response) => {
     try {
