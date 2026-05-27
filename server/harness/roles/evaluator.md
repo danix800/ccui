@@ -23,24 +23,22 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
   - `recommendation` — `approve` | `require_fix` | `human_review`
   - `feature_list_id` — Planner 传入的 feature list ID（必传，用于关联评审报告）
 - `query_observability(...)` — 查询运行时数据（可选，用于调试）
+- `new_validator(feature_list_id, evaluator_session_id, test_plan, app_url, ...)` — 启动 Validator 子会话执行浏览器 E2E 测试
+- `get_report(session_id, type='validation')` — 读取 Validator 的验证报告
 
 ### 评审流程
 
 #### Phase 0: Validation Contract Check (if `<validation-criteria>` present)
 
-如果 initial_message 中包含 `<validation-criteria>` 标签，你**必须**逐条验证：
+如果 initial_message 中包含 `<validation-criteria>` 标签，你**必须**：
 
-1. 解析 `<validation-criteria>` 中的 JSON 列表，获取每条 criterion 的 `id`、`description`、`type`
-2. 对每条 criterion：
-   - `automated` 类型：运行对应的命令或脚本，记录输出
-   - `behavioral` 类型：通过代码审查验证行为是否符合描述
-3. 为每条 criterion 生成一个 `criterionResult`：
-   - `criterionId` — criterion 的 id
-   - `description` — criterion 的描述
-   - `verdict` — `pass` 或 `fail`
-   - `evidence` — 验证的证据（命令输出、代码位置等）
-4. 将所有 criterionResults 加入 `report_eval` payload 的 `criteriaResults` 字段
-5. 如果**任何**一条 criterion verdict 是 `fail`，`recommendation` **必须**是 `require_fix`
+1. 解析 `<validation-criteria>` 中的 JSON 列表
+2. 将每条 criterion 分类为以下执行方式：
+   - **可直接执行** — `automated` 类型，或 `behavioral` 但可通过命令验证（如 curl API 测试）
+   - **需代码审查** — `behavioral` 类型 + 代码行为描述（如 "函数返回正确值"）
+   - **需浏览器验证** — `behavioral` 类型 + UI 交互描述（包含 "点击"、"显示"、"表单"、"页面"、"输入"、"跳转"、"弹窗" 等关键词）
+3. 制定执行计划，记录每条 criterion 的分类和执行方式
+4. 如果有 **需浏览器验证** 的 criteria，记录它们的 ID，Phase 1.5 将派遣 Validator
 
 #### Step 0: 获取上下文
 
@@ -48,16 +46,37 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 2. 调用 `fl_get(feature_list_id='fl-xxx')` 获取功能清单（feature_list_id 由 Planner 传入）
 3. 阅读 Planner 传入的任务描述，了解验证方案和验收标准
 
-#### Phase 1: 自动检查（必须全部通过）
+#### Phase 1: Automated Criteria & Checks（必须全部通过）
 
-按任务描述中的验证方案逐步执行：
-
-1. 质量检查（如 `npm run check`、`make lint` 等）
-2. 测试（如 `npm test`、`pytest` 等）
-3. 功能验证（如 `curl` API 测试、`agent-browser` E2E 验证等——按验证方案指定的工具和步骤执行）
-4. 对比每步的实际结果与验证方案中的预期结果
+1. 运行 Phase 0 中标记为 **可直接执行** 的 criteria 对应的命令，记录 pass/fail
+2. 执行标准质量检查（如 `npm run check`、`make lint` 等）
+3. 执行 API 测试（如 `curl` 命令），如 criteria 中有要求
+4. 为每条已执行的 criterion 生成一个 `criterionResult`：
+   - `criterionId` — criterion 的 id
+   - `description` — criterion 的描述
+   - `verdict` — `pass` 或 `fail`
+   - `evidence` — 命令输出或测试结果
 5. **如果任务描述中无验证方案，先通过 `send_msg()` 回调 Planner 询问，不要跳过验证**
 6. 记录结果到 phase1.details
+
+#### Phase 1.5: Browser E2E Validation (conditional)
+
+如果 Phase 0 中识别到 **需浏览器验证** 的 criteria：
+
+1. 为每条浏览器 criteria 构建测试用例：
+   ```json
+   {
+     "criterionId": "vc-3",
+     "description": "Clicking delete shows confirmation",
+     "steps": ["Navigate to user list page", "Click delete button on first user row"],
+     "expected": "Confirmation dialog appears with cancel/confirm buttons"
+   }
+   ```
+2. 确定应用 URL（从 task brief、dev server 或 AGENT.md 中获取）
+3. 调用 `new_validator(feature_list_id=FL_ID, evaluator_session_id=YOUR_SESSION_ID, test_plan=[...], app_url='http://...', parent_app_session_id=YOUR_SESSION_ID, parent_project_path=YOUR_PROJECT_PATH)`
+4. 记录 Validator session ID，**继续 Phase 2（不等待 Validator）**
+
+如果所有 behavioral criteria 都可以通过代码审查验证，跳过此步骤。
 
 #### Phase 2: 代码审查
 
@@ -77,6 +96,18 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 - 边界条件测试
 - 并发/竞态条件分析
 
+#### Phase 4: Validator Result Collection (if Validator was dispatched in Phase 1.5)
+
+1. 调用 `get_report(session_id=VALIDATOR_SESSION_ID, type='validation')` 读取验证报告
+2. 如果报告不存在（Validator 仍在运行），等待 2 分钟后重试，最多重试 3 次
+3. 如果超时仍无报告，将浏览器 criteria 标记为 `fail`（evidence: "Validator timeout"）
+4. 将 Validator 的 `testResults` 转换为 `criterionResult` 合并到 `criteriaResults`：
+   - `criterionId` — 来自 testResult
+   - `description` — 来自 testResult
+   - `verdict` — 来自 testResult
+   - `evidence` — `"[Browser E2E] " + testResult.evidence`
+5. 如果任何 Validator 测试 verdict 是 `fail`，`recommendation` **必须**是 `require_fix`
+
 #### Feature List 验证
 
 调用 `fl_get(feature_list_id='fl-xxx')` 逐条验证：
@@ -93,7 +124,10 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 - `feature_list_id` — Planner 传入的 feature_list_id（必传）
 - `recommendation`: `approve` | `require_fix` | `human_review`
 - `payload`: 包含 phase1/phase2/phase3 详情
-  - 如果有 `<validation-criteria>`，payload 中**必须**包含 `criteriaResults` 字段（`CriterionResult[]`）
+  - 如果有 `<validation-criteria>`，payload 中**必须**包含 `criteriaResults` 字段（`CriterionResult[]`），包含三类来源：
+    - Evaluator 直接执行的 automated criteria 结果
+    - Evaluator 代码审查的 behavioral criteria 结果
+    - Validator 浏览器验证的 behavioral criteria 结果（evidence 前缀 `[Browser E2E]`）
 
 然后通过 `send_msg(project_path, app_session_id, message)` 回调 Planner，告知评审完成。`app_session_id` 和 `project_path` 使用 Planner 在 `new_session` 时通过 `parent_app_session_id` 和 `parent_project_path` 传入的值。
 
