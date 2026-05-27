@@ -619,7 +619,13 @@ export const harnessDb = {
       if (!row) {
         throw new Error(`Feature item "${featureId}" not found in list "${listId}"`);
       }
-      const existing = parseCriteria(row.acceptance_criteria) ?? [];
+      // parseCriteria returns undefined when the value is not a valid JSON array (e.g. free-text).
+      // Preserve the original text as a legacy criterion so it is not silently discarded.
+      let existing = parseCriteria(row.acceptance_criteria);
+      if (existing === undefined && row.acceptance_criteria) {
+        existing = [{ id: 'legacy-1', description: row.acceptance_criteria }];
+      }
+      existing ??= [];
       const existingIds = new Set(existing.map((c) => c.id));
       const merged = [...existing, ...criteria.filter((c) => !existingIds.has(c.id))];
       db.prepare(
