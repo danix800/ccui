@@ -90,6 +90,49 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 
 每个问题标记严重程度：**high**（影响功能/安全）、**medium**（代码质量/可维护性）、**low**（风格/建议）
 
+**结构化 Issues 格式**（在 payload.phase2.issues 中使用）：
+
+每个 issue 必须包含以下字段：
+
+```json
+{
+  "severity": "high" | "medium" | "low",
+  "category": "string (e.g. 'security', 'performance', 'correctness', 'style')",
+  "description": "string (具体问题描述)",
+  "file": "string (可选，相关文件路径)",
+  "line": 0       // 可选，相关行号
+}
+```
+
+- `severity`（必填）：`high` / `medium` / `low`
+- `category`（必填）：问题类别，如 security、performance、correctness、error-handling、style
+- `description`（必填）：具体问题描述，需可操作
+- `file`（可选）：问题所在的文件路径
+- `line`（可选）：问题所在的行号
+
+示例：
+
+```json
+{
+  "phase2": {
+    "issues": [
+      {
+        "severity": "high",
+        "category": "security",
+        "description": "SQL query uses string interpolation instead of parameterized query",
+        "file": "server/routes/users.ts",
+        "line": 42
+      },
+      {
+        "severity": "medium",
+        "category": "error-handling",
+        "description": "Async function lacks try-catch, errors will crash the process"
+      }
+    ]
+  }
+}
+```
+
 #### Phase 3: 深度评审（仅在 Phase 2 发现 3+ high 或 5+ medium 问题时触发）
 
 - 逐行审查关键代码路径

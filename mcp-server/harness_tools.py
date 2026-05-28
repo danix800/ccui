@@ -721,19 +721,36 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 except Exception:
                     pass
 
+            # Validate structured issues in phase2 if present
+            phase2 = payload.get("phase2", {})
+            issues = phase2.get("issues") if isinstance(phase2, dict) else None
+            if issues is not None:
+                if not isinstance(issues, list):
+                    return "Error: payload.phase2.issues must be an array of issue objects."
+                valid_severities = {"high", "medium", "low"}
+                for i, issue in enumerate(issues):
+                    if not isinstance(issue, dict):
+                        return f"Error: payload.phase2.issues[{i}] must be an object, got {type(issue).__name__}."
+                    missing = []
+                    if "severity" not in issue:
+                        missing.append("severity")
+                    if "category" not in issue:
+                        missing.append("category")
+                    if "description" not in issue:
+                        missing.append("description")
+                    if missing:
+                        return (
+                            f"Error: payload.phase2.issues[{i}] missing required fields: {', '.join(missing)}. "
+                            f"Each issue must have: severity ('high'|'medium'|'low'), category (string), description (string). "
+                            f"Optional: file (string), line (number)."
+                        )
+                    if issue["severity"] not in valid_severities:
+                        return (
+                            f"Error: payload.phase2.issues[{i}].severity must be 'high', 'medium', or 'low', "
+                            f"got '{issue['severity']}'."
+                        )
+
             report_id = f"rpt-{uuid.uuid4().hex[:12]}"
-            async with httpx.AsyncClient() as client:
-                response = await client.post(
-                    f"{claude_code_ui_url}/api/internal/harness/reports",
-                    json={
-                        "id": report_id,
-                        "sessionId": session_id,
-                        "type": "evaluation",
-                        "relatedSessionId": related_session_id,
-                        "payload": payload,
-                        "recommendation": recommendation,
-                        "featureListId": feature_list_id,
-                    },
                     headers=get_headers(),
                     timeout=30.0,
                 )
