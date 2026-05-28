@@ -10,7 +10,7 @@ import httpx
 def get_tools(url, headers_fn, log_fn):
     """Return {name: async_fn} for scheduler actions."""
 
-    async def scheduler_create(
+    async def sched_new(
         name: str,
         project_path: str,
         prompt: str,
@@ -69,7 +69,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error creating job: {e}"
 
-    async def scheduler_list(
+    async def sched_list(
         project_path: Optional[str] = None,
     ) -> str:
         """List all scheduled jobs, optionally filtered by project_path."""
@@ -106,7 +106,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error listing jobs: {e}"
 
-    async def scheduler_get(job_id: str) -> str:
+    async def sched_get(job_id: str) -> str:
         """Get detailed info about a scheduled job."""
         try:
             async with httpx.AsyncClient() as client:
@@ -125,7 +125,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error getting job: {e}"
 
-    async def scheduler_update(
+    async def sched_update(
         job_id: str,
         name: Optional[str] = None,
         prompt: Optional[str] = None,
@@ -181,7 +181,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error updating job: {e}"
 
-    async def scheduler_delete(job_id: str) -> str:
+    async def sched_del(job_id: str) -> str:
         """Delete a scheduled job and all its execution history."""
         try:
             async with httpx.AsyncClient() as client:
@@ -199,7 +199,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error deleting job: {e}"
 
-    async def scheduler_pause(job_id: str) -> str:
+    async def sched_pause(job_id: str) -> str:
         """Pause a scheduled job (stops future executions until resumed)."""
         try:
             async with httpx.AsyncClient() as client:
@@ -218,7 +218,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error pausing job: {e}"
 
-    async def scheduler_resume(job_id: str) -> str:
+    async def sched_resume(job_id: str) -> str:
         """Resume a paused scheduled job."""
         try:
             async with httpx.AsyncClient() as client:
@@ -237,7 +237,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error resuming job: {e}"
 
-    async def scheduler_trigger(job_id: str) -> str:
+    async def sched_trigger(job_id: str) -> str:
         """Manually trigger a scheduled job once (does not affect normal schedule)."""
         try:
             async with httpx.AsyncClient() as client:
@@ -255,7 +255,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error triggering job: {e}"
 
-    async def scheduler_runs(
+    async def sched_runs(
         job_id: str,
         limit: int = 20,
         offset: int = 0,
@@ -297,13 +297,13 @@ def get_tools(url, headers_fn, log_fn):
             return f"Error getting runs: {e}"
 
     return {
-        "scheduler_create": scheduler_create,
-        "scheduler_list": scheduler_list,
-        "scheduler_get": scheduler_get,
-        "scheduler_update": scheduler_update,
-        "scheduler_delete": scheduler_delete,
-        "scheduler_pause": scheduler_pause,
-        "scheduler_resume": scheduler_resume,
-        "scheduler_trigger": scheduler_trigger,
-        "scheduler_runs": scheduler_runs,
+        "sched_new": sched_new,
+        "sched_list": sched_list,
+        "sched_get": sched_get,
+        "sched_update": sched_update,
+        "sched_del": sched_del,
+        "sched_pause": sched_pause,
+        "sched_resume": sched_resume,
+        "sched_trigger": sched_trigger,
+        "sched_runs": sched_runs,
     }
