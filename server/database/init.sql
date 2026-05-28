@@ -454,3 +454,47 @@ CREATE TABLE IF NOT EXISTS response_metrics (
 CREATE INDEX IF NOT EXISTS idx_response_metrics_session ON response_metrics(session_id);
 CREATE INDEX IF NOT EXISTS idx_response_metrics_model ON response_metrics(model);
 CREATE INDEX IF NOT EXISTS idx_response_metrics_created ON response_metrics(created_at);
+
+-- Scheduler: job definitions
+CREATE TABLE IF NOT EXISTS scheduled_jobs (
+  id              TEXT PRIMARY KEY,
+  name            TEXT NOT NULL,
+  project_path    TEXT NOT NULL,
+  prompt          TEXT NOT NULL,
+  schedule_type   TEXT NOT NULL CHECK(schedule_type IN ('cron', 'one_shot')),
+  cron_expr       TEXT,
+  next_fire_time  TEXT NOT NULL,
+  execution_mode  TEXT NOT NULL DEFAULT 'new_session'
+                  CHECK(execution_mode IN ('new_session', 'sticky_session', 'target_session')),
+  target_session_id TEXT,
+  model           TEXT DEFAULT 'claude-sonnet-4-6',
+  permission_mode TEXT DEFAULT 'auto_safe',
+  status          TEXT NOT NULL DEFAULT 'active'
+                  CHECK(status IN ('active', 'paused', 'completed')),
+  skip_if_running INTEGER NOT NULL DEFAULT 1,
+  expires_at      TEXT,
+  max_runs        INTEGER,
+  run_count       INTEGER NOT NULL DEFAULT 0,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_tick
+  ON scheduled_jobs(status, next_fire_time);
+
+CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_project
+  ON scheduled_jobs(project_path);
+
+-- Scheduler: execution history
+CREATE TABLE IF NOT EXISTS job_runs (
+  id            TEXT PRIMARY KEY,
+  job_id        TEXT NOT NULL REFERENCES scheduled_jobs(id) ON DELETE CASCADE,
+  fired_at      TEXT NOT NULL,
+  status        TEXT NOT NULL CHECK(status IN ('running', 'completed', 'failed', 'skipped')),
+  session_id    TEXT,
+  error         TEXT,
+  completed_at  TEXT,
+  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_job_runs_job ON job_runs(job_id, created_at);
