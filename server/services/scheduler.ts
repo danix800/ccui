@@ -178,7 +178,10 @@ class SchedulerService {
     this.fireJob(job, runId)
       .then(() => {
         incrementRunCount(job.id);
-        if (job.schedule_type === 'one_shot') {
+        if (
+          job.schedule_type === 'one_shot' ||
+          (job.max_runs !== null && job.run_count + 1 >= job.max_runs)
+        ) {
           setJobStatus(job.id, 'completed');
         }
       })

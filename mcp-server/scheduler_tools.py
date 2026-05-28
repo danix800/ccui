@@ -237,7 +237,7 @@ def get_tools(url, headers_fn, log_fn):
         except Exception as e:
             return f"Error resuming job: {e}"
 
-    async def sched_trigger(job_id: str) -> str:
+    async def sched_fire(job_id: str) -> str:
         """Manually trigger a scheduled job once (does not affect normal schedule)."""
         try:
             async with httpx.AsyncClient() as client:
@@ -304,6 +304,6 @@ def get_tools(url, headers_fn, log_fn):
         "sched_del": sched_del,
         "sched_pause": sched_pause,
         "sched_resume": sched_resume,
-        "sched_trigger": sched_trigger,
+        "sched_fire": sched_fire,
         "sched_runs": sched_runs,
     }
