@@ -3,6 +3,7 @@ import {
   cleanupOrphanedRuns,
   createJobRun,
   getDueJobs,
+  getJob,
   hasRunningRun,
   incrementRunCount,
   setJobStatus,
@@ -106,6 +107,15 @@ class SchedulerService {
     }
   }
 
+  /** Immediately execute a job, bypassing the tick loop and status filter.
+   *  Used by the manual trigger endpoint so paused jobs can be triggered. */
+  async triggerJob(jobId: string): Promise<void> {
+    const job = getJob(jobId);
+    if (!job) throw new Error('Job not found');
+    if (job.status === 'completed') throw new Error('Cannot trigger a completed job');
+    await this.processJob(job, new Date());
+  }
+
   private async tick(): Promise<void> {
     if (this.isTicking) {
       log.debug('scheduler tick skipped: previous tick still running');
@@ -158,19 +168,24 @@ class SchedulerService {
     // Create run record
     const runId = createJobRun(job.id, 'running');
 
-    // Fire asynchronously — don't block the tick loop
-    this.fireJob(job, runId).catch((err) => {
-      log.error('fireJob unhandled error', { jobId: job.id, err });
-    });
-
-    // Advance schedule
-    incrementRunCount(job.id);
+    // For cron jobs: advance next_fire_time immediately (avoid re-trigger),
+    // but defer run_count increment to after fireJob completes.
     if (job.schedule_type === 'cron') {
       this.advanceNextFireTime(job, now);
-    } else {
-      // one_shot: mark completed
-      setJobStatus(job.id, 'completed');
     }
+
+    // Fire and handle post-execution state transitions
+    this.fireJob(job, runId)
+      .then(() => {
+        incrementRunCount(job.id);
+        if (job.schedule_type === 'one_shot') {
+          setJobStatus(job.id, 'completed');
+        }
+      })
+      .catch((err) => {
+        log.error('fireJob failed', { jobId: job.id, err });
+        // one_shot stays active so it can be retried on next trigger
+      });
   }
 
   private async fireJob(job: ScheduledJob, runId: string): Promise<void> {

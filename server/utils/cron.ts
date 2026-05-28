@@ -16,6 +16,12 @@ export interface CronFields {
 export function parseCronField(field: string, min: number, max: number): number[] {
   const values: number[] = [];
 
+  const assertRange = (val: number, context: string): void => {
+    if (val < min || val > max) {
+      throw new Error(`Value ${val} is out of range ${min}-${max} in '${context}'`);
+    }
+  };
+
   for (const part of field.split(',')) {
     const trimmed = part.trim();
 
@@ -29,8 +35,10 @@ export function parseCronField(field: string, min: number, max: number): number[
       if (stepMatch[1] !== '*') {
         const rangeParts = stepMatch[1].split('-');
         rangeStart = parseInt(rangeParts[0], 10);
+        assertRange(rangeStart, field);
         if (rangeParts.length === 2) {
           rangeEnd = parseInt(rangeParts[1], 10);
+          assertRange(rangeEnd, field);
         }
       }
 
@@ -53,6 +61,8 @@ export function parseCronField(field: string, min: number, max: number): number[
     if (rangeMatch) {
       const start = parseInt(rangeMatch[1], 10);
       const end = parseInt(rangeMatch[2], 10);
+      assertRange(start, field);
+      assertRange(end, field);
       for (let i = start; i <= end; i++) {
         values.push(i);
       }
@@ -62,6 +72,7 @@ export function parseCronField(field: string, min: number, max: number): number[
     // Specific value
     const val = parseInt(trimmed, 10);
     if (!isNaN(val)) {
+      assertRange(val, field);
       values.push(val);
     }
   }
@@ -153,15 +164,28 @@ export function cronToHuman(cron: string): string {
   return cron;
 }
 
+const FIELD_NAMES = ['minute', 'hour', 'day-of-month', 'month', 'day-of-week'] as const;
+const FIELD_RANGES: [number, number][] = [
+  [0, 59],
+  [0, 23],
+  [1, 31],
+  [1, 12],
+  [0, 6],
+];
+
 /** Validate a cron expression. Returns null if valid, error message if invalid. */
 export function validateCronExpression(cron: string): string | null {
   const parts = cron.trim().split(/\s+/);
   if (parts.length !== 5) {
     return `Expected 5 fields (minute hour dom month dow), got ${parts.length}`;
   }
-  const fields = parseCronExpression(cron);
-  if (!fields) {
-    return 'Failed to parse cron expression';
+  // Validate each field individually for better error messages
+  for (let i = 0; i < 5; i++) {
+    try {
+      parseCronField(parts[i], FIELD_RANGES[i][0], FIELD_RANGES[i][1]);
+    } catch (err) {
+      return `Invalid ${FIELD_NAMES[i]} field: ${err instanceof Error ? err.message : String(err)}`;
+    }
   }
   const nextFire = getNextFireTime(cron);
   if (!nextFire) {

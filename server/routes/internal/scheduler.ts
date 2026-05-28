@@ -11,6 +11,7 @@ import {
   updateJob,
   updateNextFireTime,
 } from '@server/database/scheduler';
+import scheduler from '@server/services/scheduler';
 import { cronToHuman, getNextFireTime } from '@server/utils/cron';
 import { createLogger } from '@server/utils/logger';
 
@@ -115,15 +116,20 @@ export default function createSchedulerRouter(deps: SchedulerRouterDeps): Router
     res.json({ success: true, status: 'active' });
   });
 
-  // POST /scheduler/jobs/:id/trigger — Manual trigger
+  // POST /scheduler/jobs/:id/trigger — Manual trigger (works for active and paused jobs)
   router.post('/scheduler/jobs/:id/trigger', localhostOnly, (req: Request, res: Response) => {
     const job = getJob(req.params.id);
     if (!job) return res.status(404).json({ error: 'Job not found' });
-    updateNextFireTime(job.id, new Date().toISOString());
-    log.info('manual trigger: set next_fire_time to now', { jobId: job.id });
+    if (job.status === 'completed') {
+      return res.status(400).json({ error: 'Cannot trigger a completed job' });
+    }
+    log.info('manual trigger: executing job directly', { jobId: job.id, status: job.status });
+    scheduler.triggerJob(job.id).catch((err) => {
+      log.error('manual trigger failed', { jobId: job.id, error: String(err) });
+    });
     res.json({
       success: true,
-      message: 'Job will be triggered on next scheduler tick (within 60s)',
+      message: 'Job triggered immediately',
     });
   });
 
