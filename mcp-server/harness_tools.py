@@ -2,12 +2,15 @@
 
 import asyncio
 import json
+import logging
 import os
 import uuid
 from pathlib import Path
 from typing import Optional
 
 import httpx
+
+logger = logging.getLogger(__name__)
 
 
 def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
@@ -494,37 +497,24 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             feature_list_id: Optional associated feature list ID
         """
         try:
-            if not feature_list_id:
-                try:
-                    async with httpx.AsyncClient() as client:
-                        session_resp = await client.get(
-                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
-                            headers=get_headers(),
-                            timeout=30.0,
-                        )
-                        if session_resp.status_code == 200:
-                            session_data = session_resp.json().get("data", {})
-                            feature_list_id = session_data.get("featureListId")
-                except Exception:
-                    pass
-
             feature_verification = None
             assigned_items: list[str] | None = None
 
-            # Check if this session has assigned_items (scoped completion)
-            if feature_list_id:
-                try:
-                    async with httpx.AsyncClient() as client:
-                        session_resp = await client.get(
-                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
-                            headers=get_headers(),
-                            timeout=10.0,
-                        )
-                        if session_resp.status_code == 200:
-                            session_data = session_resp.json().get("data", {})
-                            assigned_items = session_data.get("assignedItems")
-                except Exception:
-                    pass
+            # Fetch session once to get both featureListId and assignedItems
+            try:
+                async with httpx.AsyncClient() as client:
+                    session_resp = await client.get(
+                        f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                        headers=get_headers(),
+                        timeout=30.0,
+                    )
+                    if session_resp.status_code == 200:
+                        session_data = session_resp.json().get("data", {})
+                        if not feature_list_id:
+                            feature_list_id = session_data.get("featureListId")
+                        assigned_items = session_data.get("assignedItems")
+            except Exception:
+                pass
 
             if feature_list_id:
                 try:
@@ -615,8 +605,9 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         except Exception:
                             pass
 
-                    # Record the appropriate event
-                    if feature_list_id:
+                    # Record partial_completion_submitted event explicitly.
+                    # Skip completion_submitted — the POST /harness/reports route already emits it.
+                    if feature_list_id and event_type == "partial_completion_submitted":
                         try:
                             await client.post(
                                 f"{claude_code_ui_url}/api/internal/harness/events",
@@ -627,7 +618,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                                     "payload": {
                                         "reportId": report_id,
                                         "assignedItems": assigned_items,
-                                    } if assigned_items else {"reportId": report_id},
+                                    },
                                 },
                                 headers=get_headers(),
                                 timeout=10.0,
@@ -1593,8 +1584,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                                 headers=get_headers(),
                                 timeout=10.0,
                             )
-                        except Exception:
-                            pass
+                        except Exception as e:
+                            logger.warning(f"Lock transfer failed: {e}")
 
                     # Persist assigned_items on harness_sessions for scoped completion validation
                     try:
@@ -1604,8 +1595,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                             headers=get_headers(),
                             timeout=10.0,
                         )
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.warning(f"Failed to persist assigned_items: {e}")
 
                 assigned_info = ""
                 if assigned_items:

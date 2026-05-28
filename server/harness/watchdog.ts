@@ -175,7 +175,7 @@ export class HarnessWatchdog {
                 .get(row.feature_list_id) as { session_id: string } | undefined;
 
               if (fl?.session_id) {
-                // Get Planner's project path for send_msg
+                // Verify Planner session exists before notifying
                 const plannerProject = db
                   .prepare('SELECT project_path FROM app_sessions WHERE id = ?')
                   .get(fl.session_id) as { project_path: string } | undefined;
