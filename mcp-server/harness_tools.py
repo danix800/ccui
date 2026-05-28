@@ -626,6 +626,51 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         except Exception:
                             pass
 
+                    # Collect metrics for this generator session
+                    try:
+                        metrics_id = f"met-{uuid.uuid4().hex[:12]}"
+                        assigned_count = len(assigned_items) if assigned_items else 0
+                        completed_count = 0
+                        if assigned_items and feature_list_id:
+                            fl_check = await client.get(
+                                f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                                headers=get_headers(),
+                                timeout=10.0,
+                            )
+                            if fl_check.status_code == 200:
+                                fl_items = fl_check.json().get("data", {}).get("items", [])
+                                assigned_set = set(assigned_items)
+                                completed_count = sum(
+                                    1 for i in fl_items
+                                    if i["id"] in assigned_set and i["status"] == "completed"
+                                )
+                        elif feature_list_id:
+                            stats_check = await client.get(
+                                f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/stats",
+                                headers=get_headers(),
+                                timeout=10.0,
+                            )
+                            if stats_check.status_code == 200:
+                                s = stats_check.json().get("data", {})
+                                assigned_count = s.get("total", 0)
+                                completed_count = s.get("completed", 0)
+
+                        await client.post(
+                            f"{claude_code_ui_url}/api/internal/harness/metrics",
+                            json={
+                                "id": metrics_id,
+                                "sessionId": session_id,
+                                "featureListId": feature_list_id,
+                                "role": "generator",
+                                "itemsAssigned": assigned_count,
+                                "itemsCompleted": completed_count,
+                            },
+                            headers=get_headers(),
+                            timeout=10.0,
+                        )
+                    except Exception as e:
+                        logger.warning(f"Failed to collect generator metrics: {e}")
+
                     callback_note = ""
                     if feature_list_id:
                         completed_info = ""
@@ -698,6 +743,23 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         f"Recommendation: {recommendation}\n"
                         f"Generator Session: {related_session_id}"
                     )
+
+                    # Collect metrics for this evaluator session
+                    try:
+                        metrics_id = f"met-{uuid.uuid4().hex[:12]}"
+                        await client.post(
+                            f"{claude_code_ui_url}/api/internal/harness/metrics",
+                            json={
+                                "id": metrics_id,
+                                "sessionId": session_id,
+                                "featureListId": feature_list_id,
+                                "role": "evaluator",
+                            },
+                            headers=get_headers(),
+                            timeout=10.0,
+                        )
+                    except Exception as e:
+                        logger.warning(f"Failed to collect evaluator metrics: {e}")
 
                     callback_note = ""
                     if feature_list_id:
