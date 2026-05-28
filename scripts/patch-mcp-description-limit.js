@@ -1,15 +1,15 @@
 /**
- * Patch: Raise MAX_MCP_DESCRIPTION_LENGTH from 2048 → 8192 in Claude Code CLI
+ * Patch: Raise MAX_MCP_DESCRIPTION_LENGTH from 2048 → 9999 in Claude Code CLI
  *
  * Claude Code CLI caps MCP tool descriptions at 2048 chars, appending
- * "… [truncated]".  Our ccui_action facade docstring (~4-6KB) gets cut off.
+ * "… [truncated]".  Our ccui_action facade docstring (~9KB) gets cut off.
  * This patch finds the minified constant (e.g. `mo6=2048`) by locating the
- * `"… [truncated]"` usage pattern and replaces 2048 with 8192.
+ * `"… [truncated]"` usage pattern and replaces 2048 with 9999.
  *
  * The variable name is mangled by the bundler and changes across versions,
  * so we use a pattern-based approach:
  *   1. Find `.slice(0,VAR)+"… [truncated]"` to learn the variable name
- *   2. Find `VAR=2048` in the surrounding context and replace with `VAR=8192`
+ *   2. Find `VAR=2048` in the surrounding context and replace with `VAR=9999`
  *
  * Run via:  node scripts/patch-mcp-description-limit.js
  * Or via postinstall alongside the other patches.
@@ -28,7 +28,7 @@ const CANDIDATE_PATHS = [
 ]
 
 const OLD_LIMIT = 2048
-const NEW_LIMIT = 8192
+const NEW_LIMIT = 9999
 const TRUNCATION_MARKER = '\u2026 [truncated]' // "… [truncated]"
 
 function patch() {
@@ -56,7 +56,7 @@ function patch() {
   const varName = usageMatch[1]
   console.log(`  Found variable: ${varName}`)
 
-  // Step 2: Find and replace VAR=2048 → VAR=8192
+  // Step 2: Find and replace VAR=2048 → VAR=9999
   const defPattern = new RegExp(`(${varName}=)${OLD_LIMIT}\\b`)
   const defMatch = code.match(defPattern)
   if (!defMatch) {
