@@ -19,7 +19,7 @@ export interface SchedulerJob {
   model: string;
   permission_mode: string;
   status: 'active' | 'paused' | 'completed';
-  skip_if_running: number;
+  skip_if_running: boolean;
   expires_at: string | null;
   max_runs: number | null;
   run_count: number;
