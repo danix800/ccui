@@ -751,6 +751,18 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         )
 
             report_id = f"rpt-{uuid.uuid4().hex[:12]}"
+            async with httpx.AsyncClient() as client:
+                response = await client.post(
+                    f"{claude_code_ui_url}/api/internal/harness/reports",
+                    json={
+                        "id": report_id,
+                        "sessionId": session_id,
+                        "type": "evaluation",
+                        "relatedSessionId": related_session_id,
+                        "payload": payload,
+                        "recommendation": recommendation,
+                        "featureListId": feature_list_id,
+                    },
                     headers=get_headers(),
                     timeout=30.0,
                 )

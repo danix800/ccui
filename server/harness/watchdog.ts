@@ -292,16 +292,23 @@ export class HarnessWatchdog {
     const now = Date.now();
 
     try {
-      // Find all completion_submitted events
+      // Find recent completion_submitted events (last 24 hours to avoid unbounded growth)
+      const lookbackMs = 86_400_000; // 24 hours
+      const lookbackTime = new Date(now - lookbackMs).toISOString().replace('T', ' ').slice(0, -1);
       const completionEvents = db
         .prepare(
           `SELECT he.feature_list_id, he.session_id, he.created_at
            FROM harness_events he
            WHERE he.event_type IN ('completion_submitted', 'partial_completion_submitted')
              AND he.deleted_at IS NULL
-             AND he.feature_list_id IS NOT NULL`
+             AND he.feature_list_id IS NOT NULL
+             AND he.created_at > ?`
         )
-        .all() as Array<{ feature_list_id: string; session_id: string; created_at: string }>;
+        .all(lookbackTime) as Array<{
+        feature_list_id: string;
+        session_id: string;
+        created_at: string;
+      }>;
 
       let staleCount = 0;
       for (const ce of completionEvents) {
