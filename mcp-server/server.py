@@ -155,6 +155,13 @@ try:
 except Exception as _e:
     _log(f"FAILED to load markdown_tools: {_e}")
 
+try:
+    import scheduler_tools  # noqa: E402
+    _ACTIONS.update(scheduler_tools.get_tools(CLAUDE_CODE_UI_URL, get_headers, _log))
+    _log(f"  +scheduler_tools: {len(_ACTIONS)} total")
+except Exception as _e:
+    _log(f"FAILED to load scheduler_tools: {_e}")
+
 _log(f"_ACTIONS registry built: {len(_ACTIONS)} actions")
 
 
@@ -282,6 +289,7 @@ _MODULE_GROUPS: list[tuple[str, str]] = [
     ("harness_tools", "Harness"),
     ("notebook", "Notebooks"),
     ("media", "Media"),
+    ("scheduler_tools", "Scheduler"),
 ]
 
 
