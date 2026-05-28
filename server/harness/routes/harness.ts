@@ -42,6 +42,8 @@ const VALID_EVENT_TYPES = new Set<HarnessEventType>([
   'dependency_resolved',
   'auto_heal_triggered',
   'max_iterations_reached',
+  'evaluator_handoff_stale',
+  'planner_orphaned',
 ]);
 
 interface HarnessDependencies {
@@ -758,6 +760,61 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       }
     }
   );
+
+  // ── Harness Metrics ──
+
+  // POST /harness/metrics — Create a harness metrics record
+  router.post('/harness/metrics', localhostOnly, express.json(), (req: Request, res: Response) => {
+    try {
+      const {
+        id,
+        sessionId,
+        featureListId,
+        role,
+        itemsAssigned,
+        itemsCompleted,
+        durationMs,
+        timedOut,
+        contextCompressed,
+        messageCount,
+        toolCallCount,
+      } = req.body;
+      if (!id || !sessionId || !role) {
+        return res.status(400).json({ error: 'id, sessionId, and role are required' });
+      }
+      harnessDb.createMetrics({
+        id,
+        sessionId,
+        featureListId: featureListId || null,
+        role,
+        itemsAssigned: itemsAssigned || 0,
+        itemsCompleted: itemsCompleted || 0,
+        durationMs: durationMs || null,
+        timedOut: timedOut || false,
+        contextCompressed: contextCompressed || false,
+        messageCount: messageCount || 0,
+        toolCallCount: toolCallCount || 0,
+      });
+      return res.status(201).json({ success: true, data: { id } });
+    } catch (error) {
+      log.error('create harness metrics error', { err: error });
+      return res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // GET /harness/metrics/:sessionId — Get metrics for a session
+  router.get('/harness/metrics/:sessionId', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const metrics = harnessDb.getMetricsBySession(req.params.sessionId);
+      if (!metrics) {
+        return res.status(404).json({ error: 'No metrics found for session' });
+      }
+      return res.json({ success: true, data: metrics });
+    } catch (error) {
+      log.error('get harness metrics error', { err: error });
+      return res.status(500).json({ error: (error as Error).message });
+    }
+  });
 
   // ── Harness Events ──
 
