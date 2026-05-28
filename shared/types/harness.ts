@@ -170,6 +170,7 @@ export interface HarnessSession {
   role: HarnessRole;
   parentSessionId: string | null;
   featureListId: string | null;
+  assignedItems: string[] | null;
   iteration: number;
   status: HarnessSessionStatus;
   deletedAt: string | null;
@@ -182,6 +183,7 @@ export type HarnessEventType =
   | 'feature_list_created'
   | 'generator_started'
   | 'completion_submitted'
+  | 'partial_completion_submitted' // generator completed assigned subset
   | 'evaluator_started'
   | 'evaluation_submitted'
   | 'validator_started'
