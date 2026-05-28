@@ -2,7 +2,7 @@
 import crypto from 'crypto';
 
 import { db } from '@server/database/connection';
-import { getNextFireTime, validateCronExpression } from '@server/utils/cron';
+import { cronToHuman, getNextFireTime, validateCronExpression } from '@server/utils/cron';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -44,6 +44,17 @@ export interface JobRun {
   error: string | null;
   completed_at: string | null;
   created_at: string;
+}
+
+export interface ScheduledJobWithHuman extends ScheduledJob {
+  cron_human: string | null;
+}
+
+function enrichJob(job: ScheduledJob): ScheduledJobWithHuman {
+  return {
+    ...job,
+    cron_human: job.cron_expr ? cronToHuman(job.cron_expr) : null,
+  };
 }
 
 export interface CreateJobParams {
@@ -122,19 +133,20 @@ export function createJob(params: CreateJobParams): ScheduledJob {
   return getJob(id)!;
 }
 
-export function getJob(id: string): ScheduledJob | null {
-  return (db.prepare('SELECT * FROM scheduled_jobs WHERE id = ?').get(id) as ScheduledJob) ?? null;
+export function getJob(id: string): ScheduledJobWithHuman | null {
+  const row = db.prepare('SELECT * FROM scheduled_jobs WHERE id = ?').get(id) as
+    | ScheduledJob
+    | undefined;
+  return row ? enrichJob(row) : null;
 }
 
-export function listJobs(projectPath?: string): ScheduledJob[] {
-  if (projectPath) {
-    return db
-      .prepare('SELECT * FROM scheduled_jobs WHERE project_path = ? ORDER BY created_at DESC')
-      .all(projectPath) as ScheduledJob[];
-  }
-  return db
-    .prepare('SELECT * FROM scheduled_jobs ORDER BY created_at DESC')
-    .all() as ScheduledJob[];
+export function listJobs(projectPath?: string): ScheduledJobWithHuman[] {
+  const rows = projectPath
+    ? (db
+        .prepare('SELECT * FROM scheduled_jobs WHERE project_path = ? ORDER BY created_at DESC')
+        .all(projectPath) as ScheduledJob[])
+    : (db.prepare('SELECT * FROM scheduled_jobs ORDER BY created_at DESC').all() as ScheduledJob[]);
+  return rows.map(enrichJob);
 }
 
 export interface UpdateJobParams {
@@ -329,4 +341,15 @@ export function cleanupOrphanedRuns(): number {
     log.warn('cleaned up orphaned running job runs on startup', { count: result.changes });
   }
   return result.changes;
+}
+
+export function deleteOldRuns(retentionDays: number): number {
+  const result = db
+    .prepare(
+      `DELETE FROM job_runs
+       WHERE completed_at IS NOT NULL
+         AND completed_at < datetime('now', '-' || ? || ' days')`
+    )
+    .run(retentionDays);
+  return (result as { changes: number }).changes;
 }

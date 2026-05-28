@@ -2,6 +2,7 @@
 import {
   cleanupOrphanedRuns,
   createJobRun,
+  deleteOldRuns,
   getDueJobs,
   getJob,
   hasRunningRun,
@@ -79,6 +80,9 @@ class SchedulerService {
   private tickInterval: ReturnType<typeof setInterval> | null = null;
   private isTicking = false;
   private port = 3001;
+  private lastCleanupAt = 0;
+  private readonly CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000; // 24 hours
+  private readonly RETENTION_DAYS = parseInt(process.env.SCHEDULER_RETENTION_DAYS || '30', 10);
 
   start(port: number): void {
     if (process.env.NODE_ENV === 'test') {
@@ -133,6 +137,12 @@ class SchedulerService {
 
       for (const job of dueJobs) {
         await this.processJob(job, now);
+      }
+
+      // Low-frequency cleanup: once every 24 hours
+      if (Date.now() - this.lastCleanupAt > this.CLEANUP_INTERVAL_MS) {
+        this.cleanupOldRuns();
+        this.lastCleanupAt = Date.now();
       }
     } catch (err) {
       log.error('scheduler tick failed', { err });
@@ -239,6 +249,17 @@ class SchedulerService {
       updateJobRun(runId, 'failed', undefined, errorMsg);
       log.error('job fire failed', { jobId: job.id, name: job.name, error: errorMsg });
       throw err;
+    }
+  }
+
+  private cleanupOldRuns(): void {
+    try {
+      const deleted = deleteOldRuns(this.RETENTION_DAYS);
+      if (deleted > 0) {
+        log.info('cleaned up old job runs', { deleted, retentionDays: this.RETENTION_DAYS });
+      }
+    } catch (err) {
+      log.error('failed to cleanup old job runs', { err });
     }
   }
 
