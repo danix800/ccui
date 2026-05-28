@@ -16,6 +16,7 @@
  * This ensures uninterrupted chat experience by coordinating with App.jsx to pause sidebar updates.
  */
 
+import { CalendarClock } from 'lucide-react';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Virtuoso } from 'react-virtuoso';
@@ -26,6 +27,7 @@ import FloatingCanvas from '@/components/FloatingCanvas';
 import FloatingHarness from '@/components/FloatingHarness';
 import FloatingMemory from '@/components/FloatingMemory';
 import FloatingNotebook from '@/components/FloatingNotebook';
+import FloatingScheduler from '@/components/FloatingScheduler';
 import RewindMessageSelector from '@/components/RewindMessageSelector';
 import { BranchBanner } from '@/features/chat/components/BranchBanner';
 import ChatInput from '@/features/chat/components/ChatInput';
@@ -524,6 +526,26 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     const onToggleHarness = () => setShowHarness((v) => !v);
     window.addEventListener('toggle-harness', onToggleHarness);
     return () => window.removeEventListener('toggle-harness', onToggleHarness);
+  }, []);
+
+  // Scheduler panel state
+  const [showScheduler, setShowScheduler] = useState(
+    () => localStorage.getItem('showScheduler') === 'true'
+  );
+  const [schedulerProjectFilter, setSchedulerProjectFilter] = useState<string | null>(null);
+  useEffect(() => {
+    localStorage.setItem('showScheduler', String(showScheduler));
+  }, [showScheduler]);
+  useEffect(() => {
+    const onToggleScheduler = (e: Event) => {
+      const detail = (e as CustomEvent<{ projectPath?: string }>).detail;
+      setShowScheduler(true);
+      if (detail?.projectPath) {
+        setSchedulerProjectFilter(detail.projectPath);
+      }
+    };
+    window.addEventListener('toggle-scheduler', onToggleScheduler);
+    return () => window.removeEventListener('toggle-scheduler', onToggleScheduler);
   }, []);
 
   // Editor panel state
@@ -2279,6 +2301,22 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                         </svg>
                       </button>
 
+                      {/* Scheduler */}
+                      <button
+                        onClick={() => setShowScheduler((v) => !v)}
+                        className={`flex items-center gap-2 rounded-full shadow-md border pl-3 pr-2 py-1.5 transition-colors ${
+                          showScheduler
+                            ? 'bg-blue-500 border-blue-500 text-white'
+                            : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700'
+                        }`}
+                        title="Toggle scheduler panel"
+                      >
+                        <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
+                          {t('fab.scheduler', 'Scheduler')}
+                        </span>
+                        <CalendarClock className="w-4 h-4 flex-shrink-0" />
+                      </button>
+
                       {/* Split View */}
                       <button
                         onClick={() => onSplitChange?.(!isSplitEnabled)}
@@ -2412,6 +2450,16 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               onClose={() => setShowHarness(false)}
               currentMainSessionId={currentSessionId}
               onNavigateToSession={(sid) => onNavigateToSession('', sid)}
+            />
+          )}
+
+          {/* Floating Scheduler */}
+          {showScheduler && (
+            <FloatingScheduler
+              visible={showScheduler}
+              onClose={() => setShowScheduler(false)}
+              onNavigateToSession={(sid) => onNavigateToSession('', sid)}
+              initialProjectFilter={schedulerProjectFilter}
             />
           )}
 
