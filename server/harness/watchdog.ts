@@ -7,8 +7,8 @@ import type { HarnessSessionStatus } from '@shared/types/harness';
 const log = createLogger(import.meta.url);
 
 // Default timeouts (ms) — overridable via env vars
-const DEFAULT_GENERATOR_TIMEOUT_MS = 1_800_000; // 30 minutes
-const DEFAULT_EVALUATOR_TIMEOUT_MS = 900_000; // 15 minutes
+const DEFAULT_GENERATOR_TIMEOUT_MS = 2_700_000; // 45 minutes
+const DEFAULT_EVALUATOR_TIMEOUT_MS = 1_200_000; // 20 minutes
 const DEFAULT_INTERVAL_MS = 120_000; // 2 minutes
 
 interface WatchdogOptions {
@@ -33,8 +33,8 @@ function envInt(name: string, fallback: number): number {
  *
  * Periodically checks for active harness sessions that have exceeded the timeout
  * threshold and marks them as timed_out. Supports role-specific timeouts:
- *   - HARNESS_GENERATOR_TIMEOUT_MS (default 1800000 = 30 min)
- *   - HARNESS_EVALUATOR_TIMEOUT_MS (default 900000 = 15 min)
+ *   - HARNESS_GENERATOR_TIMEOUT_MS (default 2700000 = 45 min)
+ *   - HARNESS_EVALUATOR_TIMEOUT_MS (default 1200000 = 20 min)
  *   - HARNESS_WATCHDOG_INTERVAL_MS (default 120000 = 2 min)
  */
 export class HarnessWatchdog {
