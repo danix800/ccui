@@ -1,0 +1,244 @@
+// server/services/scheduler.ts
+import {
+  cleanupOrphanedRuns,
+  createJobRun,
+  getDueJobs,
+  hasRunningRun,
+  incrementRunCount,
+  setJobStatus,
+  setTargetSessionId,
+  updateJobRun,
+  updateNextFireTime,
+} from '@server/database/scheduler';
+import { getNextFireTime } from '@server/utils/cron';
+import { createLogger } from '@server/utils/logger';
+
+import type { ScheduledJob } from '@server/database/scheduler';
+
+const log = createLogger(import.meta.url);
+
+const TICK_INTERVAL_MS = 60_000; // 60 seconds
+
+/** Fire a job by creating a new session via the internal REST API. */
+async function createSession(job: ScheduledJob, port: number): Promise<string> {
+  const resp = await fetch(`http://localhost:${port}/api/internal/sessions/create`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      projectPath: job.project_path,
+      message: job.prompt,
+      model: job.model,
+      provider: 'claude',
+      permissionPolicy: { mode: job.permission_mode },
+    }),
+  });
+  if (!resp.ok) {
+    const text = await resp.text();
+    throw new Error(`Session create failed (${resp.status}): ${text}`);
+  }
+  const data = (await resp.json()) as { requestId?: string; appSessionId?: string };
+
+  // Poll for session ID (same pattern as MCP session_tools.py)
+  if (data.requestId) {
+    const deadline = Date.now() + 30_000; // 30s timeout
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 2000));
+      const pollResp = await fetch(
+        `http://localhost:${port}/api/internal/sessions/request/${data.requestId}`
+      );
+      if (pollResp.ok) {
+        const pollData = (await pollResp.json()) as { sessionId?: string; status?: string };
+        if (pollData.sessionId) {
+          return pollData.sessionId;
+        }
+      }
+    }
+  }
+
+  return data.appSessionId ?? 'unknown';
+}
+
+/** Fire a job by sending a message to an existing session. */
+async function sendMessage(job: ScheduledJob, sessionId: string, port: number): Promise<void> {
+  const resp = await fetch(`http://localhost:${port}/api/internal/sessions/${sessionId}/message`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      projectPath: job.project_path,
+      message: job.prompt,
+    }),
+  });
+  if (!resp.ok) {
+    const text = await resp.text();
+    throw new Error(`Send message failed (${resp.status}): ${text}`);
+  }
+}
+
+class SchedulerService {
+  private tickInterval: ReturnType<typeof setInterval> | null = null;
+  private isTicking = false;
+  private port = 3001;
+
+  start(port: number): void {
+    if (process.env.NODE_ENV === 'test') {
+      log.info('scheduler disabled in test mode');
+      return;
+    }
+
+    this.port = port;
+
+    // Cleanup orphaned runs from previous server lifecycle
+    cleanupOrphanedRuns();
+
+    log.info('scheduler service started', { tickIntervalMs: TICK_INTERVAL_MS });
+
+    // Initial tick after short delay (let server fully start)
+    setTimeout(() => this.tick(), 5000);
+
+    this.tickInterval = setInterval(() => this.tick(), TICK_INTERVAL_MS);
+  }
+
+  stop(): void {
+    if (this.tickInterval) {
+      clearInterval(this.tickInterval);
+      this.tickInterval = null;
+      log.info('scheduler service stopped');
+    }
+  }
+
+  private async tick(): Promise<void> {
+    if (this.isTicking) {
+      log.debug('scheduler tick skipped: previous tick still running');
+      return;
+    }
+
+    this.isTicking = true;
+    try {
+      const now = new Date();
+      const dueJobs = getDueJobs(now);
+
+      if (dueJobs.length > 0) {
+        log.info('scheduler tick: found due jobs', { count: dueJobs.length });
+      }
+
+      for (const job of dueJobs) {
+        await this.processJob(job, now);
+      }
+    } catch (err) {
+      log.error('scheduler tick failed', { err });
+    } finally {
+      this.isTicking = false;
+    }
+  }
+
+  private async processJob(job: ScheduledJob, now: Date): Promise<void> {
+    // Check expiry
+    if (job.expires_at && new Date(job.expires_at) <= now) {
+      log.info('job expired', { id: job.id, name: job.name });
+      setJobStatus(job.id, 'completed');
+      return;
+    }
+
+    // Check max runs
+    if (job.max_runs !== null && job.run_count >= job.max_runs) {
+      log.info('job reached max runs', { id: job.id, name: job.name, maxRuns: job.max_runs });
+      setJobStatus(job.id, 'completed');
+      return;
+    }
+
+    // Check skip_if_running
+    if (job.skip_if_running && hasRunningRun(job.id)) {
+      log.info('job skipped: previous run still running', { id: job.id, name: job.name });
+      createJobRun(job.id, 'skipped');
+      // Still advance next_fire_time so we don't re-trigger every tick
+      this.advanceNextFireTime(job, now);
+      return;
+    }
+
+    // Create run record
+    const runId = createJobRun(job.id, 'running');
+
+    // Fire asynchronously — don't block the tick loop
+    this.fireJob(job, runId).catch((err) => {
+      log.error('fireJob unhandled error', { jobId: job.id, err });
+    });
+
+    // Advance schedule
+    incrementRunCount(job.id);
+    if (job.schedule_type === 'cron') {
+      this.advanceNextFireTime(job, now);
+    } else {
+      // one_shot: mark completed
+      setJobStatus(job.id, 'completed');
+    }
+  }
+
+  private async fireJob(job: ScheduledJob, runId: string): Promise<void> {
+    try {
+      let sessionId: string | undefined;
+
+      switch (job.execution_mode) {
+        case 'new_session': {
+          sessionId = await createSession(job, this.port);
+          break;
+        }
+        case 'sticky_session': {
+          if (job.target_session_id) {
+            // Try sending to existing session
+            try {
+              await sendMessage(job, job.target_session_id, this.port);
+              sessionId = job.target_session_id;
+            } catch {
+              // Session not available, create new one
+              log.info('sticky session unavailable, creating new', {
+                jobId: job.id,
+                oldSessionId: job.target_session_id,
+              });
+              sessionId = await createSession(job, this.port);
+              setTargetSessionId(job.id, sessionId);
+            }
+          } else {
+            // First time: create session and remember it
+            sessionId = await createSession(job, this.port);
+            setTargetSessionId(job.id, sessionId);
+          }
+          break;
+        }
+        case 'target_session': {
+          if (!job.target_session_id) {
+            throw new Error('target_session mode requires target_session_id');
+          }
+          await sendMessage(job, job.target_session_id, this.port);
+          sessionId = job.target_session_id;
+          break;
+        }
+      }
+
+      updateJobRun(runId, 'completed', sessionId);
+      log.info('job fired successfully', { jobId: job.id, name: job.name, sessionId });
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : String(err);
+      updateJobRun(runId, 'failed', undefined, errorMsg);
+      log.error('job fire failed', { jobId: job.id, name: job.name, error: errorMsg });
+    }
+  }
+
+  private advanceNextFireTime(job: ScheduledJob, now: Date): void {
+    if (!job.cron_expr) return;
+
+    // Always compute from `now` to avoid catch-up loops after downtime
+    const next = getNextFireTime(job.cron_expr, now);
+    if (next) {
+      updateNextFireTime(job.id, next.toISOString());
+    } else {
+      log.warn('could not compute next fire time, marking job completed', {
+        jobId: job.id,
+        cronExpr: job.cron_expr,
+      });
+      setJobStatus(job.id, 'completed');
+    }
+  }
+}
+
+const scheduler = new SchedulerService();
+export default scheduler;
