@@ -44,7 +44,7 @@ jest.unstable_mockModule('@server/utils/logger', () => ({
 
 // Dynamic import after mocks
 const { parseCronField, parseCronExpression, getNextFireTime, cronToHuman } =
-  await import('@server/routes/internal/scheduled-tasks');
+  await import('@server/utils/cron');
 const createScheduledTasksRouter = (await import('@server/routes/internal/scheduled-tasks'))
   .default;
 
