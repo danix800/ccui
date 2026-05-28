@@ -253,7 +253,8 @@
     "filterAll": "All",
     "filterSmart": "Smart",
     "filterChat": "Chat",
-    "harness": "Tasks"
+    "harness": "Tasks",
+    "scheduler": "Scheduler"
   },
   "harness": {
     "features": "Features",
@@ -272,6 +273,35 @@
     "dependenciesEmptyHint": "Dependencies are created by the Planner during PGE orchestration",
     "dependencyPending": "Pending",
     "dependencyResolved": "Resolved"
+  },
+  "scheduler": {
+    "title": "Scheduled Jobs",
+    "empty": "No scheduled jobs",
+    "filterAll": "All",
+    "filterActive": "Active",
+    "filterPaused": "Paused",
+    "filterCompleted": "Completed",
+    "projectAll": "All projects",
+    "nextFire": "Next",
+    "runs": "runs",
+    "noLimit": "unlimited",
+    "pause": "Pause",
+    "resume": "Resume",
+    "trigger": "Trigger",
+    "delete": "Delete",
+    "deleteConfirm": "Delete this scheduled job? This cannot be undone.",
+    "cron": "cron",
+    "oneShot": "one-shot",
+    "newSession": "new session",
+    "stickySession": "sticky",
+    "targetSession": "target",
+    "history": "History",
+    "historyEmpty": "No runs yet",
+    "completed": "Completed",
+    "failed": "Failed",
+    "skipped": "Skipped",
+    "running": "Running",
+    "minimized": "minimized"
   },
   "changedFiles": {
     "title": "Changed Files",

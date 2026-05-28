@@ -253,7 +253,8 @@
     "filterAll": "全部",
     "filterSmart": "精选",
     "filterChat": "对话",
-    "harness": "任务"
+    "harness": "任务",
+    "scheduler": "调度"
   },
   "harness": {
     "features": "功能列表",
@@ -272,6 +273,35 @@
     "dependenciesEmptyHint": "依赖关系由 Planner 在 PGE 编排时创建",
     "dependencyPending": "待解决",
     "dependencyResolved": "已解决"
+  },
+  "scheduler": {
+    "title": "调度任务",
+    "empty": "暂无调度任务",
+    "filterAll": "全部",
+    "filterActive": "活跃",
+    "filterPaused": "已暂停",
+    "filterCompleted": "已完成",
+    "projectAll": "全部项目",
+    "nextFire": "下次",
+    "runs": "次",
+    "noLimit": "无限",
+    "pause": "暂停",
+    "resume": "恢复",
+    "trigger": "触发",
+    "delete": "删除",
+    "deleteConfirm": "删除此调度任务？此操作不可撤销。",
+    "cron": "定时",
+    "oneShot": "一次性",
+    "newSession": "新会话",
+    "stickySession": "复用会话",
+    "targetSession": "指定会话",
+    "history": "执行历史",
+    "historyEmpty": "暂无执行记录",
+    "completed": "已完成",
+    "failed": "失败",
+    "skipped": "已跳过",
+    "running": "运行中",
+    "minimized": "已最小化"
   },
   "changedFiles": {
     "title": "变更文件",
