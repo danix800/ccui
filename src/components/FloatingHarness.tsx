@@ -122,8 +122,7 @@ export function ProgressBar({ stats }: { stats: FeatureStats }) {
 
 export function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
   const [expanded, setExpanded] = useState(false);
-  const hasDetails =
-    item.acceptanceCriteria || item.description || item.brief || item.scopeFiles?.length;
+  const hasDetails = item.acceptanceCriteria || item.description || item.scopeFiles?.length;
 
   return (
     <div className="border-b border-gray-100 dark:border-gray-800 last:border-0">
