@@ -36,6 +36,7 @@ import { pruneOrphanedData } from '@server/services/cleanup-service';
 import indexer from '@server/services/indexer';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import projectService from '@server/services/project-service';
+import scheduler from '@server/services/scheduler';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -108,6 +109,9 @@ export async function startServer(PORT: number): Promise<void> {
       // Start database backup service
       startBackupService();
 
+      // Start scheduler service
+      scheduler.start(PORT);
+
       // Warm up project cache in background so first user request hits hot cache
       projectService.listProjects().catch((err) => {
         log.warn('Project cache warmup failed (non-fatal):', { err });
@@ -126,6 +130,9 @@ export async function startServer(PORT: number): Promise<void> {
 async function gracefulCleanup(): Promise<void> {
   // 1. Stop DingTalk Stream WebSocket connection
   stopStream();
+
+  // 1.5. Stop scheduler service
+  scheduler.stop();
 
   // 2. Stop periodic indexer
   indexer.stop();
