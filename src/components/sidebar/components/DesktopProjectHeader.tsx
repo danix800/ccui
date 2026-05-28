@@ -1,5 +1,6 @@
 import {
   Brain,
+  CalendarClock,
   FolderOpen,
   Folder,
   Check,
@@ -17,6 +18,7 @@ import GitStatusMarkers from '@/components/sidebar/components/GitStatusMarkers';
 import ScheduledTasksPopover from '@/components/sidebar/components/ScheduledTasksPopover';
 import { Button } from '@/components/ui/button';
 import { useScheduledTasks } from '@/hooks/useScheduledTasks';
+import { useSchedulerJobs } from '@/hooks/useSchedulerJobs';
 import { cn } from '@/utils/twUtils';
 
 import type { TFunction } from '@/utils/sidebarUtils';
@@ -71,6 +73,10 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
   t,
 }) => {
   const { tasks, loading, refresh } = useScheduledTasks(project.path);
+  const { jobs: schedulerJobs } = useSchedulerJobs();
+  const projectSchedulerJobs = schedulerJobs.filter(
+    (j) => j.project_path === project.path && j.status === 'active'
+  );
 
   return (
     <Button
@@ -204,6 +210,23 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
           <>
             {tasks.length > 0 && (
               <ScheduledTasksPopover tasks={tasks} loading={loading} onRefresh={refresh} t={t} />
+            )}
+            {projectSchedulerJobs.length > 0 && (
+              <div
+                className="w-6 h-6 flex items-center justify-center rounded cursor-pointer transition-all duration-200 hover:bg-accent relative"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  window.dispatchEvent(
+                    new CustomEvent('toggle-scheduler', {
+                      detail: { projectPath: project.path },
+                    })
+                  );
+                }}
+                title={`${projectSchedulerJobs.length} scheduled job(s)`}
+              >
+                <CalendarClock className="w-3.5 h-3.5 text-muted-foreground" />
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full" />
+              </div>
             )}
             {!isAIMaster && (
               <div
