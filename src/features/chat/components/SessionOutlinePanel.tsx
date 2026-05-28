@@ -1177,7 +1177,12 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                   ) : (
                     <>
                       {harnessTab === 'features' && (
-                        <FeaturesTab items={selectedFL?.items ?? []} stats={featureStats} t={t} />
+                        <FeaturesTab
+                          items={selectedFL?.items ?? []}
+                          stats={featureStats}
+                          featureList={selectedFL ?? null}
+                          t={t}
+                        />
                       )}
                       {harnessTab === 'reports' && (
                         <ReportsTab

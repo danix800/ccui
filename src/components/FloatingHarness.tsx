@@ -30,6 +30,7 @@ import type {
   EvaluationPayload,
   EvaluatorIssue,
   FeatureItem,
+  FeatureList,
   FeatureListSummary,
   FeatureStats,
   HarnessEvent,
@@ -206,13 +207,22 @@ export function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
 export function FeaturesTab({
   items,
   stats,
+  featureList,
   t,
 }: {
   items: FeatureItem[];
   stats: FeatureStats | null;
+  featureList: FeatureList | null;
   t: TFn;
 }) {
+  const [showMeta, setShowMeta] = useState(false);
   if (!stats) return null;
+
+  const hasMeta =
+    featureList?.brief ||
+    featureList?.validationCriteria?.length ||
+    featureList?.scopeFiles?.length;
+
   return (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto h-full">
       <ProgressBar stats={stats} />
@@ -236,6 +246,82 @@ export function FeaturesTab({
           </span>
         )}
       </div>
+
+      {hasMeta && (
+        <div>
+          <button
+            onClick={() => setShowMeta(!showMeta)}
+            className="text-[10px] text-blue-400 hover:text-blue-300 flex items-center gap-1"
+          >
+            <span className={`transition-transform ${showMeta ? 'rotate-90' : ''}`}>▶</span>
+            {showMeta ? 'Hide Details' : 'Show Details'}
+          </button>
+          {showMeta && (
+            <div className="mt-2 space-y-2 bg-gray-50 dark:bg-gray-800/50 rounded-md p-2">
+              {featureList?.brief && (
+                <div>
+                  <span className="text-[10px] font-medium text-gray-500 uppercase">Brief</span>
+                  <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 whitespace-pre-wrap">
+                    {featureList.brief}
+                  </p>
+                </div>
+              )}
+              {featureList?.validationCriteria && featureList.validationCriteria.length > 0 && (
+                <div>
+                  <span className="text-[10px] font-medium text-gray-500 uppercase">
+                    Validation Criteria
+                  </span>
+                  <div className="space-y-1 mt-0.5">
+                    {featureList.validationCriteria.map((c) => (
+                      <div key={c.id} className="flex items-start gap-1.5 text-xs">
+                        <span className="text-gray-400 shrink-0">•</span>
+                        <span className="text-gray-600 dark:text-gray-300">{c.description}</span>
+                        {c.type && (
+                          <Badge variant="outline" className="text-[9px] shrink-0">
+                            {c.type}
+                          </Badge>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {featureList?.scopeFiles && featureList.scopeFiles.length > 0 && (
+                <div>
+                  <span className="text-[10px] font-medium text-gray-500 uppercase">
+                    Scope Files
+                  </span>
+                  <div className="flex flex-wrap gap-1 mt-0.5">
+                    {featureList.scopeFiles.map((f) => (
+                      <span
+                        key={f}
+                        className="text-[10px] font-mono bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded"
+                      >
+                        {f}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {(featureList?.budgetClass || featureList?.maxIterations) && (
+                <div className="flex gap-2">
+                  {featureList.budgetClass && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Budget: {featureList.budgetClass}
+                    </Badge>
+                  )}
+                  {featureList.maxIterations && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Max iterations: {featureList.maxIterations}
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="flex flex-col">
         {items.map((item) => (
           <FeatureItemRow key={item.id} item={item} t={t} />
@@ -1112,7 +1198,12 @@ function DetailPanel({
         ) : (
           <>
             {activeTab === 'features' && (
-              <FeaturesTab items={featureList?.items ?? []} stats={featureStats} t={t} />
+              <FeaturesTab
+                items={featureList?.items ?? []}
+                stats={featureStats}
+                featureList={featureList ?? null}
+                t={t}
+              />
             )}
             {activeTab === 'reports' && (
               <ReportsTab reports={reports} cycleSummary={cycleSummary} sessions={sessions} />

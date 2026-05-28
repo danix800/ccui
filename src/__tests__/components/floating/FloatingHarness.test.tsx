@@ -262,29 +262,33 @@ describe('FeaturesTab', () => {
   ];
 
   it('renders null when stats is null', () => {
-    const { container } = render(<FeaturesTab items={items} stats={null} t={t} />);
+    const { container } = render(
+      <FeaturesTab items={items} stats={null} featureList={null} t={t} />
+    );
     expect(container.firstChild).toBeNull();
   });
 
   it('renders the progress bar when stats is provided', () => {
-    const { container } = render(<FeaturesTab items={items} stats={stats} t={t} />);
+    const { container } = render(
+      <FeaturesTab items={items} stats={stats} featureList={null} t={t} />
+    );
     // ProgressBar should exist inside
     expect(container.firstChild).toBeTruthy();
   });
 
   it('displays completed/total count', () => {
-    render(<FeaturesTab items={items} stats={stats} t={t} />);
+    render(<FeaturesTab items={items} stats={stats} featureList={null} t={t} />);
     expect(screen.getByText(/2\/4/)).toBeInTheDocument();
   });
 
   it('renders all feature items', () => {
-    render(<FeaturesTab items={items} stats={stats} t={t} />);
+    render(<FeaturesTab items={items} stats={stats} featureList={null} t={t} />);
     expect(screen.getByText('Feature 1')).toBeInTheDocument();
     expect(screen.getByText('Feature 2')).toBeInTheDocument();
   });
 
   it('shows inProgress count when > 0', () => {
-    render(<FeaturesTab items={items} stats={stats} t={t} />);
+    render(<FeaturesTab items={items} stats={stats} featureList={null} t={t} />);
     expect(screen.getByText(/1 in progress/)).toBeInTheDocument();
   });
 });
