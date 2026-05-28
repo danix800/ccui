@@ -159,6 +159,73 @@ export class HarnessWatchdog {
               });
             }
           }
+
+          // Cascading timeout: notify Planner with item progress
+          if (row.feature_list_id && row.role === 'generator') {
+            try {
+              // Get completed vs incomplete items for this generator
+              const itemProgress = harnessDb.getItemsBySession(row.session_id, row.feature_list_id);
+
+              // Unlock in_progress items so they can be re-assigned
+              const unlocked = harnessDb.unlockBySession(row.session_id);
+
+              // Find Planner session to notify
+              const fl = db
+                .prepare('SELECT session_id FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
+                .get(row.feature_list_id) as { session_id: string } | undefined;
+
+              if (fl?.session_id) {
+                // Get Planner's project path for send_msg
+                const plannerProject = db
+                  .prepare('SELECT project_path FROM app_sessions WHERE id = ?')
+                  .get(fl.session_id) as { project_path: string } | undefined;
+
+                if (plannerProject?.project_path) {
+                  // Send structured timeout notification to Planner via internal API
+                  const notification = JSON.stringify({
+                    type: 'generator_timeout',
+                    sessionId: row.session_id,
+                    featureListId: row.feature_list_id,
+                    completedItems: itemProgress.completed,
+                    incompleteItems: itemProgress.incomplete,
+                    unlockedCount: unlocked,
+                    recommendation:
+                      itemProgress.incomplete.length > 0
+                        ? `Re-dispatch Generator with only incomplete items: ${itemProgress.incomplete.join(', ')}`
+                        : 'All assigned items were completed before timeout. Proceed to Evaluator.',
+                  });
+
+                  log.info('sending timeout notification to planner', {
+                    plannerSession: fl.session_id,
+                    completedItems: itemProgress.completed.length,
+                    incompleteItems: itemProgress.incomplete.length,
+                    unlocked,
+                  });
+
+                  // Use internal session messaging API
+                  try {
+                    const port = process.env.PORT || '3456';
+                    fetch(
+                      `http://localhost:${port}/api/internal/sessions/${fl.session_id}/message`,
+                      {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          message: `Generator session ${row.session_id.slice(0, 12)} timed out after ${Math.round(this.generatorTimeoutMs / 60000)} minutes.\n\n${notification}`,
+                        }),
+                      }
+                    ).catch((fetchErr) => {
+                      log.warn('failed to send timeout notification to planner', { err: fetchErr });
+                    });
+                  } catch (notifyErr) {
+                    log.warn('failed to notify planner of timeout', { notifyErr });
+                  }
+                }
+              }
+            } catch (err) {
+              log.warn('cascading timeout notification failed', { sessionId: row.session_id, err });
+            }
+          }
         }
       }
 
