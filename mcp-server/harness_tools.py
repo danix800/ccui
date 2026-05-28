@@ -509,28 +509,70 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     pass
 
             feature_verification = None
+            assigned_items: list[str] | None = None
+
+            # Check if this session has assigned_items (scoped completion)
             if feature_list_id:
                 try:
                     async with httpx.AsyncClient() as client:
-                        stats_resp = await client.get(
-                            f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/stats",
+                        session_resp = await client.get(
+                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
                             headers=get_headers(),
-                            timeout=30.0,
+                            timeout=10.0,
                         )
-                        if stats_resp.status_code == 200:
-                            s = stats_resp.json().get("data", {})
-                            pending = s.get("pending", 0)
-                            in_progress = s.get("inProgress", 0)
-                            if pending > 0 or in_progress > 0:
-                                return (
-                                    f"Cannot submit completion: {pending} feature(s) still pending, "
-                                    f"{in_progress} still in progress.\n"
-                                    f"Use update_feature() to mark each item as completed/blocked/skipped "
-                                    f"before calling submit_completion."
-                                )
-                            feature_verification = "passed"
+                        if session_resp.status_code == 200:
+                            session_data = session_resp.json().get("data", {})
+                            assigned_items = session_data.get("assignedItems")
+                except Exception:
+                    pass
+
+            if feature_list_id:
+                try:
+                    async with httpx.AsyncClient() as client:
+                        if assigned_items:
+                            # Scoped validation: only check assigned items
+                            fl_resp = await client.get(
+                                f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}",
+                                headers=get_headers(),
+                                timeout=30.0,
+                            )
+                            if fl_resp.status_code == 200:
+                                items = fl_resp.json().get("data", {}).get("items", [])
+                                assigned_set = set(assigned_items)
+                                my_items = [i for i in items if i["id"] in assigned_set]
+                                pending = sum(1 for i in my_items if i["status"] == "pending")
+                                in_progress = sum(1 for i in my_items if i["status"] == "in_progress")
+                                if pending > 0 or in_progress > 0:
+                                    return (
+                                        f"Cannot submit completion: {pending} assigned feature(s) still pending, "
+                                        f"{in_progress} still in progress.\n"
+                                        f"Use update_feature() to mark each assigned item as completed/blocked/skipped "
+                                        f"before calling submit_completion."
+                                    )
+                                feature_verification = "passed"
+                            else:
+                                feature_verification = f"failed:http_{fl_resp.status_code}"
                         else:
-                            feature_verification = f"failed:http_{stats_resp.status_code}"
+                            # Full validation: check all items (original behavior)
+                            stats_resp = await client.get(
+                                f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/stats",
+                                headers=get_headers(),
+                                timeout=30.0,
+                            )
+                            if stats_resp.status_code == 200:
+                                s = stats_resp.json().get("data", {})
+                                pending = s.get("pending", 0)
+                                in_progress = s.get("inProgress", 0)
+                                if pending > 0 or in_progress > 0:
+                                    return (
+                                        f"Cannot submit completion: {pending} feature(s) still pending, "
+                                        f"{in_progress} still in progress.\n"
+                                        f"Use update_feature() to mark each item as completed/blocked/skipped "
+                                        f"before calling submit_completion."
+                                    )
+                                feature_verification = "passed"
+                            else:
+                                feature_verification = f"failed:http_{stats_resp.status_code}"
                 except Exception as verify_err:
                     feature_verification = f"failed:{type(verify_err).__name__}"
 
@@ -555,12 +597,53 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 if response.status_code == 201:
                     result_msg = f"Completion submitted!\n\nReport ID: {report_id}\nSession: {session_id}"
 
+                    # Emit partial_completion_submitted if scoped completion
+                    event_type = "completion_submitted"
+                    if assigned_items and feature_list_id:
+                        # Check if FL still has other pending/in_progress items
+                        try:
+                            stats_check = await client.get(
+                                f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/stats",
+                                headers=get_headers(),
+                                timeout=10.0,
+                            )
+                            if stats_check.status_code == 200:
+                                full_stats = stats_check.json().get("data", {})
+                                remaining = full_stats.get("pending", 0) + full_stats.get("inProgress", 0)
+                                if remaining > 0:
+                                    event_type = "partial_completion_submitted"
+                        except Exception:
+                            pass
+
+                    # Record the appropriate event
+                    if feature_list_id:
+                        try:
+                            await client.post(
+                                f"{claude_code_ui_url}/api/internal/harness/events",
+                                json={
+                                    "featureListId": feature_list_id,
+                                    "eventType": event_type,
+                                    "sessionId": session_id,
+                                    "payload": {
+                                        "reportId": report_id,
+                                        "assignedItems": assigned_items,
+                                    } if assigned_items else {"reportId": report_id},
+                                },
+                                headers=get_headers(),
+                                timeout=10.0,
+                            )
+                        except Exception:
+                            pass
+
                     callback_note = ""
                     if feature_list_id:
+                        completed_info = ""
+                        if assigned_items:
+                            completed_info = f" Completed assigned items: {', '.join(assigned_items)}."
                         callback_note = await _callback_planner(
                             client,
                             feature_list_id,
-                            f"Generator completed work. Report ID: {report_id}. "
+                            f"Generator completed work.{completed_info} Report ID: {report_id}. "
                             f"Use get_report(session_id='{session_id}', type='completion') to review.",
                         )
 
