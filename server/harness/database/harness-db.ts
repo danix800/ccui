@@ -12,6 +12,7 @@ import type {
   HarnessDependency,
   HarnessEvent,
   HarnessEventType,
+  HarnessMetrics,
   HarnessReport,
   HarnessRole,
   HarnessSession,
@@ -163,6 +164,35 @@ try {
   // Column already exists — expected on subsequent startups
 }
 
+// Runtime migration: harness_metrics table
+try {
+  db.prepare(
+    `CREATE TABLE IF NOT EXISTS harness_metrics (
+      id TEXT PRIMARY KEY,
+      session_id TEXT NOT NULL,
+      feature_list_id TEXT,
+      role TEXT NOT NULL,
+      items_assigned INTEGER DEFAULT 0,
+      items_completed INTEGER DEFAULT 0,
+      duration_ms INTEGER,
+      timed_out INTEGER DEFAULT 0,
+      context_compressed INTEGER DEFAULT 0,
+      message_count INTEGER DEFAULT 0,
+      tool_call_count INTEGER DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      deleted_at DATETIME DEFAULT NULL
+    )`
+  ).run();
+  db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_harness_metrics_session ON harness_metrics(session_id)'
+  ).run();
+  db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_harness_metrics_fl ON harness_metrics(feature_list_id)'
+  ).run();
+} catch {
+  // Table already exists — expected on subsequent startups
+}
+
 // ── Database row interfaces ──
 
 interface FeatureListRow {
@@ -249,6 +279,22 @@ interface DependencyRow {
 
 interface RunResult {
   changes: number;
+}
+
+interface HarnessMetricsRow {
+  id: string;
+  session_id: string;
+  feature_list_id: string | null;
+  role: string;
+  items_assigned: number;
+  items_completed: number;
+  duration_ms: number | null;
+  timed_out: number; // 0 or 1
+  context_compressed: number; // 0 or 1
+  message_count: number;
+  tool_call_count: number;
+  created_at: string;
+  deleted_at: string | null;
 }
 
 // ── Converters ──
@@ -1755,5 +1801,75 @@ export const harnessDb = {
       log.info('harness session status updated', { sessionId, status });
     }
     return result.changes > 0;
+  },
+
+  // ── Harness Metrics ──
+
+  createMetrics(input: {
+    id: string;
+    sessionId: string;
+    featureListId?: string | null;
+    role: string;
+    itemsAssigned?: number;
+    itemsCompleted?: number;
+    durationMs?: number | null;
+    timedOut?: boolean;
+    contextCompressed?: boolean;
+    messageCount?: number;
+    toolCallCount?: number;
+  }): void {
+    const {
+      id,
+      sessionId,
+      featureListId = null,
+      role,
+      itemsAssigned = 0,
+      itemsCompleted = 0,
+      durationMs = null,
+      timedOut = false,
+      contextCompressed = false,
+      messageCount = 0,
+      toolCallCount = 0,
+    } = input;
+
+    db.prepare(
+      `INSERT INTO harness_metrics (id, session_id, feature_list_id, role, items_assigned, items_completed, duration_ms, timed_out, context_compressed, message_count, tool_call_count)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      id,
+      sessionId,
+      featureListId,
+      role,
+      itemsAssigned,
+      itemsCompleted,
+      durationMs,
+      timedOut ? 1 : 0,
+      contextCompressed ? 1 : 0,
+      messageCount,
+      toolCallCount
+    );
+
+    log.info('harness metrics created', { id, sessionId, role, timedOut });
+  },
+
+  getMetricsBySession(sessionId: string): HarnessMetrics | null {
+    const row = db
+      .prepare('SELECT * FROM harness_metrics WHERE session_id = ? AND deleted_at IS NULL')
+      .get(sessionId) as HarnessMetricsRow | undefined;
+    if (!row) return null;
+    return {
+      id: row.id,
+      sessionId: row.session_id,
+      featureListId: row.feature_list_id,
+      role: row.role as HarnessRole,
+      itemsAssigned: row.items_assigned,
+      itemsCompleted: row.items_completed,
+      durationMs: row.duration_ms,
+      timedOut: row.timed_out === 1,
+      contextCompressed: row.context_compressed === 1,
+      messageCount: row.message_count,
+      toolCallCount: row.tool_call_count,
+      createdAt: row.created_at,
+    };
   },
 };
