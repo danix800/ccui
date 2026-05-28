@@ -300,7 +300,7 @@ describe('PGECycleSummaryCard', () => {
     iterationCount: 3,
     timeoutCount: 0,
     rejectionCount: 0,
-    trueIterationCount: 0,
+    trueIterationCount: 3,
     outcome: 'approve',
     featureStats: { total: 5, completed: 4, inProgress: 0, pending: 1, blocked: 0, skipped: 0 },
     evaluatorIssues: { high: 0, medium: 1, low: 2 },
