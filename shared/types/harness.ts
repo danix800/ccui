@@ -194,7 +194,9 @@ export type HarnessEventType =
   | 'dependency_added'
   | 'dependency_resolved'
   | 'auto_heal_triggered'
-  | 'max_iterations_reached';
+  | 'max_iterations_reached'
+  | 'evaluator_handoff_stale' // completion_submitted but no evaluator_started within threshold
+  | 'planner_orphaned'; // planner session inactive when stale handoff detected
 
 export interface HarnessEvent {
   id: number;
@@ -217,9 +219,29 @@ export interface CycleSummary {
   cycleEndedAt: string | null;
   cycleDurationMs: number | null;
   iterationCount: number;
+  timeoutCount: number;
+  rejectionCount: number;
+  trueIterationCount: number;
   outcome: string | null;
   featureStats: FeatureStats;
   evaluatorIssues: { high: number; medium: number; low: number };
+}
+
+// ── Harness Metrics ──
+
+export interface HarnessMetrics {
+  id: string;
+  sessionId: string;
+  featureListId: string | null;
+  role: HarnessRole;
+  itemsAssigned: number;
+  itemsCompleted: number;
+  durationMs: number | null;
+  timedOut: boolean;
+  contextCompressed: boolean;
+  messageCount: number;
+  toolCallCount: number;
+  createdAt: string;
 }
 
 // ── Feature List Summary (for list view) ──
