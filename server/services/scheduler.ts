@@ -235,6 +235,7 @@ class SchedulerService {
       const errorMsg = err instanceof Error ? err.message : String(err);
       updateJobRun(runId, 'failed', undefined, errorMsg);
       log.error('job fire failed', { jobId: job.id, name: job.name, error: errorMsg });
+      throw err;
     }
   }
 
