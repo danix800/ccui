@@ -155,6 +155,14 @@ try {
   // Table/indexes already exist — expected on subsequent startups
 }
 
+// Runtime migration: harness_sessions — assigned_items
+try {
+  db.prepare(`ALTER TABLE harness_sessions ADD COLUMN assigned_items TEXT DEFAULT NULL`).run();
+  log.info('migration: added assigned_items column to harness_sessions');
+} catch {
+  // Column already exists — expected on subsequent startups
+}
+
 // ── Database row interfaces ──
 
 interface FeatureListRow {
@@ -206,6 +214,7 @@ interface HarnessSessionRow {
   role: string;
   parent_session_id: string | null;
   feature_list_id: string | null;
+  assigned_items: string | null;
   iteration: number;
   status: string;
   deleted_at: string | null;
@@ -306,6 +315,7 @@ function toHarnessSession(row: HarnessSessionRow): HarnessSession {
     role: row.role as HarnessRole,
     parentSessionId: row.parent_session_id,
     featureListId: row.feature_list_id,
+    assignedItems: row.assigned_items ? JSON.parse(row.assigned_items) : null,
     iteration: row.iteration,
     status: row.status as HarnessSessionStatus,
     deletedAt: row.deleted_at,
@@ -957,6 +967,68 @@ export const harnessDb = {
     return result.changes > 0;
   },
 
+  /**
+   * Transfer item locks from one session to another (CAS: only if currently locked by fromSession or unlocked).
+   * Used when Planner dispatches a Generator with assigned items.
+   */
+  transferItemLocks(itemIds: string[], fromSessionId: string, toSessionId: string): number {
+    const stmt = db.prepare(
+      'UPDATE feature_items SET locked_by = ?, locked_at = CURRENT_TIMESTAMP WHERE id = ? AND (locked_by IS NULL OR locked_by = ?) AND deleted_at IS NULL'
+    );
+    let transferred = 0;
+    for (const itemId of itemIds) {
+      const result = stmt.run(toSessionId, itemId, fromSessionId) as RunResult;
+      if (result.changes > 0) transferred++;
+    }
+    if (transferred > 0) {
+      log.info('item locks transferred', {
+        from: fromSessionId,
+        to: toSessionId,
+        count: transferred,
+        total: itemIds.length,
+      });
+    }
+    return transferred;
+  },
+
+  /**
+   * Unlock all in_progress items locked by a specific session.
+   * Used when a Generator times out — release locks so items can be re-assigned.
+   * Only unlocks items still in 'in_progress' status (completed items keep their status).
+   */
+  unlockBySession(sessionId: string): number {
+    const result = db
+      .prepare(
+        `UPDATE feature_items SET locked_by = NULL, locked_at = NULL, status = 'pending'
+       WHERE locked_by = ? AND status = 'in_progress' AND deleted_at IS NULL`
+      )
+      .run(sessionId) as RunResult;
+    if (result.changes > 0) {
+      log.info('items unlocked by session timeout', { sessionId, count: result.changes });
+    }
+    return result.changes;
+  },
+
+  /**
+   * Get items grouped by completion status for a specific generator session.
+   * Used by watchdog to build timeout notification payload.
+   */
+  getItemsBySession(
+    sessionId: string,
+    featureListId: string
+  ): { completed: string[]; incomplete: string[] } {
+    const items = db
+      .prepare(
+        `SELECT id, status FROM feature_items
+       WHERE feature_list_id = ? AND (assigned_session_id = ? OR locked_by = ?) AND deleted_at IS NULL`
+      )
+      .all(featureListId, sessionId, sessionId) as Array<{ id: string; status: string }>;
+
+    const completed = items.filter((i) => i.status === 'completed').map((i) => i.id);
+    const incomplete = items.filter((i) => i.status !== 'completed').map((i) => i.id);
+    return { completed, incomplete };
+  },
+
   /** Update the budget_class of a feature list. */
   updateFeatureListBudgetClass(listId: string, budgetClass: string): boolean {
     const result = db
@@ -1168,21 +1240,38 @@ export const harnessDb = {
     role: HarnessRole;
     parentSessionId?: string | null;
     featureListId?: string | null;
+    assignedItems?: string[] | null;
     iteration?: number;
   }): HarnessSession {
-    const { sessionId, role, parentSessionId = null, featureListId = null, iteration = 1 } = input;
+    const {
+      sessionId,
+      role,
+      parentSessionId = null,
+      featureListId = null,
+      assignedItems = null,
+      iteration = 1,
+    } = input;
+
+    const assignedItemsJson = assignedItems ? JSON.stringify(assignedItems) : null;
 
     db.prepare(
-      'INSERT INTO harness_sessions (session_id, role, parent_session_id, feature_list_id, iteration) VALUES (?, ?, ?, ?, ?)'
-    ).run(sessionId, role, parentSessionId, featureListId, iteration);
+      'INSERT INTO harness_sessions (session_id, role, parent_session_id, feature_list_id, assigned_items, iteration) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(sessionId, role, parentSessionId, featureListId, assignedItemsJson, iteration);
 
-    log.info('harness session created', { sessionId, role, parentSessionId, featureListId });
+    log.info('harness session created', {
+      sessionId,
+      role,
+      parentSessionId,
+      featureListId,
+      assignedItems,
+    });
 
     return {
       sessionId,
       role,
       parentSessionId,
       featureListId,
+      assignedItems,
       iteration,
       status: 'active',
       deletedAt: null,
