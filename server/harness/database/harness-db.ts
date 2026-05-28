@@ -1313,6 +1313,19 @@ export const harnessDb = {
     return result.changes > 0;
   },
 
+  updateHarnessSessionAssignedItems(sessionId: string, assignedItems: string[]): boolean {
+    const json = JSON.stringify(assignedItems);
+    const result = db
+      .prepare(
+        'UPDATE harness_sessions SET assigned_items = ? WHERE session_id = ? AND deleted_at IS NULL'
+      )
+      .run(json, sessionId) as RunResult;
+    if (result.changes > 0) {
+      log.debug('harness session assigned_items updated', { sessionId, assignedItems });
+    }
+    return result.changes > 0;
+  },
+
   // ── Harness Events ──
 
   createEvent(input: {

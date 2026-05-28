@@ -30,6 +30,7 @@ const VALID_EVENT_TYPES = new Set<HarnessEventType>([
   'feature_list_created',
   'generator_started',
   'completion_submitted',
+  'partial_completion_submitted',
   'evaluator_started',
   'evaluation_submitted',
   'validator_started',
@@ -194,6 +195,29 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         }
         log.error('add criteria error', { err: error });
         res.status(500).json({ error: msg });
+      }
+    }
+  );
+
+  // POST /harness/feature-items/transfer-locks — bulk transfer locks from one session to another
+  // Must be registered BEFORE parameterized /feature-items/:featureId routes
+  router.post(
+    '/harness/feature-items/transfer-locks',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { itemIds, fromSessionId, toSessionId } = req.body;
+        if (!Array.isArray(itemIds) || !fromSessionId || !toSessionId) {
+          return res
+            .status(400)
+            .json({ error: 'itemIds (array), fromSessionId, and toSessionId required' });
+        }
+        const transferred = harnessDb.transferItemLocks(itemIds, fromSessionId, toSessionId);
+        return res.json({ data: { transferred, total: itemIds.length } });
+      } catch (err) {
+        log.error('POST /feature-items/transfer-locks failed', { err });
+        return res.status(500).json({ error: 'Internal error' });
       }
     }
   );
@@ -706,6 +730,31 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       } catch (error) {
         log.error('get harness sessions by feature list error', { err: error });
         res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // PATCH /harness/sessions/:sessionId — update session fields (assignedItems)
+  router.patch(
+    '/harness/sessions/:sessionId',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { sessionId } = req.params;
+        const { assignedItems } = req.body;
+
+        if (assignedItems && Array.isArray(assignedItems)) {
+          const updated = harnessDb.updateHarnessSessionAssignedItems(sessionId, assignedItems);
+          if (!updated) {
+            return res.status(404).json({ error: 'Session not found' });
+          }
+        }
+
+        return res.json({ data: { sessionId, updated: true } });
+      } catch (err) {
+        log.error('PATCH /sessions/:sessionId failed', { err });
+        return res.status(500).json({ error: 'Internal error' });
       }
     }
   );
