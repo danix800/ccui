@@ -47,17 +47,17 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         except Exception as e:
             return f"Error: {str(e)}"
 
-    async def get_notebook(notebook_id: int) -> str:
+    async def get_notebook(id: int) -> str:
         """
         Get a notebook's full content by ID.
 
         Args:
-            notebook_id: The ID of the notebook to retrieve
+            id: The ID of the notebook to retrieve
         """
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.get(
-                    f"{url}/api/internal/notebooks/{notebook_id}",
+                    f"{url}/api/internal/notebooks/{id}",
                     headers=headers_fn(),
                     timeout=30.0,
                 )
@@ -72,7 +72,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
                         "content": nb.get("content", ""),
                     }, ensure_ascii=False)
                 elif response.status_code == 404:
-                    return f"Notebook {notebook_id} not found."
+                    return f"Notebook {id} not found."
                 else:
                     return f"Error getting notebook: HTTP {response.status_code}"
         except Exception as e:
@@ -108,7 +108,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
             return f"Error: {str(e)}"
 
     async def update_notebook(
-        notebook_id: int,
+        id: int,
         title: Optional[str] = None,
         content: Optional[str] = None,
     ) -> str:
@@ -116,7 +116,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
         Update a notebook's title and/or content.
 
         Args:
-            notebook_id: The ID of the notebook to update
+            id: The ID of the notebook to update
             title: New title (optional, omit to keep current)
             content: New Markdown content (optional, omit to keep current)
         """
@@ -132,7 +132,7 @@ def get_tools(url, headers_fn, log_fn) -> dict:
 
             async with httpx.AsyncClient() as client:
                 response = await client.put(
-                    f"{url}/api/internal/notebooks/{notebook_id}",
+                    f"{url}/api/internal/notebooks/{id}",
                     headers=headers_fn(),
                     json=body,
                     timeout=30.0,
@@ -143,31 +143,31 @@ def get_tools(url, headers_fn, log_fn) -> dict:
                     nb = data.get("notebook", {})
                     return f"Updated notebook [{nb['id']}] \"{nb['title']}\""
                 elif response.status_code == 404:
-                    return f"Notebook {notebook_id} not found."
+                    return f"Notebook {id} not found."
                 else:
                     return f"Error updating notebook: HTTP {response.status_code}"
         except Exception as e:
             return f"Error: {str(e)}"
 
-    async def delete_notebook(notebook_id: int) -> str:
+    async def delete_notebook(id: int) -> str:
         """
         Delete a notebook by ID.
 
         Args:
-            notebook_id: The ID of the notebook to delete
+            id: The ID of the notebook to delete
         """
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.delete(
-                    f"{url}/api/internal/notebooks/{notebook_id}",
+                    f"{url}/api/internal/notebooks/{id}",
                     headers=headers_fn(),
                     timeout=30.0,
                 )
 
                 if response.status_code == 200:
-                    return f"Deleted notebook {notebook_id}."
+                    return f"Deleted notebook {id}."
                 elif response.status_code == 404:
-                    return f"Notebook {notebook_id} not found."
+                    return f"Notebook {id} not found."
                 else:
                     return f"Error deleting notebook: HTTP {response.status_code}"
         except Exception as e:
