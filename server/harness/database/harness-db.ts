@@ -1117,6 +1117,9 @@ export const harnessDb = {
         cycleEndedAt: string | null;
         cycleDurationMs: number | null;
         iterationCount: number;
+        timeoutCount: number;
+        rejectionCount: number;
+        trueIterationCount: number;
         outcome: string | null;
         featureStats: FeatureStats;
         evaluatorIssues: { high: number; medium: number; low: number };
@@ -1154,6 +1157,15 @@ export const harnessDb = {
 
     // iterationCount: count of evaluation_submitted events
     const iterationCount = events.filter((e) => e.event_type === 'evaluation_submitted').length;
+
+    // timeoutCount: count of session_timeout events
+    const timeoutCount = events.filter((e) => e.event_type === 'session_timeout').length;
+
+    // rejectionCount: count of iteration_requested events
+    const rejectionCount = events.filter((e) => e.event_type === 'iteration_requested').length;
+
+    // trueIterationCount: eval-driven iterations (total minus timeout/rejection triggers)
+    const trueIterationCount = Math.max(0, iterationCount - timeoutCount - rejectionCount);
 
     // outcome: latest evaluation report's recommendation
     const latestEvalReport = db
@@ -1193,6 +1205,9 @@ export const harnessDb = {
       cycleEndedAt,
       cycleDurationMs,
       iterationCount,
+      timeoutCount,
+      rejectionCount,
+      trueIterationCount,
       outcome,
       featureStats,
       evaluatorIssues,
