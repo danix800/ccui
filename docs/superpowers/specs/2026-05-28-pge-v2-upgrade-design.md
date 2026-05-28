@@ -8,21 +8,22 @@
 
 Data-driven analysis of 104 feature lists (757 items) across the CCUI harness revealed systemic PGE inefficiencies:
 
-| Finding | Data |
-|---------|------|
-| Hard 30min timeout is the #1 resource waste | 172 session timeouts across 55 FLs; timeouts scale super-linearly with item count (1-2 items: 0.3 avg, 10+: 40.5 avg) |
+| Finding                                                                 | Data                                                                                                                              |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Hard 30min timeout is the #1 resource waste                             | 172 session timeouts across 55 FLs; timeouts scale super-linearly with item count (1-2 items: 0.3 avg, 10+: 40.5 avg)             |
 | Harness API designed for single-Generator but used with multi-Generator | 50% of FLs have 6-10 items requiring parallel generators; lock conflicts + `report_gen` validation gate block multi-gen workflows |
-| 23% of FLs stall at completion_submitted | 24 FLs: Generator done but Evaluator never launched; no watchdog for Planner→Evaluator handoff |
-| Evaluator structured issues almost empty | 97 evaluation reports, only 3 issues have severity tags; blocks automated triage and trend analysis |
-| Cross-Generator context loss | Each new Generator loses codebase conventions; same SQL syntax bug repeated independently by 3 generators |
-| Evaluator calibration inconsistent | 3 parallel evaluators: one found security vulnerabilities, two missed them entirely |
-| Cannot distinguish timeout vs rejection | "13 iterations" is actually 10 timeouts + 3 evaluator rejections |
+| 23% of FLs stall at completion_submitted                                | 24 FLs: Generator done but Evaluator never launched; no watchdog for Planner→Evaluator handoff                                    |
+| Evaluator structured issues almost empty                                | 97 evaluation reports, only 3 issues have severity tags; blocks automated triage and trend analysis                               |
+| Cross-Generator context loss                                            | Each new Generator loses codebase conventions; same SQL syntax bug repeated independently by 3 generators                         |
+| Evaluator calibration inconsistent                                      | 3 parallel evaluators: one found security vulnerabilities, two missed them entirely                                               |
+| Cannot distinguish timeout vs rejection                                 | "13 iterations" is actually 10 timeouts + 3 evaluator rejections                                                                  |
 
 **Key insight**: PGE ultimately delivers (93.9% item completion rate), but at excessive cost in time and compute. The problems are operational, not architectural.
 
 ## Approach
 
 Evolutionary fix of the existing architecture. The system already has most building blocks (`assigned_items`, CAS locks, event timeline, fix-context injection). The problems are:
+
 - Planner not using `assigned_items` correctly
 - Lock semantics wrong (Planner locks → Generator can't update)
 - `report_gen` validation gate too strict for multi-gen
@@ -42,9 +43,9 @@ Changes are targeted within the existing architecture. No restructuring of the G
 **Fix**: In `new_generator` (harness_tools.py:1245), after creating the child session, transfer lock ownership for all `assigned_items`:
 
 ```sql
-UPDATE feature_items 
+UPDATE feature_items
 SET locked_by = :generator_session_id, locked_at = CURRENT_TIMESTAMP
-WHERE id IN (:assigned_items) 
+WHERE id IN (:assigned_items)
 AND (locked_by IS NULL OR locked_by = :planner_session_id)
 ```
 
@@ -57,6 +58,7 @@ This uses the existing CAS model — transfer only succeeds if item is unlocked 
 **Problem**: `report_gen` (harness_tools.py:523) requires ALL items in the FL to be resolved. In multi-Generator FLs, each Generator only handles a subset. No Generator can submit `report_gen`.
 
 **Fix**: Modify the validation gate in `submit_completion`:
+
 - If Generator has `assigned_items` (via harness_sessions record or FL item assignment): only check those items' statuses
 - If no assignment: keep current behavior (check all items)
 
@@ -69,6 +71,7 @@ Lookup: `harness_sessions` already stores `feature_list_id`. Add `assigned_items
 **Problem**: When a Generator completes its assigned subset, the FL is not "complete" but the Generator's work is done. No event distinguishes this from full FL completion.
 
 **Fix**: New event type `partial_completion_submitted`. Recorded when:
+
 - Generator calls `report_gen` with `assigned_items` scope
 - FL still has other pending/in_progress items from other Generators
 
@@ -163,6 +166,7 @@ CREATE TABLE IF NOT EXISTS harness_metrics (
 ```
 
 **Collection points**:
+
 - On `report_gen` / `report_eval` / `report_validation`: write metrics from the session's execution data
 - On watchdog timeout: write partial metrics with `timed_out=1`
 - `context_compressed`: detect from session transcript (SDK emits system message on compression). If not detectable, use `message_count > 200` as proxy (based on forensic data showing compression typically occurs around 150-200 messages)
@@ -176,6 +180,7 @@ CREATE TABLE IF NOT EXISTS harness_metrics (
 **Fix**: Update evaluator template (`server/harness/roles/evaluator.md`) and `report_eval` validation:
 
 Required `issues` array format:
+
 ```json
 {
   "issues": [
@@ -192,6 +197,7 @@ Required `issues` array format:
 ```
 
 Validation in `submit_evaluation`:
+
 - `issues` field must be present (can be `[]` for clean approvals)
 - Each issue must have `severity` and `category` at minimum
 - `file` and `line` are recommended but not required (some issues are architectural)
@@ -206,6 +212,7 @@ Backward compatibility: existing reports are not affected (read path remains tol
 **Problem**: No cross-FL aggregation capability. Each FL is an island; 104+ FLs never analyzed together.
 
 **Tool signature**:
+
 ```python
 pge_analytics(
     project_path: str = None,
@@ -216,6 +223,7 @@ pge_analytics(
 ```
 
 **Returns** (structured JSON):
+
 ```json
 {
   "scope": { "flCount": 104, "itemCount": 757, "dateRange": [...] },
@@ -253,8 +261,8 @@ Queries aggregate from `feature_lists`, `feature_items`, `harness_events`, `harn
 ```typescript
 interface CycleSummary {
   // existing fields...
-  timeoutCount: number;      // session_timeout events
-  rejectionCount: number;    // iteration_requested events from evaluator require_fix
+  timeoutCount: number; // session_timeout events
+  rejectionCount: number; // iteration_requested events from evaluator require_fix
   trueIterationCount: number; // rejectionCount (actual eval-driven iterations)
 }
 ```
@@ -269,7 +277,7 @@ Query counts `session_timeout` and `iteration_requested` events separately from 
 
 #### 4a. Convention Injection Hook
 
-**Problem**: Each new Generator session starts fresh and can't inherit codebase-specific conventions. Case C1: 3 independent generators all used `sql()` instead of `` sql`` `` — same mistake 3 times.
+**Problem**: Each new Generator session starts fresh and can't inherit codebase-specific conventions. Case C1: 3 independent generators all used `sql()` instead of ` sql` `` — same mistake 3 times.
 
 **Fix**: In `new_generator` (harness_tools.py), when building the initial_message, extract conventions from FL brief:
 
@@ -298,6 +306,7 @@ This is opt-in — Planners that include conventions in the FL brief get the ben
 > Before calling `report_gen`, you MUST run the project's quality check command. Check `<validation-criteria>` for automated criteria and run them. If no criteria specified, run `npm run check` (or the project's equivalent). If checks fail, fix the issues before submitting. Only submit after checks pass.
 
 Also update `selfEvaluation` in the completion report payload to be more meaningful:
+
 - Each field (`eslint`, `typecheck`, `test`) must include actual command output or "not_applicable"
 - `report_gen` does NOT validate this (trusting the Generator), but Evaluator can cross-reference
 
@@ -310,12 +319,14 @@ Also update `selfEvaluation` in the completion report payload to be more meaning
 **Fix**: Add explicit calibration to `evaluator.md`:
 
 > **Blocking thresholds** (must result in `recommendation: require_fix`):
+>
 > - Any `security` category issue (regardless of severity)
 > - Any `high` severity issue
 > - 3 or more `medium` severity issues
 > - Any failed automated criterion from `<validation-criteria>`
 >
 > **Non-blocking** (approve with notes):
+>
 > - Only `low` severity issues
 > - 1-2 `medium` issues that are code quality suggestions
 
@@ -348,6 +359,103 @@ Pay extra attention to:
 
 ---
 
+### 5. Harness UX — Feature List Detail Enhancements
+
+#### Current State
+
+The FL detail page (`src/components/FloatingHarness.tsx`) renders 5 tabs (Features, Dependencies, Reports, Timeline, Sessions) but many backend data fields are not surfaced:
+
+| Field                            | Available in API | Rendered in UI |
+| -------------------------------- | :--------------: | :------------: |
+| `FeatureItem.acceptanceCriteria` |       Yes        |       No       |
+| `FeatureItem.description`        |       Yes        |       No       |
+| `FeatureItem.brief`              |       Yes        |       No       |
+| `FeatureItem.scopeFiles`         |       Yes        |       No       |
+| `FeatureItem.assignedSessionId`  |       Yes        |       No       |
+| `FeatureList.validationCriteria` |       Yes        |       No       |
+| `FeatureList.brief`              |       Yes        |       No       |
+| `CycleSummary.timeoutCount`      |     Phase 2      |       No       |
+| `CycleSummary.rejectionCount`    |     Phase 2      |       No       |
+| `EvaluatorIssue` structured data |     Phase 2      |       No       |
+| `harness_metrics` execution data |     Phase 2      |       No       |
+
+`FeatureItemRow` (lines 122-143) renders only name, status badge, notes, and timestamp in a flat row. No expand/detail capability exists.
+
+#### 5a. Feature Item Expandable Detail
+
+**Problem**: Users cannot see item-level acceptance criteria, description, scope files, or assigned session without inspecting the API.
+
+**Fix**: Make `FeatureItemRow` expandable. Clicking an item row toggles a detail panel below it showing:
+
+- **Acceptance Criteria**: Rendered as a checklist (each criterion as a row)
+- **Description**: Full text, markdown-rendered
+- **Scope Files**: List of file paths (clickable if possible)
+- **Assigned Session**: Link to the session in the Sessions tab
+- **Brief**: Collapsed by default, expandable
+
+The expanded state is per-item, toggle on click. Use a chevron icon to indicate expandability.
+
+**Files**: `src/components/FloatingHarness.tsx` (FeatureItemRow → expandable).
+
+#### 5b. FL-Level Metadata Display
+
+**Problem**: FL brief, validation criteria, and budget class are invisible. Users can't see the project conventions or quality gates.
+
+**Fix**: Add a metadata section at the top of the Features tab (or as a new "Overview" sub-tab):
+
+- **Brief**: Rendered as markdown (often contains conventions, architecture notes)
+- **Validation Criteria**: Listed as checkboxes with type badge (automated/behavioral)
+- **Scope Files**: Listed with file icons
+- **Budget Class / Max Iterations**: Shown as badges
+
+This section appears above the feature items list, collapsed by default with a "Show Details" toggle.
+
+**Files**: `src/components/FloatingHarness.tsx` (FeaturesTab header section).
+
+#### 5c. Structured Evaluator Issues Display
+
+**Problem**: Phase 2 enforces structured `issues` in evaluation reports (severity + category + file + line + description + suggestion). The current `EvaluationReportSection` renders issues as a simple list without visual severity/category grouping.
+
+**Fix**: Upgrade `EvaluationReportSection` (lines 391-502):
+
+- Group issues by severity (high → medium → low) with color-coded headers (red/yellow/blue)
+- Show category as a badge on each issue
+- File + line as a clickable link (or monospace display)
+- Description + suggestion in a two-row layout
+- Summary counts: "3 high, 5 medium, 2 low" at the top
+
+**Files**: `src/components/FloatingHarness.tsx` (EvaluationReportSection).
+
+#### 5d. Timeout vs Rejection in Cycle Summary
+
+**Problem**: Phase 2 adds `timeoutCount`, `rejectionCount`, `trueIterationCount` to `CycleSummary`. The current `PGECycleSummaryCard` only shows `iterationCount` as a single number.
+
+**Fix**: Update `PGECycleSummaryCard` (lines 217-254) to display:
+
+- **Iterations**: `trueIterationCount` (evaluator-driven)
+- **Timeouts**: `timeoutCount` with warning icon
+- **Rejections**: `rejectionCount` (from evaluator `require_fix`)
+- Visual breakdown: small bar chart or stacked badges showing the composition
+
+Graceful degradation: if `timeoutCount`/`rejectionCount` are undefined (Phase 1 only), fall back to showing `iterationCount` as before.
+
+**Files**: `src/components/FloatingHarness.tsx` (PGECycleSummaryCard).
+
+#### 5e. Harness Metrics Dashboard (Optional, Phase 3)
+
+**Problem**: `harness_metrics` table provides per-session execution data (duration, message count, tool calls, compression, timeout). No visualization exists.
+
+**Fix**: Add a "Metrics" sub-section to the Sessions tab or a new tab:
+
+- Per-session cards: duration, message count, tool call count, compression indicator, timeout indicator
+- Aggregate stats across all sessions in the FL: total duration, average messages per session, compression rate
+
+Deferred to Phase 3 as it depends on metrics collection being stable.
+
+**Files**: `src/components/FloatingHarness.tsx` (new MetricsSection), `src/hooks/useHarnessData.ts` (new metrics fetch).
+
+---
+
 ## Implementation Phases
 
 ### Phase 1: Core Reliability
@@ -355,48 +463,58 @@ Pay extra attention to:
 **Scope**: 1a, 1b, 1c, 2a, 2c  
 **Dependencies**: None  
 **Changes**: `harness-db.ts`, `harness_tools.py`, `watchdog.ts`, `harness.ts` (types)  
-**Validation**: 
+**Validation**:
+
 - Create multi-Generator FL with 6 items, dispatch 2 Generators with 3 items each
 - Verify: no lock conflicts, both `report_gen` succeed, partial completion events recorded
 - Verify: Generator timeout at 45min (not 30min)
 - Verify: Planner receives timeout notification with completed/incomplete item lists
 
-### Phase 2: Observability
+### Phase 2: Observability + Harness UX (Part 1)
 
-**Scope**: 3a, 3b, 3d, 2b  
+**Scope**: 3a, 3b, 3d, 2b, 5a, 5b  
 **Dependencies**: Phase 1 (metrics collection relies on fixed completion flow)  
-**Changes**: `harness-db.ts` (new table), `harness_tools.py` (collection + validation), `watchdog.ts` (stale handoff check), `evaluator.md`, `harness.ts` (types)  
+**Changes**: `harness-db.ts` (new table), `harness_tools.py` (collection + validation), `watchdog.ts` (stale handoff check), `evaluator.md`, `harness.ts` (types), `FloatingHarness.tsx` (expandable items + FL metadata)  
 **Validation**:
+
 - Create FL, run Generator, verify `harness_metrics` row written
 - Run Evaluator, verify structured `issues` array in report
 - Check `pge_summary` returns `timeoutCount` and `rejectionCount` separately
 - Create stale handoff scenario, verify `evaluator_handoff_stale` event recorded
+- Verify: clicking a feature item row expands to show acceptance criteria, description, scope files
+- Verify: FL-level brief and validation criteria visible in Features tab header
 
-### Phase 3: Intelligence
+### Phase 3: Intelligence + Harness UX (Part 2)
 
-**Scope**: 3c, 4a, 4b, 4c, 4d  
-**Dependencies**: Phase 2 (analytics needs metrics; compression warning needs metrics)  
-**Changes**: `harness_tools.py` (pge_analytics + convention injection + compression warning), `generator.md`, `evaluator.md`, `harness-db.ts` (aggregate queries), `harness.ts` (routes)  
+**Scope**: 3c, 4a, 4b, 4c, 4d, 5c, 5d, 5e  
+**Dependencies**: Phase 2 (analytics needs metrics; compression warning needs metrics; UX needs structured issues data)  
+**Changes**: `harness_tools.py` (pge_analytics + convention injection + compression warning), `generator.md`, `evaluator.md`, `harness-db.ts` (aggregate queries), `harness.ts` (routes), `FloatingHarness.tsx` (structured issues display + cycle summary breakdown + metrics dashboard)  
 **Validation**:
+
 - Run `pge_analytics` against historical data, verify aggregation output
 - Create FL with `## Conventions` in brief, dispatch Generator, verify `<codebase-conventions>` tag in initial_message
 - Verify Generator template includes pre-submit check instruction
 - Verify Evaluator template includes calibration rules
 - Create scenario with `context_compressed=1` in metrics, dispatch Evaluator, verify `<compression-warning>` injected
+- Verify: evaluation report renders issues grouped by severity with color-coded badges
+- Verify: cycle summary shows timeout/rejection breakdown instead of single iteration count
+- Verify: metrics dashboard shows per-session execution data (if implemented)
 
 ---
 
 ## Files Changed (Summary)
 
-| File | Changes |
-|------|---------|
-| `server/harness/database/harness-db.ts` | New `harness_metrics` table, `transferItemLocks`, `unlockBySession` methods, `assigned_items` column on `harness_sessions`, aggregate queries for analytics |
-| `mcp-server/harness_tools.py` | Lock transfer in `create_generator`, scoped validation in `submit_completion`, metrics collection, structured issues validation in `submit_evaluation`, `pge_analytics` tool, convention injection, compression warning in `create_evaluator` |
-| `server/harness/watchdog.ts` | Timeout defaults (45/20min), cascading timeout notification, stale handoff watchdog, metrics collection on timeout |
-| `server/harness/routes/harness.ts` | New analytics route, updated report creation with event recording |
-| `server/harness/roles/generator.md` | Pre-submit quality check instruction |
-| `server/harness/roles/evaluator.md` | Structured issues format, calibration rules, compression-aware review |
-| `shared/types/harness.ts` | New event types, `CycleSummary` extensions, metrics types, issue taxonomy types |
+| File                                    | Changes                                                                                                                                                                                                                                       |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server/harness/database/harness-db.ts` | New `harness_metrics` table, `transferItemLocks`, `unlockBySession` methods, `assigned_items` column on `harness_sessions`, aggregate queries for analytics                                                                                   |
+| `mcp-server/harness_tools.py`           | Lock transfer in `create_generator`, scoped validation in `submit_completion`, metrics collection, structured issues validation in `submit_evaluation`, `pge_analytics` tool, convention injection, compression warning in `create_evaluator` |
+| `server/harness/watchdog.ts`            | Timeout defaults (45/20min), cascading timeout notification, stale handoff watchdog, metrics collection on timeout                                                                                                                            |
+| `server/harness/routes/harness.ts`      | New analytics route, updated report creation with event recording                                                                                                                                                                             |
+| `server/harness/roles/generator.md`     | Pre-submit quality check instruction                                                                                                                                                                                                          |
+| `server/harness/roles/evaluator.md`     | Structured issues format, calibration rules, compression-aware review                                                                                                                                                                         |
+| `shared/types/harness.ts`               | New event types, `CycleSummary` extensions, metrics types, issue taxonomy types                                                                                                                                                               |
+| `src/components/FloatingHarness.tsx`    | Expandable feature item rows (5a), FL-level metadata display (5b), structured issues rendering (5c), cycle summary breakdown (5d), metrics dashboard (5e)                                                                                     |
+| `src/hooks/useHarnessData.ts`           | Metrics data fetch for harness_metrics (5e)                                                                                                                                                                                                   |
 
 ## Success Criteria
 
@@ -410,3 +528,9 @@ After all 3 phases:
 6. **Cross-FL analytics available**: `pge_analytics` produces meaningful aggregation
 7. **Convention injection works**: Generators respect codebase-specific patterns when provided
 8. **Security issues always block**: Evaluator calibration prevents security misses from being approved
+9. **Item details visible**: Users can expand any feature item to see acceptance criteria, description, and scope files
+10. **FL metadata visible**: Brief, validation criteria, and scope files displayed at FL level
+11. **Evaluation issues actionable**: Structured issues rendered with severity grouping and category badges
+12. **Cross-FL analytics available**: `pge_analytics` produces meaningful aggregation
+13. **Convention injection works**: Generators respect codebase-specific patterns when provided
+14. **Security issues always block**: Evaluator calibration prevents security misses from being approved
