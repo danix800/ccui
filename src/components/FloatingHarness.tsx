@@ -120,23 +120,82 @@ export function ProgressBar({ stats }: { stats: FeatureStats }) {
 }
 
 export function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
+  const [expanded, setExpanded] = useState(false);
+  const hasDetails =
+    item.acceptanceCriteria || item.description || item.brief || item.scopeFiles?.length;
+
   return (
-    <div className="flex items-start gap-2 py-1.5 px-2 border-b border-gray-100 dark:border-gray-800 last:border-0">
-      <Badge variant={statusBadgeVariant(item.status)} className="mt-0.5 shrink-0 text-[10px]">
-        {statusLabel(item.status, t)}
-      </Badge>
-      <div className="min-w-0 flex-1">
-        <span className="text-sm text-gray-700 dark:text-gray-200">{item.name}</span>
-        {item.notes && (
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{item.notes}</p>
+    <div className="border-b border-gray-100 dark:border-gray-800 last:border-0">
+      <div
+        className={`flex items-start gap-2 py-1.5 px-2 ${hasDetails ? 'cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50' : ''}`}
+        onClick={() => hasDetails && setExpanded(!expanded)}
+      >
+        {hasDetails && (
+          <span
+            className={`text-gray-400 text-xs mt-1 shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}`}
+          >
+            ▶
+          </span>
+        )}
+        <Badge variant={statusBadgeVariant(item.status)} className="mt-0.5 shrink-0 text-[10px]">
+          {statusLabel(item.status, t)}
+        </Badge>
+        <div className="min-w-0 flex-1">
+          <span className="text-sm text-gray-700 dark:text-gray-200">{item.name}</span>
+          {item.notes && (
+            <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 truncate">{item.notes}</p>
+          )}
+        </div>
+        {(item.completedAt || item.createdAt) && (
+          <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
+            {timeAgo(
+              item.status === 'completed' && item.completedAt ? item.completedAt : item.createdAt!
+            )}
+          </span>
         )}
       </div>
-      {(item.completedAt || item.createdAt) && (
-        <span className="text-[10px] text-gray-400 dark:text-gray-500 shrink-0">
-          {timeAgo(
-            item.status === 'completed' && item.completedAt ? item.completedAt : item.createdAt!
+
+      {expanded && (
+        <div className="px-4 pb-2 space-y-2 ml-4 border-l-2 border-gray-200 dark:border-gray-700">
+          {item.description && (
+            <div>
+              <span className="text-[10px] font-medium text-gray-500 uppercase">Description</span>
+              <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 whitespace-pre-wrap">
+                {item.description}
+              </p>
+            </div>
           )}
-        </span>
+          {item.acceptanceCriteria && (
+            <div>
+              <span className="text-[10px] font-medium text-gray-500 uppercase">
+                Acceptance Criteria
+              </span>
+              <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 whitespace-pre-wrap">
+                {item.acceptanceCriteria}
+              </p>
+            </div>
+          )}
+          {item.scopeFiles && item.scopeFiles.length > 0 && (
+            <div>
+              <span className="text-[10px] font-medium text-gray-500 uppercase">Scope Files</span>
+              <div className="flex flex-wrap gap-1 mt-0.5">
+                {item.scopeFiles.map((f) => (
+                  <span
+                    key={f}
+                    className="text-[10px] font-mono bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded"
+                  >
+                    {f}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+          {item.assignedSessionId && (
+            <div className="text-[10px] text-gray-400">
+              Assigned: <span className="font-mono">{item.assignedSessionId.slice(0, 16)}</span>
+            </div>
+          )}
+        </div>
       )}
     </div>
   );
