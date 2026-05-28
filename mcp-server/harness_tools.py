@@ -1982,6 +1982,9 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     duration_str = "unknown"
 
                 iteration_count = data.get("iterationCount", 0)
+                timeout_count = data.get("timeoutCount", 0)
+                rejection_count = data.get("rejectionCount", 0)
+                true_iteration_count = data.get("trueIterationCount", 0)
                 outcome = data.get("outcome", "unknown")
                 fs = data.get("featureStats", {})
                 ei = data.get("evaluatorIssues", {})
@@ -1990,9 +1993,20 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     outcome, "\u2014"
                 )
 
+                # Build iteration breakdown line
+                if timeout_count > 0 or rejection_count > 0:
+                    iteration_str = (
+                        f"{iteration_count} iteration{'s' if iteration_count != 1 else ''} "
+                        f"({true_iteration_count} eval-driven"
+                        f"{f', {timeout_count} timeout' if timeout_count > 0 else ''}"
+                        f"{f', {rejection_count} rejection' if rejection_count > 0 else ''})"
+                    )
+                else:
+                    iteration_str = f"{iteration_count} iteration{'s' if iteration_count != 1 else ''}"
+
                 return (
                     f"PGE Cycle Summary ({feature_list_id})\n"
-                    f"Duration: {duration_str} ({iteration_count} iteration{'s' if iteration_count != 1 else ''})\n"
+                    f"Duration: {duration_str} ({iteration_str})\n"
                     f"Outcome: {outcome} {outcome_icon}\n"
                     f"Features: {fs.get('completed', 0)}/{fs.get('total', 0)} completed\n"
                     f"Evaluator Issues: {ei.get('high', 0)} high, {ei.get('medium', 0)} medium, {ei.get('low', 0)} low"
