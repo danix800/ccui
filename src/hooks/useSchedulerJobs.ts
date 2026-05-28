@@ -5,6 +5,8 @@ import { createLogger } from '@/utils/logger';
 
 const log = createLogger('useSchedulerJobs');
 
+const SCHEDULER_JOBS_CHANGED = 'scheduler-jobs-changed';
+
 export interface SchedulerJob {
   id: string;
   name: string;
@@ -81,6 +83,13 @@ export function useSchedulerJobs(): UseSchedulerJobsReturn {
     return () => clearInterval(interval);
   }, [fetchJobs]);
 
+  // Cross-instance sync: other hook instances broadcast changes
+  useEffect(() => {
+    const handler = () => void fetchJobs();
+    window.addEventListener(SCHEDULER_JOBS_CHANGED, handler);
+    return () => window.removeEventListener(SCHEDULER_JOBS_CHANGED, handler);
+  }, [fetchJobs]);
+
   // Smart refresh: schedule precise refresh when nearest next_fire_time is about to pass
   const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
@@ -110,21 +119,26 @@ export function useSchedulerJobs(): UseSchedulerJobsReturn {
     };
   }, [jobs, fetchJobs]);
 
-  // Action helpers
+  // Action helpers — fetch then broadcast so other hook instances sync immediately
+  const fetchAndBroadcast = useCallback(async () => {
+    await fetchJobs();
+    window.dispatchEvent(new Event(SCHEDULER_JOBS_CHANGED));
+  }, [fetchJobs]);
+
   const pauseJob = useCallback(
     async (jobId: string) => {
       await authenticatedFetch(`/api/internal/scheduler/jobs/${jobId}/pause`, { method: 'POST' });
-      await fetchJobs();
+      await fetchAndBroadcast();
     },
-    [fetchJobs]
+    [fetchAndBroadcast]
   );
 
   const resumeJob = useCallback(
     async (jobId: string) => {
       await authenticatedFetch(`/api/internal/scheduler/jobs/${jobId}/resume`, { method: 'POST' });
-      await fetchJobs();
+      await fetchAndBroadcast();
     },
-    [fetchJobs]
+    [fetchAndBroadcast]
   );
 
   const triggerJob = useCallback(
@@ -132,17 +146,17 @@ export function useSchedulerJobs(): UseSchedulerJobsReturn {
       await authenticatedFetch(`/api/internal/scheduler/jobs/${jobId}/trigger`, {
         method: 'POST',
       });
-      await fetchJobs();
+      await fetchAndBroadcast();
     },
-    [fetchJobs]
+    [fetchAndBroadcast]
   );
 
   const deleteJob = useCallback(
     async (jobId: string) => {
       await authenticatedFetch(`/api/internal/scheduler/jobs/${jobId}`, { method: 'DELETE' });
-      await fetchJobs();
+      await fetchAndBroadcast();
     },
-    [fetchJobs]
+    [fetchAndBroadcast]
   );
 
   const getJobRuns = useCallback(async (jobId: string, limit = 10): Promise<JobRun[]> => {

@@ -225,7 +225,9 @@ const DesktopProjectHeader: React.FC<DesktopProjectHeaderProps> = ({
                 title={`${projectSchedulerJobs.length} scheduled job(s)`}
               >
                 <CalendarClock className="w-3.5 h-3.5 text-muted-foreground" />
-                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-green-500 rounded-full" />
+                <span className="absolute -top-1 -right-1.5 min-w-[14px] h-3.5 px-0.5 flex items-center justify-center bg-green-500 text-white text-[9px] font-bold rounded-full leading-none">
+                  {projectSchedulerJobs.length}
+                </span>
               </div>
             )}
             {!isAIMaster && (
