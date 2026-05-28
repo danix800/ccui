@@ -222,8 +222,46 @@ export class HarnessWatchdog {
                   }
                 }
               }
+
+              // Record timeout metrics for generator
+              try {
+                const metricsId = `met-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+                harnessDb.createMetrics({
+                  id: metricsId,
+                  sessionId: row.session_id,
+                  featureListId: row.feature_list_id,
+                  role: row.role,
+                  itemsAssigned: itemProgress.completed.length + itemProgress.incomplete.length,
+                  itemsCompleted: itemProgress.completed.length,
+                  timedOut: true,
+                });
+              } catch (metricsErr) {
+                log.warn('failed to record timeout metrics', {
+                  sessionId: row.session_id,
+                  err: metricsErr,
+                });
+              }
             } catch (err) {
               log.warn('cascading timeout notification failed', { sessionId: row.session_id, err });
+            }
+          }
+
+          // Record timeout metrics for evaluator sessions
+          if (row.feature_list_id && row.role === 'evaluator') {
+            try {
+              const metricsId = `met-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
+              harnessDb.createMetrics({
+                id: metricsId,
+                sessionId: row.session_id,
+                featureListId: row.feature_list_id,
+                role: row.role,
+                timedOut: true,
+              });
+            } catch (metricsErr) {
+              log.warn('failed to record evaluator timeout metrics', {
+                sessionId: row.session_id,
+                err: metricsErr,
+              });
             }
           }
         }
@@ -233,9 +271,138 @@ export class HarnessWatchdog {
         log.info('watchdog transitioned sessions to timed_out', { count: transitioned });
       }
 
+      // Also check for stale handoffs
+      this.checkStaleHandoffs();
+
       return transitioned;
     } catch (err) {
       log.error('watchdog check failed', { err });
+      return 0;
+    }
+  }
+
+  /**
+   * Check for stale completion → evaluator handoffs.
+   * If a completion_submitted event exists with no subsequent evaluator_started
+   * within 5 minutes, record an evaluator_handoff_stale event and attempt to
+   * notify the Planner. Does NOT auto-start an Evaluator.
+   */
+  checkStaleHandoffs(): number {
+    const HANDOFF_THRESHOLD_MS = 300_000; // 5 minutes
+    const now = Date.now();
+
+    try {
+      // Find all completion_submitted events
+      const completionEvents = db
+        .prepare(
+          `SELECT he.feature_list_id, he.session_id, he.created_at
+           FROM harness_events he
+           WHERE he.event_type IN ('completion_submitted', 'partial_completion_submitted')
+             AND he.deleted_at IS NULL
+             AND he.feature_list_id IS NOT NULL`
+        )
+        .all() as Array<{ feature_list_id: string; session_id: string; created_at: string }>;
+
+      let staleCount = 0;
+      for (const ce of completionEvents) {
+        const completionTime = new Date(ce.created_at.replace(' ', 'T') + 'Z').getTime();
+
+        // Skip if not old enough
+        if (now - completionTime < HANDOFF_THRESHOLD_MS) continue;
+
+        // Check if evaluator_started or evaluator_handoff_stale already exists after this completion
+        const followupEvent = db
+          .prepare(
+            `SELECT id FROM harness_events
+             WHERE feature_list_id = ?
+               AND event_type IN ('evaluator_started', 'evaluator_handoff_stale')
+               AND created_at > ?
+               AND deleted_at IS NULL
+             LIMIT 1`
+          )
+          .get(ce.feature_list_id, ce.created_at) as { id: number } | undefined;
+
+        if (followupEvent) continue;
+
+        // Stale handoff detected
+        staleCount++;
+        log.warn('stale evaluator handoff detected', {
+          featureListId: ce.feature_list_id,
+          completionSessionId: ce.session_id,
+          completionAt: ce.created_at,
+        });
+
+        // Record evaluator_handoff_stale event
+        try {
+          harnessDb.createEvent({
+            featureListId: ce.feature_list_id,
+            eventType: 'evaluator_handoff_stale',
+            sessionId: ce.session_id,
+            payload: { completionAt: ce.created_at, detectedAt: new Date().toISOString() },
+          });
+        } catch (eventErr) {
+          log.warn('failed to record stale handoff event', { err: eventErr });
+        }
+
+        // Check if Planner session is still active
+        const fl = db
+          .prepare('SELECT session_id FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
+          .get(ce.feature_list_id) as { session_id: string } | undefined;
+
+        if (fl?.session_id) {
+          const plannerSession = db
+            .prepare(
+              'SELECT status FROM harness_sessions WHERE session_id = ? AND deleted_at IS NULL'
+            )
+            .get(fl.session_id) as { status: string } | undefined;
+
+          if (plannerSession && plannerSession.status !== 'active') {
+            // Planner is inactive — record planner_orphaned event
+            try {
+              harnessDb.createEvent({
+                featureListId: ce.feature_list_id,
+                eventType: 'planner_orphaned',
+                sessionId: fl.session_id,
+                payload: {
+                  plannerStatus: plannerSession.status,
+                  detectedAt: new Date().toISOString(),
+                },
+              });
+            } catch (eventErr) {
+              log.warn('failed to record planner_orphaned event', { err: eventErr });
+            }
+            log.warn('planner session orphaned', {
+              featureListId: ce.feature_list_id,
+              plannerSessionId: fl.session_id,
+              plannerStatus: plannerSession.status,
+            });
+          } else if (plannerSession?.status === 'active') {
+            // Attempt to notify Planner
+            try {
+              const port = process.env.PORT || '3456';
+              fetch(`http://localhost:${port}/api/internal/sessions/${fl.session_id}/message`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  message: `Stale handoff detected: Generator ${ce.session_id.slice(0, 12)} submitted completion ${Math.round((now - completionTime) / 60000)} minutes ago but no Evaluator has been started. Please dispatch an Evaluator for feature list ${ce.feature_list_id}.`,
+                }),
+              }).catch((fetchErr) => {
+                log.warn('failed to notify planner of stale handoff', { err: fetchErr });
+              });
+            } catch (notifyErr) {
+              log.warn('failed to send stale handoff notification', { err: notifyErr });
+            }
+          }
+        }
+      }
+
+      if (staleCount > 0) {
+        log.info('stale handoffs detected', { count: staleCount });
+      }
+
+      return staleCount;
+    } catch (err) {
+      log.error('checkStaleHandoffs failed', { err });
       return 0;
     }
   }
