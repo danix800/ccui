@@ -502,6 +502,7 @@
       "toggle-canvas": "Canvas",
       "toggle-memory": "Memory",
       "toggle-harness": "Harness",
+      "toggle-scheduler": "Scheduler",
       "tab-chat": "Chat Tab",
       "tab-archives": "Archives Tab",
       "toggle-split-view": "Split View",

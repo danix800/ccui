@@ -36,6 +36,9 @@ const ACTION_HANDLERS: Record<ShortcutAction, (callbacks: GlobalShortcutCallback
   'toggle-harness': () => {
     window.dispatchEvent(new Event('toggle-harness'));
   },
+  'toggle-scheduler': () => {
+    window.dispatchEvent(new Event('toggle-scheduler'));
+  },
   // Tab navigation
   'tab-chat': (cb) => cb.setActiveTab('chat'),
   'tab-archives': (cb) => cb.setActiveTab('archives'),

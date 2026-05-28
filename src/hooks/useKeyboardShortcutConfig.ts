@@ -10,6 +10,7 @@ export type ShortcutAction =
   | 'toggle-canvas'
   | 'toggle-memory'
   | 'toggle-harness'
+  | 'toggle-scheduler'
   // Top-right tabs
   | 'tab-chat'
   | 'tab-archives'
@@ -103,6 +104,12 @@ export const DEFAULT_SHORTCUTS: ShortcutEntry[] = [
     label: 'Harness',
     group: 'fab',
     config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'w' },
+  },
+  {
+    action: 'toggle-scheduler',
+    label: 'Scheduler',
+    group: 'fab',
+    config: { modifiers: { ...DEFAULT_MODIFIERS }, key: 'u' },
   },
   // Tabs
   {

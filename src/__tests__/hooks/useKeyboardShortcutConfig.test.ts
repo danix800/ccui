@@ -193,8 +193,8 @@ describe('SHORTCUT_GROUPS', () => {
 });
 
 describe('DEFAULT_SHORTCUTS', () => {
-  it('has 17 shortcuts', () => {
-    expect(DEFAULT_SHORTCUTS).toHaveLength(17);
+  it('has 18 shortcuts', () => {
+    expect(DEFAULT_SHORTCUTS).toHaveLength(18);
   });
 
   it('contains toggle-outline action', () => {
