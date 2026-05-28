@@ -1495,6 +1495,35 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         except Exception:
                             pass
 
+                    # Transfer item locks from Planner to Generator
+                    # so Generator can call fl_update without CAS conflict.
+                    planner_session_id = parent_app_session_id or ""
+                    if planner_session_id:
+                        try:
+                            await client.post(
+                                f"{claude_code_ui_url}/api/internal/harness/feature-items/transfer-locks",
+                                json={
+                                    "itemIds": assigned_items,
+                                    "fromSessionId": planner_session_id,
+                                    "toSessionId": session_id,
+                                },
+                                headers=get_headers(),
+                                timeout=10.0,
+                            )
+                        except Exception:
+                            pass
+
+                    # Persist assigned_items on harness_sessions for scoped completion validation
+                    try:
+                        await client.patch(
+                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                            json={"assignedItems": assigned_items},
+                            headers=get_headers(),
+                            timeout=10.0,
+                        )
+                    except Exception:
+                        pass
+
                 assigned_info = ""
                 if assigned_items:
                     assigned_info = f"\nAssigned Items: {', '.join(assigned_items)}"
