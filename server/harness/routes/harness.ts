@@ -512,6 +512,16 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           error: `invalid recommendation: '${recommendation}'. must be one of: ${[...VALID_RECOMMENDATIONS].join(', ')}`,
         });
       }
+      // Reject orphan report writes: session_id (and related_session_id, when
+      // present) must reference an existing harness_sessions row. Without this
+      // check, reports could attach to non-existent sessions and surface as
+      // ghost rows in the UI.
+      if (!harnessDb.getHarnessSession(sessionId)) {
+        return res.status(404).json({ error: 'session not found', missing: 'session_id' });
+      }
+      if (relatedSessionId && !harnessDb.getHarnessSession(relatedSessionId)) {
+        return res.status(404).json({ error: 'session not found', missing: 'related_session_id' });
+      }
       // Coverage validation: warn if evaluation is missing criteria results
       if (type === 'evaluation' && featureListId) {
         try {
