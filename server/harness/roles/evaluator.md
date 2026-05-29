@@ -90,6 +90,22 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 
 每个问题标记严重程度：**high**（影响功能/安全）、**medium**（代码质量/可维护性）、**low**（风格/建议）
 
+**Calibration Rules — 决定 recommendation 的硬性标准：**
+
+**必须 `require_fix` 的情况**（任一条满足即阻塞）：
+
+- 任何 `security` 类别的 issue（无论 severity）
+- 任何 `high` severity issue
+- 3 个或更多 `medium` severity issue
+- 任何 `<validation-criteria>` 中的 automated criterion 失败
+
+**可以 `approve`（附注意事项）的情况**：
+
+- 仅有 `low` severity issue
+- 1-2 个 `medium` issue 且属于 code quality 建议类
+
+**并行 Evaluator 行为**：如果你是多个 Evaluator 之一，你的判断是独立的。任何一个 Evaluator 的 `require_fix` 都会触发迭代 — 多数 `approve` 不能覆盖一个阻塞性发现。
+
 **结构化 Issues 格式**（在 payload.phase2.issues 中使用）：
 
 每个 issue 必须包含以下字段：
