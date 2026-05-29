@@ -1247,7 +1247,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         task: str,
         assigned_items: Optional[list[str]] = None,
         project_path: Optional[str] = None,
-        model: str = "claude-opus-4-6",
+        model: str = "claude-opus-4-7",
         permission_mode: str = "bypass_all",
         parent_app_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
@@ -1263,7 +1263,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             task: Required. Plain-text task description for the Generator.
             assigned_items: Optional list of feature item IDs this Generator should work on.
             project_path: Project path. Defaults to current working directory.
-            model: Model to use. Default: claude-opus-4-6.
+            model: Model to use. Default: claude-opus-4-7.
             permission_mode: Permission mode. Default: bypass_all.
             parent_app_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
@@ -1521,7 +1521,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         generator_session_id: str,
         task: Optional[str] = None,
         project_path: Optional[str] = None,
-        model: str = "claude-opus-4-6",
+        model: str = "claude-opus-4-7",
         permission_mode: str = "bypass_all",
         parent_app_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
@@ -1536,7 +1536,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             generator_session_id: Required. The Generator session ID to review.
             task: Optional extra review instructions. Defaults to standard review prompt.
             project_path: Project path. Defaults to current working directory.
-            model: Model to use. Default: claude-opus-4-6.
+            model: Model to use. Default: claude-opus-4-7.
             permission_mode: Permission mode. Default: bypass_all (Evaluator has full access).
             parent_app_session_id: Caller's session ID (for callback). From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
@@ -1621,7 +1621,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         test_plan: list[dict],
         app_url: Optional[str] = None,
         project_path: Optional[str] = None,
-        model: str = "claude-opus-4-6",
+        model: str = "claude-opus-4-7",
         permission_mode: str = "bypass_all",
         parent_app_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
@@ -1638,7 +1638,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 Each item: {"criterionId": "vc-3", "description": "...", "steps": ["..."], "expected": "..."}
             app_url: Optional application URL to test against.
             project_path: Project path. Defaults to current working directory.
-            model: Model to use. Default: claude-opus-4-6.
+            model: Model to use. Default: claude-opus-4-7.
             permission_mode: Default: bypass_all (browser interaction requires full access).
             parent_app_session_id: Evaluator's session ID (for callback).
             parent_project_path: Evaluator's project path (for callback).

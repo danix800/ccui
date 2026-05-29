@@ -46,7 +46,7 @@ const makeProps = (overrides = {}) => ({
   currentSessionId: 'session-1' as string | null,
   provider: 'claude',
   cursorModel: 'cursor-default',
-  claudeModel: 'claude-opus-4-6',
+  claudeModel: 'claude-opus-4-7',
   tokenBudget: null,
   input: '',
   setInput: vi.fn(),

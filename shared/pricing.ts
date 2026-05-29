@@ -18,6 +18,12 @@ export interface ModelPricing {
  * so versioned IDs like 'claude-haiku-4-5-20251001' resolve correctly.
  */
 export const MODEL_PRICING: Record<string, ModelPricing> = {
+  'claude-opus-4-7': {
+    inputPerMillion: 5.0,
+    outputPerMillion: 25.0,
+    cacheWritePerMillion: 6.25,
+    cacheReadPerMillion: 0.5,
+  },
   'claude-opus-4-6': {
     inputPerMillion: 5.0,
     outputPerMillion: 25.0,

@@ -159,7 +159,7 @@ Omit `parent_app_session_id` and `parent_project_path`. The child runs independe
 new_session({
   project_path: "/Users/dingfei/Sources/my-app",
   initial_message: "Implement user authentication",
-  model: "claude-opus-4-6",  // Complex task → Opus
+  model: "claude-opus-4-7",  // Complex task → Opus
   permission_mode: "bypass_all",       // Auto-approve safe operations
   parent_app_session_id: "your-app-session-id",      // from <session-context>
   parent_project_path: "your-project-path"        // from <session-context>
@@ -202,7 +202,7 @@ If omitted, defaults to `"claude"`. Each provider has its own model options.
 | ----------- | --------------------------- | ---------------------------------------------- |
 | **Simple**  | `claude-haiku-4-5-20251001` | Reading, formatting, simple searches           |
 | **Medium**  | `claude-sonnet-4-6`         | Single-file edits, bug fixes, tests            |
-| **Complex** | `claude-opus-4-6`           | Multi-file changes, architecture, new features |
+| **Complex** | `claude-opus-4-7`           | Multi-file changes, architecture, new features |
 
 **Use Opus for**:
 
@@ -510,7 +510,7 @@ When the task targets Claude Code UI itself (`/Users/dingfei/Sources/claudecodeu
 new_session({
   project_path: '/Users/dingfei/Sources/claudecodeui',
   initial_message: `[Task description with Goal, Scope, Acceptance Criteria, Verification]`,
-  model: 'claude-opus-4-6',
+  model: 'claude-opus-4-7',
   permission_mode: 'bypass_all',
 });
 ```

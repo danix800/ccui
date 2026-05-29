@@ -606,7 +606,7 @@ describe('useCommandMenu', () => {
     onBuiltInCommand: vi.fn(),
     currentSessionId: 'session-1',
     provider: 'claude',
-    claudeModel: 'claude-opus-4-6',
+    claudeModel: 'claude-opus-4-7',
     cursorModel: 'cursor-default',
     tokenBudget: null,
     ...overrides,

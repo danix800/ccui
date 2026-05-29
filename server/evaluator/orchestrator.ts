@@ -65,7 +65,7 @@ export function buildCreateEvaluatorSessionParams(
   return {
     project_path: worktreePath,
     initial_message: buildEvaluatorPrompt(completion),
-    model: 'claude-opus-4-6', // 复杂评审任务 → Opus
+    model: 'claude-opus-4-7', // 复杂评审任务 → Opus
     permission_mode: 'auto_safe', // 只读 + 测试
   };
 }
