@@ -463,7 +463,7 @@ export interface CreateFeatureListInput {
   features: Array<{
     name: string;
     description?: string;
-    acceptanceCriteria?: string;
+    acceptanceCriteria?: string | Criterion[];
     brief?: string;
     scopeFiles?: string[];
     assignedSessionId?: string;
@@ -554,13 +554,21 @@ export const harnessDb = {
         const f = features[i];
         const itemId = `${id}-${i + 1}`;
         const itemScopeFiles = f.scopeFiles ? JSON.stringify(f.scopeFiles) : null;
+        // Serialize acceptanceCriteria — accept either string (legacy) or Criterion[]/object[]
+        let itemAcceptanceCriteria: string | null = null;
+        if (f.acceptanceCriteria != null) {
+          itemAcceptanceCriteria =
+            typeof f.acceptanceCriteria === 'string'
+              ? f.acceptanceCriteria
+              : JSON.stringify(f.acceptanceCriteria);
+        }
         insertItem.run(
           itemId,
           id,
           i + 1,
           f.name,
           f.description || null,
-          f.acceptanceCriteria || null,
+          itemAcceptanceCriteria,
           f.brief || null,
           itemScopeFiles,
           f.assignedSessionId || null
@@ -572,7 +580,7 @@ export const harnessDb = {
           name: f.name,
           description: f.description || null,
           status: 'pending',
-          acceptanceCriteria: f.acceptanceCriteria || null,
+          acceptanceCriteria: itemAcceptanceCriteria,
           notes: null,
           brief: f.brief || null,
           scopeFiles: f.scopeFiles || null,
