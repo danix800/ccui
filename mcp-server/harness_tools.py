@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -1607,7 +1608,6 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         # Convention injection: extract ## Conventions from FL brief
         conventions_tag = ""
         if fl_brief:
-            import re
             conv_match = re.search(
                 r'##\s*(?:Conventions|代码惯例)\s*\n(.*?)(?=\n##|\Z)',
                 fl_brief,

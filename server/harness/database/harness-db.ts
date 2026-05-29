@@ -1890,21 +1890,10 @@ export const harnessDb = {
 
   getMetricsByFeatureList(featureListId: string): HarnessMetrics[] {
     const rows = db
-      .prepare('SELECT * FROM harness_metrics WHERE feature_list_id = ? ORDER BY created_at')
-      .all(featureListId) as Array<{
-      id: string;
-      session_id: string;
-      feature_list_id: string | null;
-      role: string;
-      items_assigned: number;
-      items_completed: number;
-      duration_ms: number | null;
-      timed_out: number;
-      context_compressed: number;
-      message_count: number;
-      tool_call_count: number;
-      created_at: string;
-    }>;
+      .prepare(
+        'SELECT * FROM harness_metrics WHERE feature_list_id = ? AND deleted_at IS NULL ORDER BY created_at'
+      )
+      .all(featureListId) as HarnessMetricsRow[];
     return rows.map((row) => ({
       id: row.id,
       sessionId: row.session_id,
@@ -2034,7 +2023,7 @@ export const harnessDb = {
         `SELECT hm.duration_ms
          FROM harness_metrics hm
          JOIN feature_lists fl ON hm.feature_list_id = fl.id
-         WHERE ${where} AND hm.duration_ms IS NOT NULL`
+         WHERE ${where} AND hm.duration_ms IS NOT NULL AND hm.deleted_at IS NULL`
       )
       .all(...params) as Array<{ duration_ms: number }>;
     const durations = durationRows.map((r) => r.duration_ms).sort((a, b) => a - b);
