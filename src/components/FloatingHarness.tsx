@@ -511,6 +511,25 @@ function CompletionReportSection({
   );
 }
 
+function groupIssuesBySeverity(
+  issues: EvaluatorIssue[]
+): { severity: string; issues: EvaluatorIssue[] }[] {
+  const order = ['high', 'medium', 'low'] as const;
+  const grouped = new Map<string, EvaluatorIssue[]>();
+  for (const issue of issues) {
+    const sev = issue.severity ?? 'low';
+    if (!grouped.has(sev)) grouped.set(sev, []);
+    grouped.get(sev)!.push(issue);
+  }
+  return order.filter((s) => grouped.has(s)).map((s) => ({ severity: s, issues: grouped.get(s)! }));
+}
+
+const severityHeaderColor: Record<string, string> = {
+  high: 'text-red-400 border-red-400/30',
+  medium: 'text-yellow-400 border-yellow-400/30',
+  low: 'text-blue-400 border-blue-400/30',
+};
+
 function IssueRow({ issue }: { issue: EvaluatorIssue }) {
   const severityVariant =
     issue.severity === 'high' ? 'destructive' : issue.severity === 'medium' ? 'default' : 'outline';
@@ -520,9 +539,17 @@ function IssueRow({ issue }: { issue: EvaluatorIssue }) {
         <Badge variant={severityVariant} className="text-[10px]">
           {issue.severity}
         </Badge>
-        <span className="text-gray-500 dark:text-gray-400 font-mono">
-          {issue.file}:{issue.line}
-        </span>
+        {issue.category && (
+          <Badge variant="secondary" className="text-[10px]">
+            {issue.category}
+          </Badge>
+        )}
+        {issue.file && (
+          <span className="text-gray-500 dark:text-gray-400 font-mono">
+            {issue.file}
+            {issue.line != null ? `:${issue.line}` : ''}
+          </span>
+        )}
       </div>
       <p className="text-gray-600 dark:text-gray-300 mt-0.5">{issue.description}</p>
       {issue.suggestion && (
@@ -604,7 +631,7 @@ function EvaluationReportSection({
         )}
       </div>
 
-      {/* Phase 2 */}
+      {/* Phase 2 — grouped by severity */}
       {payload.phase2 && (
         <div className="space-y-1">
           <div className="flex items-center gap-1">
@@ -612,23 +639,56 @@ function EvaluationReportSection({
             <PassFailIcon status={payload.phase2.status === 'pass'} />
           </div>
           {payload.phase2.issues?.length > 0 && (
-            <div className="ml-2">
-              {payload.phase2.issues.map((issue, i) => (
-                <IssueRow key={i} issue={issue} />
+            <div className="ml-2 space-y-2">
+              <div className="text-[10px] text-gray-500">
+                {payload.phase2.issues.filter((i: EvaluatorIssue) => i.severity === 'high').length}{' '}
+                high
+                {' / '}
+                {
+                  payload.phase2.issues.filter((i: EvaluatorIssue) => i.severity === 'medium')
+                    .length
+                }{' '}
+                med
+                {' / '}
+                {
+                  payload.phase2.issues.filter((i: EvaluatorIssue) => i.severity === 'low').length
+                }{' '}
+                low
+              </div>
+              {groupIssuesBySeverity(payload.phase2.issues).map((group) => (
+                <div key={group.severity}>
+                  <div
+                    className={`text-[10px] font-medium uppercase border-b pb-0.5 mb-1 ${severityHeaderColor[group.severity] ?? 'text-gray-400 border-gray-700'}`}
+                  >
+                    {group.severity} ({group.issues.length})
+                  </div>
+                  {group.issues.map((issue, i) => (
+                    <IssueRow key={i} issue={issue} />
+                  ))}
+                </div>
               ))}
             </div>
           )}
         </div>
       )}
 
-      {/* Phase 3 */}
+      {/* Phase 3 — grouped by severity */}
       {payload.phase3 && payload.phase3.status !== 'not_triggered' && (
         <div className="space-y-1">
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Phase 3</span>
           {payload.phase3.findings?.length > 0 && (
-            <div className="ml-2">
-              {payload.phase3.findings.map((f, i) => (
-                <IssueRow key={i} issue={f} />
+            <div className="ml-2 space-y-2">
+              {groupIssuesBySeverity(payload.phase3.findings).map((group) => (
+                <div key={group.severity}>
+                  <div
+                    className={`text-[10px] font-medium uppercase border-b pb-0.5 mb-1 ${severityHeaderColor[group.severity] ?? 'text-gray-400 border-gray-700'}`}
+                  >
+                    {group.severity} ({group.issues.length})
+                  </div>
+                  {group.issues.map((issue, i) => (
+                    <IssueRow key={i} issue={issue} />
+                  ))}
+                </div>
               ))}
             </div>
           )}
