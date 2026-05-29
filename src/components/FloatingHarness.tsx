@@ -360,6 +360,7 @@ function outcomeIcon(outcome: string | null): string {
 
 export function PGECycleSummaryCard({ summary }: { summary: CycleSummary }) {
   const { featureStats, evaluatorIssues } = summary;
+  const hasBreakdown = summary.timeoutCount != null && summary.rejectionCount != null;
   return (
     <div className="bg-gray-800 rounded-lg border border-gray-700 p-3 space-y-2">
       <div className="text-xs font-medium text-gray-300">PGE Cycle Summary</div>
@@ -371,7 +372,28 @@ export function PGECycleSummaryCard({ summary }: { summary: CycleSummary }) {
           </span>
         </div>
         <div className="text-gray-400">
-          Iterations: <span className="text-gray-200">{summary.iterationCount}</span>
+          {hasBreakdown ? (
+            <>
+              Iterations:{' '}
+              <span className="text-gray-200">
+                {summary.trueIterationCount ?? summary.iterationCount}
+              </span>
+              {(summary.timeoutCount ?? 0) > 0 && (
+                <span className="text-yellow-400 ml-1" title="Timeouts">
+                  ⏱ {summary.timeoutCount}
+                </span>
+              )}
+              {(summary.rejectionCount ?? 0) > 0 && (
+                <span className="text-red-400 ml-1" title="Rejections">
+                  ✕ {summary.rejectionCount}
+                </span>
+              )}
+            </>
+          ) : (
+            <>
+              Iterations: <span className="text-gray-200">{summary.iterationCount}</span>
+            </>
+          )}
         </div>
         <div className="text-gray-400">
           Outcome:{' '}
