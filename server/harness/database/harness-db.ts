@@ -1172,8 +1172,8 @@ export const harnessDb = {
     // rejectionCount: count of iteration_requested events
     const rejectionCount = events.filter((e) => e.event_type === 'iteration_requested').length;
 
-    // trueIterationCount: eval-driven iterations (total minus timeout/rejection triggers)
-    const trueIterationCount = Math.max(0, iterationCount - timeoutCount - rejectionCount);
+    // trueIterationCount: rewrites driven by Evaluator rejection (spec §3d)
+    const trueIterationCount = rejectionCount;
 
     // outcome: latest evaluation report's recommendation
     const latestEvalReport = db
