@@ -1769,11 +1769,37 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         except Exception as e:
             log(f"Warning: failed to fetch validation criteria: {e}")
 
+        # Compression-aware review: check if Generator experienced context compression
+        compression_tag = ""
+        try:
+            async with httpx.AsyncClient() as client:
+                metrics_resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/metrics/{generator_session_id}",
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if metrics_resp.status_code == 200:
+                    metrics_data = metrics_resp.json().get("data", {})
+                    if metrics_data.get("contextCompressed"):
+                        compression_tag = (
+                            "\n<compression-warning>\n"
+                            "The Generator session experienced context compression during execution.\n"
+                            "Pay extra attention to:\n"
+                            "1. Consistency between early-completed and late-completed items\n"
+                            "2. Whether design decisions from early items are reflected in later items\n"
+                            "3. Naming consistency, import patterns, and error handling across all items\n"
+                            "4. Missing integration between items that should reference each other\n"
+                            "</compression-warning>\n"
+                        )
+        except Exception as e:
+            log(f"Warning: failed to check compression metrics: {e}")
+
         initial_message = (
             f"<role>evaluator</role>\n"
             f"<feature-list>{feature_list_id}</feature-list>\n"
             f"<generator-session>{generator_session_id}</generator-session>\n"
-            f"{criteria_tag}\n"
+            f"{criteria_tag}"
+            f"{compression_tag}\n"
             f"{resolved_task}"
         )
 
