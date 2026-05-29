@@ -19,6 +19,7 @@
  */
 
 import { readFileSync, writeFileSync, existsSync } from 'fs'
+import { execFileSync } from 'child_process'
 import { resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
 
@@ -211,6 +212,23 @@ function patchBinary(binaryPath) {
   )
   console.log(`  File: ${binaryPath}`)
   console.log(`  MCP tool descriptions now allowed up to ${NEW_LIMIT} chars`)
+
+  // macOS requires re-signing after binary modification, otherwise the kernel
+  // will SIGKILL the process when it touches a modified page (code signature
+  // mismatch). Ad-hoc sign is sufficient for local execution.
+  if (process.platform === 'darwin') {
+    try {
+      execFileSync('codesign', ['--force', '--sign', '-', binaryPath], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      console.log('  ✓ Re-signed (ad-hoc) for macOS code signature validation')
+    } catch (err) {
+      console.error('❌ Failed to re-sign binary on macOS:', err.message)
+      console.error('  The binary will be SIGKILL-ed by the kernel at runtime.')
+      console.error('  Manual fix: codesign --force --sign - "' + binaryPath + '"')
+      process.exit(1)
+    }
+  }
 }
 
 function patch() {
