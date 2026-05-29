@@ -428,6 +428,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     items = [i for i in items if i.get("status") == status]
 
                 lines = [f"Feature List: {data.get('id', 'unknown')} ({len(items)} items)"]
+                fl_vc = data.get("validationCriteria") or []
+                if fl_vc:
+                    lines.append(f"  Validation criteria ({len(fl_vc)}):")
+                    for c in fl_vc:
+                        text = c.get("text") if isinstance(c, dict) else str(c)
+                        lines.append(f"    - {text}")
                 for item in items:
                     marker = {"completed": "\u2713", "in_progress": "\u2192", "blocked": "\u2717", "skipped": "\u2212"}.get(
                         item["status"], "\u25cb"
@@ -435,6 +441,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     lines.append(f"  {marker} [{item['id']}] {item['name']} ({item['status']})")
                     if item.get("notes"):
                         lines.append(f"    Note: {item['notes']}")
+                    ac = item.get("acceptanceCriteria") or []
+                    if ac:
+                        lines.append(f"    Acceptance criteria ({len(ac)}):")
+                        for c in ac:
+                            text = c.get("text") if isinstance(c, dict) else str(c)
+                            lines.append(f"      - {text}")
                 return "\n".join(lines)
         except Exception as e:
             return f"Error: {str(e)}"
