@@ -1,4 +1,76 @@
-"""Harness Engineering MCP tools — feature list management and report storage."""
+"""Harness Engineering MCP tools — feature list management and report storage.
+
+============================================================================
+SESSION/ID PARAMETER GLOSSARY (Sprint 1 I3 — documentation only, no rename)
+============================================================================
+
+`session_id` is overloaded across MCP tools. Until Sprint 2 renames parameters
+to `owner_session_id` / `generator_session_id` / `target_session_id`, refer to
+this table to resolve which role's *app session ID* a given parameter refers
+to. Every tool docstring below also restates its role mapping inline.
+
+Convention used in this glossary:
+  - "Planner"   = the orchestrator session that creates feature lists and
+                  dispatches Generator/Evaluator/Validator children.
+  - "Generator" = a child session that implements assigned feature items.
+  - "Evaluator" = a child session that reviews Generator output.
+  - "Validator" = a child session spawned by Evaluator to run E2E checks.
+  - "caller"    = whichever session is invoking the tool right now.
+  - "target"    = the session whose data you want to look up.
+
+  All values are *app session IDs* (the `app-<uuid>` from <session-context>),
+  not `harness_sessions.id`, unless the parameter name explicitly says
+  `harness_session_id`.
+
+Tool / parameter mapping:
+
+  fl_create(session_id)              -> Planner (FL owner; caller).
+  fl_update(session_id)              -> caller (Generator or Planner — used
+                                       for lock-conflict detection on the
+                                       feature item).
+  fl_get(session_id)                 -> Planner (FL owner). Optional when
+                                       feature_list_id is supplied.
+  fl_stats(session_id)               -> Planner (FL owner). Optional when
+                                       feature_list_id is supplied.
+  report_gen(session_id)             -> Generator (caller / report author).
+  report_eval(session_id)            -> Evaluator (caller / report author).
+  report_eval(related_session_id)    -> Generator (the session being
+                                       evaluated; target).
+  get_report(session_id)             -> target — any role whose reports you
+                                       want to fetch (Generator, Evaluator,
+                                       Validator, …).
+  report_validation(session_id)      -> Validator (caller / report author).
+  new_generator(parent_app_session_id)  -> caller (typically Planner) — used
+                                       so the spawned Generator can
+                                       send_msg back.
+  new_generator(previous_evaluation_session_id)
+                                     -> Evaluator (the prior-iteration
+                                       Evaluator whose failures seed the
+                                       auto-heal fix-context).
+  new_evaluator(generator_session_id)
+                                     -> Generator (the target session being
+                                       reviewed).
+  new_evaluator(parent_app_session_id)  -> caller (typically Planner).
+  new_validator(evaluator_session_id)
+                                     -> Evaluator (the dispatcher of this
+                                       Validator).
+  new_validator(parent_app_session_id)  -> caller (typically Evaluator).
+  del_harness_session(session_id)    -> target harness session to soft-delete.
+  add_dep(source_id, depends_on_id)  -> entity IDs (FL `fl-…` or feature
+                                       item `fl-…-N`); *not* session IDs.
+  get_deps(source_id)                -> entity ID (FL or feature item);
+                                       *not* a session ID.
+  fl_create(features[].assigned_session_id)
+                                     -> Generator (pre-assigned owner of a
+                                       feature item).
+
+Anything not listed here either takes no session/ID parameter or takes an
+entity ID (`fl-…`, `fl-…-N`, `rpt-…`, `dep-…`) rather than a session ID.
+
+This glossary is the source of truth for Sprint 1; updates here MUST be
+mirrored into the per-function docstrings below.
+============================================================================
+"""
 
 import asyncio
 import json
@@ -12,6 +84,41 @@ from typing import Optional
 import httpx
 
 logger = logging.getLogger(__name__)
+
+
+# Role mapping for every MCP tool parameter that names a session or entity ID.
+# Sprint 1 (I3) keeps the legacy `session_id` parameter name; this constant is
+# the single source of truth for contributors/tooling that need to know which
+# role each parameter refers to. Sprint 2 (I3 phase 2) renames the parameters
+# themselves — at which point this table collapses into the new names.
+#
+# Key format: "<tool_name>.<parameter_name>" -> human-readable role label.
+SESSION_ID_GLOSSARY: dict[str, str] = {
+    # Feature-list lifecycle
+    "fl_create.session_id": "Planner (FL owner / caller's app session ID)",
+    "fl_create.features[].assigned_session_id": "Generator (pre-assigned owner of the feature item)",
+    "fl_update.session_id": "caller (Generator or Planner — used for lock-conflict detection)",
+    "fl_get.session_id": "Planner (FL owner; optional when feature_list_id is supplied)",
+    "fl_stats.session_id": "Planner (FL owner; optional when feature_list_id is supplied)",
+    # Reporting
+    "report_gen.session_id": "Generator (caller / report author's app session ID)",
+    "report_eval.session_id": "Evaluator (caller / report author's app session ID)",
+    "report_eval.related_session_id": "Generator (target — the session being evaluated)",
+    "report_validation.session_id": "Validator (caller / report author's app session ID)",
+    "get_report.session_id": "target — any role whose reports you want (Generator/Evaluator/Validator/…)",
+    # Session lifecycle
+    "del_harness_session.session_id": "target harness session to soft-delete",
+    "new_generator.parent_app_session_id": "caller (typically Planner) — used for send_msg callback",
+    "new_generator.previous_evaluation_session_id": "Evaluator (prior-iteration Evaluator; seeds auto-heal fix-context)",
+    "new_evaluator.generator_session_id": "Generator (target — the session being reviewed)",
+    "new_evaluator.parent_app_session_id": "caller (typically Planner) — used for send_msg callback",
+    "new_validator.evaluator_session_id": "Evaluator (the dispatcher of this Validator)",
+    "new_validator.parent_app_session_id": "caller (typically Evaluator) — used for send_msg callback",
+    # Dependency graph — entity IDs, not session IDs
+    "add_dep.source_id": "entity ID (FL `fl-…` or feature item `fl-…-N`); NOT a session ID",
+    "add_dep.depends_on_id": "entity ID (FL `fl-…` or feature item `fl-…-N`); NOT a session ID",
+    "get_deps.source_id": "entity ID (FL `fl-…` or feature item `fl-…-N`); NOT a session ID",
+}
 
 
 def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
@@ -244,12 +351,18 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Create a feature list to track implementation progress.
 
+        **Role mapping**: `session_id` here is the **Planner**'s app session ID
+        (the FL owner / caller). Each `features[].assigned_session_id` is the
+        **Generator**'s app session ID for that pre-assigned feature item.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Each feature becomes a trackable item (pending -> in_progress -> completed).
 
         Args:
             name: A short name for this feature list (required).
-            features: List of dicts with 'name' (required), 'description', 'acceptance_criteria', 'brief', 'scope_files', 'assigned_session_id'
-            session_id: Optional session ID. Defaults to current session (APP_SESSION_ID env var).
+            features: List of dicts with 'name' (required), 'description', 'acceptance_criteria', 'brief', 'scope_files', 'assigned_session_id'.
+                'assigned_session_id' on each feature is the **Generator's app session ID** pre-assigned to that item.
+            session_id: **Planner's app session ID** (FL owner / caller). Defaults to APP_SESSION_ID env var.
             description: Optional longer description of the feature list's purpose.
             brief: Optional FL-level task brief (goal, context, constraints).
             scope_files: Optional FL-level list of relevant file paths.
@@ -366,11 +479,18 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Update feature item status. Don't declare task complete while features are 'pending'.
 
+        **Role mapping**: `session_id` here is the **caller**'s app session ID
+        (usually the Generator currently working on the item, or the Planner
+        when reassigning) — used for lock-conflict detection.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Args:
             feature_id: Feature item ID (e.g. 'fl-abc123-1')
             status: pending | in_progress | completed | blocked | skipped
             notes: Optional status change explanation
-            session_id: Optional session ID for lock conflict detection
+            session_id: **Caller's app session ID** (Generator or Planner) — required so the
+                lock CAS check can detect concurrent writes. Without it, another
+                session can clobber your update.
         """
         try:
             body: dict = {"status": status, "notes": notes}
@@ -402,8 +522,13 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Get a feature list, optionally filtered by status.
 
+        **Role mapping**: `session_id` here is the **Planner**'s app session ID
+        (the FL owner). Prefer `feature_list_id` when you already know it —
+        `session_id` is the FL-by-owner lookup path.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Args:
-            session_id: The Planner session ID that owns the feature list (use this OR feature_list_id)
+            session_id: The **Planner's app session ID** that owns the feature list (use this OR feature_list_id)
             status: Optional: pending | in_progress | completed | blocked | skipped
             feature_list_id: Direct feature list ID (e.g. fl-abc123). Prefer this when available.
         """
@@ -481,8 +606,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Get feature list stats (counts by status). Check before declaring task complete.
 
+        **Role mapping**: `session_id` here is the **Planner**'s app session ID
+        (the FL owner). Prefer `feature_list_id` when you already know it.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Args:
-            session_id: The Planner session ID that owns the feature list (use this OR feature_list_id)
+            session_id: The **Planner's app session ID** that owns the feature list (use this OR feature_list_id)
             feature_list_id: Direct feature list ID (e.g. fl-abc123). Prefer this when available.
         """
         if not session_id and not feature_list_id:
@@ -527,8 +656,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Submit Generator completion report.
 
+        **Role mapping**: `session_id` here is the **Generator**'s own app
+        session ID (the caller / report author).
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Args:
-            session_id: Generator session ID
+            session_id: **Generator's own app session ID** (caller / report author).
             payload: {taskDescription, acceptanceCriteria, status, selfEvaluation, outputs, knownIssues}
             feature_list_id: Optional associated feature list ID
         """
@@ -735,9 +868,14 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Submit evaluation report after reviewing Generator's work.
 
+        **Role mapping**: `session_id` is the **Evaluator**'s own app session ID
+        (caller / report author); `related_session_id` is the **Generator**'s
+        app session ID (the target being evaluated).
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Args:
-            session_id: Evaluator session ID
-            related_session_id: Generator session ID being evaluated
+            session_id: **Evaluator's own app session ID** (caller / report author).
+            related_session_id: **Generator's app session ID** (target — the session being evaluated).
             payload: Evaluation data (phases 1-3, issues, summary)
             recommendation: approve | require_fix | human_review
             feature_list_id: Optional feature list ID verified
@@ -896,8 +1034,14 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Get harness reports for a session.
 
+        **Role mapping**: `session_id` here is the **target** app session ID —
+        i.e. *whose* reports you want to read (Generator, Evaluator,
+        Validator, or any role that has filed a report). It is *not* the
+        caller's session ID.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Args:
-            session_id: The session ID
+            session_id: **Target's app session ID** (the role whose reports you want).
             type: Optional: 'completion' or 'evaluation'
         """
         try:
@@ -1072,10 +1216,15 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Delete a harness session record.
 
+        **Role mapping**: `session_id` here is the **target** harness session
+        to soft-delete (typically a Generator/Evaluator/Validator app session
+        whose records should be hidden from queries).
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Data is not permanently removed -- it is marked as deleted and excluded from queries.
 
         Args:
-            session_id: The harness session ID to delete
+            session_id: **Target's app session ID** (the harness session record to soft-delete).
         """
         try:
             async with httpx.AsyncClient() as client:
@@ -1212,13 +1361,17 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Declare a dependency between two entities (feature lists or feature items).
 
+        **Role mapping**: Neither `source_id` nor `depends_on_id` is a session
+        ID — they are **entity IDs** (FL `fl-…` or feature item `fl-…-N`).
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         The source entity depends on the target entity -- it should not start until the target is done.
 
         Args:
             source_type: 'feature_list' or 'feature_item' -- the entity that has the dependency.
-            source_id: ID of the source entity (e.g. 'fl-abc123' or 'fl-abc123-1').
+            source_id: **Entity ID** (e.g. 'fl-abc123' or 'fl-abc123-1') — NOT a session ID.
             depends_on_type: 'feature_list' or 'feature_item' -- the entity being depended upon.
-            depends_on_id: ID of the target entity.
+            depends_on_id: **Entity ID** (e.g. 'fl-abc123' or 'fl-abc123-1') — NOT a session ID.
         """
         valid_types = {"feature_list", "feature_item"}
         if source_type not in valid_types:
@@ -1262,9 +1415,13 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Query dependencies for an entity. Shows what it depends on and whether each is resolved.
 
+        **Role mapping**: `source_id` is an **entity ID** (FL `fl-…` or feature
+        item `fl-…-N`) — NOT a session ID.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Args:
             source_type: 'feature_list' or 'feature_item'
-            source_id: ID of the entity to check dependencies for.
+            source_id: **Entity ID** of the entity to check dependencies for — NOT a session ID.
         """
         valid_types = {"feature_list", "feature_item"}
         if source_type not in valid_types:
@@ -1468,6 +1625,15 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Create a Generator session with automatic role and feature-list injection.
 
+        **Role mapping**:
+          - `parent_app_session_id` is the **caller**'s app session ID
+            (typically the Planner) — used so the spawned Generator can
+            `send_msg` back.
+          - `previous_evaluation_session_id` is the **Evaluator**'s app
+            session ID from the previous iteration (seeds the auto-heal
+            fix-context).
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Wraps create_session -- the Generator receives the full role template automatically.
 
         Args:
@@ -1477,9 +1643,9 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             project_path: Project path. Defaults to current working directory.
             model: Model to use. Default: claude-opus-4-7.
             permission_mode: Permission mode. Default: bypass_all.
-            parent_app_session_id: Caller's session ID (for callback). From <session-context>.
+            parent_app_session_id: **Caller's app session ID** (typically Planner) — for callback. From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
-            previous_evaluation_session_id: Optional. Evaluator session ID from previous iteration (for auto-heal fix context injection).
+            previous_evaluation_session_id: Optional **Evaluator app session ID** from the previous iteration (for auto-heal fix context injection).
         """
         validation_err = await _validate_feature_list(feature_list_id)
         if validation_err:
@@ -1784,16 +1950,24 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Create an Evaluator session with automatic role, feature-list, and generator-session injection.
 
+        **Role mapping**:
+          - `generator_session_id` is the **Generator**'s app session ID
+            (the target being reviewed).
+          - `parent_app_session_id` is the **caller**'s app session ID
+            (typically the Planner) — used so the spawned Evaluator can
+            `send_msg` back.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Wraps create_session -- the Evaluator receives the full role template automatically.
 
         Args:
             feature_list_id: Required. The feature list ID to bind (e.g. 'fl-abc123').
-            generator_session_id: Required. The Generator session ID to review.
+            generator_session_id: Required. **Generator's app session ID** (target — the session to review).
             task: Optional extra review instructions. Defaults to standard review prompt.
             project_path: Project path. Defaults to current working directory.
             model: Model to use. Default: claude-opus-4-7.
             permission_mode: Permission mode. Default: bypass_all (Evaluator has full access).
-            parent_app_session_id: Caller's session ID (for callback). From <session-context>.
+            parent_app_session_id: **Caller's app session ID** (typically Planner) — for callback. From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
         """
         validation_err = await _validate_feature_list(feature_list_id)
@@ -1910,19 +2084,27 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Create a Validator session for browser E2E testing.
 
+        **Role mapping**:
+          - `evaluator_session_id` is the **Evaluator**'s app session ID
+            (the dispatcher of this Validator).
+          - `parent_app_session_id` is the **caller**'s app session ID
+            (typically the Evaluator) — used so the spawned Validator can
+            `send_msg` back.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Spawned by Evaluator to validate behavioral criteria requiring browser interaction.
 
         Args:
             feature_list_id: Required. The feature list being validated.
-            evaluator_session_id: Required. The Evaluator session that dispatched this Validator.
+            evaluator_session_id: Required. **Evaluator's app session ID** (dispatcher of this Validator).
             test_plan: Required. List of test cases derived from criteria.
                 Each item: {"criterionId": "vc-3", "description": "...", "steps": ["..."], "expected": "..."}
             app_url: Optional application URL to test against.
             project_path: Project path. Defaults to current working directory.
             model: Model to use. Default: claude-opus-4-7.
             permission_mode: Default: bypass_all (browser interaction requires full access).
-            parent_app_session_id: Evaluator's session ID (for callback).
-            parent_project_path: Evaluator's project path (for callback).
+            parent_app_session_id: **Caller's app session ID** (typically Evaluator) — for callback.
+            parent_project_path: Caller's project path (for callback).
         """
         validation_err = await _validate_feature_list(feature_list_id)
         if validation_err:
@@ -2022,8 +2204,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Submit a validation report with browser E2E test results.
 
+        **Role mapping**: `session_id` here is the **Validator**'s own app
+        session ID (the caller / report author).
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
+
         Args:
-            session_id: Validator's own session ID.
+            session_id: **Validator's own app session ID** (caller / report author).
             payload: ValidationPayload — must contain testResults, summary, browserSession, appUrl, evaluatorSessionId.
             feature_list_id: Optional feature list ID.
         """
