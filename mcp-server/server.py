@@ -328,6 +328,9 @@ def _derive_action_groups() -> dict[str, list[str]]:
 # Cache the group mapping (computed once at module load)
 _ACTION_GROUPS: dict[str, list[str]] = _derive_action_groups()
 
+# De-duplicated group names in display order (multiple modules may share one group)
+_GROUP_ORDER: list[str] = list(dict.fromkeys(g for _, g in _MODULE_GROUPS))
+
 
 def _action_brief(name: str) -> str:
     """Return the first non-empty line of an action's docstring, or ''."""
@@ -357,7 +360,7 @@ def _build_docstring(high_freq: list[str]) -> str:
     if high_freq_set:
         # Build reverse lookup: action_name → group_name
         action_to_group: dict[str, str] = {}
-        for _, gname in _MODULE_GROUPS:
+        for gname in _GROUP_ORDER:
             for aname in _ACTION_GROUPS.get(gname, []):
                 action_to_group[aname] = gname
 
@@ -370,7 +373,7 @@ def _build_docstring(high_freq: list[str]) -> str:
 
         lines.append("## Top actions (full signatures):")
         lines.append("")
-        for _, gname in _MODULE_GROUPS:
+        for gname in _GROUP_ORDER:
             group_hf = hf_by_group.get(gname)
             if not group_hf:
                 continue
@@ -399,7 +402,7 @@ def _build_docstring(high_freq: list[str]) -> str:
     # Grouped actions with brief descriptions
     lines.append("## All actions by group:")
     lines.append("")
-    for _, group_name in _MODULE_GROUPS:
+    for group_name in _GROUP_ORDER:
         names = _ACTION_GROUPS.get(group_name, [])
         other_names = [n for n in names if n not in high_freq_set]
         if other_names:
@@ -434,7 +437,7 @@ async def ccui_action(action: str, params: dict = {}) -> str:
             return _action_help(name)
         # Full list grouped (uses cached _ACTION_GROUPS)
         lines = [f"Available actions ({len(_ACTIONS)} total):\n"]
-        for _, group_name in _MODULE_GROUPS:
+        for group_name in _GROUP_ORDER:
             names = _ACTION_GROUPS.get(group_name, [])
             if not names:
                 continue
