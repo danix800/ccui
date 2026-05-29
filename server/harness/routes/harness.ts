@@ -816,6 +816,37 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     }
   });
 
+  // GET /harness/metrics/by-feature-list/:id — Get all metrics for a feature list
+  router.get(
+    '/harness/metrics/by-feature-list/:id',
+    localhostOnly,
+    (req: Request, res: Response) => {
+      try {
+        const metrics = harnessDb.getMetricsByFeatureList(req.params.id);
+        return res.json({ success: true, data: metrics });
+      } catch (error) {
+        log.error('get metrics by feature list error', { err: error });
+        return res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // GET /harness/analytics — Cross-FL aggregate analytics
+  router.get('/harness/analytics', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const { project_path, date_from, date_to } = req.query;
+      const analytics = harnessDb.getAnalytics({
+        projectPath: project_path as string | undefined,
+        dateFrom: date_from as string | undefined,
+        dateTo: date_to as string | undefined,
+      });
+      return res.json({ success: true, data: analytics });
+    } catch (error) {
+      log.error('get analytics error', { err: error });
+      return res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
   // ── Harness Events ──
 
   // POST /harness/events — Create a harness event

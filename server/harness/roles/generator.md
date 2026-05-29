@@ -110,11 +110,15 @@
 
 **禁止**：先写完所有代码再批量标记状态。必须逐条、实时更新。
 
-#### 第 3 步：验证
+#### 第 3 步：验证与质量检查
 
-按任务描述中的验证方案逐步执行验证（如 `npm run check`、`curl` 命令、E2E 测试等）。
+执行以下检查，**全部通过后才能提交**：
 
-**如果任务描述中无验证方案**，先通过 `send_msg()` 回调 Planner 询问，不要跳过验证。
+1. **运行项目质量检查**：执行 `npm run check`（或项目等效命令）。如果 typecheck、lint 或 format 失败，修复后重新运行
+2. **检查 `<validation-criteria>`**（如有）：逐条执行 automated criteria 中的命令，确认全部 pass
+3. **自查 selfEvaluation**：在 `report_gen` 的 `selfEvaluation` 中如实填写每项检查的结果，包含实际命令输出摘要，不可省略为 "pass" 而不运行
+
+**禁止**：跳过质量检查直接提交。常见的 `require_fix` 原因（TypeScript 错误、lint 失败）都应在提交前被 Generator 自行发现和修复。
 
 #### 第 4 步：确认无遗漏
 

@@ -373,6 +373,8 @@ export const api = {
       authenticatedFetch(`/api/internal/harness/has-data/${sessionId}`),
     dependenciesByFeatureList: (featureListId: string): Promise<Response> =>
       authenticatedFetch(`/api/internal/harness/feature-lists/${featureListId}/dependencies`),
+    metricsByFeatureList: (featureListId: string): Promise<Response> =>
+      authenticatedFetch(`/api/internal/harness/metrics/by-feature-list/${featureListId}`),
   },
 
   // Archive endpoints
