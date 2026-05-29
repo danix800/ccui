@@ -97,7 +97,7 @@ def get_tools(url, headers_fn, log_fn):
                         )
                         cron_info = j.get("cron_human") or j.get("cron_expr") or "one-shot"
                         lines.append(
-                            f"  {status_icon} [{j['id'][:8]}] {j['name']} -- {cron_info} "
+                            f"  {status_icon} [{j['id']}] {j['name']} -- {cron_info} "
                             f"(runs: {j.get('run_count', 0)}, next: {j.get('next_fire_time', 'N/A')})"
                         )
                     return "\n".join(lines)
