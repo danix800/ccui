@@ -9,6 +9,7 @@ import type {
   FeatureStats,
   HarnessDependency,
   HarnessEvent,
+  HarnessMetrics,
   HarnessReport,
   HarnessSession,
 } from '@shared/types/harness';
@@ -23,6 +24,7 @@ interface UseHarnessDataReturn {
   events: HarnessEvent[];
   sessions: HarnessSession[];
   dependencies: HarnessDependency[];
+  sessionMetrics: HarnessMetrics[];
   isLoading: boolean;
   error: string | null;
   hasData: boolean;
@@ -37,6 +39,7 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
   const [events, setEvents] = useState<HarnessEvent[]>([]);
   const [sessions, setSessions] = useState<HarnessSession[]>([]);
   const [dependencies, setDependencies] = useState<HarnessDependency[]>([]);
+  const [sessionMetrics, setSessionMetrics] = useState<HarnessMetrics[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -55,7 +58,7 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
         setFeatureList(list);
 
         // Fetch stats, events, reports, summary, and sessions in parallel
-        const [statsRes, eventsRes, reportsRes, summaryRes, sessionsRes, depsRes] =
+        const [statsRes, eventsRes, reportsRes, summaryRes, sessionsRes, depsRes, metricsRes] =
           await Promise.all([
             api.harness.featureStats(featureListId),
             api.harness.eventsByFeatureList(featureListId).catch(() => null),
@@ -63,6 +66,7 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
             api.harness.featureListSummary(featureListId).catch(() => null),
             api.harness.sessionsByFeatureList(featureListId).catch(() => null),
             api.harness.dependenciesByFeatureList(featureListId).catch(() => null),
+            api.harness.metricsByFeatureList(featureListId).catch(() => null),
           ]);
 
         if (statsRes.ok) {
@@ -104,6 +108,13 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
         } else {
           setDependencies([]);
         }
+
+        if (metricsRes?.ok) {
+          const metricsData = (await metricsRes.json()) as { data: HarnessMetrics[] };
+          setSessionMetrics(metricsData.data);
+        } else {
+          setSessionMetrics([]);
+        }
       } else if (listRes.status === 404) {
         setFeatureList(null);
         setFeatureStats(null);
@@ -112,6 +123,7 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
         setReports([]);
         setSessions([]);
         setDependencies([]);
+        setSessionMetrics([]);
       } else {
         log.warn('failed to fetch feature list', { status: listRes.status });
       }
@@ -138,6 +150,7 @@ export function useHarnessData(featureListId: string | null): UseHarnessDataRetu
     events,
     sessions,
     dependencies,
+    sessionMetrics,
     isLoading,
     error,
     hasData,

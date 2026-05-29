@@ -34,13 +34,20 @@ import type {
   FeatureListSummary,
   FeatureStats,
   HarnessEvent,
+  HarnessMetrics,
   HarnessReport,
   HarnessSession,
   ValidationPayload,
 } from '@shared/types/harness';
 import type { CSSProperties } from 'react';
 
-export type HarnessTab = 'features' | 'reports' | 'timeline' | 'dependencies' | 'sessions';
+export type HarnessTab =
+  | 'features'
+  | 'reports'
+  | 'timeline'
+  | 'dependencies'
+  | 'sessions'
+  | 'metrics';
 type ListFilter = 'all' | 'active' | 'completed';
 
 interface Position {
@@ -885,6 +892,99 @@ export function TimelineTab({ events }: { events: HarnessEvent[] }) {
   );
 }
 
+// ── Metrics Tab ──
+
+function MetricsSection({ metrics }: { metrics: HarnessMetrics[] }) {
+  if (metrics.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-gray-400 dark:text-gray-500 py-8">
+        <Clock size={24} className="mb-2 opacity-50" />
+        <span className="text-xs">No metrics collected yet</span>
+      </div>
+    );
+  }
+
+  const totalDurationMs = metrics.reduce((s, m) => s + (m.durationMs ?? 0), 0);
+  const avgMessages =
+    metrics.length > 0 ? metrics.reduce((s, m) => s + m.messageCount, 0) / metrics.length : 0;
+  const compressed = metrics.filter((m) => m.contextCompressed).length;
+  const timedOut = metrics.filter((m) => m.timedOut).length;
+
+  return (
+    <div className="p-3 overflow-y-auto h-full space-y-3">
+      {/* Aggregate stats */}
+      <div className="grid grid-cols-2 gap-2">
+        <div className="bg-gray-50 dark:bg-gray-800/50 rounded p-2">
+          <div className="text-[10px] text-gray-500 dark:text-gray-400">Total Duration</div>
+          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">
+            {formatDuration(totalDurationMs)}
+          </div>
+        </div>
+        <div className="bg-gray-50 dark:bg-gray-800/50 rounded p-2">
+          <div className="text-[10px] text-gray-500 dark:text-gray-400">Avg Messages</div>
+          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">
+            {avgMessages.toFixed(0)}/session
+          </div>
+        </div>
+        <div className="bg-gray-50 dark:bg-gray-800/50 rounded p-2">
+          <div className="text-[10px] text-gray-500 dark:text-gray-400">Compression</div>
+          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">
+            {compressed}/{metrics.length} sessions
+          </div>
+        </div>
+        <div className="bg-gray-50 dark:bg-gray-800/50 rounded p-2">
+          <div className="text-[10px] text-gray-500 dark:text-gray-400">Timeouts</div>
+          <div className="text-sm font-medium text-gray-700 dark:text-gray-200">
+            {timedOut}/{metrics.length} sessions
+          </div>
+        </div>
+      </div>
+
+      {/* Per-session cards */}
+      <div className="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase">
+        Per Session
+      </div>
+      {metrics.map((m) => (
+        <div
+          key={m.id}
+          className="border border-gray-200 dark:border-gray-700 rounded-md p-2.5 space-y-1"
+        >
+          <div className="flex items-center justify-between">
+            <span
+              className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${roleBadgeColor(m.role)}`}
+            >
+              {m.role}
+            </span>
+            <span className="text-[10px] text-gray-400">
+              {m.durationMs != null ? formatDuration(m.durationMs) : '\u2014'}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-[10px] text-gray-500 dark:text-gray-400">
+            <span>{m.messageCount} msgs</span>
+            <span>{m.toolCallCount} tools</span>
+            <span>
+              {m.itemsCompleted}/{m.itemsAssigned} items
+            </span>
+          </div>
+          <div className="flex gap-2 text-[10px]">
+            {m.contextCompressed && (
+              <span className="text-yellow-500" title="Context was compressed">
+                compressed
+              </span>
+            )}
+            {m.timedOut && (
+              <span className="text-red-400" title="Session timed out">
+                timeout
+              </span>
+            )}
+          </div>
+          <div className="text-[10px] text-gray-400 font-mono truncate">{m.sessionId}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Sessions Tab ──
 
 function sessionStatusVariant(
@@ -1197,6 +1297,7 @@ function DetailPanel({
     events,
     sessions,
     dependencies,
+    sessionMetrics,
     isLoading,
     hasData,
     refresh,
@@ -1218,6 +1319,7 @@ function DetailPanel({
     { key: 'reports', label: t('harness.reports', 'Reports') },
     { key: 'timeline', label: t('harness.timeline', 'Timeline') },
     { key: 'sessions', label: t('harness.sessions', 'Sessions') },
+    { key: 'metrics', label: t('harness.metrics', 'Metrics') },
   ];
 
   return (
@@ -1306,6 +1408,7 @@ function DetailPanel({
             {activeTab === 'sessions' && (
               <SessionsTab sessions={sessions} onNavigateToSession={onNavigateToSession} />
             )}
+            {activeTab === 'metrics' && <MetricsSection metrics={sessionMetrics} />}
           </>
         )}
       </div>
