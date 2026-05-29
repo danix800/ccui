@@ -757,8 +757,13 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 except Exception:
                     pass
 
-            # Validate structured issues in phase2 if present
+            # Validate structured issues in phase2 (spec §3b: issues key required, may be [])
             phase2 = payload.get("phase2", {})
+            if isinstance(phase2, dict) and "issues" not in phase2:
+                return (
+                    "Error: payload.phase2.issues is required (may be []). "
+                    "The 'issues' key must always be present per the evaluator schema."
+                )
             issues = phase2.get("issues") if isinstance(phase2, dict) else None
             if issues is not None:
                 if not isinstance(issues, list):

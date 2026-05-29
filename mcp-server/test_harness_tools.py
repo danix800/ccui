@@ -121,3 +121,69 @@ def test_fl_no_criteria_renders_nothing_extra():
     result = _run_fl_get(payload)
     assert "Validation criteria" not in result
     assert "Acceptance criteria" not in result
+
+
+# ── report_eval (submit_evaluation): payload.phase2.issues gate ──
+# Spec §3b: phase2.issues must always be present (may be []); each issue
+# must include severity/category/description. Missing the issues key was
+# previously silently accepted because the old check used `if issues is not None`.
+
+
+def _run_report_eval(payload, post_status=201, post_body=None):
+    """Invoke report_eval (submit_evaluation) with mocked HTTP and return the result string."""
+    tools = make_tools()
+    body = post_body if post_body is not None else {"id": "rpt-test"}
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+            # Pre-flight session lookup (only used when feature_list_id is not provided)
+            instance.get = AsyncMock(return_value=FakeResponse(404, {"error": "not found"}))
+            instance.post = AsyncMock(return_value=FakeResponse(post_status, body))
+            return await tools["report_eval"](
+                session_id="app-eval-1",
+                related_session_id="app-gen-1",
+                payload=payload,
+                recommendation="approve",
+                feature_list_id="fl-test",
+            )
+
+    return asyncio.run(_run())
+
+
+def test_report_eval_rejects_missing_issues_key():
+    """phase2 without an 'issues' key must be rejected before any API call."""
+    payload = {"phase2": {"summary": "looks fine"}}
+    result = _run_report_eval(payload)
+    assert "issues" in result
+    assert "required" in result.lower()
+    assert "Error" in result
+
+
+def test_report_eval_accepts_empty_issues_array():
+    """phase2.issues = [] is the canonical 'no issues found' shape and must succeed."""
+    payload = {"phase2": {"issues": [], "summary": "no problems"}}
+    result = _run_report_eval(payload)
+    # Success path emits "Evaluation submitted!" header
+    assert "Evaluation submitted" in result
+    # And does NOT echo the issues-required error
+    assert "Error" not in result
+
+
+def test_report_eval_accepts_valid_issue_element():
+    """phase2.issues with a well-formed issue object must succeed."""
+    payload = {
+        "phase2": {
+            "issues": [
+                {
+                    "severity": "high",
+                    "category": "security",
+                    "description": "SQL injection risk in user lookup",
+                }
+            ]
+        }
+    }
+    result = _run_report_eval(payload)
+    assert "Evaluation submitted" in result
+    assert "Error" not in result
+

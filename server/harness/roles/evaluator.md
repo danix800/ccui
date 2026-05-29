@@ -114,17 +114,19 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 {
   "severity": "high" | "medium" | "low",
   "category": "string (e.g. 'security', 'performance', 'correctness', 'style')",
-  "description": "string (具体问题描述)",
   "file": "string (可选，相关文件路径)",
-  "line": 0       // 可选，相关行号
+  "line": 0,      // 可选，相关行号
+  "description": "string (具体问题描述)",
+  "suggestion": "string (具体可执行的修复建议)"
 }
 ```
 
 - `severity`（必填）：`high` / `medium` / `low`
 - `category`（必填）：问题类别，如 security、performance、correctness、error-handling、style
-- `description`（必填）：具体问题描述，需可操作
 - `file`（可选）：问题所在的文件路径
 - `line`（可选）：问题所在的行号
+- `description`（必填）：具体问题描述，需可操作
+- `suggestion`（必填）：具体可执行的修复建议，例如改成什么代码、替换为哪个 API、增加哪个校验等
 
 示例：
 
@@ -135,14 +137,16 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
       {
         "severity": "high",
         "category": "security",
-        "description": "SQL query uses string interpolation instead of parameterized query",
         "file": "server/routes/users.ts",
-        "line": 42
+        "line": 42,
+        "description": "SQL query uses string interpolation instead of parameterized query",
+        "suggestion": "Replace the template literal with a parameterized statement: db.prepare('SELECT * FROM users WHERE id = ?').get(userId)"
       },
       {
         "severity": "medium",
         "category": "error-handling",
-        "description": "Async function lacks try-catch, errors will crash the process"
+        "description": "Async function lacks try-catch, errors will crash the process",
+        "suggestion": "Wrap the await in try-catch and log the error via createLogger before rethrowing"
       }
     ]
   }
