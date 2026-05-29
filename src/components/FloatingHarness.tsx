@@ -129,7 +129,9 @@ export function ProgressBar({ stats }: { stats: FeatureStats }) {
 
 export function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
   const [expanded, setExpanded] = useState(false);
-  const hasDetails = item.acceptanceCriteria || item.description || item.scopeFiles?.length;
+  const hasDetails = Boolean(
+    item.brief || item.description || item.acceptanceCriteria || item.scopeFiles?.length
+  );
 
   return (
     <div className="border-b border-gray-100 dark:border-gray-800 last:border-0">
@@ -164,6 +166,14 @@ export function FeatureItemRow({ item, t }: { item: FeatureItem; t: TFn }) {
 
       {expanded && (
         <div className="px-4 pb-2 space-y-2 ml-4 border-l-2 border-gray-200 dark:border-gray-700">
+          {item.brief && (
+            <div>
+              <span className="text-[10px] font-medium text-gray-500 uppercase">Brief</span>
+              <p className="text-xs text-gray-600 dark:text-gray-300 mt-0.5 whitespace-pre-wrap">
+                {item.brief}
+              </p>
+            </div>
+          )}
           {item.description && (
             <div>
               <span className="text-[10px] font-medium text-gray-500 uppercase">Description</span>

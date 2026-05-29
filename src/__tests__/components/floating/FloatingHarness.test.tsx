@@ -206,6 +206,29 @@ describe('FeatureItemRow', () => {
     // Should have some time display element
     expect(container.querySelector('.text-\\[10px\\]')).toBeTruthy();
   });
+
+  it('expands a brief-only item and renders its multi-line brief text', () => {
+    const item: FeatureItem = {
+      ...baseItem,
+      brief: 'Brief line 1\nBrief line 2',
+    };
+    const { container } = render(<FeatureItemRow item={item} t={t} />);
+
+    // hasDetails should be true → expand caret rendered (parent row has cursor-pointer)
+    const expandable = container.querySelector('.cursor-pointer');
+    expect(expandable).toBeTruthy();
+
+    // Brief content not visible until expanded
+    expect(screen.queryByText('Brief')).not.toBeInTheDocument();
+
+    fireEvent.click(expandable!);
+
+    // After expansion, "Brief" heading + paragraph with the raw multi-line text exists
+    expect(screen.getByText('Brief')).toBeInTheDocument();
+    const paragraphs = Array.from(container.querySelectorAll('p.whitespace-pre-wrap'));
+    const briefPara = paragraphs.find((p) => p.textContent === 'Brief line 1\nBrief line 2');
+    expect(briefPara).toBeDefined();
+  });
 });
 
 // ── FeaturesTab ───────────────────────────────────────────────────────────────
