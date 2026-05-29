@@ -171,7 +171,7 @@ def test_report_eval_accepts_empty_issues_array():
 
 
 def test_report_eval_accepts_valid_issue_element():
-    """phase2.issues with a well-formed issue object must succeed."""
+    """phase2.issues with a well-formed issue object (all 6 fields) must succeed."""
     payload = {
         "phase2": {
             "issues": [
@@ -179,6 +179,9 @@ def test_report_eval_accepts_valid_issue_element():
                     "severity": "high",
                     "category": "security",
                     "description": "SQL injection risk in user lookup",
+                    "file": "server/db/users.ts",
+                    "line": 42,
+                    "suggestion": "Use parameterized queries instead of string interpolation.",
                 }
             ]
         }
@@ -186,6 +189,53 @@ def test_report_eval_accepts_valid_issue_element():
     result = _run_report_eval(payload)
     assert "Evaluation submitted" in result
     assert "Error" not in result
+
+
+def _issue_with(**overrides):
+    """Build a fully-populated EvaluatorIssue, then apply overrides (e.g. delete a key)."""
+    base = {
+        "severity": "high",
+        "category": "security",
+        "description": "SQL injection risk in user lookup",
+        "file": "server/db/users.ts",
+        "line": 42,
+        "suggestion": "Use parameterized queries instead of string interpolation.",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_report_eval_rejects_issue_missing_file():
+    """Issues missing the 'file' field must be rejected by the gate."""
+    issue = _issue_with()
+    del issue["file"]
+    payload = {"phase2": {"issues": [issue]}}
+    result = _run_report_eval(payload)
+    assert "Error" in result
+    assert "file" in result
+    assert "missing required fields" in result
+
+
+def test_report_eval_rejects_issue_missing_line():
+    """Issues missing the 'line' field must be rejected by the gate."""
+    issue = _issue_with()
+    del issue["line"]
+    payload = {"phase2": {"issues": [issue]}}
+    result = _run_report_eval(payload)
+    assert "Error" in result
+    assert "line" in result
+    assert "missing required fields" in result
+
+
+def test_report_eval_rejects_issue_missing_suggestion():
+    """Issues missing the 'suggestion' field must be rejected by the gate."""
+    issue = _issue_with()
+    del issue["suggestion"]
+    payload = {"phase2": {"issues": [issue]}}
+    result = _run_report_eval(payload)
+    assert "Error" in result
+    assert "suggestion" in result
+    assert "missing required fields" in result
 
 
 # ── pge_analytics: group_by + new spec §3c fields (byBucket, generatorAvgMs,

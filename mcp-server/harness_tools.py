@@ -772,18 +772,24 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 for i, issue in enumerate(issues):
                     if not isinstance(issue, dict):
                         return f"Error: payload.phase2.issues[{i}] must be an object, got {type(issue).__name__}."
+                    required_fields = (
+                        "severity",
+                        "category",
+                        "description",
+                        "file",
+                        "line",
+                        "suggestion",
+                    )
                     missing = []
-                    if "severity" not in issue:
-                        missing.append("severity")
-                    if "category" not in issue:
-                        missing.append("category")
-                    if "description" not in issue:
-                        missing.append("description")
+                    for field in required_fields:
+                        value = issue.get(field)
+                        if value is None or (isinstance(value, str) and value.strip() == ""):
+                            missing.append(field)
                     if missing:
                         return (
                             f"Error: payload.phase2.issues[{i}] missing required fields: {', '.join(missing)}. "
-                            f"Each issue must have: severity ('high'|'medium'|'low'), category (string), description (string). "
-                            f"Optional: file (string), line (number)."
+                            f"Each issue must have all six fields: severity ('high'|'medium'|'low'), "
+                            f"category (string), description (string), file (string), line (number), suggestion (string)."
                         )
                     if issue["severity"] not in valid_severities:
                         return (
