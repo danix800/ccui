@@ -1604,11 +1604,26 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             except Exception as e:
                 log(f"Warning: failed to inject fix context: {e}")
 
+        # Convention injection: extract ## Conventions from FL brief
+        conventions_tag = ""
+        if fl_brief:
+            import re
+            conv_match = re.search(
+                r'##\s*(?:Conventions|代码惯例)\s*\n(.*?)(?=\n##|\Z)',
+                fl_brief,
+                re.DOTALL,
+            )
+            if conv_match:
+                conventions_content = conv_match.group(1).strip()
+                if conventions_content:
+                    conventions_tag = f"\n<codebase-conventions>\n{conventions_content}\n</codebase-conventions>\n"
+
         initial_message = (
             f"<role>generator</role>\n"
             f"<feature-list>{feature_list_id}</feature-list>\n"
             f"{brief_text}"
             f"{assigned_items_tag}"
+            f"{conventions_tag}"
             f"{fix_context_tag}\n"
             f"{task}"
         )
