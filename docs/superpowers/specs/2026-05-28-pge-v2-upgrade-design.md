@@ -227,7 +227,7 @@ pge_analytics(
 ```json
 {
   "scope": { "flCount": 104, "itemCount": 757, "dateRange": [...] },
-  "completion": { "rate": 0.939, "byBucket": {...} },
+  "completion": { "rate": 0.939 },
   "iterations": {
     "timeoutCount": 172,
     "rejectionCount": 53,
@@ -238,7 +238,8 @@ pge_analytics(
     "avgCycleMs": 6162000,
     "p50CycleMs": 2400000,
     "generatorAvgMs": 2970000,
-    "evaluatorAvgMs": 3780000
+    "evaluatorAvgMs": 3780000,
+    "byBucket": {...}
   },
   "issues": {
     "bySeverity": { "high": 10, "medium": 25, "low": 40 },
