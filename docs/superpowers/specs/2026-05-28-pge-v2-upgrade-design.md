@@ -218,7 +218,7 @@ pge_analytics(
     project_path: str = None,
     date_from: str = None,       # ISO date
     date_to: str = None,
-    group_by: str = 'overall'    # overall | project | month | item_count_bucket
+    group_by: str = 'session'    # session | day | week
 )
 ```
 
@@ -251,6 +251,8 @@ pge_analytics(
 Queries aggregate from `feature_lists`, `feature_items`, `harness_events`, `harness_reports`, and `harness_metrics` tables.
 
 **Files**: `mcp-server/harness_tools.py` (new function), `server/harness/routes/harness.ts` (new route), `server/harness/database/harness-db.ts` (aggregate queries).
+
+> _ratified during phase3 implementation (2026-05-29): adopted runtime-friendly enums; see commit 2f1367aa for rationale._
 
 #### 3d. Timeout vs Rejection Distinction
 
