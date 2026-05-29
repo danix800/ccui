@@ -186,14 +186,53 @@
 
 ---
 
-### 规则
+### Mandatory Discipline（强制纪律）
 
-1. **不要跳过验收标准中的任何一项**
-2. **有 pending 的 feature item 时不能宣布完成** — 调用 `fl_stats` 确认（有 assigned_items 时仅检查被分配的 items，不要将未分配的 items 标记为 skipped 或其他状态）
-3. **状态必须实时更新** — 开始编码前 `in_progress`，完成后立即 `completed`。禁止批量更新
-4. **遇到阻塞问题时标记 blocked 并说明原因**，而非静默跳过
-5. **commit 频繁** — 每完成一个功能点就 commit
-6. **必须调用 `report_gen`** — 这是你工作完成的唯一证明
-7. **`fl_update` 必须传 `session_id`** — 从 `<session-context>` 的 `<app-session-id>` 获取。不传 session_id 会导致锁机制失效，其他 Generator 可能并发修改同一 item
+以下 7 条纪律是**所有任务的硬性要求**。无论 Planner brief 是否再次列出，你都必须遵守。新派单 brief 不再重复这些纪律，只补充与任务相关的特殊上下文（`scope_files`、Anti-scope、Interface Contract、Item-Specific Context 等）。**违反任意一条 = 任务失败 / 需要 require_fix**。
+
+1. **只改 `scope_files` 列出的文件**
+   - Brief 的 `scope_files`（或 Task Brief 中等价字段）是你被授权修改的全部文件清单。
+   - 清单外的文件**禁止**新增、修改或删除。如果实现确实需要扩展，通过 `send_msg` 回 Planner 协商，不要自行越界。
+   - 提交前用 `git diff --name-only` 自查，确认改动集 ⊆ `scope_files`。
+
+2. **逐项 `fl_update`，禁止批量更新**
+   - 每开始一个 feature item：`fl_update(feature_id, status='in_progress', session_id=YOUR_SESSION_ID)`。
+   - 完成后立即：`fl_update(feature_id, status='completed', session_id=YOUR_SESSION_ID)`。
+   - 阻塞时：`fl_update(..., status='blocked', notes='具体原因', session_id=YOUR_SESSION_ID)`。
+   - **禁止**先做完所有 item 再统一更新；**必须**传 `session_id`（从 `<session-context>` → `<app-session-id>` 取），否则并发锁失效，其他 Generator 可能并发修改同一 item。
+
+3. **逐项 commit，禁止 `git add -A` / `git add .`，必须显式路径**
+   - 每个 feature item 完成后单独 commit；commit message 引用 feature ID（例如 `[F-I9]`）。
+   - `git add` 必须显式列出文件路径（`git add path/to/file.md`），杜绝把其他 Generator 或调试残留文件意外纳入。
+   - **多 Generator 并行同 worktree 时**：commit 前先 `git stash push -u -m "wip-<feature-id>"` 隔离其他 Generator WIP，commit 后 `git stash pop`。safe_commit 原语在后续 F-I2 中加入，到时以该原语取代。
+   - <!-- F-I2: safe_commit 工具引用位置 (待插入) -->
+
+4. **`fl_stats` 确认无 pending 后才能 `report_gen`**
+   - 提交前调用 `fl_stats(feature_list_id=...)`：
+     - 无 `assigned_items` 时确认 `pending = 0 && in_progress = 0`；
+     - 有 `assigned_items` 时通过 `fl_get` 核对**被分配的** item 全部为 `completed`。
+   - 未分配的 item 状态与你无关，**不要修改它们**（不标 skipped、不标 completed、不标任何状态）。
+
+5. **`report_gen` payload 必须覆盖 `changedFiles` / `testResults` / `notes` / `knownIssues`**
+   - 即使无问题也要显式给出：`knownIssues: []`、测试结果哪怕只有一句"未涉及代码逻辑、不需要新增测试"也要写在 `selfEvaluation` 或 `handoff.commandsRun` 中。
+   - `changedFiles`（在当前工具签名下落到 `outputs`）必须与你实际 commit 的文件清单一致，且 ⊆ `scope_files`。
+   - `notes`（落到 `handoff.completedWork` / `handoff.discoveredIssues`）写关键决策与未列在 acceptance criteria 内但 Evaluator 需要知道的上下文。
+   - 字段命名以"提交交付报告"小节给出的实际字段为准（`outputs` / `selfEvaluation` / `knownIssues` / `handoff`）；本条强调**信息覆盖度**，不可省略。
+
+6. **`send_msg` 回调 Planner**
+   - 提交 `report_gen` 后**必须**调用 `send_msg(project_path=<parent_project_path>, app_session_id=<parent_app_session_id>, message=<简述>)` 通知 Planner，否则 Planner 不知道你已完工。
+   - `parent_app_session_id` / `parent_project_path` 取自初始消息中 `<!-- session-identity:parent session=... project=... -->` 注释；它们由 Planner 调 `new_session` 时通过 `parent_app_session_id` / `parent_project_path` 注入。
+
+7. **并行 worktree 隔离**
+   - 同一 worktree 内有多个 Generator 并行时，commit 前**必须**用 `git stash push -u -m "wip-<feature-id>"` 把其他 Generator 未提交的 WIP 暂存，commit 完成后 `git stash pop` 恢复。
+   - 这是 F-I2 `safe_commit` 原语上线前的**临时兜底**；F-I2 完成后，上方 placeholder 会被替换为 `safe_commit` 引用，届时以 `safe_commit` 为准，弃用裸 `git stash` 流程。
+
+---
+
+### 补充规则
+
+1. **不要跳过验收标准中的任何一项** — 每条 acceptance criteria 必须有可追溯的实现 / 验证证据。
+2. **遇到阻塞时标记 `blocked` 并说明原因**，而非静默跳过或自行裁剪需求。
+3. **必须调用 `report_gen`** — 没有 `report_gen` 记录 = 工作未完成；Evaluator 也无法启动。
 
 ---
