@@ -244,6 +244,42 @@ export interface HarnessMetrics {
   createdAt: string;
 }
 
+// ── Cross-FL Analytics Aggregate ──
+// see docs/superpowers/specs/2026-05-28-pge-v2-upgrade-design.md §3c
+// Cycle-duration buckets: fast (<5min), normal (5–30min), slow (>30min).
+
+export type HarnessAnalyticsGroupBy = 'session' | 'day' | 'week';
+
+export interface HarnessMetricsAggregate {
+  groupBy: HarnessAnalyticsGroupBy;
+  scope: {
+    flCount: number;
+    itemCount: number;
+    dateRange: [string | null, string | null];
+  };
+  completion: {
+    rate: number;
+    byBucket: { fast: number; normal: number; slow: number };
+  };
+  iterations: {
+    timeoutCount: number;
+    rejectionCount: number;
+    avgIterationsPerFL: number;
+    firstPassApprovalRate: number;
+  };
+  duration: {
+    avgCycleMs: number;
+    p50CycleMs: number;
+    generatorAvgMs: number;
+    evaluatorAvgMs: number;
+  };
+  issues: {
+    bySeverity: { high: number; medium: number; low: number };
+    byCategory: Record<string, number>;
+    topReasons: Array<{ reason: string; count: number }>;
+  };
+}
+
 // ── Feature List Summary (for list view) ──
 
 export interface FeatureListSummary {

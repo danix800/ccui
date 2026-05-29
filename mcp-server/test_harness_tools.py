@@ -187,3 +187,105 @@ def test_report_eval_accepts_valid_issue_element():
     assert "Evaluation submitted" in result
     assert "Error" not in result
 
+
+# ── pge_analytics: group_by + new spec §3c fields (byBucket, generatorAvgMs,
+# evaluatorAvgMs, topReasons) ──
+
+
+_ANALYTICS_PAYLOAD = {
+    "groupBy": "session",
+    "scope": {"flCount": 3, "itemCount": 7, "dateRange": ["2026-05-01", "2026-05-29"]},
+    "completion": {
+        "rate": 0.857,
+        "byBucket": {"fast": 2, "normal": 1, "slow": 0},
+    },
+    "iterations": {
+        "timeoutCount": 1,
+        "rejectionCount": 2,
+        "avgIterationsPerFL": 1.5,
+        "firstPassApprovalRate": 0.5,
+    },
+    "duration": {
+        "avgCycleMs": 600_000,
+        "p50CycleMs": 480_000,
+        "generatorAvgMs": 360_000,
+        "evaluatorAvgMs": 240_000,
+    },
+    "issues": {
+        "bySeverity": {"high": 1, "medium": 2, "low": 0},
+        "byCategory": {"implementation_bug": 2, "integration_gap": 1},
+        "topReasons": [
+            {"reason": "implementation_bug", "count": 2},
+            {"reason": "integration_gap", "count": 1},
+        ],
+    },
+}
+
+
+def _run_pge_analytics(**kwargs):
+    """Invoke pge_analytics with a mocked HTTP backend and capture the request params."""
+    tools = make_tools()
+    fake_resp = FakeResponse(200, {"data": _ANALYTICS_PAYLOAD})
+    captured = {}
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+
+            async def _get(url, params=None, headers=None, timeout=None):
+                captured["url"] = url
+                captured["params"] = params
+                return fake_resp
+
+            instance.get = AsyncMock(side_effect=_get)
+            return await tools["pge_analytics"](**kwargs)
+
+    text = asyncio.run(_run())
+    return text, captured
+
+
+def _assert_new_field_names_present(text):
+    """All four spec §3c field names must appear verbatim in the rendered output."""
+    for needle in ("byBucket", "generatorAvgMs", "evaluatorAvgMs", "topReasons"):
+        assert needle in text, f"missing field name in output: {needle!r}\n--- output ---\n{text}"
+
+
+def test_pge_analytics_without_group_by_defaults_to_session():
+    """When the caller omits group_by, the tool sends group_by='session' and renders all new fields."""
+    text, captured = _run_pge_analytics()
+    assert captured["params"].get("group_by") == "session"
+    _assert_new_field_names_present(text)
+    # Existing/legacy field names remain (back-compat)
+    assert "Top categories" in text
+
+
+def test_pge_analytics_with_group_by_session_passes_through():
+    """Explicit group_by='session' must be forwarded as a query param."""
+    text, captured = _run_pge_analytics(group_by="session")
+    assert captured["params"].get("group_by") == "session"
+    _assert_new_field_names_present(text)
+
+
+def test_pge_analytics_with_group_by_day_passes_through():
+    """group_by='day' must be forwarded and the new fields still render."""
+    text, captured = _run_pge_analytics(group_by="day")
+    assert captured["params"].get("group_by") == "day"
+    _assert_new_field_names_present(text)
+
+
+def test_pge_analytics_rejects_invalid_group_by():
+    """An invalid group_by value must be rejected client-side without an HTTP call."""
+    tools = make_tools()
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+            instance.get = AsyncMock(
+                side_effect=AssertionError("HTTP must not be called for invalid group_by")
+            )
+            return await tools["pge_analytics"](group_by="month")
+
+    result = asyncio.run(_run())
+    assert "Error" in result
+    assert "group_by" in result
+

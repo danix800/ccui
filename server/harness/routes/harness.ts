@@ -8,7 +8,9 @@ import { createLogger } from '@server/utils/logger';
 import type {
   DependencyEntityType,
   FeatureStatus,
+  HarnessAnalyticsGroupBy,
   HarnessEventType,
+  HarnessMetricsAggregate,
   HarnessSessionStatus,
   Recommendation,
   ReportType,
@@ -45,6 +47,7 @@ const VALID_EVENT_TYPES = new Set<HarnessEventType>([
   'evaluator_handoff_stale',
   'planner_orphaned',
 ]);
+const VALID_ANALYTICS_GROUP_BY = new Set<HarnessAnalyticsGroupBy>(['session', 'day', 'week']);
 
 interface HarnessDependencies {
   localhostOnly: (req: Request, res: Response, next: NextFunction) => void;
@@ -844,11 +847,18 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
   // GET /harness/analytics — Cross-FL aggregate analytics
   router.get('/harness/analytics', localhostOnly, (req: Request, res: Response) => {
     try {
-      const { project_path, date_from, date_to } = req.query;
-      const analytics = harnessDb.getAnalytics({
+      const { project_path, date_from, date_to, group_by } = req.query;
+      const groupByRaw = (group_by as string | undefined) ?? 'session';
+      if (!VALID_ANALYTICS_GROUP_BY.has(groupByRaw as HarnessAnalyticsGroupBy)) {
+        return res.status(400).json({
+          error: `invalid group_by: '${groupByRaw}'. must be one of: ${[...VALID_ANALYTICS_GROUP_BY].join(', ')}`,
+        });
+      }
+      const analytics: HarnessMetricsAggregate = harnessDb.getAnalytics({
         projectPath: project_path as string | undefined,
         dateFrom: date_from as string | undefined,
         dateTo: date_to as string | undefined,
+        groupBy: groupByRaw as HarnessAnalyticsGroupBy,
       });
       return res.json({ success: true, data: analytics });
     } catch (error) {

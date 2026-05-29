@@ -2190,6 +2190,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         project_path: Optional[str] = None,
         date_from: Optional[str] = None,
         date_to: Optional[str] = None,
+        group_by: Optional[str] = None,
     ) -> str:
         """
         Cross-FL analytics: aggregated completion rates, iteration patterns, duration stats, and issue distribution.
@@ -2200,6 +2201,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             project_path: Filter to FLs for this project (optional)
             date_from: ISO date string, e.g. '2026-01-01' (optional)
             date_to: ISO date string, e.g. '2026-12-31' (optional)
+            group_by: One of 'session' (default), 'day', or 'week'. Controls
+                how cycle durations are bucketed before averaging.
         """
         try:
             params = {}
@@ -2209,6 +2212,13 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 params["date_from"] = date_from
             if date_to:
                 params["date_to"] = date_to
+            effective_group_by = group_by or "session"
+            if effective_group_by not in ("session", "day", "week"):
+                return (
+                    f"Error: invalid group_by '{effective_group_by}'. "
+                    "must be one of: session, day, week"
+                )
+            params["group_by"] = effective_group_by
 
             async with httpx.AsyncClient() as client:
                 response = await client.get(
@@ -2231,6 +2241,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 # Format duration
                 avg_ms = dur.get("avgCycleMs", 0)
                 p50_ms = dur.get("p50CycleMs", 0)
+                gen_avg_ms = dur.get("generatorAvgMs", 0)
+                eval_avg_ms = dur.get("evaluatorAvgMs", 0)
 
                 def fmt_dur(ms):
                     total_s = int(ms / 1000)
@@ -2247,14 +2259,31 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 top_cats = sorted(cat.items(), key=lambda x: x[1], reverse=True)[:5]
                 cat_str = ", ".join(f"{k}: {v}" for k, v in top_cats) if top_cats else "none"
 
+                top_reasons = issues.get("topReasons", []) or []
+                if top_reasons:
+                    reasons_str = ", ".join(
+                        f"{r.get('reason', '?')}: {r.get('count', 0)}" for r in top_reasons[:5]
+                    )
+                else:
+                    reasons_str = "none"
+
+                buckets = comp.get("byBucket", {}) or {}
+                bucket_str = (
+                    f"{buckets.get('fast', 0)} fast (<5m), "
+                    f"{buckets.get('normal', 0)} normal (5-30m), "
+                    f"{buckets.get('slow', 0)} slow (>30m)"
+                )
+
+                effective_group = data.get("groupBy", effective_group_by)
                 date_range = scope.get("dateRange", [None, None])
                 range_str = f"{date_range[0] or '?'} → {date_range[1] or '?'}"
 
                 return (
-                    f"PGE Analytics\n"
+                    f"PGE Analytics (group_by={effective_group})\n"
                     f"{'=' * 40}\n"
                     f"Scope: {scope.get('flCount', 0)} feature lists, {scope.get('itemCount', 0)} items ({range_str})\n"
                     f"\nCompletion: {comp.get('rate', 0):.1%}\n"
+                    f"  byBucket: {bucket_str}\n"
                     f"\nIterations:\n"
                     f"  Avg per FL: {iters.get('avgIterationsPerFL', 0):.1f}\n"
                     f"  First-pass approval: {iters.get('firstPassApprovalRate', 0):.1%}\n"
@@ -2263,9 +2292,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     f"\nDuration:\n"
                     f"  Avg cycle: {fmt_dur(avg_ms)}\n"
                     f"  P50 cycle: {fmt_dur(p50_ms)}\n"
+                    f"  generatorAvgMs: {fmt_dur(gen_avg_ms)} ({int(gen_avg_ms)} ms)\n"
+                    f"  evaluatorAvgMs: {fmt_dur(eval_avg_ms)} ({int(eval_avg_ms)} ms)\n"
                     f"\nIssues:\n"
                     f"  By severity: {sev.get('high', 0)} high, {sev.get('medium', 0)} medium, {sev.get('low', 0)} low\n"
-                    f"  Top categories: {cat_str}"
+                    f"  Top categories: {cat_str}\n"
+                    f"  topReasons: {reasons_str}"
                 )
         except Exception as e:
             return f"Error: {str(e)}"

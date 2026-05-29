@@ -9,10 +9,12 @@ import type {
   FeatureList,
   FeatureStats,
   FeatureStatus,
+  HarnessAnalyticsGroupBy,
   HarnessDependency,
   HarnessEvent,
   HarnessEventType,
   HarnessMetrics,
+  HarnessMetricsAggregate,
   HarnessReport,
   HarnessRole,
   HarnessSession,
@@ -1918,24 +1920,14 @@ export const harnessDb = {
     }));
   },
 
-  getAnalytics(options?: { projectPath?: string; dateFrom?: string; dateTo?: string }): {
-    scope: { flCount: number; itemCount: number; dateRange: [string | null, string | null] };
-    completion: { rate: number };
-    iterations: {
-      timeoutCount: number;
-      rejectionCount: number;
-      avgIterationsPerFL: number;
-      firstPassApprovalRate: number;
-    };
-    duration: {
-      avgCycleMs: number;
-      p50CycleMs: number;
-    };
-    issues: {
-      bySeverity: { high: number; medium: number; low: number };
-      byCategory: Record<string, number>;
-    };
-  } {
+  getAnalytics(options?: {
+    projectPath?: string;
+    dateFrom?: string;
+    dateTo?: string;
+    groupBy?: HarnessAnalyticsGroupBy;
+  }): HarnessMetricsAggregate {
+    const groupBy: HarnessAnalyticsGroupBy = options?.groupBy ?? 'session';
+
     // Build WHERE clauses
     const conditions: string[] = ['fl.deleted_at IS NULL'];
     const params: unknown[] = [];
@@ -2025,23 +2017,86 @@ export const harnessDb = {
     const approvedFirst = [...firstByFL.values()].filter((r) => r === 'approve').length;
     const firstPassRate = firstByFL.size > 0 ? approvedFirst / firstByFL.size : 0;
 
-    // Duration stats
-    const durationRows = db
+    // Duration stats. groupBy controls the bucketing dimension for the
+    // cycle-duration aggregate: 'session' uses raw per-session durations,
+    // 'day'/'week' averages by calendar bucket of metrics.created_at first
+    // then averages the buckets (keeps small-volume days from dominating).
+    const groupExpr =
+      groupBy === 'day'
+        ? "strftime('%Y-%m-%d', hm.created_at)"
+        : groupBy === 'week'
+          ? "strftime('%Y-%W', hm.created_at)"
+          : null;
+
+    const baseDurationFilter = `${where} AND hm.duration_ms IS NOT NULL AND hm.deleted_at IS NULL`;
+
+    const cycleDurations: number[] = groupExpr
+      ? (
+          db
+            .prepare(
+              `SELECT AVG(hm.duration_ms) as ms
+               FROM harness_metrics hm
+               JOIN feature_lists fl ON hm.feature_list_id = fl.id
+               WHERE ${baseDurationFilter}
+               GROUP BY ${groupExpr}
+               HAVING ms IS NOT NULL
+               ORDER BY ms`
+            )
+            .all(...params) as Array<{ ms: number }>
+        ).map((r) => r.ms)
+      : (
+          db
+            .prepare(
+              `SELECT hm.duration_ms as ms
+               FROM harness_metrics hm
+               JOIN feature_lists fl ON hm.feature_list_id = fl.id
+               WHERE ${baseDurationFilter}
+               ORDER BY ms`
+            )
+            .all(...params) as Array<{ ms: number }>
+        ).map((r) => r.ms);
+
+    const avgCycleMs =
+      cycleDurations.length > 0
+        ? cycleDurations.reduce((s, d) => s + d, 0) / cycleDurations.length
+        : 0;
+    const p50CycleMs =
+      cycleDurations.length > 0 ? cycleDurations[Math.floor(cycleDurations.length / 2)] : 0;
+
+    // Per-role average duration (always raw average — role split is
+    // orthogonal to groupBy bucketing).
+    const roleAvgRows = db
       .prepare(
-        `SELECT hm.duration_ms
+        `SELECT hm.role as role, AVG(hm.duration_ms) as avg_ms
          FROM harness_metrics hm
          JOIN feature_lists fl ON hm.feature_list_id = fl.id
-         WHERE ${where} AND hm.duration_ms IS NOT NULL AND hm.deleted_at IS NULL`
+         WHERE ${baseDurationFilter}
+         GROUP BY hm.role`
       )
-      .all(...params) as Array<{ duration_ms: number }>;
-    const durations = durationRows.map((r) => r.duration_ms).sort((a, b) => a - b);
-    const avgCycleMs =
-      durations.length > 0 ? durations.reduce((s, d) => s + d, 0) / durations.length : 0;
-    const p50CycleMs = durations.length > 0 ? durations[Math.floor(durations.length / 2)] : 0;
+      .all(...params) as Array<{ role: string; avg_ms: number | null }>;
+    let generatorAvgMs = 0;
+    let evaluatorAvgMs = 0;
+    for (const row of roleAvgRows) {
+      if (row.role === 'generator') generatorAvgMs = row.avg_ms ?? 0;
+      else if (row.role === 'evaluator') evaluatorAvgMs = row.avg_ms ?? 0;
+    }
 
-    // Issue stats from evaluation reports
+    // Cycle-duration buckets: <5min fast, 5–30min normal, >30min slow.
+    const byBucket = { fast: 0, normal: 0, slow: 0 };
+    const FIVE_MIN = 5 * 60 * 1000;
+    const THIRTY_MIN = 30 * 60 * 1000;
+    for (const ms of cycleDurations) {
+      if (ms < FIVE_MIN) byBucket.fast += 1;
+      else if (ms <= THIRTY_MIN) byBucket.normal += 1;
+      else byBucket.slow += 1;
+    }
+
+    // Issue stats from evaluation reports. topReasons aggregates by category
+    // (falls back to first token of description when category is absent),
+    // takes the top 5 by count.
     const issuesBySeverity = { high: 0, medium: 0, low: 0 };
     const issuesByCategory: Record<string, number> = {};
+    const reasonCounts: Record<string, number> = {};
     const evalReports = db
       .prepare(
         `SELECT hr.payload
@@ -2053,9 +2108,21 @@ export const harnessDb = {
     for (const report of evalReports) {
       try {
         const payload = JSON.parse(report.payload);
-        const allIssues: Array<{ severity?: string; category?: string }> = [
-          ...((payload.phase2?.issues as Array<{ severity?: string; category?: string }>) ?? []),
-          ...((payload.phase3?.findings as Array<{ severity?: string; category?: string }>) ?? []),
+        const allIssues: Array<{
+          severity?: string;
+          category?: string;
+          description?: string;
+        }> = [
+          ...((payload.phase2?.issues as Array<{
+            severity?: string;
+            category?: string;
+            description?: string;
+          }>) ?? []),
+          ...((payload.phase3?.findings as Array<{
+            severity?: string;
+            category?: string;
+            description?: string;
+          }>) ?? []),
         ];
         for (const issue of allIssues) {
           if (issue.severity === 'high') issuesBySeverity.high++;
@@ -2064,27 +2131,37 @@ export const harnessDb = {
           if (issue.category) {
             issuesByCategory[issue.category] = (issuesByCategory[issue.category] ?? 0) + 1;
           }
+          const reasonKey =
+            issue.category ?? (issue.description ? issue.description.trim().split(/\s+/)[0] : null);
+          if (reasonKey) {
+            reasonCounts[reasonKey] = (reasonCounts[reasonKey] ?? 0) + 1;
+          }
         }
       } catch {
         // skip malformed payloads
       }
     }
+    const topReasons = Object.entries(reasonCounts)
+      .map(([reason, count]) => ({ reason, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 5);
 
     return {
+      groupBy,
       scope: {
         flCount: scopeRow.fl_count,
         itemCount: itemCountRow.cnt,
         dateRange: [scopeRow.min_date, scopeRow.max_date],
       },
-      completion: { rate: completionRate },
+      completion: { rate: completionRate, byBucket },
       iterations: {
         timeoutCount: totalTimeouts,
         rejectionCount: totalRejections,
         avgIterationsPerFL: avgIterations,
         firstPassApprovalRate: firstPassRate,
       },
-      duration: { avgCycleMs, p50CycleMs },
-      issues: { bySeverity: issuesBySeverity, byCategory: issuesByCategory },
+      duration: { avgCycleMs, p50CycleMs, generatorAvgMs, evaluatorAvgMs },
+      issues: { bySeverity: issuesBySeverity, byCategory: issuesByCategory, topReasons },
     };
   },
 };
