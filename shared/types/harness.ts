@@ -181,6 +181,7 @@ export interface HarnessSession {
 
 export type HarnessEventType =
   | 'feature_list_created'
+  | 'planner_started'
   | 'generator_started'
   | 'completion_submitted'
   | 'partial_completion_submitted' // generator completed assigned subset
@@ -209,7 +210,7 @@ export interface HarnessEvent {
 
 // ── Role Injection ──
 
-export type HarnessRole = 'generator' | 'evaluator' | 'validator';
+export type HarnessRole = 'planner' | 'generator' | 'evaluator' | 'validator';
 
 // ── Cycle Summary ──
 

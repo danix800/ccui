@@ -7,7 +7,7 @@ import type { HarnessRole } from '@shared/types/harness';
 
 const log = createLogger(import.meta.url);
 
-const ROLE_PATTERN = /<role>(generator|evaluator|validator)<\/role>/;
+const ROLE_PATTERN = /<role>(planner|generator|evaluator|validator)<\/role>/;
 const FEATURE_LIST_PATTERN = /<feature-list>(fl-[a-z0-9]+)<\/feature-list>/;
 const PARENT_SESSION_PATTERN = /<!-- session-identity:parent session=(\S+) project=(\S+) -->/;
 const TASK_BRIEF_PATTERN = /<task-brief>/;
