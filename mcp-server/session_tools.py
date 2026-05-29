@@ -144,7 +144,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
     async def create_session(
         project_path: str,
-        initial_message: str,
+        message: str,
         model: Optional[str] = "claude-sonnet-4-6",
         provider: Optional[str] = "claude",
         permission_mode: Optional[str] = "auto_safe",
@@ -165,7 +165,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
         Args:
             project_path: Full path to the project directory for the NEW session
-            initial_message: The task/message to send to the session
+            message: The task/message to send to the session
             model: Model to use (default: claude-sonnet-4-6)
             provider: 'claude' (default) | 'cursor' | 'codex' | 'opencode'
             permission_mode: 'auto_safe' (default) | 'manual' | 'bypass_all'
@@ -178,8 +178,8 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
                 session-scoped knowledge from these sessions. Bidirectional links are created.
         """
         try:
-            # Append parent session context and reply instructions to initial_message
-            final_message = initial_message
+            # Append parent session context and reply instructions to message
+            final_message = message
             if parent_app_session_id and parent_project_path:
                 # Validate parent_app_session_id: must start with "app-" followed by alphanumeric/hyphen chars
                 # Accepts multiple ID formats: app-{uuid}, app-{timestamp}-{random}, app-{hex}
@@ -204,7 +204,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
                     f"When done, reply via send_msg(project_path=\"{parent_project_path}\", app_session_id=\"{parent_app_session_id}\", message=<summary>).\n"
                     "</system-reminder>"
                 )
-                final_message = initial_message + parent_context
+                final_message = message + parent_context
 
             async with httpx.AsyncClient() as client:
                 # Step 1: Start session creation (returns immediately with requestId)
@@ -240,7 +240,7 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
 
                 # If we already have a sessionId (resuming) or don't want to wait
                 if session_id or not wait_for_session_id:
-                    return f"Session creation started!\n\nRequest ID: {request_id}\nSession ID: {session_id or 'pending'}\nProject: {project_path}{hook_note}\nInitial message sent: {initial_message[:100]}..."
+                    return f"Session creation started!\n\nRequest ID: {request_id}\nSession ID: {session_id or 'pending'}\nProject: {project_path}{hook_note}\nInitial message sent: {message[:100]}..."
 
                 # Step 2: Poll for sessionId (max 90 seconds, check every 2 seconds)
                 max_wait = 90
@@ -268,10 +268,10 @@ def get_tools(url, headers_fn, log_fn, from_project_path: str) -> dict:
                             return f"Session creation failed!\n\nRequest ID: {request_id}\nError: {error}\nProject: {project_path}"
 
                         if session_id:
-                            return f"Session created successfully!\n\nSession ID: {session_id}\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nStatus: {status}\nInitial message sent: {initial_message[:100]}..."
+                            return f"Session created successfully!\n\nSession ID: {session_id}\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nStatus: {status}\nInitial message sent: {message[:100]}..."
 
             # Timeout - return with pending status
-            return f"Session creation in progress (timeout waiting for sessionId).\n\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nUse get_session_by_request to check status later.\nInitial message sent: {initial_message[:100]}..."
+            return f"Session creation in progress (timeout waiting for sessionId).\n\nRequest ID: {request_id}\nProject: {project_path}{hook_note}\nUse get_session_by_request to check status later.\nInitial message sent: {message[:100]}..."
 
         except Exception as e:
             return f"Error: {str(e)}"
