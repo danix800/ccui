@@ -1887,4 +1887,207 @@ export const harnessDb = {
       createdAt: row.created_at,
     };
   },
+
+  getMetricsByFeatureList(featureListId: string): HarnessMetrics[] {
+    const rows = db
+      .prepare('SELECT * FROM harness_metrics WHERE feature_list_id = ? ORDER BY created_at')
+      .all(featureListId) as Array<{
+      id: string;
+      session_id: string;
+      feature_list_id: string | null;
+      role: string;
+      items_assigned: number;
+      items_completed: number;
+      duration_ms: number | null;
+      timed_out: number;
+      context_compressed: number;
+      message_count: number;
+      tool_call_count: number;
+      created_at: string;
+    }>;
+    return rows.map((row) => ({
+      id: row.id,
+      sessionId: row.session_id,
+      featureListId: row.feature_list_id,
+      role: row.role as HarnessRole,
+      itemsAssigned: row.items_assigned,
+      itemsCompleted: row.items_completed,
+      durationMs: row.duration_ms,
+      timedOut: row.timed_out === 1,
+      contextCompressed: row.context_compressed === 1,
+      messageCount: row.message_count,
+      toolCallCount: row.tool_call_count,
+      createdAt: row.created_at,
+    }));
+  },
+
+  getAnalytics(options?: { projectPath?: string; dateFrom?: string; dateTo?: string }): {
+    scope: { flCount: number; itemCount: number; dateRange: [string | null, string | null] };
+    completion: { rate: number };
+    iterations: {
+      timeoutCount: number;
+      rejectionCount: number;
+      avgIterationsPerFL: number;
+      firstPassApprovalRate: number;
+    };
+    duration: {
+      avgCycleMs: number;
+      p50CycleMs: number;
+    };
+    issues: {
+      bySeverity: { high: number; medium: number; low: number };
+      byCategory: Record<string, number>;
+    };
+  } {
+    // Build WHERE clauses
+    const conditions: string[] = ['fl.deleted_at IS NULL'];
+    const params: unknown[] = [];
+    if (options?.projectPath) {
+      conditions.push('fl.project_path = ?');
+      params.push(options.projectPath);
+    }
+    if (options?.dateFrom) {
+      conditions.push('fl.created_at >= ?');
+      params.push(options.dateFrom);
+    }
+    if (options?.dateTo) {
+      conditions.push('fl.created_at <= ?');
+      params.push(options.dateTo);
+    }
+    const where = conditions.join(' AND ');
+
+    // Scope
+    const scopeRow = db
+      .prepare(
+        `SELECT COUNT(*) as fl_count, MIN(fl.created_at) as min_date, MAX(fl.created_at) as max_date
+         FROM feature_lists fl WHERE ${where}`
+      )
+      .get(...params) as { fl_count: number; min_date: string | null; max_date: string | null };
+    const itemCountRow = db
+      .prepare(
+        `SELECT COUNT(*) as cnt FROM feature_items fi
+         JOIN feature_lists fl ON fi.feature_list_id = fl.id
+         WHERE ${where} AND fi.deleted_at IS NULL`
+      )
+      .get(...params) as { cnt: number };
+
+    // Completion rate
+    const completionRow = db
+      .prepare(
+        `SELECT
+           COUNT(CASE WHEN fi.status = 'completed' THEN 1 END) as completed,
+           COUNT(*) as total
+         FROM feature_items fi
+         JOIN feature_lists fl ON fi.feature_list_id = fl.id
+         WHERE ${where} AND fi.deleted_at IS NULL`
+      )
+      .get(...params) as { completed: number; total: number };
+    const completionRate =
+      completionRow.total > 0 ? completionRow.completed / completionRow.total : 0;
+
+    // Iteration stats from events
+    const iterationRows = db
+      .prepare(
+        `SELECT
+           he.feature_list_id,
+           SUM(CASE WHEN he.event_type = 'evaluation_submitted' THEN 1 ELSE 0 END) as eval_count,
+           SUM(CASE WHEN he.event_type = 'session_timeout' THEN 1 ELSE 0 END) as timeout_count,
+           SUM(CASE WHEN he.event_type = 'iteration_requested' THEN 1 ELSE 0 END) as rejection_count
+         FROM harness_events he
+         JOIN feature_lists fl ON he.feature_list_id = fl.id
+         WHERE ${where} AND he.deleted_at IS NULL
+         GROUP BY he.feature_list_id`
+      )
+      .all(...params) as Array<{
+      feature_list_id: string;
+      eval_count: number;
+      timeout_count: number;
+      rejection_count: number;
+    }>;
+    const totalTimeouts = iterationRows.reduce((s, r) => s + r.timeout_count, 0);
+    const totalRejections = iterationRows.reduce((s, r) => s + r.rejection_count, 0);
+    const totalEvals = iterationRows.reduce((s, r) => s + r.eval_count, 0);
+    const avgIterations = iterationRows.length > 0 ? totalEvals / iterationRows.length : 0;
+
+    // First-pass approval rate: FLs where the first evaluation was 'approve'
+    const firstPassRows = db
+      .prepare(
+        `SELECT hr.feature_list_id, hr.recommendation
+         FROM harness_reports hr
+         JOIN feature_lists fl ON hr.feature_list_id = fl.id
+         WHERE ${where} AND hr.type = 'evaluation' AND hr.deleted_at IS NULL
+         ORDER BY hr.created_at`
+      )
+      .all(...params) as Array<{ feature_list_id: string; recommendation: string }>;
+    const firstByFL = new Map<string, string>();
+    for (const row of firstPassRows) {
+      if (!firstByFL.has(row.feature_list_id)) {
+        firstByFL.set(row.feature_list_id, row.recommendation);
+      }
+    }
+    const approvedFirst = [...firstByFL.values()].filter((r) => r === 'approve').length;
+    const firstPassRate = firstByFL.size > 0 ? approvedFirst / firstByFL.size : 0;
+
+    // Duration stats
+    const durationRows = db
+      .prepare(
+        `SELECT hm.duration_ms
+         FROM harness_metrics hm
+         JOIN feature_lists fl ON hm.feature_list_id = fl.id
+         WHERE ${where} AND hm.duration_ms IS NOT NULL`
+      )
+      .all(...params) as Array<{ duration_ms: number }>;
+    const durations = durationRows.map((r) => r.duration_ms).sort((a, b) => a - b);
+    const avgCycleMs =
+      durations.length > 0 ? durations.reduce((s, d) => s + d, 0) / durations.length : 0;
+    const p50CycleMs = durations.length > 0 ? durations[Math.floor(durations.length / 2)] : 0;
+
+    // Issue stats from evaluation reports
+    const issuesBySeverity = { high: 0, medium: 0, low: 0 };
+    const issuesByCategory: Record<string, number> = {};
+    const evalReports = db
+      .prepare(
+        `SELECT hr.payload
+         FROM harness_reports hr
+         JOIN feature_lists fl ON hr.feature_list_id = fl.id
+         WHERE ${where} AND hr.type = 'evaluation' AND hr.deleted_at IS NULL`
+      )
+      .all(...params) as Array<{ payload: string }>;
+    for (const report of evalReports) {
+      try {
+        const payload = JSON.parse(report.payload);
+        const allIssues: Array<{ severity?: string; category?: string }> = [
+          ...((payload.phase2?.issues as Array<{ severity?: string; category?: string }>) ?? []),
+          ...((payload.phase3?.findings as Array<{ severity?: string; category?: string }>) ?? []),
+        ];
+        for (const issue of allIssues) {
+          if (issue.severity === 'high') issuesBySeverity.high++;
+          else if (issue.severity === 'medium') issuesBySeverity.medium++;
+          else if (issue.severity === 'low') issuesBySeverity.low++;
+          if (issue.category) {
+            issuesByCategory[issue.category] = (issuesByCategory[issue.category] ?? 0) + 1;
+          }
+        }
+      } catch {
+        // skip malformed payloads
+      }
+    }
+
+    return {
+      scope: {
+        flCount: scopeRow.fl_count,
+        itemCount: itemCountRow.cnt,
+        dateRange: [scopeRow.min_date, scopeRow.max_date],
+      },
+      completion: { rate: completionRate },
+      iterations: {
+        timeoutCount: totalTimeouts,
+        rejectionCount: totalRejections,
+        avgIterationsPerFL: avgIterations,
+        firstPassApprovalRate: firstPassRate,
+      },
+      duration: { avgCycleMs, p50CycleMs },
+      issues: { bySeverity: issuesBySeverity, byCategory: issuesByCategory },
+    };
+  },
 };
