@@ -191,6 +191,9 @@ try {
   db.prepare(
     'CREATE INDEX IF NOT EXISTS idx_harness_metrics_fl ON harness_metrics(feature_list_id)'
   ).run();
+  db.prepare(
+    'CREATE INDEX IF NOT EXISTS idx_harness_metrics_created ON harness_metrics(created_at)'
+  ).run();
 } catch {
   // Table already exists — expected on subsequent startups
 }
