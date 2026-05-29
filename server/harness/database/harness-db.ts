@@ -2156,14 +2156,14 @@ export const harnessDb = {
         itemCount: itemCountRow.cnt,
         dateRange: [scopeRow.min_date, scopeRow.max_date],
       },
-      completion: { rate: completionRate, byBucket },
+      completion: { rate: completionRate },
       iterations: {
         timeoutCount: totalTimeouts,
         rejectionCount: totalRejections,
         avgIterationsPerFL: avgIterations,
         firstPassApprovalRate: firstPassRate,
       },
-      duration: { avgCycleMs, p50CycleMs, generatorAvgMs, evaluatorAvgMs },
+      duration: { avgCycleMs, p50CycleMs, generatorAvgMs, evaluatorAvgMs, byBucket },
       issues: { bySeverity: issuesBySeverity, byCategory: issuesByCategory, topReasons },
     };
   },

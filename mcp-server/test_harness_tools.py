@@ -247,7 +247,6 @@ _ANALYTICS_PAYLOAD = {
     "scope": {"flCount": 3, "itemCount": 7, "dateRange": ["2026-05-01", "2026-05-29"]},
     "completion": {
         "rate": 0.857,
-        "byBucket": {"fast": 2, "normal": 1, "slow": 0},
     },
     "iterations": {
         "timeoutCount": 1,
@@ -260,6 +259,7 @@ _ANALYTICS_PAYLOAD = {
         "p50CycleMs": 480_000,
         "generatorAvgMs": 360_000,
         "evaluatorAvgMs": 240_000,
+        "byBucket": {"fast": 2, "normal": 1, "slow": 0},
     },
     "issues": {
         "bySeverity": {"high": 1, "medium": 2, "low": 0},

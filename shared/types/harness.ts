@@ -259,7 +259,6 @@ export interface HarnessMetricsAggregate {
   };
   completion: {
     rate: number;
-    byBucket: { fast: number; normal: number; slow: number };
   };
   iterations: {
     timeoutCount: number;
@@ -272,6 +271,7 @@ export interface HarnessMetricsAggregate {
     p50CycleMs: number;
     generatorAvgMs: number;
     evaluatorAvgMs: number;
+    byBucket: { fast: number; normal: number; slow: number };
   };
   issues: {
     bySeverity: { high: number; medium: number; low: number };

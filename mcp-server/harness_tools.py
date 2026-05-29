@@ -2273,7 +2273,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 else:
                     reasons_str = "none"
 
-                buckets = comp.get("byBucket", {}) or {}
+                buckets = dur.get("byBucket", {}) or {}
                 bucket_str = (
                     f"{buckets.get('fast', 0)} fast (<5m), "
                     f"{buckets.get('normal', 0)} normal (5-30m), "
@@ -2289,7 +2289,6 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     f"{'=' * 40}\n"
                     f"Scope: {scope.get('flCount', 0)} feature lists, {scope.get('itemCount', 0)} items ({range_str})\n"
                     f"\nCompletion: {comp.get('rate', 0):.1%}\n"
-                    f"  byBucket: {bucket_str}\n"
                     f"\nIterations:\n"
                     f"  Avg per FL: {iters.get('avgIterationsPerFL', 0):.1f}\n"
                     f"  First-pass approval: {iters.get('firstPassApprovalRate', 0):.1%}\n"
@@ -2300,6 +2299,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     f"  P50 cycle: {fmt_dur(p50_ms)}\n"
                     f"  generatorAvgMs: {fmt_dur(gen_avg_ms)} ({int(gen_avg_ms)} ms)\n"
                     f"  evaluatorAvgMs: {fmt_dur(eval_avg_ms)} ({int(eval_avg_ms)} ms)\n"
+                    f"  byBucket: {bucket_str}\n"
                     f"\nIssues:\n"
                     f"  By severity: {sev.get('high', 0)} high, {sev.get('medium', 0)} medium, {sev.get('low', 0)} low\n"
                     f"  Top categories: {cat_str}\n"
