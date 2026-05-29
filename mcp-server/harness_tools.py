@@ -2146,6 +2146,90 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         except Exception as e:
             return f"Error: {str(e)}"
 
+    async def get_pge_analytics(
+        project_path: Optional[str] = None,
+        date_from: Optional[str] = None,
+        date_to: Optional[str] = None,
+    ) -> str:
+        """
+        Cross-FL analytics: aggregated completion rates, iteration patterns, duration stats, and issue distribution.
+
+        Returns structured analytics across all feature lists, optionally filtered by project and date range.
+
+        Args:
+            project_path: Filter to FLs for this project (optional)
+            date_from: ISO date string, e.g. '2026-01-01' (optional)
+            date_to: ISO date string, e.g. '2026-12-31' (optional)
+        """
+        try:
+            params = {}
+            if project_path:
+                params["project_path"] = project_path
+            if date_from:
+                params["date_from"] = date_from
+            if date_to:
+                params["date_to"] = date_to
+
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/analytics",
+                    params=params,
+                    headers=get_headers(),
+                    timeout=30.0,
+                )
+                if response.status_code != 200:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
+
+                data = response.json().get("data", {})
+
+                scope = data.get("scope", {})
+                comp = data.get("completion", {})
+                iters = data.get("iterations", {})
+                dur = data.get("duration", {})
+                issues = data.get("issues", {})
+
+                # Format duration
+                avg_ms = dur.get("avgCycleMs", 0)
+                p50_ms = dur.get("p50CycleMs", 0)
+
+                def fmt_dur(ms):
+                    total_s = int(ms / 1000)
+                    h, rem = divmod(total_s, 3600)
+                    m, s = divmod(rem, 60)
+                    if h > 0:
+                        return f"{h}h {m}m"
+                    elif m > 0:
+                        return f"{m}m {s}s"
+                    return f"{s}s"
+
+                sev = issues.get("bySeverity", {})
+                cat = issues.get("byCategory", {})
+                top_cats = sorted(cat.items(), key=lambda x: x[1], reverse=True)[:5]
+                cat_str = ", ".join(f"{k}: {v}" for k, v in top_cats) if top_cats else "none"
+
+                date_range = scope.get("dateRange", [None, None])
+                range_str = f"{date_range[0] or '?'} → {date_range[1] or '?'}"
+
+                return (
+                    f"PGE Analytics\n"
+                    f"{'=' * 40}\n"
+                    f"Scope: {scope.get('flCount', 0)} feature lists, {scope.get('itemCount', 0)} items ({range_str})\n"
+                    f"\nCompletion: {comp.get('rate', 0):.1%}\n"
+                    f"\nIterations:\n"
+                    f"  Avg per FL: {iters.get('avgIterationsPerFL', 0):.1f}\n"
+                    f"  First-pass approval: {iters.get('firstPassApprovalRate', 0):.1%}\n"
+                    f"  Timeouts: {iters.get('timeoutCount', 0)}\n"
+                    f"  Rejections: {iters.get('rejectionCount', 0)}\n"
+                    f"\nDuration:\n"
+                    f"  Avg cycle: {fmt_dur(avg_ms)}\n"
+                    f"  P50 cycle: {fmt_dur(p50_ms)}\n"
+                    f"\nIssues:\n"
+                    f"  By severity: {sev.get('high', 0)} high, {sev.get('medium', 0)} medium, {sev.get('low', 0)} low\n"
+                    f"  Top categories: {cat_str}"
+                )
+        except Exception as e:
+            return f"Error: {str(e)}"
+
     return {
         "fl_create": create_feature_list,
         "fl_update": update_feature,
@@ -2170,6 +2254,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         "new_validator": create_validator,
         "report_validation": submit_validation,
         "pge_summary": get_pge_summary,
+        "pge_analytics": get_pge_analytics,
     }
 
 
