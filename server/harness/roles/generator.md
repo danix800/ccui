@@ -59,14 +59,15 @@
 
 ### 可用 MCP 工具
 
-| 工具                                                        | 用途           | 何时调用                      |
-| ----------------------------------------------------------- | -------------- | ----------------------------- |
-| `fl_get(feature_list_id='fl-xxx')`                          | 获取功能清单   | 开始工作前                    |
-| `fl_update(feature_id, status, session_id=YOUR_SESSION_ID)` | 更新功能状态   | **每个功能项开始前 + 完成后** |
-| `fl_stats(feature_list_id='fl-xxx')`                        | 查看完成统计   | 提交前确认                    |
-| `report_gen(session_id, payload, feature_list_id)`          | 提交交付报告   | **全部完成后**                |
-| `send_msg(project_path, app_session_id, message)`           | 回调 Planner   | 提交后通知                    |
-| `query_observability(...)`                                  | 查询运行时数据 | 可选，用于调试                |
+| 工具                                                        | 用途            | 何时调用                      |
+| ----------------------------------------------------------- | --------------- | ----------------------------- |
+| `fl_get(feature_list_id='fl-xxx')`                          | 获取功能清单    | 开始工作前                    |
+| `fl_update(feature_id, status, session_id=YOUR_SESSION_ID)` | 更新功能状态    | **每个功能项开始前 + 完成后** |
+| `fl_stats(feature_list_id='fl-xxx')`                        | 查看完成统计    | 提交前确认                    |
+| `report_gen(session_id, payload, feature_list_id)`          | 提交交付报告    | **全部完成后**                |
+| `safe_commit(session_id, files, message)`                   | 并行安全 commit | 多 Generator 同 worktree 时   |
+| `send_msg(project_path, app_session_id, message)`           | 回调 Planner    | 提交后通知                    |
+| `query_observability(...)`                                  | 查询运行时数据  | 可选，用于调试                |
 
 ### 工作流程
 
@@ -204,8 +205,8 @@
 3. **逐项 commit，禁止 `git add -A` / `git add .`，必须显式路径**
    - 每个 feature item 完成后单独 commit；commit message 引用 feature ID（例如 `[F-I9]`）。
    - `git add` 必须显式列出文件路径（`git add path/to/file.md`），杜绝把其他 Generator 或调试残留文件意外纳入。
-   - **多 Generator 并行同 worktree 时**：commit 前先 `git stash push -u -m "wip-<feature-id>"` 隔离其他 Generator WIP，commit 后 `git stash pop`。safe_commit 原语在后续 F-I2 中加入，到时以该原语取代。
-   - <!-- F-I2: safe_commit 工具引用位置 (待插入) -->
+   - **多 Generator 并行同 worktree 时**：commit 前先 `git stash push -u -m "wip-<feature-id>"` 隔离其他 Generator WIP，commit 后 `git stash pop`。
+   - **推荐**：上述并行场景使用 `safe_commit(session_id=YOUR_SESSION_ID, files=[...], message=...)` MCP 原语（F-I2 已加入），它会自动隔离别人 WIP（**仅 stash 不在 `files` 中** 的脏文件）+ 显式路径 `git add` + `git commit` + 恢复 stash，失败时努力回滚并报告原因，避免裸 `git stash -u` 把自己待 commit 的文件一同藏进去（参见 89eb1257 事故）。
 
 4. **`fl_stats` 确认无 pending 后才能 `report_gen`**
    - 提交前调用 `fl_stats(feature_list_id=...)`：
@@ -225,7 +226,7 @@
 
 7. **并行 worktree 隔离**
    - 同一 worktree 内有多个 Generator 并行时，commit 前**必须**用 `git stash push -u -m "wip-<feature-id>"` 把其他 Generator 未提交的 WIP 暂存，commit 完成后 `git stash pop` 恢复。
-   - 这是 F-I2 `safe_commit` 原语上线前的**临时兜底**；F-I2 完成后，上方 placeholder 会被替换为 `safe_commit` 引用，届时以 `safe_commit` 为准，弃用裸 `git stash` 流程。
+   - 这是退路；**首选** Rule 3 中描述的 `safe_commit(session_id, files=[...], message=...)` MCP 原语（F-I2 已加入），它把"stash 别人 → add → commit → pop"打包成一次调用，且**只 stash 不在 `files` 中** 的脏文件，杜绝裸 `git stash -u` 把自己待 commit 的文件一并藏入（参见 89eb1257 事故）。
 
 ---
 

@@ -9,6 +9,7 @@ Bug 2: FL.validationCriteria of Criterion objects was rendered via the
 
 import json
 import asyncio
+import subprocess
 from unittest.mock import AsyncMock, patch
 
 from harness_tools import get_tools
@@ -483,3 +484,250 @@ def test_list_reports_empty_returns_no_reports_message():
     text, captured = _run_list_reports(feature_list_id="fl-empty", server_data=[])
     assert "No reports found" in text
     assert "fl-empty" in text
+
+
+# ── Sprint 1 / I2: safe_commit primitive for parallel-Generator isolation ──
+# safe_commit must:
+#   (1) commit ONLY the explicit files passed in, with hooks enabled, in a
+#       clean worktree;
+#   (2) stash any other modified/untracked files first, commit our explicit
+#       set, then pop the stash so the other Generator's WIP is restored;
+#   (3) refuse catch-all tokens ('.', '-A', '--all') so the lesson from the
+#       89eb1257 incident (a `git stash -u` swallowed mid-commit work) cannot
+#       be reintroduced via lazy caller arguments;
+#   (4) when invoked twice in alternation in the same worktree, leave the
+#       other Generator's commit-target untouched between rounds.
+
+
+def _init_git_repo(path):
+    """Initialise a fake git repo at `path` with one initial commit, hooks disabled.
+
+    Returns no value; callers run subsequent subprocess.run with cwd=path.
+    """
+    subprocess.run(["git", "init", "--quiet"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "config", "user.email", "safe-commit-test@example.invalid"],
+        cwd=path,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.name", "Safe Commit Test"], cwd=path, check=True
+    )
+    subprocess.run(["git", "config", "commit.gpgsign", "false"], cwd=path, check=True)
+    # Disable any host-level hooks so the test does not depend on husky / lint-staged.
+    subprocess.run(["git", "config", "core.hooksPath", "/dev/null"], cwd=path, check=True)
+    (path / "README.md").write_text("seed\n")
+    subprocess.run(["git", "add", "README.md"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "commit", "--quiet", "-m", "seed"], cwd=path, check=True
+    )
+
+
+def _last_commit_message(path):
+    res = subprocess.run(
+        ["git", "log", "-1", "--pretty=%s"],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return res.stdout.strip()
+
+
+def _files_in_last_commit(path):
+    res = subprocess.run(
+        ["git", "show", "--name-only", "--pretty=format:", "HEAD"],
+        cwd=path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return {line.strip() for line in res.stdout.splitlines() if line.strip()}
+
+
+def _run_safe_commit(repo_path, session_id, files, message):
+    tools = make_tools()
+
+    async def _run():
+        return await tools["safe_commit"](
+            session_id=session_id,
+            files=files,
+            message=message,
+            project_path=str(repo_path),
+        )
+
+    return asyncio.run(_run())
+
+
+def test_safe_commit_clean_worktree_commits_only_files(tmp_path):
+    """When only the target file is dirty, safe_commit commits it without any stash."""
+    _init_git_repo(tmp_path)
+
+    (tmp_path / "feature.py").write_text("def feature():\n    return 1\n")
+
+    result = _run_safe_commit(
+        tmp_path,
+        session_id="app-gen-abcd1234",
+        files=["feature.py"],
+        message="feat: add feature [F-TEST]",
+    )
+
+    assert "Error" not in result, result
+    assert "commit" in result
+    assert "stashed 0 other" in result
+    assert "no stash" in result  # nothing to pop
+    assert _last_commit_message(tmp_path) == "feat: add feature [F-TEST]"
+    assert _files_in_last_commit(tmp_path) == {"feature.py"}
+
+
+def test_safe_commit_stashes_others_then_pops(tmp_path):
+    """Other Generator's untracked WIP must be stashed, our commit lands clean, stash pops back."""
+    _init_git_repo(tmp_path)
+
+    # Our target — the file WE want to commit.
+    (tmp_path / "mine.py").write_text("mine = 1\n")
+    # Other Generator's WIP — modified tracked file + untracked file.
+    (tmp_path / "README.md").write_text("seed\nother WIP edit\n")
+    (tmp_path / "others_new.py").write_text("# untracked WIP from another Generator\n")
+
+    result = _run_safe_commit(
+        tmp_path,
+        session_id="app-gen-abcd1234",
+        files=["mine.py"],
+        message="feat: mine only [F-TEST]",
+    )
+
+    assert "Error" not in result, result
+    assert "stashed 2 other" in result, result
+    assert "popped OK" in result, result
+    # Only our file landed in the commit — README.md and others_new.py must stay out.
+    assert _files_in_last_commit(tmp_path) == {"mine.py"}
+    assert _last_commit_message(tmp_path) == "feat: mine only [F-TEST]"
+
+    # Stash was popped — others_new.py is back as untracked, README.md is back as modified.
+    status = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    porcelain = status.stdout
+    assert "others_new.py" in porcelain
+    assert "README.md" in porcelain
+    # And our file is gone from the working-tree status (it was committed).
+    assert "mine.py" not in porcelain
+
+
+def test_safe_commit_rejects_dot_or_dash_A(tmp_path):
+    """Catch-all tokens must be rejected — no commit, no stash side-effects."""
+    _init_git_repo(tmp_path)
+    (tmp_path / "feature.py").write_text("x = 1\n")
+
+    head_before = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+    for bad in (".", "-A", "--all", "-a", "*"):
+        result = _run_safe_commit(
+            tmp_path,
+            session_id="app-gen-xxxxxxxx",
+            files=[bad],
+            message="should not commit",
+        )
+        assert "Error" in result, f"token {bad!r} not rejected: {result}"
+
+    # Empty list also rejected.
+    result_empty = _run_safe_commit(
+        tmp_path,
+        session_id="app-gen-xxxxxxxx",
+        files=[],
+        message="should not commit",
+    )
+    assert "Error" in result_empty
+    assert "non-empty" in result_empty
+
+    # Absolute path also rejected.
+    result_abs = _run_safe_commit(
+        tmp_path,
+        session_id="app-gen-xxxxxxxx",
+        files=["/etc/hosts"],
+        message="should not commit",
+    )
+    assert "Error" in result_abs
+    assert "absolute" in result_abs
+
+    # HEAD must be unchanged after all the rejections.
+    head_after = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert head_after == head_before
+
+
+def test_safe_commit_two_generators_alternating_simulated(tmp_path):
+    """Two Generators alternating commits in the same worktree must not pollute each other.
+
+    Scenario: Generator A and Generator B each have their own files dirty.
+    A commits first (B's file must be stashed and popped intact).
+    Then B commits (A is now clean; B's file goes in clean).
+    The resulting history must contain both commits, each with only its own file.
+    """
+    _init_git_repo(tmp_path)
+
+    (tmp_path / "a.py").write_text("a = 1\n")
+    (tmp_path / "b.py").write_text("b = 1\n")
+
+    # --- Round 1: A commits while B is dirty ---
+    result_a = _run_safe_commit(
+        tmp_path,
+        session_id="app-gen-aaaaaaaa",
+        files=["a.py"],
+        message="feat(a): add a.py [F-A]",
+    )
+    assert "Error" not in result_a, result_a
+    assert "stashed 1 other" in result_a, result_a
+    assert "popped OK" in result_a, result_a
+    assert _files_in_last_commit(tmp_path) == {"a.py"}
+
+    # b.py must be back in the working tree, untracked.
+    status1 = subprocess.run(
+        ["git", "status", "--porcelain"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert "b.py" in status1
+    assert "a.py" not in status1
+
+    # --- Round 2: B commits (no other WIP now) ---
+    result_b = _run_safe_commit(
+        tmp_path,
+        session_id="app-gen-bbbbbbbb",
+        files=["b.py"],
+        message="feat(b): add b.py [F-B]",
+    )
+    assert "Error" not in result_b, result_b
+    assert "stashed 0 other" in result_b, result_b
+    assert _files_in_last_commit(tmp_path) == {"b.py"}
+    assert _last_commit_message(tmp_path) == "feat(b): add b.py [F-B]"
+
+    # --- History sanity: 3 commits (seed, A, B), each commit isolated to its own file ---
+    log = subprocess.run(
+        ["git", "log", "--pretty=%s"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    assert log[0] == "feat(b): add b.py [F-B]"
+    assert log[1] == "feat(a): add a.py [F-A]"
+    assert log[2] == "seed"
