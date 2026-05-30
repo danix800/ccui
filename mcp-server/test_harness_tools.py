@@ -141,9 +141,13 @@ def _run_report_eval(payload, post_status=201, post_body=None):
             # Pre-flight session lookup (only used when feature_list_id is not provided)
             instance.get = AsyncMock(return_value=FakeResponse(404, {"error": "not found"}))
             instance.post = AsyncMock(return_value=FakeResponse(post_status, body))
+            # Sprint 2 I3-2: this caller already moved to the new names
+            # (evaluator_session_id / generator_session_id). The legacy
+            # session_id / related_session_id are exercised by the dedicated
+            # deprecation test cases at the bottom of this module.
             return await tools["report_eval"](
-                session_id="app-eval-1",
-                related_session_id="app-gen-1",
+                evaluator_session_id="app-eval-1",
+                generator_session_id="app-gen-1",
                 payload=payload,
                 recommendation="approve",
                 feature_list_id="fl-test",
@@ -352,8 +356,12 @@ def test_pge_analytics_rejects_invalid_group_by():
 # filter.
 
 
-def _run_get_report(session_id="app-gen-1", type=None, server_data=None):
-    """Invoke get_report with a mocked /reports/by-session route and capture the URL."""
+def _run_get_report(target_session_id="app-gen-1", type=None, server_data=None):
+    """Invoke get_report with a mocked /reports/by-session route and capture the URL.
+
+    Sprint 2 I3-2: this helper uses the new role-specific name (`target_session_id`).
+    Tests calling with `session_id=` are covered separately in the deprecation cases.
+    """
     tools = make_tools()
     fake_resp = FakeResponse(200, {"data": server_data if server_data is not None else []})
     captured = {}
@@ -368,7 +376,7 @@ def _run_get_report(session_id="app-gen-1", type=None, server_data=None):
                 return fake_resp
 
             instance.get = AsyncMock(side_effect=_get)
-            kwargs = {"session_id": session_id}
+            kwargs = {"target_session_id": target_session_id}
             if type is not None:
                 kwargs["type"] = type
             return await tools["get_report"](**kwargs)
@@ -397,7 +405,7 @@ def test_get_report_falls_back_to_related_session_id():
         }
     ]
     text, captured = _run_get_report(
-        session_id="app-gen-1", type="evaluation", server_data=server_data
+        target_session_id="app-gen-1", type="evaluation", server_data=server_data
     )
     assert "by-session/app-gen-1" in captured["url"]
     assert captured["params"] == {"type": "evaluation"}
@@ -546,11 +554,12 @@ def _files_in_last_commit(path):
 
 
 def _run_safe_commit(repo_path, session_id, files, message):
+    """Sprint 2 I3-2: invoke safe_commit via the new caller_session_id name."""
     tools = make_tools()
 
     async def _run():
         return await tools["safe_commit"](
-            session_id=session_id,
+            caller_session_id=session_id,
             files=files,
             message=message,
             project_path=str(repo_path),
@@ -741,7 +750,12 @@ def test_safe_commit_two_generators_alternating_simulated(tmp_path):
 
 
 def _run_report_gen(payload, feature_list_id=None):
-    """Invoke report_gen (submit_completion) with mocked HTTP. Capture POST body."""
+    """Invoke report_gen (submit_completion) with mocked HTTP. Capture POST body.
+
+    Sprint 2 I3-2: this helper uses the new role-specific name
+    (`generator_session_id`). The legacy `session_id` is exercised by the
+    dedicated deprecation tests at the bottom of this module.
+    """
     tools = make_tools()
     captured = {}
 
@@ -765,7 +779,7 @@ def _run_report_gen(payload, feature_list_id=None):
 
             instance.get = AsyncMock(side_effect=_get)
             instance.post = AsyncMock(side_effect=_post)
-            kwargs = {"session_id": "app-gen-1", "payload": payload}
+            kwargs = {"generator_session_id": "app-gen-1", "payload": payload}
             if feature_list_id is not None:
                 kwargs["feature_list_id"] = feature_list_id
             return await tools["report_gen"](**kwargs)
@@ -827,7 +841,10 @@ def test_report_gen_rejects_spec_drift_with_non_list_value():
                 return FakeResponse(201, {})
 
             instance.post = AsyncMock(side_effect=_post)
-            return await tools["report_gen"](session_id="app-gen-1", payload=payload)
+            # Sprint 2 I3-2: uses new name.
+            return await tools["report_gen"](
+                generator_session_id="app-gen-1", payload=payload
+            )
 
     result = asyncio.run(_run())
     assert "Error" in result
@@ -873,7 +890,12 @@ def test_report_gen_rejects_spec_drift_entry_with_empty_string_field():
 
 
 def _run_fl_create(post_status=201, post_body=None, **kwargs):
-    """Invoke fl_create with mocked HTTP. Capture POST body to /feature-lists."""
+    """Invoke fl_create with mocked HTTP. Capture POST body to /feature-lists.
+
+    Sprint 2 I3-2: this helper uses the new role-specific name
+    (`owner_session_id`). Tests calling with the legacy `session_id=` are
+    covered by the deprecation cases at the bottom of this module.
+    """
     tools = make_tools()
     body = post_body if post_body is not None else {"data": {"id": "fl-test", "items": []}}
     captured = {}
@@ -892,7 +914,7 @@ def _run_fl_create(post_status=201, post_body=None, **kwargs):
             base_kwargs = {
                 "name": "test-fl",
                 "features": [{"name": "f1"}],
-                "session_id": "app-planner-1",
+                "owner_session_id": "app-planner-1",
             }
             base_kwargs.update(kwargs)
             return await tools["fl_create"](**base_kwargs)
@@ -1124,3 +1146,365 @@ def test_fl_validate_empty_results_message():
     )
     assert "No validation_criteria defined" in text
     assert "fl-test" in text
+
+
+# ── Sprint 2 / F-I3-2: session_id → role-specific renames + deprecation ──
+# Every renamed tool must:
+#   (1) accept the new role-specific parameter without emitting any warning;
+#   (2) accept the legacy `session_id` (or `related_session_id`) for back-compat
+#       but emit a single-line deprecation warning on the harness_tools logger;
+#   (3) when BOTH names are passed, the new name wins and no warning fires.
+# Sprint 3 will physically remove the legacy parameters — until then the
+# behaviour matrix below is the wire contract.
+
+
+def _swallow_post(captured):
+    """Build an httpx mock that swallows POSTs and surfaces empty GETs.
+
+    Used by the deprecation cases below to drive each MCP tool just far
+    enough that `_resolve_session_alias` runs (and emits or suppresses the
+    deprecation warning) without depending on real backend state.
+    """
+
+    async def _get(url, params=None, headers=None, timeout=None):
+        return FakeResponse(404, {"error": "not found"})
+
+    async def _post(url, json=None, headers=None, timeout=None):
+        captured.setdefault("posts", []).append({"url": url, "body": json})
+        return FakeResponse(201, {"data": {"id": (json or {}).get("id", "rpt-x")}})
+
+    return _get, _post
+
+
+def _run_with_mocks(coro_factory):
+    """Run an async closure inside a patched httpx.AsyncClient + return its result."""
+    captured = {}
+    _get, _post = _swallow_post(captured)
+
+    async def _runner():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+            instance.get = AsyncMock(side_effect=_get)
+            instance.post = AsyncMock(side_effect=_post)
+            instance.put = AsyncMock(return_value=FakeResponse(200, {"data": {}}))
+            instance.patch = AsyncMock(return_value=FakeResponse(200, {"data": {}}))
+            instance.delete = AsyncMock(return_value=FakeResponse(200, {"data": {}}))
+            return await coro_factory(instance)
+
+    result = asyncio.run(_runner())
+    return result, captured
+
+
+# A table of (tool_key, new_kwarg, builder) — `builder` returns the kwargs dict
+# for a call to `tools[tool_key]` given the session value to use.
+# Each builder accepts a value-source argument (`legacy_only` | `new_only`
+# | `both`) and the value(s) to thread through. Tools whose call shape needs
+# extra args (e.g. report_eval has two ID params) are handled with bespoke
+# helpers below.
+
+ALIAS_TOOLS_SINGLE = [
+    # (tool_key, new_name, extra_kwargs_builder)
+    # safe_commit is intentionally excluded here — it shells out to git
+    # which makes the per-iteration warning sweep brittle. It has its own
+    # dedicated alias coverage via the existing _run_safe_commit helper
+    # (now on the new caller_session_id name) plus a deprecation-only case
+    # below using a real tmp_path.
+    ("fl_create", "owner_session_id", lambda sid_kwarg: {
+        "name": "test-fl",
+        "features": [{"name": "f1"}],
+        **sid_kwarg,
+    }),
+    ("fl_update", "caller_session_id", lambda sid_kwarg: {
+        "feature_id": "fl-test-1",
+        "status": "in_progress",
+        **sid_kwarg,
+    }),
+    ("fl_get", "owner_session_id", lambda sid_kwarg: {
+        **sid_kwarg,
+    }),
+    ("fl_stats", "owner_session_id", lambda sid_kwarg: {
+        **sid_kwarg,
+    }),
+    ("report_gen", "generator_session_id", lambda sid_kwarg: {
+        "payload": {"status": "completed"},
+        **sid_kwarg,
+    }),
+    ("get_report", "target_session_id", lambda sid_kwarg: {
+        **sid_kwarg,
+    }),
+    ("del_harness_session", "target_session_id", lambda sid_kwarg: {
+        **sid_kwarg,
+    }),
+    ("report_validation", "validator_session_id", lambda sid_kwarg: {
+        "payload": {"testResults": [], "summary": "ok"},
+        **sid_kwarg,
+    }),
+]
+
+
+def _invoke_alias_tool(tool_key, builder, sid_kwarg):
+    """Drive `tools[tool_key]` once, returning whatever the tool returned (string)."""
+    tools = make_tools()
+
+    async def _runner(_instance):
+        return await tools[tool_key](**builder(sid_kwarg))
+
+    result, _captured = _run_with_mocks(_runner)
+    return result
+
+
+# --- (1) Legacy `session_id` emits a single deprecation warning per call ---
+
+def test_session_id_alias_legacy_emits_deprecation_warning(caplog):
+    """Each tool, when called with the legacy `session_id=...`, must log one
+    deprecation warning naming both the tool and the new parameter name."""
+    sample_id = "app-alias-test-1234"
+    for tool_key, new_name, builder in ALIAS_TOOLS_SINGLE:
+        caplog.clear()
+        with caplog.at_level("WARNING", logger="harness_tools"):
+            _invoke_alias_tool(tool_key, builder, {"session_id": sample_id})
+        warnings = [
+            rec for rec in caplog.records
+            if rec.levelname == "WARNING" and "Deprecated" in rec.message
+        ]
+        assert warnings, (
+            f"{tool_key}: expected a deprecation warning when called with legacy "
+            f"`session_id=`, got none. Records: {caplog.records!r}"
+        )
+        msg = warnings[0].getMessage()
+        # The warning must surface both the old and the new name so a
+        # search through logs makes the migration step obvious.
+        assert "session_id" in msg, f"{tool_key}: missing 'session_id' in {msg!r}"
+        assert new_name in msg, f"{tool_key}: missing new name {new_name!r} in {msg!r}"
+
+
+# --- (2) New role-specific name passes through silently ---
+
+def test_session_id_alias_new_name_emits_no_warning(caplog):
+    """Calling each tool with the new role-specific parameter must produce
+    zero deprecation warnings — the migration sentinel for Sprint 3."""
+    sample_id = "app-alias-test-newname"
+    for tool_key, new_name, builder in ALIAS_TOOLS_SINGLE:
+        caplog.clear()
+        with caplog.at_level("WARNING", logger="harness_tools"):
+            _invoke_alias_tool(tool_key, builder, {new_name: sample_id})
+        bad = [
+            rec for rec in caplog.records
+            if rec.levelname == "WARNING" and "Deprecated" in rec.message
+        ]
+        assert not bad, (
+            f"{tool_key}: unexpected deprecation warning when called with the "
+            f"new name {new_name!r}: {[r.getMessage() for r in bad]}"
+        )
+
+
+# --- (3) Passing BOTH new and legacy: new wins, no warning ---
+
+def test_session_id_alias_both_names_new_wins_silently(caplog):
+    """When the caller passes BOTH the new and the legacy name on the same call,
+    the new value wins and no deprecation warning is emitted."""
+    for tool_key, new_name, builder in ALIAS_TOOLS_SINGLE:
+        caplog.clear()
+        with caplog.at_level("WARNING", logger="harness_tools"):
+            _invoke_alias_tool(
+                tool_key,
+                builder,
+                {new_name: "app-new-wins", "session_id": "app-legacy-loses"},
+            )
+        bad = [
+            rec for rec in caplog.records
+            if rec.levelname == "WARNING" and "Deprecated" in rec.message
+        ]
+        assert not bad, (
+            f"{tool_key}: passing both names should be silent (new wins), "
+            f"got warnings: {[r.getMessage() for r in bad]}"
+        )
+
+
+# --- (4) report_eval: two session params (evaluator + generator) ---
+
+def _invoke_report_eval(eval_kwargs):
+    """Drive submit_evaluation with whatever subset of session-name kwargs is passed."""
+    tools = make_tools()
+    base = {
+        "payload": {"phase2": {"issues": []}},
+        "recommendation": "approve",
+        "feature_list_id": "fl-test",
+    }
+    base.update(eval_kwargs)
+
+    async def _runner(_instance):
+        return await tools["report_eval"](**base)
+
+    result, _captured = _run_with_mocks(_runner)
+    return result
+
+
+def test_report_eval_legacy_session_id_warns(caplog):
+    """Legacy `session_id=` on report_eval emits a deprecation warning naming evaluator_session_id."""
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="harness_tools"):
+        _invoke_report_eval(
+            {"session_id": "app-eval-legacy", "generator_session_id": "app-gen-1"}
+        )
+    warnings = [
+        rec for rec in caplog.records
+        if "Deprecated" in rec.message and "evaluator_session_id" in rec.getMessage()
+    ]
+    assert warnings, f"expected evaluator deprecation warning, got: {caplog.records!r}"
+
+
+def test_report_eval_legacy_related_session_id_warns(caplog):
+    """Legacy `related_session_id=` on report_eval emits a deprecation warning naming generator_session_id."""
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="harness_tools"):
+        _invoke_report_eval(
+            {"evaluator_session_id": "app-eval-1", "related_session_id": "app-gen-legacy"}
+        )
+    warnings = [
+        rec for rec in caplog.records
+        if "Deprecated" in rec.message and "generator_session_id" in rec.getMessage()
+    ]
+    assert warnings, f"expected generator deprecation warning, got: {caplog.records!r}"
+
+
+def test_report_eval_new_names_silent(caplog):
+    """Both new names — zero warnings; this is the migrated call shape."""
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="harness_tools"):
+        _invoke_report_eval(
+            {"evaluator_session_id": "app-eval-1", "generator_session_id": "app-gen-1"}
+        )
+    bad = [r for r in caplog.records if "Deprecated" in r.message]
+    assert not bad, f"new-name-only call should be silent, got: {[r.getMessage() for r in bad]}"
+
+
+# --- (5) add_criteria: introduced as new Sprint-2 alias (no legacy) ---
+
+def test_add_criteria_accepts_caller_session_id(caplog):
+    """add_criteria gained `caller_session_id` in Sprint 2 — it must be accepted silently."""
+    tools = make_tools()
+
+    async def _runner(instance):
+        # /feature-lists/<id> GET (validator) → return 200 so add_criteria proceeds.
+        async def _get(url, params=None, headers=None, timeout=None):
+            return FakeResponse(200, {"data": {"id": "fl-test"}})
+        instance.get = AsyncMock(side_effect=_get)
+        return await tools["fl_add_criteria"](
+            feature_list_id="fl-test",
+            criteria=[{"id": "vc-x", "description": "X"}],
+            caller_session_id="app-planner-1",
+        )
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="harness_tools"):
+        _run_with_mocks(_runner)
+    bad = [r for r in caplog.records if "Deprecated" in r.message]
+    assert not bad, f"new-name-only call should be silent, got: {[r.getMessage() for r in bad]}"
+
+
+def test_add_criteria_legacy_session_id_warns(caplog):
+    """Even though add_criteria never historically took `session_id`, the
+    Sprint 2 contract accepts it as a legacy alias and emits a deprecation
+    warning so callers migrating from the global rename are guided correctly."""
+    tools = make_tools()
+
+    async def _runner(instance):
+        async def _get(url, params=None, headers=None, timeout=None):
+            return FakeResponse(200, {"data": {"id": "fl-test"}})
+        instance.get = AsyncMock(side_effect=_get)
+        return await tools["fl_add_criteria"](
+            feature_list_id="fl-test",
+            criteria=[{"id": "vc-x", "description": "X"}],
+            session_id="app-planner-legacy",
+        )
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="harness_tools"):
+        _run_with_mocks(_runner)
+    warnings = [
+        rec for rec in caplog.records
+        if "Deprecated" in rec.message and "caller_session_id" in rec.getMessage()
+    ]
+    assert warnings, f"expected add_criteria caller deprecation warning, got: {caplog.records!r}"
+
+
+# --- (6) Internal interop: the deprecation warning must use the harness_tools
+# module logger so log filtering / level overrides keep working uniformly ---
+
+def test_deprecation_warning_emits_on_harness_tools_logger(caplog):
+    """The warning must be filed on the `harness_tools` logger so operators
+    can suppress it project-wide via a single LOG_LEVEL override."""
+    tools = make_tools()
+
+    async def _runner(_instance):
+        return await tools["get_report"](session_id="app-target-legacy")
+
+    caplog.clear()
+    with caplog.at_level("WARNING"):
+        _run_with_mocks(_runner)
+    relevant = [r for r in caplog.records if "Deprecated" in r.message]
+    assert relevant, f"expected a deprecation record, got: {caplog.records!r}"
+    assert any(r.name == "harness_tools" for r in relevant), (
+        f"expected logger name 'harness_tools', got: {[r.name for r in relevant]}"
+    )
+
+
+# --- (7) safe_commit alias coverage with a real git fixture ---
+# safe_commit shells out to git, so its alias-warning behaviour is verified
+# against a real tmp_path repo rather than the in-memory ALIAS_TOOLS_SINGLE
+# sweep above.
+
+
+def test_safe_commit_legacy_session_id_warns_and_commits(tmp_path, caplog):
+    """Legacy `session_id=` on safe_commit must:
+       (1) emit a deprecation warning naming caller_session_id;
+       (2) still commit the file (back-compat path is fully functional)."""
+    _init_git_repo(tmp_path)
+    (tmp_path / "legacy.py").write_text("legacy = 1\n")
+
+    tools = make_tools()
+
+    async def _run():
+        return await tools["safe_commit"](
+            session_id="app-gen-legacyalias",
+            files=["legacy.py"],
+            message="feat: legacy alias path [F-LEGACY]",
+            project_path=str(tmp_path),
+        )
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="harness_tools"):
+        result = asyncio.run(_run())
+
+    assert "Error" not in result, result
+    assert _files_in_last_commit(tmp_path) == {"legacy.py"}
+    warnings = [
+        rec for rec in caplog.records
+        if "Deprecated" in rec.message and "caller_session_id" in rec.getMessage()
+    ]
+    assert warnings, (
+        f"expected safe_commit deprecation warning, got: {caplog.records!r}"
+    )
+
+
+def test_safe_commit_caller_session_id_silent(tmp_path, caplog):
+    """New `caller_session_id=` on safe_commit produces zero deprecation warnings."""
+    _init_git_repo(tmp_path)
+    (tmp_path / "new.py").write_text("new = 1\n")
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="harness_tools"):
+        result = _run_safe_commit(
+            tmp_path,
+            session_id="app-gen-newalias",  # threaded into caller_session_id by the helper
+            files=["new.py"],
+            message="feat: new alias path [F-NEW]",
+        )
+
+    assert "Error" not in result, result
+    bad = [r for r in caplog.records if "Deprecated" in r.message]
+    assert not bad, (
+        f"new-name-only safe_commit should be silent, got: "
+        f"{[r.getMessage() for r in bad]}"
+    )

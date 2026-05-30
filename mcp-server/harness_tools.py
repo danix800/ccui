@@ -1,13 +1,36 @@
 """Harness Engineering MCP tools — feature list management and report storage.
 
 ============================================================================
-SESSION/ID PARAMETER GLOSSARY (Sprint 1 I3 — documentation only, no rename)
+SESSION/ID PARAMETER GLOSSARY (Sprint 2 I3-2 — role-specific aliases live;
+                               legacy `session_id` deprecated, kept for back-
+                               compat until Sprint 3 removal)
 ============================================================================
 
-`session_id` is overloaded across MCP tools. Until Sprint 2 renames parameters
-to `owner_session_id` / `generator_session_id` / `target_session_id`, refer to
-this table to resolve which role's *app session ID* a given parameter refers
-to. Every tool docstring below also restates its role mapping inline.
+`session_id` was historically overloaded across MCP tools. Sprint 1 documented
+the per-tool role; Sprint 2 (I3-2) introduces role-specific parameter names
+on every tool. Both names are accepted in this sprint; passing the legacy
+`session_id` (or `related_session_id` on submit_evaluation) emits a
+deprecation warning via the module logger. Sprint 3 will remove the legacy
+names entirely. New code MUST use the role-specific names below. When both
+the new and legacy name are passed on the same call, the new name wins and
+no warning is emitted.
+
+Rename map (Sprint 2 I3-2):
+
+  fl_create(session_id)              → owner_session_id      (Planner / FL owner)
+  add_criteria(session_id)           → caller_session_id     (caller — Planner)
+  fl_update(session_id)              → caller_session_id     (Generator/Planner)
+  fl_get(session_id)                 → owner_session_id      (Planner / FL owner)
+  fl_stats(session_id)               → owner_session_id      (Planner / FL owner)
+  report_gen(session_id)             → generator_session_id  (caller / author)
+  report_eval(session_id)            → evaluator_session_id  (caller / author)
+  report_eval(related_session_id)    → generator_session_id  (target — reviewed)
+  get_report(session_id)             → target_session_id     (reports owner)
+  safe_commit(session_id)            → caller_session_id     (commit caller)
+  del_harness_session(session_id)    → target_session_id     (record to drop)
+  report_validation(session_id)      → validator_session_id  (caller / author)
+
+Convention used in this glossary:
 
 Convention used in this glossary:
   - "Planner"   = the orchestrator session that creates feature lists and
@@ -22,28 +45,42 @@ Convention used in this glossary:
   not `harness_sessions.id`, unless the parameter name explicitly says
   `harness_session_id`.
 
-Tool / parameter mapping:
+Tool / parameter mapping (Sprint 2 I3-2; legacy `session_id` still accepted
+with a deprecation warning until Sprint 3 removal):
 
-  fl_create(session_id)              -> Planner (FL owner; caller).
-  fl_update(session_id)              -> caller (Generator or Planner — used
+  fl_create(owner_session_id)        -> Planner (FL owner; caller).
+    (legacy: session_id)
+  add_criteria(caller_session_id)    -> caller (typically Planner / FL owner).
+    (legacy: session_id  — N/A historically; introduced in Sprint 2 I3-2)
+  fl_update(caller_session_id)       -> caller (Generator or Planner — used
                                        for lock-conflict detection on the
                                        feature item).
-  fl_get(session_id)                 -> Planner (FL owner). Optional when
+    (legacy: session_id)
+  fl_get(owner_session_id)           -> Planner (FL owner). Optional when
                                        feature_list_id is supplied.
-  fl_stats(session_id)               -> Planner (FL owner). Optional when
+    (legacy: session_id)
+  fl_stats(owner_session_id)         -> Planner (FL owner). Optional when
                                        feature_list_id is supplied.
-  report_gen(session_id)             -> Generator (caller / report author).
-  report_eval(session_id)            -> Evaluator (caller / report author).
-  report_eval(related_session_id)    -> Generator (the session being
+    (legacy: session_id)
+  report_gen(generator_session_id)   -> Generator (caller / report author).
+    (legacy: session_id)
+  report_eval(evaluator_session_id)  -> Evaluator (caller / report author).
+    (legacy: session_id)
+  report_eval(generator_session_id)  -> Generator (the session being
                                        evaluated; target).
-  get_report(session_id)             -> target — any role whose reports you
+    (legacy: related_session_id)
+  get_report(target_session_id)      -> target — any role whose reports you
                                        want to fetch (Generator, Evaluator,
                                        Validator, …).
-  report_validation(session_id)      -> Validator (caller / report author).
-  safe_commit(session_id)            -> caller (Generator running the commit;
+    (legacy: session_id)
+  report_validation(validator_session_id)
+                                     -> Validator (caller / report author).
+    (legacy: session_id)
+  safe_commit(caller_session_id)     -> caller (Generator running the commit;
                                        used only to label the stash entry so
                                        concurrent Generators can tell their
                                        stashes apart).
+    (legacy: session_id)
   new_generator(parent_app_session_id)  -> caller (typically Planner) — used
                                        so the spawned Generator can
                                        send_msg back.
@@ -59,7 +96,9 @@ Tool / parameter mapping:
                                      -> Evaluator (the dispatcher of this
                                        Validator).
   new_validator(parent_app_session_id)  -> caller (typically Evaluator).
-  del_harness_session(session_id)    -> target harness session to soft-delete.
+  del_harness_session(target_session_id)
+                                     -> target harness session to soft-delete.
+    (legacy: session_id)
   add_dep(source_id, depends_on_id)  -> entity IDs (FL `fl-…` or feature
                                        item `fl-…-N`); *not* session IDs.
   get_deps(source_id)                -> entity ID (FL or feature item);
@@ -71,7 +110,7 @@ Tool / parameter mapping:
 Anything not listed here either takes no session/ID parameter or takes an
 entity ID (`fl-…`, `fl-…-N`, `rpt-…`, `dep-…`) rather than a session ID.
 
-This glossary is the source of truth for Sprint 1; updates here MUST be
+This glossary is the source of truth for Sprint 2; updates here MUST be
 mirrored into the per-function docstrings below.
 ============================================================================
 """
@@ -91,29 +130,71 @@ import httpx
 logger = logging.getLogger(__name__)
 
 
+def _resolve_session_alias(
+    tool_name: str,
+    new_name: str,
+    new_value: Optional[str],
+    legacy_value: Optional[str],
+) -> Optional[str]:
+    """Pick the role-specific value over the legacy `session_id` value.
+
+    Sprint 2 I3-2 deprecation helper. Returns whichever of the two values
+    should be used downstream:
+
+      * if `new_value` is provided, it wins (no warning — caller is already
+        on the new name even if they also passed the legacy one);
+      * else if `legacy_value` is provided, log a one-line deprecation
+        warning naming the tool, the old name, the new name, and the
+        Sprint 3 removal plan, then return `legacy_value`;
+      * else return None (caller may then fall back to APP_SESSION_ID env).
+    """
+    if new_value is not None:
+        return new_value
+    if legacy_value is not None:
+        logger.warning(
+            "Deprecated: %s 'session_id' parameter is deprecated — use '%s' instead. "
+            "Will be removed in Sprint 3.",
+            tool_name,
+            new_name,
+        )
+        return legacy_value
+    return None
+
+
 # Role mapping for every MCP tool parameter that names a session or entity ID.
-# Sprint 1 (I3) keeps the legacy `session_id` parameter name; this constant is
-# the single source of truth for contributors/tooling that need to know which
-# role each parameter refers to. Sprint 2 (I3 phase 2) renames the parameters
-# themselves — at which point this table collapses into the new names.
+# Sprint 2 (I3-2) introduces role-specific parameter names alongside the
+# legacy `session_id`. Entries below name BOTH the new (preferred) parameter
+# and the legacy alias still accepted for back-compat until Sprint 3 removal.
 #
 # Key format: "<tool_name>.<parameter_name>" -> human-readable role label.
 SESSION_ID_GLOSSARY: dict[str, str] = {
     # Feature-list lifecycle
-    "fl_create.session_id": "Planner (FL owner / caller's app session ID)",
+    "fl_create.owner_session_id": "Planner (FL owner / caller's app session ID)",
+    "fl_create.session_id (deprecated)": "Planner — legacy alias; use owner_session_id (removed in Sprint 3)",
     "fl_create.features[].assigned_session_id": "Generator (pre-assigned owner of the feature item)",
-    "fl_update.session_id": "caller (Generator or Planner — used for lock-conflict detection)",
-    "fl_get.session_id": "Planner (FL owner; optional when feature_list_id is supplied)",
-    "fl_stats.session_id": "Planner (FL owner; optional when feature_list_id is supplied)",
+    "add_criteria.caller_session_id": "caller (typically Planner / FL owner adding criteria)",
+    "fl_update.caller_session_id": "caller (Generator or Planner — used for lock-conflict detection)",
+    "fl_update.session_id (deprecated)": "caller — legacy alias; use caller_session_id (removed in Sprint 3)",
+    "fl_get.owner_session_id": "Planner (FL owner; optional when feature_list_id is supplied)",
+    "fl_get.session_id (deprecated)": "Planner — legacy alias; use owner_session_id (removed in Sprint 3)",
+    "fl_stats.owner_session_id": "Planner (FL owner; optional when feature_list_id is supplied)",
+    "fl_stats.session_id (deprecated)": "Planner — legacy alias; use owner_session_id (removed in Sprint 3)",
     # Reporting
-    "report_gen.session_id": "Generator (caller / report author's app session ID)",
-    "report_eval.session_id": "Evaluator (caller / report author's app session ID)",
-    "report_eval.related_session_id": "Generator (target — the session being evaluated)",
-    "report_validation.session_id": "Validator (caller / report author's app session ID)",
-    "get_report.session_id": "target — any role whose reports you want (Generator/Evaluator/Validator/…)",
-    "safe_commit.session_id": "caller (Generator running the commit; used only to label the stash entry)",
+    "report_gen.generator_session_id": "Generator (caller / report author's app session ID)",
+    "report_gen.session_id (deprecated)": "Generator — legacy alias; use generator_session_id (removed in Sprint 3)",
+    "report_eval.evaluator_session_id": "Evaluator (caller / report author's app session ID)",
+    "report_eval.session_id (deprecated)": "Evaluator — legacy alias; use evaluator_session_id (removed in Sprint 3)",
+    "report_eval.generator_session_id": "Generator (target — the session being evaluated)",
+    "report_eval.related_session_id (deprecated)": "Generator — legacy alias; use generator_session_id (removed in Sprint 3)",
+    "report_validation.validator_session_id": "Validator (caller / report author's app session ID)",
+    "report_validation.session_id (deprecated)": "Validator — legacy alias; use validator_session_id (removed in Sprint 3)",
+    "get_report.target_session_id": "target — any role whose reports you want (Generator/Evaluator/Validator/…)",
+    "get_report.session_id (deprecated)": "target — legacy alias; use target_session_id (removed in Sprint 3)",
+    "safe_commit.caller_session_id": "caller (Generator running the commit; used only to label the stash entry)",
+    "safe_commit.session_id (deprecated)": "caller — legacy alias; use caller_session_id (removed in Sprint 3)",
     # Session lifecycle
-    "del_harness_session.session_id": "target harness session to soft-delete",
+    "del_harness_session.target_session_id": "target harness session to soft-delete",
+    "del_harness_session.session_id (deprecated)": "target — legacy alias; use target_session_id (removed in Sprint 3)",
     "new_generator.parent_app_session_id": "caller (typically Planner) — used for send_msg callback",
     "new_generator.previous_evaluation_session_id": "Evaluator (prior-iteration Evaluator; seeds auto-heal fix-context)",
     "new_evaluator.generator_session_id": "Generator (target — the session being reviewed)",
@@ -346,6 +427,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
     async def create_feature_list(
         name: str,
         features: list[dict],
+        owner_session_id: Optional[str] = None,
         session_id: Optional[str] = None,
         description: Optional[str] = None,
         brief: Optional[str] = None,
@@ -358,10 +440,12 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         """
         Create a feature list to track implementation progress.
 
-        **Role mapping**: `session_id` here is the **Planner**'s app session ID
-        (the FL owner / caller). Each `features[].assigned_session_id` is the
-        **Generator**'s app session ID for that pre-assigned feature item.
-        See module-level `SESSION_ID_GLOSSARY` for the full table.
+        **Deprecated 字段**: session_id → owner_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `owner_session_id` here is the **Planner**'s app
+        session ID (the FL owner / caller). Each `features[].assigned_session_id`
+        is the **Generator**'s app session ID for that pre-assigned feature
+        item. See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         Each feature becomes a trackable item (pending -> in_progress -> completed).
 
@@ -369,7 +453,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             name: A short name for this feature list (required).
             features: List of dicts with 'name' (required), 'description', 'acceptance_criteria', 'brief', 'scope_files', 'assigned_session_id'.
                 'assigned_session_id' on each feature is the **Generator's app session ID** pre-assigned to that item.
-            session_id: **Planner's app session ID** (FL owner / caller). Defaults to APP_SESSION_ID env var.
+            owner_session_id: **Planner's app session ID** (FL owner / caller). Defaults to APP_SESSION_ID env var.
+            session_id: **Deprecated** alias for `owner_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
             description: Optional longer description of the feature list's purpose.
             brief: Optional FL-level task brief (goal, context, constraints).
             scope_files: Optional FL-level list of relevant file paths.
@@ -382,11 +467,14 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 Set False to opt out (useful for degenerate test cases).
         """
         try:
-            if not session_id or not session_id.strip():
-                session_id = os.environ.get("APP_SESSION_ID", "")
-            if not session_id or not session_id.strip():
-                return "Error: session_id is required. Pass it explicitly or ensure APP_SESSION_ID is set."
-            session_id = session_id.strip()
+            resolved_session = _resolve_session_alias(
+                "fl_create", "owner_session_id", owner_session_id, session_id
+            )
+            if not resolved_session or not resolved_session.strip():
+                resolved_session = os.environ.get("APP_SESSION_ID", "")
+            if not resolved_session or not resolved_session.strip():
+                return "Error: owner_session_id is required. Pass it explicitly or ensure APP_SESSION_ID is set."
+            resolved_session = resolved_session.strip()
             list_id = f"fl-{uuid.uuid4().hex[:12]}"
             converted_features = []
             for f in features:
@@ -411,7 +499,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
             body = {
                 "id": list_id,
-                "sessionId": session_id,
+                "sessionId": resolved_session,
                 "name": name,
                 "description": description,
                 "projectPath": project_path,
@@ -453,7 +541,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 if response.status_code == 201:
                     data = response.json().get("data", {})
                     item_count = len(data.get("items", []))
-                    return f"Feature list created!\n\nList ID: {list_id}\nName: {name}\nSession: {session_id}\nFeatures: {item_count} items\n\nUse get_feature_list or get_feature_stats to check progress."
+                    return f"Feature list created!\n\nList ID: {list_id}\nName: {name}\nSession: {resolved_session}\nFeatures: {item_count} items\n\nUse get_feature_list or get_feature_stats to check progress."
                 else:
                     return f"Error creating feature list: HTTP {response.status_code} - {response.text}"
         except Exception as e:
@@ -463,22 +551,41 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         feature_list_id: str,
         criteria: list[dict],
         feature_id: Optional[str] = None,
+        caller_session_id: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Add validation criteria to a feature list or a specific feature item.
 
+        **Deprecated 字段**: session_id → caller_session_id, will be removed in Sprint 3.
+
         Each criterion has an 'id' and 'description', and an optional 'type' ('automated'|'behavioral').
         Criteria are used by the Evaluator to verify Generator work.
+
+        **Role mapping**: `caller_session_id` is the **caller**'s app session
+        ID (typically the Planner / FL owner). It is accepted for symmetry
+        with the rest of the Sprint 2 I3-2 rename — the backend treats it
+        purely as audit metadata and does not enforce a CAS check on it.
+        See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         Args:
             feature_list_id: The feature list ID (e.g. 'fl-abc123').
             criteria: List of criterion dicts: [{id, description, type?}, ...]
             feature_id: Optional feature item ID. When provided, criteria are added to that
                         specific item's acceptance_criteria instead of the FL-level validation_criteria.
+            caller_session_id: **Caller's app session ID** (typically Planner). Optional audit metadata.
+            session_id: **Deprecated** alias for `caller_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
         validation_err = await _validate_feature_list(feature_list_id)
         if validation_err:
             return validation_err
+
+        # Resolve the alias purely for deprecation-warning side effect; the
+        # value itself is not forwarded to the backend on this route today
+        # (the criteria-add endpoint doesn't gate on caller identity).
+        _resolve_session_alias(
+            "add_criteria", "caller_session_id", caller_session_id, session_id
+        )
 
         try:
             body: dict = {"criteria": criteria}
@@ -503,28 +610,35 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         feature_id: str,
         status: str,
         notes: Optional[str] = None,
+        caller_session_id: Optional[str] = None,
         session_id: Optional[str] = None,
     ) -> str:
         """
         Update feature item status. Don't declare task complete while features are 'pending'.
 
-        **Role mapping**: `session_id` here is the **caller**'s app session ID
-        (usually the Generator currently working on the item, or the Planner
-        when reassigning) — used for lock-conflict detection.
+        **Deprecated 字段**: session_id → caller_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `caller_session_id` here is the **caller**'s app
+        session ID (usually the Generator currently working on the item, or
+        the Planner when reassigning) — used for lock-conflict detection.
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         Args:
             feature_id: Feature item ID (e.g. 'fl-abc123-1')
             status: pending | in_progress | completed | blocked | skipped
             notes: Optional status change explanation
-            session_id: **Caller's app session ID** (Generator or Planner) — required so the
+            caller_session_id: **Caller's app session ID** (Generator or Planner) — required so the
                 lock CAS check can detect concurrent writes. Without it, another
                 session can clobber your update.
+            session_id: **Deprecated** alias for `caller_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
         try:
+            resolved_session = _resolve_session_alias(
+                "fl_update", "caller_session_id", caller_session_id, session_id
+            )
             body: dict = {"status": status, "notes": notes}
-            if session_id:
-                body["sessionId"] = session_id
+            if resolved_session:
+                body["sessionId"] = resolved_session
             async with httpx.AsyncClient() as client:
                 response = await client.put(
                     f"{claude_code_ui_url}/api/internal/harness/feature-items/{feature_id}",
@@ -544,34 +658,41 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: {str(e)}"
 
     async def get_feature_list(
-        session_id: Optional[str] = None,
+        owner_session_id: Optional[str] = None,
         status: Optional[str] = None,
         feature_list_id: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Get a feature list, optionally filtered by status.
 
-        **Role mapping**: `session_id` here is the **Planner**'s app session ID
-        (the FL owner). Prefer `feature_list_id` when you already know it —
-        `session_id` is the FL-by-owner lookup path.
+        **Deprecated 字段**: session_id → owner_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `owner_session_id` here is the **Planner**'s app
+        session ID (the FL owner). Prefer `feature_list_id` when you already
+        know it — `owner_session_id` is the FL-by-owner lookup path.
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         Args:
-            session_id: The **Planner's app session ID** that owns the feature list (use this OR feature_list_id)
+            owner_session_id: The **Planner's app session ID** that owns the feature list (use this OR feature_list_id)
             status: Optional: pending | in_progress | completed | blocked | skipped
             feature_list_id: Direct feature list ID (e.g. fl-abc123). Prefer this when available.
+            session_id: **Deprecated** alias for `owner_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
-        if not session_id and not feature_list_id:
-            return "Error: provide either session_id (Planner's session ID) or feature_list_id"
+        resolved_session = _resolve_session_alias(
+            "fl_get", "owner_session_id", owner_session_id, session_id
+        )
+        if not resolved_session and not feature_list_id:
+            return "Error: provide either owner_session_id (Planner's session ID) or feature_list_id"
         try:
             async with httpx.AsyncClient() as client:
                 if feature_list_id:
                     req_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}"
                 else:
-                    req_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
+                    req_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{resolved_session}"
                 response = await client.get(req_url, headers=get_headers(), timeout=30.0)
                 if response.status_code == 404:
-                    lookup = feature_list_id or session_id
+                    lookup = feature_list_id or resolved_session
                     return f"No feature list found for {lookup}."
                 if response.status_code != 200:
                     return f"Error: HTTP {response.status_code} - {response.text}"
@@ -629,30 +750,37 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: {str(e)}"
 
     async def get_feature_stats(
-        session_id: Optional[str] = None,
+        owner_session_id: Optional[str] = None,
         feature_list_id: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Get feature list stats (counts by status). Check before declaring task complete.
 
-        **Role mapping**: `session_id` here is the **Planner**'s app session ID
-        (the FL owner). Prefer `feature_list_id` when you already know it.
-        See module-level `SESSION_ID_GLOSSARY` for the full table.
+        **Deprecated 字段**: session_id → owner_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `owner_session_id` here is the **Planner**'s app
+        session ID (the FL owner). Prefer `feature_list_id` when you already
+        know it. See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         Args:
-            session_id: The **Planner's app session ID** that owns the feature list (use this OR feature_list_id)
+            owner_session_id: The **Planner's app session ID** that owns the feature list (use this OR feature_list_id)
             feature_list_id: Direct feature list ID (e.g. fl-abc123). Prefer this when available.
+            session_id: **Deprecated** alias for `owner_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
-        if not session_id and not feature_list_id:
-            return "Error: provide either session_id (Planner's session ID) or feature_list_id"
+        resolved_session = _resolve_session_alias(
+            "fl_stats", "owner_session_id", owner_session_id, session_id
+        )
+        if not resolved_session and not feature_list_id:
+            return "Error: provide either owner_session_id (Planner's session ID) or feature_list_id"
         try:
             async with httpx.AsyncClient() as client:
                 list_id = feature_list_id
                 if not list_id:
-                    list_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{session_id}"
+                    list_url = f"{claude_code_ui_url}/api/internal/harness/feature-lists/by-session/{resolved_session}"
                     list_resp = await client.get(list_url, headers=get_headers(), timeout=30.0)
                     if list_resp.status_code == 404:
-                        return f"No feature list found for session {session_id}."
+                        return f"No feature list found for session {resolved_session}."
                     if list_resp.status_code != 200:
                         return f"Error: HTTP {list_resp.status_code}"
                     list_id = list_resp.json().get("data", {}).get("id")
@@ -678,15 +806,18 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: {str(e)}"
 
     async def submit_completion(
-        session_id: str,
-        payload: dict,
+        generator_session_id: Optional[str] = None,
+        payload: Optional[dict] = None,
         feature_list_id: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Submit Generator completion report.
 
-        **Role mapping**: `session_id` here is the **Generator**'s own app
-        session ID (the caller / report author).
+        **Deprecated 字段**: session_id → generator_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `generator_session_id` here is the **Generator**'s
+        own app session ID (the caller / report author).
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         **Optional `payload.specDrift` (Sprint 2 / I6)**: when the Generator
@@ -706,10 +837,18 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         a `medium` / `spec_drift` issue against that.
 
         Args:
-            session_id: **Generator's own app session ID** (caller / report author).
+            generator_session_id: **Generator's own app session ID** (caller / report author).
             payload: {taskDescription, acceptanceCriteria, status, selfEvaluation, outputs, knownIssues, specDrift?}
             feature_list_id: Optional associated feature list ID
+            session_id: **Deprecated** alias for `generator_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
+        resolved_session = _resolve_session_alias(
+            "report_gen", "generator_session_id", generator_session_id, session_id
+        )
+        if not resolved_session:
+            return "Error: generator_session_id is required."
+        if payload is None:
+            return "Error: payload is required."
         try:
             # Validate optional specDrift field (Sprint 2 / I6).
             # Accepts: missing, None, or a list of {specRef, impl, suggestion}.
@@ -745,7 +884,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             try:
                 async with httpx.AsyncClient() as client:
                     session_resp = await client.get(
-                        f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                        f"{claude_code_ui_url}/api/internal/harness/sessions/{resolved_session}",
                         headers=get_headers(),
                         timeout=30.0,
                     )
@@ -817,7 +956,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     f"{claude_code_ui_url}/api/internal/harness/reports",
                     json={
                         "id": report_id,
-                        "sessionId": session_id,
+                        "sessionId": resolved_session,
                         "type": "completion",
                         "payload": submission_payload,
                         "featureListId": feature_list_id,
@@ -826,7 +965,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     timeout=30.0,
                 )
                 if response.status_code == 201:
-                    result_msg = f"Completion submitted!\n\nReport ID: {report_id}\nSession: {session_id}"
+                    result_msg = f"Completion submitted!\n\nReport ID: {report_id}\nSession: {resolved_session}"
 
                     # Emit partial_completion_submitted if scoped completion
                     event_type = "completion_submitted"
@@ -855,7 +994,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                                 json={
                                     "featureListId": feature_list_id,
                                     "eventType": event_type,
-                                    "sessionId": session_id,
+                                    "sessionId": resolved_session,
                                     "payload": {
                                         "reportId": report_id,
                                         "assignedItems": assigned_items,
@@ -900,7 +1039,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                             f"{claude_code_ui_url}/api/internal/harness/metrics",
                             json={
                                 "id": metrics_id,
-                                "sessionId": session_id,
+                                "sessionId": resolved_session,
                                 "featureListId": feature_list_id,
                                 "role": "generator",
                                 "itemsAssigned": assigned_count,
@@ -921,7 +1060,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                             client,
                             feature_list_id,
                             f"Generator completed work.{completed_info} Report ID: {report_id}. "
-                            f"Use get_report(session_id='{session_id}', type='completion') to review.",
+                            f"Use get_report(target_session_id='{resolved_session}', type='completion') to review.",
                         )
 
                     return result_msg + callback_note
@@ -931,33 +1070,53 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: {str(e)}"
 
     async def submit_evaluation(
-        session_id: str,
-        related_session_id: str,
-        payload: dict,
-        recommendation: str,
+        evaluator_session_id: Optional[str] = None,
+        generator_session_id: Optional[str] = None,
+        payload: Optional[dict] = None,
+        recommendation: Optional[str] = None,
         feature_list_id: Optional[str] = None,
+        session_id: Optional[str] = None,
+        related_session_id: Optional[str] = None,
     ) -> str:
         """
         Submit evaluation report after reviewing Generator's work.
 
-        **Role mapping**: `session_id` is the **Evaluator**'s own app session ID
-        (caller / report author); `related_session_id` is the **Generator**'s
-        app session ID (the target being evaluated).
+        **Deprecated 字段**: session_id → evaluator_session_id; related_session_id → generator_session_id. Both will be removed in Sprint 3.
+
+        **Role mapping**: `evaluator_session_id` is the **Evaluator**'s own
+        app session ID (caller / report author); `generator_session_id` is
+        the **Generator**'s app session ID (the target being evaluated).
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         Args:
-            session_id: **Evaluator's own app session ID** (caller / report author).
-            related_session_id: **Generator's app session ID** (target — the session being evaluated).
+            evaluator_session_id: **Evaluator's own app session ID** (caller / report author).
+            generator_session_id: **Generator's app session ID** (target — the session being evaluated).
             payload: Evaluation data (phases 1-3, issues, summary)
             recommendation: approve | require_fix | human_review
             feature_list_id: Optional feature list ID verified
+            session_id: **Deprecated** alias for `evaluator_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
+            related_session_id: **Deprecated** alias for `generator_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
+        resolved_evaluator = _resolve_session_alias(
+            "report_eval", "evaluator_session_id", evaluator_session_id, session_id
+        )
+        resolved_generator = _resolve_session_alias(
+            "report_eval", "generator_session_id", generator_session_id, related_session_id
+        )
+        if not resolved_evaluator:
+            return "Error: evaluator_session_id is required."
+        if not resolved_generator:
+            return "Error: generator_session_id is required."
+        if payload is None:
+            return "Error: payload is required."
+        if recommendation is None:
+            return "Error: recommendation is required."
         try:
             if not feature_list_id:
                 try:
                     async with httpx.AsyncClient() as client:
                         session_resp = await client.get(
-                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                            f"{claude_code_ui_url}/api/internal/harness/sessions/{resolved_evaluator}",
                             headers=get_headers(),
                             timeout=30.0,
                         )
@@ -1013,9 +1172,9 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     f"{claude_code_ui_url}/api/internal/harness/reports",
                     json={
                         "id": report_id,
-                        "sessionId": session_id,
+                        "sessionId": resolved_evaluator,
                         "type": "evaluation",
-                        "relatedSessionId": related_session_id,
+                        "relatedSessionId": resolved_generator,
                         "payload": payload,
                         "recommendation": recommendation,
                         "featureListId": feature_list_id,
@@ -1027,7 +1186,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     result_msg = (
                         f"Evaluation submitted!\n\nReport ID: {report_id}\n"
                         f"Recommendation: {recommendation}\n"
-                        f"Generator Session: {related_session_id}"
+                        f"Generator Session: {resolved_generator}"
                     )
 
                     # Collect metrics for this evaluator session
@@ -1037,7 +1196,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                             f"{claude_code_ui_url}/api/internal/harness/metrics",
                             json={
                                 "id": metrics_id,
-                                "sessionId": session_id,
+                                "sessionId": resolved_evaluator,
                                 "featureListId": feature_list_id,
                                 "role": "evaluator",
                             },
@@ -1055,7 +1214,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                             try:
                                 # Get current iteration from harness session
                                 session_resp = await client.get(
-                                    f"{claude_code_ui_url}/api/internal/harness/sessions/{related_session_id}",
+                                    f"{claude_code_ui_url}/api/internal/harness/sessions/{resolved_generator}",
                                     headers=get_headers(),
                                     timeout=10.0,
                                 )
@@ -1089,7 +1248,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                             feature_list_id,
                             f"Evaluator completed review. Report ID: {report_id}. "
                             f"Recommendation: {recommendation}. "
-                            f"Use get_report(session_id='{session_id}', type='evaluation') to review."
+                            f"Use get_report(target_session_id='{resolved_evaluator}', type='evaluation') to review."
                             f"{iteration_context}",
                         )
 
@@ -1100,35 +1259,45 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: {str(e)}"
 
     async def get_report(
-        session_id: str,
+        target_session_id: Optional[str] = None,
         type: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Get harness reports for a session.
 
-        **Role mapping**: `session_id` here is the **target** app session ID —
-        i.e. *whose* reports you want to read (Generator, Evaluator,
-        Validator, or any role that has filed a report). It is *not* the
-        caller's session ID.
+        **Deprecated 字段**: session_id → target_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `target_session_id` here is the **target** app
+        session ID — i.e. *whose* reports you want to read (Generator,
+        Evaluator, Validator, or any role that has filed a report). It is
+        *not* the caller's session ID.
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         **Multi-key fallback (Sprint 1 / I1)**: the server-side
-        `getReportsBySession` query first looks `session_id` up as the report
-        author (the `session_id` column) and, only if nothing is returned,
-        falls back to matching it against `related_session_id`. So if you hold
-        the Generator's app session ID, you can still retrieve the Evaluator's
-        evaluation report that points back at that Generator without a second
-        round-trip — existing callers that already pass the author's ID remain
-        unaffected. When you only know the feature_list_id, prefer
-        `list_reports(feature_list_id=...)` instead of guessing a session.
+        `getReportsBySession` query first looks `target_session_id` up as the
+        report author (the `session_id` column) and, only if nothing is
+        returned, falls back to matching it against `related_session_id`. So
+        if you hold the Generator's app session ID, you can still retrieve
+        the Evaluator's evaluation report that points back at that Generator
+        without a second round-trip — existing callers that already pass the
+        author's ID remain unaffected. When you only know the
+        feature_list_id, prefer `list_reports(feature_list_id=...)` instead
+        of guessing a session.
 
         Args:
-            session_id: **Target's app session ID** (the role whose reports you want).
+            target_session_id: **Target's app session ID** (the role whose reports you want).
             type: Optional: 'completion' or 'evaluation'
+            session_id: **Deprecated** alias for `target_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
+        resolved_session = _resolve_session_alias(
+            "get_report", "target_session_id", target_session_id, session_id
+        )
+        if not resolved_session:
+            return "Error: target_session_id is required."
         try:
             async with httpx.AsyncClient() as client:
-                req_url = f"{claude_code_ui_url}/api/internal/harness/reports/by-session/{session_id}"
+                req_url = f"{claude_code_ui_url}/api/internal/harness/reports/by-session/{resolved_session}"
                 params = {}
                 if type:
                     params["type"] = type
@@ -1140,7 +1309,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
                 reports = response.json().get("data", [])
                 if not reports:
-                    return f"No reports found for session {session_id}."
+                    return f"No reports found for session {resolved_session}."
 
                 lines = []
                 for rpt in reports:
@@ -1337,17 +1506,21 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: {str(e)}"
 
     async def safe_commit(
-        session_id: str,
-        files: list[str],
-        message: str,
+        caller_session_id: Optional[str] = None,
+        files: Optional[list[str]] = None,
+        message: Optional[str] = None,
         project_path: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Safely commit a set of files in a worktree shared by multiple Generators.
 
-        **Role mapping**: `session_id` here is the **caller**'s own app session
-        ID (the Generator running this commit). It is used only to label the
-        stash entry so concurrent Generators can tell their stashes apart.
+        **Deprecated 字段**: session_id → caller_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `caller_session_id` here is the **caller**'s own
+        app session ID (the Generator running this commit). It is used only
+        to label the stash entry so concurrent Generators can tell their
+        stashes apart.
 
         Behavior:
           1. Validate that `files` is non-empty and every entry is a relative
@@ -1355,8 +1528,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
              rejected to keep the commit set explicit).
           2. Detect any *other* unstaged or untracked files in the worktree
              that are NOT in `files`. If present, stash them (explicit paths
-             only) under `safe-commit-<session_id[:8]>` so the commit does not
-             pick them up.
+             only) under `safe-commit-<caller_session_id[:8]>` so the commit
+             does not pick them up.
           3. `git add` the explicit `files` list and `git commit -m <message>`
              (hooks remain enabled -- no `--no-verify`).
           4. Whether the commit succeeded or failed, attempt to `git stash
@@ -1364,15 +1537,23 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
              restored. Pop errors (e.g. conflicts) are reported in the result.
 
         Args:
-            session_id: **Caller's own app session ID** -- used to label the stash.
+            caller_session_id: **Caller's own app session ID** -- used to label the stash.
             files: Explicit list of relative paths to commit. Required, non-empty.
             message: Commit message.
             project_path: Optional project root. Defaults to the current working directory.
+            session_id: **Deprecated** alias for `caller_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
 
         Returns:
             A human-readable summary line on success (commit sha, stash counts,
             pop status) or an error description on failure (rollback attempted).
         """
+        resolved_session = _resolve_session_alias(
+            "safe_commit", "caller_session_id", caller_session_id, session_id
+        )
+        if not resolved_session:
+            return "Error: caller_session_id is required."
+        if message is None:
+            return "Error: message is required."
         resolved_path = project_path or os.getcwd()
 
         if not isinstance(files, list):
@@ -1438,7 +1619,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
         others = sorted(candidate_paths - files_set)
 
-        stash_label = f"safe-commit-{session_id[:8] if session_id else 'anon'}"
+        stash_label = f"safe-commit-{resolved_session[:8] if resolved_session else 'anon'}"
         stash_created = False
 
         # 2. Stash "others" with explicit paths so our commit can't pick them up.
@@ -1604,34 +1785,43 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: {str(e)}"
 
     async def delete_harness_session(
-        session_id: str,
+        target_session_id: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Delete a harness session record.
 
-        **Role mapping**: `session_id` here is the **target** harness session
-        to soft-delete (typically a Generator/Evaluator/Validator app session
-        whose records should be hidden from queries).
+        **Deprecated 字段**: session_id → target_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `target_session_id` here is the **target** harness
+        session to soft-delete (typically a Generator/Evaluator/Validator app
+        session whose records should be hidden from queries).
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         Data is not permanently removed -- it is marked as deleted and excluded from queries.
 
         Args:
-            session_id: **Target's app session ID** (the harness session record to soft-delete).
+            target_session_id: **Target's app session ID** (the harness session record to soft-delete).
+            session_id: **Deprecated** alias for `target_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
+        resolved_session = _resolve_session_alias(
+            "del_harness_session", "target_session_id", target_session_id, session_id
+        )
+        if not resolved_session:
+            return "Error: target_session_id is required."
         try:
             async with httpx.AsyncClient() as client:
                 response = await client.delete(
-                    f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                    f"{claude_code_ui_url}/api/internal/harness/sessions/{resolved_session}",
                     headers=get_headers(),
                     timeout=30.0,
                 )
                 if response.status_code == 404:
-                    return f"Harness session {session_id} not found or already deleted."
+                    return f"Harness session {resolved_session} not found or already deleted."
                 if response.status_code != 200:
                     return f"Error: HTTP {response.status_code} - {response.text}"
 
-                return f"Harness session {session_id} soft-deleted."
+                return f"Harness session {resolved_session} soft-deleted."
         except Exception as e:
             return f"Error: {str(e)}"
 
@@ -2590,29 +2780,40 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: {str(e)}"
 
     async def submit_validation(
-        session_id: str,
-        payload: dict,
+        validator_session_id: Optional[str] = None,
+        payload: Optional[dict] = None,
         feature_list_id: Optional[str] = None,
+        session_id: Optional[str] = None,
     ) -> str:
         """
         Submit a validation report with browser E2E test results.
 
-        **Role mapping**: `session_id` here is the **Validator**'s own app
-        session ID (the caller / report author).
+        **Deprecated 字段**: session_id → validator_session_id, will be removed in Sprint 3.
+
+        **Role mapping**: `validator_session_id` here is the **Validator**'s
+        own app session ID (the caller / report author).
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
         Args:
-            session_id: **Validator's own app session ID** (caller / report author).
+            validator_session_id: **Validator's own app session ID** (caller / report author).
             payload: ValidationPayload — must contain testResults, summary, browserSession, appUrl, evaluatorSessionId.
             feature_list_id: Optional feature list ID.
+            session_id: **Deprecated** alias for `validator_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
         """
+        resolved_session = _resolve_session_alias(
+            "report_validation", "validator_session_id", validator_session_id, session_id
+        )
+        if not resolved_session:
+            return "Error: validator_session_id is required."
+        if payload is None:
+            return "Error: payload is required."
         try:
             report_id = f"rpt-{uuid.uuid4().hex[:12]}"
             async with httpx.AsyncClient() as client:
                 if not feature_list_id:
                     try:
                         session_resp = await client.get(
-                            f"{claude_code_ui_url}/api/internal/harness/sessions/{session_id}",
+                            f"{claude_code_ui_url}/api/internal/harness/sessions/{resolved_session}",
                             headers=get_headers(),
                             timeout=30.0,
                         )
@@ -2626,7 +2827,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     f"{claude_code_ui_url}/api/internal/harness/reports",
                     json={
                         "id": report_id,
-                        "sessionId": session_id,
+                        "sessionId": resolved_session,
                         "type": "validation",
                         "payload": payload,
                         "featureListId": feature_list_id,
@@ -2676,7 +2877,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                                                     "message": (
                                                         f"Validator completed browser E2E testing. Report ID: {report_id}. "
                                                         f"Results: {passed} passed, {failed} failed. "
-                                                        f"Use get_report(session_id='{session_id}', type='validation') to review."
+                                                        f"Use get_report(target_session_id='{resolved_session}', type='validation') to review."
                                                     ),
                                                     "fromProjectPath": os.getcwd(),
                                                     "fromSessionId": os.environ.get("APP_SESSION_ID", ""),
