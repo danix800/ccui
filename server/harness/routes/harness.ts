@@ -907,20 +907,20 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
 
   // ── Reports by Feature List ──
 
-  // GET /harness/reports/by-feature-list/:id
+  // GET /harness/reports/by-feature-list/:featureListId
   router.get(
-    '/harness/reports/by-feature-list/:id',
+    '/harness/reports/by-feature-list/:featureListId',
     localhostOnly,
     (req: Request, res: Response) => {
       try {
         const type = req.query.type as string | undefined;
-        const reports = harnessDb.getReportsByFeatureList(
-          req.params.id,
+        const reports = harnessDb.listReportsByFeatureList(
+          req.params.featureListId,
           type as ReportType | undefined
         );
         res.json({ success: true, data: reports });
       } catch (error) {
-        log.error('get reports by feature list error', { err: error });
+        log.error('list reports by feature list error', { err: error });
         res.status(500).json({ error: (error as Error).message });
       }
     }

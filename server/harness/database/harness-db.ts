@@ -1269,6 +1269,13 @@ export const harnessDb = {
   },
 
   getReportsBySession(sessionId: string, type?: ReportType): HarnessReport[] {
+    // Multi-key fallback (Sprint 1 / I1): in PGE workflows the caller often has
+    // either the report author's own app session ID (stored in session_id) OR
+    // the related role's app session ID (stored in related_session_id — e.g.
+    // Planner holds the Generator's session ID but the evaluation report's
+    // session_id is the Evaluator). Query the primary column first and fall
+    // back to related_session_id if no rows are returned, so look-ups stay
+    // correct regardless of which side the caller knows.
     let rows: ReportRow[];
     if (type) {
       rows = db
@@ -1282,6 +1289,21 @@ export const harnessDb = {
           'SELECT * FROM harness_reports WHERE session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC'
         )
         .all(sessionId) as ReportRow[];
+    }
+    if (rows.length === 0) {
+      if (type) {
+        rows = db
+          .prepare(
+            'SELECT * FROM harness_reports WHERE related_session_id = ? AND type = ? AND deleted_at IS NULL ORDER BY created_at DESC'
+          )
+          .all(sessionId, type) as ReportRow[];
+      } else {
+        rows = db
+          .prepare(
+            'SELECT * FROM harness_reports WHERE related_session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC'
+          )
+          .all(sessionId) as ReportRow[];
+      }
     }
     return rows.map(toHarnessReport);
   },
@@ -1456,6 +1478,16 @@ export const harnessDb = {
         .all(featureListId) as ReportRow[];
     }
     return rows.map(toHarnessReport);
+  },
+
+  // Sprint 1 / I1 fallback: when the caller only knows the FL ID (e.g. Planner
+  // never resolved the Generator/Evaluator session IDs to begin with), list all
+  // reports under that FL so the caller can pick by role/type without a
+  // separate session lookup. Behaviour-identical to getReportsByFeatureList;
+  // kept as a distinct, intent-revealing name referenced by the new
+  // `list_reports` MCP tool and the by-feature-list route.
+  listReportsByFeatureList(featureListId: string, type?: ReportType): HarnessReport[] {
+    return harnessDb.getReportsByFeatureList(featureListId, type);
   },
 
   // ── Dependencies ──

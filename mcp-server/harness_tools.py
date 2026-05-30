@@ -40,6 +40,10 @@ Tool / parameter mapping:
                                        want to fetch (Generator, Evaluator,
                                        Validator, …).
   report_validation(session_id)      -> Validator (caller / report author).
+  safe_commit(session_id)            -> caller (Generator running the commit;
+                                       used only to label the stash entry so
+                                       concurrent Generators can tell their
+                                       stashes apart).
   new_generator(parent_app_session_id)  -> caller (typically Planner) — used
                                        so the spawned Generator can
                                        send_msg back.
@@ -77,6 +81,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -106,6 +111,7 @@ SESSION_ID_GLOSSARY: dict[str, str] = {
     "report_eval.related_session_id": "Generator (target — the session being evaluated)",
     "report_validation.session_id": "Validator (caller / report author's app session ID)",
     "get_report.session_id": "target — any role whose reports you want (Generator/Evaluator/Validator/…)",
+    "safe_commit.session_id": "caller (Generator running the commit; used only to label the stash entry)",
     # Session lifecycle
     "del_harness_session.session_id": "target harness session to soft-delete",
     "new_generator.parent_app_session_id": "caller (typically Planner) — used for send_msg callback",
@@ -1040,6 +1046,16 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         caller's session ID.
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
+        **Multi-key fallback (Sprint 1 / I1)**: the server-side
+        `getReportsBySession` query first looks `session_id` up as the report
+        author (the `session_id` column) and, only if nothing is returned,
+        falls back to matching it against `related_session_id`. So if you hold
+        the Generator's app session ID, you can still retrieve the Evaluator's
+        evaluation report that points back at that Generator without a second
+        round-trip — existing callers that already pass the author's ID remain
+        unaffected. When you only know the feature_list_id, prefer
+        `list_reports(feature_list_id=...)` instead of guessing a session.
+
         Args:
             session_id: **Target's app session ID** (the role whose reports you want).
             type: Optional: 'completion' or 'evaluation'
@@ -1070,6 +1086,63 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     if len(payload_str) > 4096:
                         payload_str = payload_str[:4096] + "... [truncated]"
                     lines.append(f"  Payload: {payload_str}")
+                    lines.append("")
+                return "\n".join(lines)
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    async def list_reports(
+        feature_list_id: str,
+        type: Optional[str] = None,
+    ) -> str:
+        """
+        List all harness reports filed under a feature list.
+
+        **Role mapping**: this tool keys off `feature_list_id` (not
+        `session_id`), so no role disambiguation is required. Use it as the
+        Sprint 1 / I1 fallback when you only know the FL ID and would
+        otherwise have to guess between the Generator's, Evaluator's, or
+        Planner's app session ID. Returns every report (id / type /
+        recommendation / timestamp) under the FL across roles, most recent
+        first.
+
+        Args:
+            feature_list_id: The feature list ID (e.g. 'fl-abc123def456').
+            type: Optional: 'completion' | 'evaluation' | 'validation' to filter.
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                req_url = (
+                    f"{claude_code_ui_url}/api/internal/harness/reports/"
+                    f"by-feature-list/{feature_list_id}"
+                )
+                params = {}
+                if type:
+                    params["type"] = type
+                response = await client.get(
+                    req_url, headers=get_headers(), params=params, timeout=30.0
+                )
+                if response.status_code != 200:
+                    return f"Error: HTTP {response.status_code} - {response.text}"
+
+                reports = response.json().get("data", [])
+                if not reports:
+                    return f"No reports found for feature list {feature_list_id}."
+
+                lines = [
+                    f"Reports for feature list {feature_list_id} ({len(reports)} total):",
+                    "",
+                ]
+                for rpt in reports:
+                    lines.append(
+                        f"Report: {rpt['id']} (type={rpt['type']}, "
+                        f"session={rpt.get('sessionId', '?')})"
+                    )
+                    if rpt.get("recommendation"):
+                        lines.append(f"  Recommendation: {rpt['recommendation']}")
+                    if rpt.get("relatedSessionId"):
+                        lines.append(f"  Related session: {rpt['relatedSessionId']}")
+                    lines.append(f"  Created: {rpt.get('createdAt', 'unknown')}")
                     lines.append("")
                 return "\n".join(lines)
         except Exception as e:
@@ -1110,6 +1183,174 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     return f"Error: HTTP {response.status_code} - {response.text}"
         except Exception as e:
             return f"Error: {str(e)}"
+
+    async def safe_commit(
+        session_id: str,
+        files: list[str],
+        message: str,
+        project_path: Optional[str] = None,
+    ) -> str:
+        """
+        Safely commit a set of files in a worktree shared by multiple Generators.
+
+        **Role mapping**: `session_id` here is the **caller**'s own app session
+        ID (the Generator running this commit). It is used only to label the
+        stash entry so concurrent Generators can tell their stashes apart.
+
+        Behavior:
+          1. Validate that `files` is non-empty and every entry is a relative
+             path (absolute paths and `.` / `-A` / `--all` style tokens are
+             rejected to keep the commit set explicit).
+          2. Detect any *other* unstaged or untracked files in the worktree
+             that are NOT in `files`. If present, stash them (explicit paths
+             only) under `safe-commit-<session_id[:8]>` so the commit does not
+             pick them up.
+          3. `git add` the explicit `files` list and `git commit -m <message>`
+             (hooks remain enabled -- no `--no-verify`).
+          4. Whether the commit succeeded or failed, attempt to `git stash
+             pop` any stash we created so the other Generators' WIP is
+             restored. Pop errors (e.g. conflicts) are reported in the result.
+
+        Args:
+            session_id: **Caller's own app session ID** -- used to label the stash.
+            files: Explicit list of relative paths to commit. Required, non-empty.
+            message: Commit message.
+            project_path: Optional project root. Defaults to the current working directory.
+
+        Returns:
+            A human-readable summary line on success (commit sha, stash counts,
+            pop status) or an error description on failure (rollback attempted).
+        """
+        resolved_path = project_path or os.getcwd()
+
+        if not isinstance(files, list):
+            return "Error: safe_commit 'files' must be a list of relative paths."
+        if not files:
+            return "Error: safe_commit requires a non-empty 'files' list."
+
+        bad_tokens = {".", "-A", "--all", "-a", "*"}
+        normalized: list[str] = []
+        for f in files:
+            if not isinstance(f, str) or not f.strip():
+                return f"Error: safe_commit got an invalid file entry: {f!r}."
+            f = f.strip()
+            if f in bad_tokens:
+                return (
+                    f"Error: safe_commit refuses wildcard / catch-all tokens like '{f}'. "
+                    "Pass explicit relative file paths only."
+                )
+            if os.path.isabs(f):
+                return (
+                    f"Error: safe_commit refuses absolute path '{f}'. "
+                    "Use relative paths inside the worktree."
+                )
+            if f.startswith("-"):
+                return (
+                    f"Error: safe_commit refuses argument-like entry '{f}'. "
+                    "Pass explicit relative file paths only."
+                )
+            normalized.append(f)
+
+        files = normalized
+
+        def _run_git(args: list[str]) -> subprocess.CompletedProcess:
+            return subprocess.run(
+                ["git"] + args,
+                cwd=resolved_path,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        # 1. Discover "others" -- modified or untracked files NOT in `files`.
+        files_set = {os.path.normpath(f) for f in files}
+
+        modified = _run_git(["diff", "--name-only"])
+        if modified.returncode != 0:
+            return f"Error: 'git diff --name-only' failed: {modified.stderr.strip() or modified.stdout.strip()}"
+
+        staged = _run_git(["diff", "--name-only", "--cached"])
+        if staged.returncode != 0:
+            return f"Error: 'git diff --name-only --cached' failed: {staged.stderr.strip() or staged.stdout.strip()}"
+
+        untracked = _run_git(["ls-files", "--others", "--exclude-standard"])
+        if untracked.returncode != 0:
+            return f"Error: 'git ls-files --others' failed: {untracked.stderr.strip() or untracked.stdout.strip()}"
+
+        candidate_paths: set[str] = set()
+        for src in (modified.stdout, staged.stdout, untracked.stdout):
+            for line in src.splitlines():
+                line = line.strip()
+                if line:
+                    candidate_paths.add(os.path.normpath(line))
+
+        others = sorted(candidate_paths - files_set)
+
+        stash_label = f"safe-commit-{session_id[:8] if session_id else 'anon'}"
+        stash_created = False
+
+        # 2. Stash "others" with explicit paths so our commit can't pick them up.
+        if others:
+            stash_args = [
+                "stash",
+                "push",
+                "-u",
+                "-m",
+                stash_label,
+                "--",
+            ] + others
+            stash_result = _run_git(stash_args)
+            if stash_result.returncode != 0:
+                err = stash_result.stderr.strip() or stash_result.stdout.strip()
+                return (
+                    f"Error: failed to stash other files before commit: {err}. "
+                    "No commit attempted."
+                )
+            stash_created = True
+
+        # 3. Add + commit our explicit files.
+        commit_sha: Optional[str] = None
+        commit_error: Optional[str] = None
+
+        try:
+            add_result = _run_git(["add", "--"] + files)
+            if add_result.returncode != 0:
+                commit_error = (
+                    f"git add failed: {add_result.stderr.strip() or add_result.stdout.strip()}"
+                )
+            else:
+                commit_result = _run_git(["commit", "-m", message])
+                if commit_result.returncode != 0:
+                    commit_error = (
+                        f"git commit failed: {commit_result.stderr.strip() or commit_result.stdout.strip()}"
+                    )
+                else:
+                    sha_result = _run_git(["rev-parse", "HEAD"])
+                    if sha_result.returncode == 0:
+                        commit_sha = sha_result.stdout.strip()[:12]
+        except Exception as e:
+            commit_error = f"unexpected error during commit: {e}"
+
+        # 4. Always try to restore the stash if we created one.
+        pop_status = "no stash"
+        if stash_created:
+            pop_result = _run_git(["stash", "pop"])
+            if pop_result.returncode != 0:
+                pop_err = pop_result.stderr.strip() or pop_result.stdout.strip()
+                pop_status = f"pop FAILED ({pop_err})"
+            else:
+                pop_status = "popped OK"
+
+        if commit_error:
+            return (
+                f"Error: {commit_error}; stashed {len(others)} other file(s); {pop_status}."
+            )
+
+        return (
+            f"commit {commit_sha or 'unknown'}; "
+            f"committed {len(files)} file(s); "
+            f"stashed {len(others)} other(s); {pop_status}."
+        )
 
     async def get_harness_timeline(
         feature_list_id: str,
@@ -2503,7 +2744,9 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         "report_gen": submit_completion,
         "report_eval": submit_evaluation,
         "get_report": get_report,
+        "list_reports": list_reports,
         "obs_query": query_observability,
+        "safe_commit": safe_commit,
         "fl_timeline": get_harness_timeline,
         "fl_delete": delete_feature_list,
         "del_report": delete_harness_report,

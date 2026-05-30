@@ -339,3 +339,147 @@ def test_pge_analytics_rejects_invalid_group_by():
     assert "Error" in result
     assert "group_by" in result
 
+
+# ── Sprint 1 / I1: get_report multi-key fallback + list_reports tool ──
+# get_report's server-side `by-session` route now falls back from session_id
+# to related_session_id when the primary lookup is empty. The Python tool
+# itself is unchanged at the wire — it still calls /reports/by-session/<id>
+# — but the test below pins that contract so a future refactor cannot silently
+# regress to "No reports found" when the Generator's app session ID is used to
+# fetch the Evaluator's report on it. list_reports calls the new
+# /reports/by-feature-list/<id> route and must forward the optional type
+# filter.
+
+
+def _run_get_report(session_id="app-gen-1", type=None, server_data=None):
+    """Invoke get_report with a mocked /reports/by-session route and capture the URL."""
+    tools = make_tools()
+    fake_resp = FakeResponse(200, {"data": server_data if server_data is not None else []})
+    captured = {}
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+
+            async def _get(url, params=None, headers=None, timeout=None):
+                captured["url"] = url
+                captured["params"] = params
+                return fake_resp
+
+            instance.get = AsyncMock(side_effect=_get)
+            kwargs = {"session_id": session_id}
+            if type is not None:
+                kwargs["type"] = type
+            return await tools["get_report"](**kwargs)
+
+    text = asyncio.run(_run())
+    return text, captured
+
+
+def test_get_report_falls_back_to_related_session_id():
+    """Server returns an Evaluator report keyed on related_session_id; tool must surface it.
+
+    The Python tool always calls /reports/by-session/<id>. The server-side
+    multi-key fallback (Sprint 1 / I1) is what makes the lookup succeed when
+    <id> is the Generator's app session ID and the matching row only carries
+    it in related_session_id. This test mocks the route as if the fallback
+    already kicked in, so a regression to "No reports found" or a route name
+    change becomes immediately visible.
+    """
+    server_data = [
+        {
+            "id": "rpt-eval-1",
+            "type": "evaluation",
+            "recommendation": "approve",
+            "createdAt": "2026-05-30T00:00:00.000Z",
+            "payload": {"overall": "pass"},
+        }
+    ]
+    text, captured = _run_get_report(
+        session_id="app-gen-1", type="evaluation", server_data=server_data
+    )
+    assert "by-session/app-gen-1" in captured["url"]
+    assert captured["params"] == {"type": "evaluation"}
+    assert "rpt-eval-1" in text
+    assert "approve" in text
+    assert "No reports found" not in text
+
+
+def _run_list_reports(feature_list_id="fl-test", type=None, server_data=None):
+    """Invoke list_reports with a mocked /reports/by-feature-list route and capture the URL."""
+    tools = make_tools()
+    fake_resp = FakeResponse(200, {"data": server_data if server_data is not None else []})
+    captured = {}
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+
+            async def _get(url, params=None, headers=None, timeout=None):
+                captured["url"] = url
+                captured["params"] = params
+                return fake_resp
+
+            instance.get = AsyncMock(side_effect=_get)
+            kwargs = {"feature_list_id": feature_list_id}
+            if type is not None:
+                kwargs["type"] = type
+            return await tools["list_reports"](**kwargs)
+
+    text = asyncio.run(_run())
+    return text, captured
+
+
+def test_list_reports_calls_by_feature_list_route():
+    """list_reports must hit /reports/by-feature-list/<fl-id> and render every report's id."""
+    server_data = [
+        {
+            "id": "rpt-gen-1",
+            "type": "completion",
+            "sessionId": "app-gen-1",
+            "createdAt": "2026-05-30T00:00:00.000Z",
+        },
+        {
+            "id": "rpt-eval-1",
+            "type": "evaluation",
+            "sessionId": "app-eval-1",
+            "relatedSessionId": "app-gen-1",
+            "recommendation": "approve",
+            "createdAt": "2026-05-30T00:01:00.000Z",
+        },
+    ]
+    text, captured = _run_list_reports(feature_list_id="fl-test", server_data=server_data)
+    assert "by-feature-list/fl-test" in captured["url"]
+    # No type filter passed => params dict empty (not None, not {"type": None})
+    assert captured["params"] == {}
+    assert "rpt-gen-1" in text
+    assert "rpt-eval-1" in text
+    assert "fl-test" in text
+    # Both roles' sessions surfaced so Planner can pick the right one
+    assert "app-eval-1" in text
+    assert "app-gen-1" in text
+
+
+def test_list_reports_passes_type_filter():
+    """type='evaluation' must be forwarded as a query param to the server route."""
+    server_data = [
+        {
+            "id": "rpt-eval-1",
+            "type": "evaluation",
+            "sessionId": "app-eval-1",
+            "recommendation": "approve",
+            "createdAt": "2026-05-30T00:00:00.000Z",
+        }
+    ]
+    text, captured = _run_list_reports(
+        feature_list_id="fl-test", type="evaluation", server_data=server_data
+    )
+    assert captured["params"] == {"type": "evaluation"}
+    assert "rpt-eval-1" in text
+
+
+def test_list_reports_empty_returns_no_reports_message():
+    """Empty data must render a clear 'no reports' line — not a stack trace."""
+    text, captured = _run_list_reports(feature_list_id="fl-empty", server_data=[])
+    assert "No reports found" in text
+    assert "fl-empty" in text
