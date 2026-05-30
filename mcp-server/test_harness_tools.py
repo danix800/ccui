@@ -731,3 +731,135 @@ def test_safe_commit_two_generators_alternating_simulated(tmp_path):
     assert log[0] == "feat(b): add b.py [F-B]"
     assert log[1] == "feat(a): add a.py [F-A]"
     assert log[2] == "seed"
+
+
+# ── Sprint 2 / I6: report_gen.payload.specDrift schema gate ──
+# Optional field. When present, must be a list of {specRef, impl, suggestion}
+# objects with non-empty string values. The field, when valid, is forwarded
+# unchanged in the POST body so the Evaluator's phase2 spec-drift check can
+# read it back via get_report.
+
+
+def _run_report_gen(payload, feature_list_id=None):
+    """Invoke report_gen (submit_completion) with mocked HTTP. Capture POST body."""
+    tools = make_tools()
+    captured = {}
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+
+            async def _get(url, params=None, headers=None, timeout=None):
+                # Session lookup, FL stats, and FL fetch — all return "no data"
+                # so the validate-then-submit path proceeds without blocking
+                # on pending items.
+                return FakeResponse(404, {"error": "not found"})
+
+            async def _post(url, json=None, headers=None, timeout=None):
+                if "/reports" in url:
+                    captured["report_url"] = url
+                    captured["report_body"] = json
+                    return FakeResponse(201, {"data": {"id": json.get("id")}})
+                # Metrics or events — accept silently.
+                return FakeResponse(201, {"data": {}})
+
+            instance.get = AsyncMock(side_effect=_get)
+            instance.post = AsyncMock(side_effect=_post)
+            kwargs = {"session_id": "app-gen-1", "payload": payload}
+            if feature_list_id is not None:
+                kwargs["feature_list_id"] = feature_list_id
+            return await tools["report_gen"](**kwargs)
+
+    text = asyncio.run(_run())
+    return text, captured
+
+
+def test_report_gen_accepts_payload_without_spec_drift():
+    """Omitting specDrift must succeed (backward compatibility)."""
+    payload = {"taskDescription": "did stuff", "status": "completed"}
+    text, captured = _run_report_gen(payload)
+    assert "Error" not in text
+    assert "Completion submitted" in text
+    # Field absent in => field absent out.
+    assert "specDrift" not in captured["report_body"]["payload"]
+
+
+def test_report_gen_accepts_well_formed_spec_drift_and_forwards_it():
+    """A valid specDrift list must pass schema gate and round-trip into the POST body."""
+    drift = [
+        {
+            "specRef": "docs/superpowers/specs/2026-05-30-pge-ux-sprint2-design.md#I6",
+            "impl": "Added optional payload.specDrift field with schema validation.",
+            "suggestion": "Spec should clarify that empty list is equivalent to omission.",
+        },
+        {
+            "specRef": "server/harness/roles/generator.md#mandatory-discipline",
+            "impl": "Inserted Rule 8 after Rule 7.",
+            "suggestion": "Spec should renumber discipline list to include Rule 8 explicitly.",
+        },
+    ]
+    payload = {
+        "taskDescription": "I6 spec drift",
+        "status": "completed",
+        "specDrift": drift,
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" not in text, text
+    assert "Completion submitted" in text
+    # The list must be forwarded verbatim — Evaluator reads it back via get_report.
+    forwarded = captured["report_body"]["payload"].get("specDrift")
+    assert forwarded == drift
+
+
+def test_report_gen_rejects_spec_drift_with_non_list_value():
+    """specDrift must be a list — passing a dict is a client-side error, no POST."""
+    payload = {"status": "completed", "specDrift": {"specRef": "x"}}
+    tools = make_tools()
+    posted = []
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+            instance.get = AsyncMock(return_value=FakeResponse(404, {}))
+
+            async def _post(url, json=None, headers=None, timeout=None):
+                posted.append(url)
+                return FakeResponse(201, {})
+
+            instance.post = AsyncMock(side_effect=_post)
+            return await tools["report_gen"](session_id="app-gen-1", payload=payload)
+
+    result = asyncio.run(_run())
+    assert "Error" in result
+    assert "specDrift" in result
+    assert "list" in result.lower()
+    # Schema gate must reject BEFORE any POST.
+    assert posted == []
+
+
+def test_report_gen_rejects_spec_drift_entry_missing_fields():
+    """Each specDrift entry must have non-empty specRef, impl, and suggestion strings."""
+    payload = {
+        "status": "completed",
+        "specDrift": [
+            {"specRef": "docs/spec.md#x", "impl": "did X"},  # missing suggestion
+        ],
+    }
+    text, _ = _run_report_gen(payload)
+    assert "Error" in text
+    assert "specDrift[0]" in text
+    assert "suggestion" in text
+
+
+def test_report_gen_rejects_spec_drift_entry_with_empty_string_field():
+    """Empty / whitespace-only strings are not acceptable specRef/impl/suggestion values."""
+    payload = {
+        "status": "completed",
+        "specDrift": [
+            {"specRef": "  ", "impl": "did X", "suggestion": "spec should say Y"},
+        ],
+    }
+    text, _ = _run_report_gen(payload)
+    assert "Error" in text
+    assert "specDrift[0]" in text
+    assert "specRef" in text

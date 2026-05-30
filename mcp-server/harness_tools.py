@@ -666,12 +666,55 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         session ID (the caller / report author).
         See module-level `SESSION_ID_GLOSSARY` for the full table.
 
+        **Optional `payload.specDrift` (Sprint 2 / I6)**: when the Generator
+        notices the spec and the implementation diverged, it must self-declare
+        the drift here. Schema (validated when present):
+
+            specDrift: list[
+                {
+                    "specRef": str,    # e.g. 'docs/.../spec.md#section'
+                    "impl": str,       # what I actually did
+                    "suggestion": str, # what the spec should say instead
+                }
+            ]
+
+        Omitting the field (or passing an empty list) is fine — the Evaluator's
+        phase2 spec-drift check will look for *undeclared* drift and only file
+        a `medium` / `spec_drift` issue against that.
+
         Args:
             session_id: **Generator's own app session ID** (caller / report author).
-            payload: {taskDescription, acceptanceCriteria, status, selfEvaluation, outputs, knownIssues}
+            payload: {taskDescription, acceptanceCriteria, status, selfEvaluation, outputs, knownIssues, specDrift?}
             feature_list_id: Optional associated feature list ID
         """
         try:
+            # Validate optional specDrift field (Sprint 2 / I6).
+            # Accepts: missing, None, or a list of {specRef, impl, suggestion}.
+            spec_drift = payload.get("specDrift") if isinstance(payload, dict) else None
+            if spec_drift is not None:
+                if not isinstance(spec_drift, list):
+                    return (
+                        "Error: payload.specDrift must be a list of "
+                        "{specRef, impl, suggestion} objects (or omitted)."
+                    )
+                for i, entry in enumerate(spec_drift):
+                    if not isinstance(entry, dict):
+                        return (
+                            f"Error: payload.specDrift[{i}] must be an object with "
+                            f"specRef/impl/suggestion, got {type(entry).__name__}."
+                        )
+                    missing = []
+                    for field in ("specRef", "impl", "suggestion"):
+                        value = entry.get(field)
+                        if not isinstance(value, str) or not value.strip():
+                            missing.append(field)
+                    if missing:
+                        return (
+                            f"Error: payload.specDrift[{i}] missing or empty fields: "
+                            f"{', '.join(missing)}. Each entry needs non-empty string "
+                            f"specRef ('path/to/spec.md#section'), impl, and suggestion."
+                        )
+
             feature_verification = None
             assigned_items: list[str] | None = None
 

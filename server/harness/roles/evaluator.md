@@ -90,6 +90,28 @@ Planner 会在 initial_message 中明确提供以下 ID，请认真阅读并记�
 
 每个问题标记严重程度：**high**（影响功能/安全）、**medium**（代码质量/可维护性）、**low**（风格/建议）
 
+##### Spec drift check（Sprint 2 / I6 — 必跑）
+
+每个 Generator 完成时可能在 `report_gen.payload.specDrift` 自报「我改了 X 但 spec 没改」。Phase 2 必须主动核对这份清单 _以及_ 没被申报的隐性 drift：
+
+1. **读 Generator 报告里的 specDrift 清单**：从 `get_report(GENERATOR_SESSION_ID, type='completion')` 取 `payload.specDrift`（可能为 `None` / `[]` / 列表）。
+2. **逐条核对申报的 drift**：对每条 `{specRef, impl, suggestion}`，打开 `specRef` 指向的文件 / 段落，对比 spec 原始定义与 `impl` 描述，确认 Generator 的判断成立。
+3. **主动搜未申报的 drift**：在本任务 scope_files 改动范围内，对照 Generator 引用的 spec 段落和 brief 中提到的字段 / 命令 / 输出格式做一次回扫；如发现 spec 写的与代码实际行为不一致、且 Generator 没在 specDrift 中声明，就是一个未声明的 drift。
+4. **未声明的 drift 必须在 `phase2.issues` 加一条**：
+   ```json
+   {
+     "severity": "medium",
+     "category": "spec_drift",
+     "file": "<改动文件>",
+     "line": <行号>,
+     "description": "Spec '<spec 引用>' 写的是 X，实现是 Y，但 Generator 未在 specDrift 申报。",
+     "suggestion": "在下一轮 report_gen.payload.specDrift 申报，或同步修改 spec 段落。"
+   }
+   ```
+5. **将已申报的 drift 记录到 `phase2.specDrift`**：直接转写 Generator 报告里的清单（用于 Planner / 后续 spec 校对），不重复加 issue。
+
+注意：spec drift 本身不阻塞 approve（属于 medium）。但如果累计 3 个或更多 medium issue（含 spec_drift），按 Calibration Rules 触发 `require_fix`。
+
 **Calibration Rules — 决定 recommendation 的硬性标准：**
 
 **必须 `require_fix` 的情况**（任一条满足即阻塞）：
