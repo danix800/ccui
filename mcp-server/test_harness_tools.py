@@ -1083,6 +1083,29 @@ def test_fl_create_auto_max_iterations_single_feature():
     assert body.get("maxIterations") == 3
 
 
+# ── Sprint 3 / F-I6+I7: fl_create accepts spec_ref → backend body has specRef ──
+
+
+def test_fl_create_accepts_spec_ref():
+    """spec_ref passthrough: kwarg must arrive as camelCase specRef in the body so
+    backend can persist feature_lists.spec_ref for `cmd_template='spec-drift'`."""
+    text, captured = _run_fl_create(
+        spec_ref="docs/superpowers/specs/2026-05-30-pge-ux-sprint3-design.md",
+    )
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    assert body.get("specRef", "").endswith("sprint3-design.md")
+
+
+def test_fl_create_default_omits_spec_ref():
+    """Default: spec_ref kwarg omitted ⇒ backend body must NOT include specRef field
+    (back-compat with FLs that don't reference a spec)."""
+    text, captured = _run_fl_create()
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    assert "specRef" not in body
+
+
 # ── Sprint 2 / F-I7: fl_create criterion cmd/diff_filter + fl_validate tool ──
 
 

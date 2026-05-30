@@ -85,6 +85,7 @@ for (const { column, type } of [
   { column: 'validation_criteria', type: 'TEXT DEFAULT NULL' },
   { column: 'max_iterations', type: 'INTEGER DEFAULT 3' },
   { column: 'auto_dispatch_notify', type: 'INTEGER DEFAULT 1' },
+  { column: 'spec_ref', type: 'TEXT DEFAULT NULL' },
 ]) {
   try {
     db.prepare(`ALTER TABLE feature_lists ADD COLUMN ${column} ${type}`).run();
@@ -213,6 +214,7 @@ interface FeatureListRow {
   validation_criteria: string | null;
   max_iterations: number | null;
   auto_dispatch_notify: number | null;
+  spec_ref: string | null;
   created_at: string;
 }
 
@@ -468,6 +470,7 @@ export interface CreateFeatureListInput {
   validationCriteria?: Criterion[];
   maxIterations?: number;
   autoDispatchNotify?: boolean;
+  specRef?: string | null;
   features: Array<{
     name: string;
     description?: string;
@@ -499,6 +502,7 @@ export const harnessDb = {
       validationCriteria,
       maxIterations,
       autoDispatchNotify,
+      specRef = null,
       features,
     } = input;
 
@@ -540,7 +544,7 @@ export const harnessDb = {
     }
 
     const insertList = db.prepare(
-      'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files, validation_criteria, max_iterations, auto_dispatch_notify) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files, validation_criteria, max_iterations, auto_dispatch_notify, spec_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     const insertItem = db.prepare(
       'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria, brief, scope_files, assigned_session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
@@ -558,7 +562,8 @@ export const harnessDb = {
         scopeFilesJson,
         criteriaJson,
         maxIter,
-        autoDispatchNotifyInt
+        autoDispatchNotifyInt,
+        specRef
       );
       const items: FeatureItem[] = [];
       for (let i = 0; i < features.length; i++) {
@@ -634,7 +639,10 @@ export const harnessDb = {
       maxIterations: maxIter,
       createdAt: new Date().toISOString(),
       items,
-    };
+      // F-I6+I7: specRef is sidecar-attached (not in shared FeatureList type).
+      // fl_validate reads it via (fl as FeatureList & { specRef?: string | null }).specRef.
+      ...(specRef !== undefined ? { specRef } : {}),
+    } as FeatureList;
   },
 
   getFeatureList(listId: string, statusFilter?: FeatureStatus): FeatureList | undefined {
@@ -671,7 +679,9 @@ export const harnessDb = {
       maxIterations: listRow.max_iterations ?? 3,
       createdAt: listRow.created_at,
       items: itemRows.map(toFeatureItem),
-    };
+      // F-I6+I7: sidecar specRef so fl_validate(cmd_template='spec-drift') can locate the spec.
+      ...(listRow.spec_ref ? { specRef: listRow.spec_ref } : {}),
+    } as FeatureList;
   },
 
   getFeatureListBySession(sessionId: string): FeatureList | undefined {

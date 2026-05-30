@@ -436,6 +436,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         validation_criteria: Optional[list[dict]] = None,
         max_iterations: Optional[int] = None,
         auto_dispatch_notify: Optional[bool] = None,
+        spec_ref: Optional[str] = None,
     ) -> str:
         """
         Create a feature list to track implementation progress.
@@ -465,6 +466,11 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 notified via send_msg the moment a dependent feature item
                 becomes dispatchable after this FL's evaluation is approved.
                 Set False to opt out (useful for degenerate test cases).
+            spec_ref: Optional path (relative to project root) to a spec
+                document this FL implements (e.g.
+                'docs/superpowers/specs/2026-05-30-foo.md#section-3'). When
+                set, `fl_validate` can dispatch the `cmd_template='spec-drift'`
+                built-in detector against it (Sprint 3 F-I6+I7).
         """
         try:
             resolved_session = _resolve_session_alias(
@@ -535,6 +541,9 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 body["maxIterations"] = max(3, len(features) + 2)
             if auto_dispatch_notify is not None:
                 body["autoDispatchNotify"] = auto_dispatch_notify
+            if spec_ref is not None:
+                # F-I6+I7: pass through to feature_lists.spec_ref column.
+                body["specRef"] = spec_ref
             async with httpx.AsyncClient() as client:
                 response = await client.post(
                     f"{claude_code_ui_url}/api/internal/harness/feature-lists",

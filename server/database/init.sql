@@ -337,6 +337,7 @@ CREATE TABLE IF NOT EXISTS feature_lists (
     validation_criteria TEXT DEFAULT NULL,
     max_iterations INTEGER DEFAULT 3,
     auto_dispatch_notify INTEGER DEFAULT 1,
+    spec_ref TEXT DEFAULT NULL,
     deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

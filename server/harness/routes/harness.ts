@@ -473,6 +473,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           validationCriteria,
           maxIterations,
           autoDispatchNotify,
+          specRef,
         } = req.body;
         if (!id || !sessionId || !name || !features || !Array.isArray(features)) {
           return res
@@ -498,6 +499,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           validationCriteria,
           maxIterations,
           autoDispatchNotify,
+          specRef,
           features,
         });
         res.status(201).json({ success: true, data: list });
@@ -614,7 +616,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     '/harness/feature-lists/:id/validate',
     localhostOnly,
     express.json(),
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       try {
         const { id } = req.params;
         const fl = harnessDb.getFeatureList(id);
@@ -630,6 +632,51 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
 
         const results: CriterionRunResult[] = [];
         for (const raw of criteria) {
+          // F-I6+I7: dispatch cmd_template='spec-drift' before falling back to runCriterion.
+          // `cmd_template` is passed verbatim from harness_tools.py (snake_case preserved
+          // for unknown keys), so it arrives on the criterion object as `cmd_template`.
+          const cmdTemplate = (raw as Criterion & { cmd_template?: string }).cmd_template;
+          if (cmdTemplate === 'spec-drift') {
+            const flWithSpecRef = fl as typeof fl & { specRef?: string | null };
+            const specRef = flWithSpecRef.specRef ?? null;
+            if (!specRef) {
+              results.push({
+                criterionId: raw.id,
+                type: 'automated',
+                status: 'skip',
+                evidence: 'no spec_ref set on FL — cmd_template=spec-drift requires it',
+                durationMs: 0,
+              });
+              continue;
+            }
+            const startTs = Date.now();
+            try {
+              const { detectSpecDrift } = await import('@server/harness/spec-drift');
+              const drifts = await detectSpecDrift({
+                workdir: projectPath,
+                specRef,
+                sinceRef: 'main',
+              });
+              results.push({
+                criterionId: raw.id,
+                type: 'automated',
+                status: drifts.length === 0 ? 'pass' : 'fail',
+                evidence:
+                  drifts.length === 0 ? 'no drift detected' : JSON.stringify(drifts, null, 2),
+                durationMs: Date.now() - startTs,
+              });
+            } catch (e) {
+              results.push({
+                criterionId: raw.id,
+                type: 'automated',
+                status: 'fail',
+                evidence: `spec-drift detector threw: ${(e as Error).message}`,
+                durationMs: Date.now() - startTs,
+              });
+            }
+            continue;
+          }
+
           const enriched: Criterion & { _scopeFiles?: string[] | null } = {
             ...raw,
             _scopeFiles: fl.scopeFiles ?? null,
