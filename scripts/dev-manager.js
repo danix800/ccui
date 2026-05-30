@@ -382,11 +382,19 @@ async function start({ prod = false } = {}) {
   }
 
   // Capture git commit at startup for drift detection
+  // PGE F-I4: also expose `headCommit` and `headCommitAt` so harness handlers
+  // can flag dev-server-vs-source drift in Evaluator audit issues.
   let startCommitSha = 'unknown';
+  let headCommitAt = null;
   try {
     startCommitSha = execSync('git rev-parse --short=7 HEAD', { encoding: 'utf-8' }).trim();
   } catch {
     // Git not available or not a git repo
+  }
+  try {
+    headCommitAt = execSync('git show -s --format=%cI HEAD', { encoding: 'utf-8' }).trim();
+  } catch {
+    headCommitAt = null;
   }
 
   // Write state file
@@ -399,6 +407,8 @@ async function start({ prod = false } = {}) {
       command: prod ? 'npm run start' : 'npm run dev',
       mode,
       commitSha: startCommitSha,
+      headCommit: startCommitSha,
+      headCommitAt,
       log: path.join(PROJECT_ROOT, '.claude-code-ui', 'server.log'),
     },
     env: {

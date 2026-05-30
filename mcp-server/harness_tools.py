@@ -2662,6 +2662,70 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         except Exception as e:
             return f"Error: {str(e)}"
 
+    async def get_dev_server_info(
+        project_path: Optional[str] = None,
+        feature_list_id: Optional[str] = None,
+    ) -> str:
+        """
+        Inspect the running dev server's commit vs the worktree's current HEAD.
+
+        PGE F-I4: surface "dev server is behind committed source" drift so
+        Planners and Evaluators can spot stale live-HTTP verifications without
+        restarting the dev server. Wraps GET /harness/dev-server-info, which
+        reads `.claude-code-ui/dev-server.json` for the project's `headCommit`
+        and compares it to `git rev-parse --short=7 HEAD` in the worktree.
+
+        Pass `feature_list_id` to look up the FL's stored `projectPath`
+        automatically — this is the path Evaluators should use so the dev
+        server checked matches the FL being reviewed. Pass `project_path`
+        directly to override (useful for ad-hoc inspection).
+
+        Args:
+            project_path: Optional worktree path (overrides FL lookup).
+            feature_list_id: Optional FL ID; resolves to the FL's projectPath.
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                params: dict[str, str] = {}
+                if project_path:
+                    params["project_path"] = project_path
+                if feature_list_id:
+                    params["feature_list_id"] = feature_list_id
+                resp = await client.get(
+                    f"{claude_code_ui_url}/api/internal/harness/dev-server-info",
+                    params=params,
+                    headers=get_headers(),
+                    timeout=10.0,
+                )
+                if resp.status_code != 200:
+                    return f"Error: HTTP {resp.status_code} - {resp.text}"
+                data = resp.json().get("data", {})
+                if not data.get("serverRunning"):
+                    return (
+                        f"No dev server state found for {data.get('projectPath', '?')} "
+                        "(.claude-code-ui/dev-server.json absent or unreadable)."
+                    )
+                server_commit = data.get("serverCommit") or "unknown"
+                branch_head = data.get("branchHead") or "unknown"
+                commits_behind = data.get("commitsBehind")
+                if commits_behind is None:
+                    drift = "drift unknown (could not derive commit distance)"
+                elif commits_behind == 0:
+                    drift = "in sync"
+                else:
+                    drift = (
+                        f"{commits_behind} commits behind — live HTTP verifications "
+                        "may not reflect committed source"
+                    )
+                return (
+                    f"Project: {data.get('projectPath', '?')}\n"
+                    f"Dev server commit: {server_commit}\n"
+                    f"Branch HEAD: {branch_head}\n"
+                    f"Drift: {drift}"
+                )
+        except Exception as e:
+            return f"Error: {str(e)}"
+
     async def get_pge_analytics(
         project_path: Optional[str] = None,
         date_from: Optional[str] = None,
@@ -2803,6 +2867,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         "new_evaluator": create_evaluator,
         "new_validator": create_validator,
         "report_validation": submit_validation,
+        "dev_server_info": get_dev_server_info,
         "pge_summary": get_pge_summary,
         "pge_analytics": get_pge_analytics,
     }

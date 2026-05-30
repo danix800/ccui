@@ -1,3 +1,7 @@
+import { execFileSync } from 'child_process';
+import fs from 'fs';
+import path from 'path';
+
 import express from 'express';
 
 import { appSessionDb } from '@server/database/app-sessions';
@@ -51,6 +55,90 @@ const VALID_ANALYTICS_GROUP_BY = new Set<HarnessAnalyticsGroupBy>(['session', 'd
 
 interface HarnessDependencies {
   localhostOnly: (req: Request, res: Response, next: NextFunction) => void;
+}
+
+/**
+ * PGE F-I4: compare dev server's running commit against a worktree's current
+ * HEAD. Used both by GET /harness/dev-server-info and by the Evaluator
+ * stale-source audit issue injected in POST /harness/reports.
+ *
+ * Returns null if dev-server.json is missing for the worktree (no running dev
+ * server to compare against) — callers treat this as "drift unknown, do not
+ * inject an audit issue". Returns commitsBehind=0 when the commits match;
+ * commitsBehind=null when the count cannot be derived (e.g. server commit is
+ * unreachable from HEAD because the user force-rebased).
+ */
+function readDevServerDrift(projectPath: string | null | undefined): {
+  serverCommit: string | null;
+  branchHead: string | null;
+  commitsBehind: number | null;
+  projectPath: string;
+} | null {
+  const resolvedPath = (projectPath && projectPath.trim()) || process.cwd();
+  const stateFile = path.join(resolvedPath, '.claude-code-ui', 'dev-server.json');
+  if (!fs.existsSync(stateFile)) {
+    return null;
+  }
+
+  let serverCommit: string | null = null;
+  try {
+    const raw = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as {
+      server?: { headCommit?: string | null; commitSha?: string | null };
+    };
+    serverCommit = raw.server?.headCommit ?? raw.server?.commitSha ?? null;
+    if (typeof serverCommit === 'string') {
+      serverCommit = serverCommit.trim() || null;
+    }
+  } catch {
+    serverCommit = null;
+  }
+
+  const gitEnv: NodeJS.ProcessEnv = { ...process.env };
+  // git env vars from a caller (e.g. husky pre-commit) would override `cwd`
+  // and return the outer repo's HEAD instead of the worktree's. Strip them.
+  delete gitEnv.GIT_DIR;
+  delete gitEnv.GIT_WORK_TREE;
+  delete gitEnv.GIT_INDEX_FILE;
+  delete gitEnv.GIT_OBJECT_DIRECTORY;
+  delete gitEnv.GIT_COMMON_DIR;
+  gitEnv.GIT_OPTIONAL_LOCKS = '0';
+  let branchHead: string | null = null;
+  try {
+    branchHead = execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+      cwd: resolvedPath,
+      encoding: 'utf-8',
+      env: gitEnv,
+    }).trim();
+  } catch {
+    branchHead = null;
+  }
+
+  let commitsBehind: number | null = null;
+  if (serverCommit && branchHead) {
+    if (serverCommit === branchHead) {
+      commitsBehind = 0;
+    } else {
+      try {
+        const range = `${serverCommit}..HEAD`;
+        const out = execFileSync('git', ['rev-list', '--count', range], {
+          cwd: resolvedPath,
+          encoding: 'utf-8',
+          env: gitEnv,
+        }).trim();
+        const n = Number.parseInt(out, 10);
+        commitsBehind = Number.isFinite(n) ? n : null;
+      } catch {
+        commitsBehind = null;
+      }
+    }
+  }
+
+  return {
+    serverCommit,
+    branchHead,
+    commitsBehind,
+    projectPath: resolvedPath,
+  };
 }
 
 export default function createHarnessRouter(dependencies: HarnessDependencies): Router {
@@ -552,7 +640,45 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         type === 'completion'
           ? normalizeCompletionPayload(payload as Record<string, unknown>)
           : payload;
-      const report = harnessDb.createReport(id, sessionId, type, normalizedPayload, {
+      // PGE F-I4: inject stale-server audit issue into evaluation phase2 when
+      // the dev server is running on an older commit than the FL's worktree
+      // HEAD. Non-blocking; the Evaluator still owns the recommendation.
+      let payloadToStore = normalizedPayload as Record<string, unknown>;
+      if (type === 'evaluation' && featureListId) {
+        try {
+          const fl = harnessDb.getFeatureList(featureListId);
+          const flProjectPath =
+            fl && typeof (fl as { projectPath?: string }).projectPath === 'string'
+              ? (fl as { projectPath?: string }).projectPath
+              : null;
+          const drift = readDevServerDrift(flProjectPath);
+          if (drift && typeof drift.commitsBehind === 'number' && drift.commitsBehind > 0) {
+            const cloned: Record<string, unknown> = {
+              ...(payloadToStore as Record<string, unknown>),
+            };
+            const phase2Raw = cloned.phase2;
+            const phase2: Record<string, unknown> =
+              phase2Raw && typeof phase2Raw === 'object' && !Array.isArray(phase2Raw)
+                ? { ...(phase2Raw as Record<string, unknown>) }
+                : {};
+            const existingIssues = Array.isArray(phase2.issues) ? (phase2.issues as unknown[]) : [];
+            const auditIssue = {
+              severity: 'info',
+              category: 'audit',
+              message: `dev server is ${drift.commitsBehind} commits behind; live HTTP verifications may not reflect committed source`,
+              serverCommit: drift.serverCommit,
+              branchHead: drift.branchHead,
+              commitsBehind: drift.commitsBehind,
+            };
+            phase2.issues = [...existingIssues, auditIssue];
+            cloned.phase2 = phase2;
+            payloadToStore = cloned;
+          }
+        } catch (driftErr) {
+          log.warn('dev server drift check failed', { driftErr });
+        }
+      }
+      const report = harnessDb.createReport(id, sessionId, type, payloadToStore, {
         relatedSessionId,
         featureListId,
         recommendation,
@@ -684,6 +810,54 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
   );
 
   // ── Observability ──
+
+  // GET /harness/dev-server-info
+  // PGE F-I4: expose the dev server's running commit, the worktree's current
+  // HEAD, and the commit drift between them. Used by the `dev_server_info` MCP
+  // tool so Planners can spot stale dev-server-vs-source state without
+  // restarting the server. Accepts an optional ?project_path= to inspect a
+  // specific worktree; defaults to the server's own cwd. Also accepts an
+  // optional ?feature_list_id= to look up the worktree via the FL's stored
+  // projectPath (preferred for Evaluator audits).
+  router.get('/harness/dev-server-info', localhostOnly, (req: Request, res: Response) => {
+    try {
+      const queryPath = req.query.project_path as string | undefined;
+      const flId = req.query.feature_list_id as string | undefined;
+      let projectPath = queryPath || undefined;
+      if (!projectPath && flId) {
+        const fl = harnessDb.getFeatureList(flId);
+        if (fl && typeof (fl as { projectPath?: string }).projectPath === 'string') {
+          projectPath = (fl as { projectPath?: string }).projectPath;
+        }
+      }
+      const drift = readDevServerDrift(projectPath ?? null);
+      if (!drift) {
+        return res.json({
+          success: true,
+          data: {
+            serverRunning: false,
+            projectPath: projectPath ?? process.cwd(),
+            serverCommit: null,
+            branchHead: null,
+            commitsBehind: null,
+          },
+        });
+      }
+      res.json({
+        success: true,
+        data: {
+          serverRunning: true,
+          projectPath: drift.projectPath,
+          serverCommit: drift.serverCommit,
+          branchHead: drift.branchHead,
+          commitsBehind: drift.commitsBehind,
+        },
+      });
+    } catch (error) {
+      log.error('get dev-server-info error', { err: error });
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
 
   // POST /harness/observability/query
   router.post(
