@@ -422,7 +422,23 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             if scope_files is not None:
                 body["scopeFiles"] = scope_files
             if validation_criteria is not None:
-                body["validationCriteria"] = validation_criteria
+                # PGE F-I7: accept optional cmd / diff_filter on each criterion.
+                # Convert snake_case to camelCase so the TypeScript backend can
+                # read it back via the same Criterion shape that fl_validate
+                # dispatches on.
+                converted_criteria: list[dict] = []
+                for raw in validation_criteria:
+                    if not isinstance(raw, dict):
+                        converted_criteria.append(raw)
+                        continue
+                    cc: dict = {}
+                    for key, value in raw.items():
+                        if key == "diff_filter":
+                            cc["diffFilter"] = value
+                        else:
+                            cc[key] = value
+                    converted_criteria.append(cc)
+                body["validationCriteria"] = converted_criteria
             if max_iterations is not None:
                 body["maxIterations"] = max_iterations
             if auto_dispatch_notify is not None:
@@ -1194,6 +1210,92 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         lines.append(f"  Related session: {rpt['relatedSessionId']}")
                     lines.append(f"  Created: {rpt.get('createdAt', 'unknown')}")
                     lines.append("")
+                return "\n".join(lines)
+        except Exception as e:
+            return f"Error: {str(e)}"
+
+    async def validate_feature_list_criteria(
+        feature_list_id: str,
+        project_path: Optional[str] = None,
+    ) -> str:
+        """
+        PGE F-I7: execute the FL's validation_criteria (vc-*) and return per-criterion results.
+
+        Each criterion is dispatched by type:
+          - automated + cmd: run as `bash -c <cmd>` inside the FL's projectPath
+            with a 5-minute timeout. Exit code 0 → pass; anything else → fail.
+          - automated + diff_filter='scope_files': expand to
+            `git diff <merge-base main HEAD>..HEAD --name-only` and assert
+            every changed file ∈ FL.scope_files. Any file outside that set →
+            fail; if no scope_files are defined → skip.
+          - behavioral: skip (Planner / human reviewer must judge).
+          - automated without cmd or diff_filter: skip.
+
+        Args:
+            feature_list_id: The FL whose validation criteria should be run.
+            project_path: Optional override for the worktree to run criteria
+                in. Defaults to the FL's stored projectPath.
+
+        Returns:
+            A human-readable table with per-criterion status and a summary
+            line (pass / fail / skip / total).
+        """
+        try:
+            body: dict = {}
+            if project_path:
+                body["projectPath"] = project_path
+            async with httpx.AsyncClient() as client:
+                resp = await client.post(
+                    f"{claude_code_ui_url}/api/internal/harness/feature-lists/{feature_list_id}/validate",
+                    json=body,
+                    headers=get_headers(),
+                    timeout=10 * 60.0,  # generous — sandboxed cmd caps at 5min each
+                )
+                if resp.status_code == 404:
+                    return f"Error: feature list '{feature_list_id}' not found."
+                if resp.status_code != 200:
+                    return f"Error: HTTP {resp.status_code} - {resp.text}"
+
+                data = resp.json().get("data", {})
+                results = data.get("results", []) or []
+                summary = data.get("summary", {}) or {}
+                resolved_path = data.get("projectPath", "?")
+
+                if not results:
+                    return (
+                        f"Validation report for {feature_list_id} (worktree: {resolved_path})\n"
+                        "No validation_criteria defined — nothing to execute."
+                    )
+
+                lines = [
+                    f"Validation report for {feature_list_id} (worktree: {resolved_path})",
+                    "",
+                ]
+                for r in results:
+                    cid = r.get("criterionId", "?")
+                    status = r.get("status", "?")
+                    duration = r.get("durationMs", 0)
+                    rtype = r.get("type", "unknown")
+                    marker = {"pass": "✓", "fail": "✗", "skip": "−"}.get(
+                        status, "?"
+                    )
+                    lines.append(f"  {marker} [{cid}] type={rtype} status={status} ({duration} ms)")
+                    evidence = (r.get("evidence") or "").strip()
+                    if evidence:
+                        for ev_line in evidence.splitlines()[:8]:
+                            lines.append(f"      {ev_line}")
+                        if len(evidence.splitlines()) > 8:
+                            lines.append(
+                                f"      … (+{len(evidence.splitlines()) - 8} more evidence lines)"
+                            )
+                    lines.append("")
+
+                lines.append(
+                    f"Summary: {summary.get('pass', 0)} pass, "
+                    f"{summary.get('fail', 0)} fail, "
+                    f"{summary.get('skip', 0)} skip "
+                    f"(total {summary.get('total', len(results))})"
+                )
                 return "\n".join(lines)
         except Exception as e:
             return f"Error: {str(e)}"
@@ -2855,6 +2957,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         "fl_get": get_feature_list,
         "fl_stats": get_feature_stats,
         "fl_add_criteria": add_criteria,
+        "fl_validate": validate_feature_list_criteria,
         "report_gen": submit_completion,
         "report_eval": submit_evaluation,
         "get_report": get_report,

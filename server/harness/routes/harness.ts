@@ -1,4 +1,4 @@
-import { execFileSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
@@ -10,6 +10,8 @@ import { queryObservability } from '@server/harness/observability/query-router';
 import { createLogger } from '@server/utils/logger';
 
 import type {
+  Criterion,
+  CriterionRunResult,
   DependencyEntityType,
   FeatureStatus,
   HarnessAnalyticsGroupBy,
@@ -238,6 +240,213 @@ export async function notifyPlannerOfUnblockedItems(featureListId: string): Prom
   }
 }
 
+/**
+ * PGE F-I7: scrubbed git env for sandboxed subprocesses.
+ *
+ * Strips the inherited GIT_DIR / GIT_WORK_TREE / GIT_INDEX_FILE etc. that
+ * husky/lint-staged set in pre-commit hook contexts (and that test fixtures
+ * spawned inside the outer repo would inherit). Without scrubbing, every
+ * `git diff` we run from a tmpdir fixture would resolve against the outer
+ * repo, producing wildly wrong results — and on F-I4 it once stomped on the
+ * outer repo's README. See harness-dev-server-stale.test.ts for the original
+ * incident.
+ */
+function scrubbedGitEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  delete env.GIT_DIR;
+  delete env.GIT_WORK_TREE;
+  delete env.GIT_INDEX_FILE;
+  delete env.GIT_OBJECT_DIRECTORY;
+  delete env.GIT_COMMON_DIR;
+  env.GIT_OPTIONAL_LOCKS = '0';
+  return env;
+}
+
+/**
+ * PGE F-I7: execute a `vc-*` validation criterion in the FL worktree.
+ *
+ * Per spec §I7, each criterion is dispatched by type:
+ *   - automated + cmd: run `cmd` via `bash -c` inside the worktree with a
+ *     5-minute timeout. Exit code 0 → pass; anything else → fail. We do NOT
+ *     attempt to namespace the filesystem (no firejail/bubblewrap — those
+ *     aren't reliably present on macOS dev boxes), but we DO scrub the git
+ *     env so a fixture run can't escape into the outer repo.
+ *   - automated + diff_filter='scope_files': expand to
+ *     `git diff <merge_base>..HEAD --name-only` and check that every changed
+ *     file is in FL.scopeFiles. Any file outside that set → fail.
+ *   - behavioral (no executable hook): skip — Planner / human reviewer must
+ *     judge.
+ *   - automated without cmd or diff_filter: skip (no executable definition).
+ *
+ * Returns a `CriterionRunResult` with status/evidence/durationMs. Never
+ * throws — execution errors are surfaced as `status='fail'` with the error
+ * captured in `evidence`. Output is truncated to ~2KB so a chatty test
+ * runner can't blow up the response body.
+ */
+function runCriterion(criterion: Criterion, projectPath: string): CriterionRunResult {
+  const startedAt = Date.now();
+  const declaredType = criterion.type ?? 'unknown';
+
+  const finish = (
+    status: CriterionRunResult['status'],
+    evidence: string,
+    type?: CriterionRunResult['type']
+  ): CriterionRunResult => {
+    const trimmed = evidence.length > 2048 ? `${evidence.slice(0, 2048)}…[truncated]` : evidence;
+    return {
+      criterionId: criterion.id,
+      type: type ?? declaredType,
+      status,
+      evidence: trimmed,
+      durationMs: Date.now() - startedAt,
+    };
+  };
+
+  if (declaredType === 'behavioral') {
+    return finish('skip', 'behavioral criterion — human / Planner review required', 'behavioral');
+  }
+
+  if (criterion.cmd && typeof criterion.cmd === 'string' && criterion.cmd.trim()) {
+    try {
+      const result = spawnSync('bash', ['-c', criterion.cmd], {
+        cwd: projectPath,
+        env: scrubbedGitEnv(),
+        encoding: 'utf-8',
+        timeout: 5 * 60 * 1000,
+        maxBuffer: 4 * 1024 * 1024,
+      });
+      if (result.error && (result.error as NodeJS.ErrnoException).code === 'ETIMEDOUT') {
+        return finish('fail', `cmd timed out after 5 minutes: ${criterion.cmd}`, 'automated');
+      }
+      if (result.error) {
+        return finish('fail', `cmd spawn failed: ${(result.error as Error).message}`, 'automated');
+      }
+      const exitCode = result.status ?? -1;
+      const stdoutPart = (result.stdout || '').toString();
+      const stderrPart = (result.stderr || '').toString();
+      const evidence =
+        `exit=${exitCode}\n` +
+        `cmd: ${criterion.cmd}\n` +
+        (stdoutPart ? `--- stdout ---\n${stdoutPart}\n` : '') +
+        (stderrPart ? `--- stderr ---\n${stderrPart}\n` : '');
+      return finish(exitCode === 0 ? 'pass' : 'fail', evidence.trim(), 'automated');
+    } catch (err) {
+      return finish('fail', `cmd execution threw: ${(err as Error).message}`, 'automated');
+    }
+  }
+
+  if (
+    criterion.diffFilter &&
+    typeof criterion.diffFilter === 'string' &&
+    criterion.diffFilter.trim()
+  ) {
+    return runDiffFilterCriterion(criterion, projectPath, finish);
+  }
+
+  return finish(
+    'skip',
+    'automated criterion missing both `cmd` and `diffFilter` — nothing to execute',
+    declaredType === 'automated' ? 'automated' : declaredType
+  );
+}
+
+/**
+ * PGE F-I7 helper: evaluate the `diff_filter` family of criteria.
+ *
+ * The only built-in filter in this sprint is `scope_files`. It computes
+ * `git merge-base main HEAD` then `git diff <merge_base>..HEAD --name-only`
+ * and asserts every changed file ∈ FL.scopeFiles. The FL's scope_files are
+ * fetched from the route layer and stashed onto the criterion via a sidecar
+ * property `_scopeFiles` (assigned by the route before calling runCriterion).
+ *
+ * `scopeFiles=null|[]` is treated as "no boundary defined" — pass with a
+ * skip-like evidence message rather than fail, because a no-scope FL has
+ * nothing to compare against.
+ */
+function runDiffFilterCriterion(
+  criterion: Criterion & { _scopeFiles?: string[] | null },
+  projectPath: string,
+  finish: (
+    status: CriterionRunResult['status'],
+    evidence: string,
+    type?: CriterionRunResult['type']
+  ) => CriterionRunResult
+): CriterionRunResult {
+  const filter = criterion.diffFilter ?? '';
+  if (filter !== 'scope_files') {
+    return finish(
+      'skip',
+      `unknown diff_filter '${filter}' (only 'scope_files' is implemented in this sprint)`,
+      'automated'
+    );
+  }
+
+  const scopeFiles = criterion._scopeFiles ?? null;
+  if (!scopeFiles || scopeFiles.length === 0) {
+    return finish(
+      'skip',
+      'diff_filter=scope_files: FL has no scope_files defined — nothing to compare against',
+      'automated'
+    );
+  }
+
+  const env = scrubbedGitEnv();
+
+  let mergeBase: string;
+  try {
+    mergeBase = execFileSync('git', ['merge-base', 'main', 'HEAD'], {
+      cwd: projectPath,
+      env,
+      encoding: 'utf-8',
+    }).trim();
+  } catch (err) {
+    return finish(
+      'fail',
+      `diff_filter=scope_files: git merge-base main HEAD failed: ${(err as Error).message}`,
+      'automated'
+    );
+  }
+
+  let diffOutput: string;
+  try {
+    diffOutput = execFileSync('git', ['diff', `${mergeBase}..HEAD`, '--name-only'], {
+      cwd: projectPath,
+      env,
+      encoding: 'utf-8',
+    });
+  } catch (err) {
+    return finish(
+      'fail',
+      `diff_filter=scope_files: git diff failed: ${(err as Error).message}`,
+      'automated'
+    );
+  }
+
+  const changed = diffOutput
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  const allowed = new Set(scopeFiles.map((p) => path.posix.normalize(p.replace(/\\/g, '/'))));
+  const outOfScope = changed.filter(
+    (file) => !allowed.has(path.posix.normalize(file.replace(/\\/g, '/')))
+  );
+
+  if (outOfScope.length === 0) {
+    const evidence =
+      `merge_base=${mergeBase}\n` +
+      `changed files: ${changed.length}\n` +
+      (changed.length > 0 ? changed.map((f) => `  + ${f}`).join('\n') : '  (none)');
+    return finish('pass', evidence.trim(), 'automated');
+  }
+
+  const evidence =
+    `merge_base=${mergeBase}\n` +
+    `changed files: ${changed.length}\n` +
+    `out-of-scope files: ${outOfScope.length}\n` +
+    outOfScope.map((f) => `  ✗ ${f}`).join('\n');
+  return finish('fail', evidence.trim(), 'automated');
+}
+
 export default function createHarnessRouter(dependencies: HarnessDependencies): Router {
   const { localhostOnly } = dependencies;
   const router = express.Router();
@@ -387,6 +596,64 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         }
         log.error('add criteria error', { err: error });
         res.status(500).json({ error: msg });
+      }
+    }
+  );
+
+  // POST /harness/feature-lists/:id/validate — PGE F-I7: run vc-* criteria.
+  // Iterates the FL's validationCriteria and dispatches each by type:
+  //   automated + cmd        → sandboxed shell command (5-min timeout)
+  //   automated + diffFilter → built-in diff-based check (scope_files)
+  //   behavioral             → skip (human / Planner review)
+  //   automated, neither     → skip with a "nothing to execute" evidence line
+  // Body (optional):
+  //   projectPath: override the FL's stored projectPath for the run
+  // Returns:
+  //   { results: CriterionRunResult[], summary: { pass, fail, skip, total } }
+  router.post(
+    '/harness/feature-lists/:id/validate',
+    localhostOnly,
+    express.json(),
+    (req: Request, res: Response) => {
+      try {
+        const { id } = req.params;
+        const fl = harnessDb.getFeatureList(id);
+        if (!fl) {
+          return res.status(404).json({ error: `Feature list "${id}" not found` });
+        }
+        const criteria = fl.validationCriteria ?? [];
+        const overridePath =
+          typeof req.body?.projectPath === 'string' && req.body.projectPath.trim()
+            ? req.body.projectPath.trim()
+            : null;
+        const projectPath = overridePath || fl.projectPath || process.cwd();
+
+        const results: CriterionRunResult[] = [];
+        for (const raw of criteria) {
+          const enriched: Criterion & { _scopeFiles?: string[] | null } = {
+            ...raw,
+            _scopeFiles: fl.scopeFiles ?? null,
+          };
+          results.push(runCriterion(enriched, projectPath));
+        }
+
+        const summary = {
+          pass: results.filter((r) => r.status === 'pass').length,
+          fail: results.filter((r) => r.status === 'fail').length,
+          skip: results.filter((r) => r.status === 'skip').length,
+          total: results.length,
+        };
+
+        log.info('fl_validate executed', {
+          featureListId: id,
+          projectPath,
+          ...summary,
+        });
+
+        res.json({ success: true, data: { results, summary, projectPath } });
+      } catch (error) {
+        log.error('fl_validate route error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
       }
     }
   );

@@ -117,6 +117,21 @@ export interface Criterion {
   id: string;
   description: string;
   type?: 'automated' | 'behavioral'; // FL-level only; item-level omits type
+  // PGE F-I7: optional executable hooks. When present, fl_validate dispatches
+  // per-type:
+  //   - cmd: run as a sandboxed shell command in the FL worktree (5-min cap)
+  //   - diffFilter: expand to a built-in diff-based check (e.g. 'scope_files'
+  //     enforces git diff merge-base..HEAD ⊆ FL.scopeFiles)
+  cmd?: string;
+  diffFilter?: string;
+}
+
+export interface CriterionRunResult {
+  criterionId: string;
+  type: 'automated' | 'behavioral' | 'unknown';
+  status: 'pass' | 'fail' | 'skip';
+  evidence: string;
+  durationMs: number;
 }
 
 export interface CriterionResult {

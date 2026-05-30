@@ -923,3 +923,204 @@ def test_fl_create_auto_dispatch_notify_false_serializes_false():
     assert "Error" not in text
     body = captured.get("body") or {}
     assert body.get("autoDispatchNotify") is False
+
+
+# ── Sprint 2 / F-I7: fl_create criterion cmd/diff_filter + fl_validate tool ──
+
+
+def test_fl_create_validation_criteria_camelcases_diff_filter():
+    """validation_criteria with snake_case diff_filter must be sent as camelCase diffFilter
+    so the backend's Criterion shape (and fl_validate dispatcher) sees the same field."""
+    text, captured = _run_fl_create(
+        validation_criteria=[
+            {
+                "id": "vc-cmd-only",
+                "description": "npm run check passes",
+                "type": "automated",
+                "cmd": "npm run check",
+            },
+            {
+                "id": "vc-diff-only",
+                "description": "no scope creep",
+                "type": "automated",
+                "diff_filter": "scope_files",
+            },
+            {
+                "id": "vc-behavioral",
+                "description": "human reviews UX",
+                "type": "behavioral",
+            },
+        ],
+    )
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    sent = body.get("validationCriteria")
+    assert isinstance(sent, list) and len(sent) == 3
+    # cmd field preserved verbatim
+    assert sent[0]["cmd"] == "npm run check"
+    assert "diff_filter" not in sent[0]
+    # snake_case diff_filter rewritten as camelCase diffFilter
+    assert sent[1]["diffFilter"] == "scope_files"
+    assert "diff_filter" not in sent[1]
+    # behavioral entries pass through untouched
+    assert sent[2]["type"] == "behavioral"
+    assert "cmd" not in sent[2]
+    assert "diffFilter" not in sent[2]
+
+
+def _run_fl_validate(server_data=None, server_status=200, **kwargs):
+    """Invoke fl_validate with a mocked /feature-lists/<id>/validate POST and capture the body."""
+    tools = make_tools()
+    body = (
+        {"data": server_data}
+        if server_data is not None
+        else {"data": {"results": [], "summary": {"pass": 0, "fail": 0, "skip": 0, "total": 0}}}
+    )
+    fake_resp = FakeResponse(server_status, body)
+    captured = {}
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+
+            async def _post(url, json=None, headers=None, timeout=None):
+                captured["url"] = url
+                captured["body"] = json
+                captured["timeout"] = timeout
+                return fake_resp
+
+            instance.post = AsyncMock(side_effect=_post)
+            base_kwargs = {"feature_list_id": "fl-test"}
+            base_kwargs.update(kwargs)
+            return await tools["fl_validate"](**base_kwargs)
+
+    text = asyncio.run(_run())
+    return text, captured
+
+
+def test_fl_validate_cmd_only_renders_pass_fail_per_criterion():
+    """A pure-cmd run: backend returns one pass + one fail; tool surfaces both verbatim."""
+    server_data = {
+        "projectPath": "/tmp/fl-fixture",
+        "results": [
+            {
+                "criterionId": "vc-quality-check",
+                "type": "automated",
+                "status": "pass",
+                "evidence": "exit=0\ncmd: npm run check\n--- stdout ---\nAll checks passed",
+                "durationMs": 1234,
+            },
+            {
+                "criterionId": "vc-broken-cmd",
+                "type": "automated",
+                "status": "fail",
+                "evidence": "exit=1\ncmd: false\n--- stderr ---\n(no output)",
+                "durationMs": 12,
+            },
+        ],
+        "summary": {"pass": 1, "fail": 1, "skip": 0, "total": 2},
+    }
+    text, captured = _run_fl_validate(server_data=server_data)
+    assert "fl-test/validate" in captured["url"]
+    # body must be {} (no project_path override) — present but empty
+    assert captured["body"] == {}
+    # Per-criterion lines surface IDs, status, and evidence excerpts
+    assert "vc-quality-check" in text
+    assert "vc-broken-cmd" in text
+    assert "pass" in text and "fail" in text
+    assert "All checks passed" in text
+    # Summary line
+    assert "1 pass" in text and "1 fail" in text and "total 2" in text
+
+
+def test_fl_validate_diff_filter_only_renders_pass_and_out_of_scope_fail():
+    """diff_filter=scope_files: one pass (in-scope) and one fail (out-of-scope)."""
+    server_data = {
+        "projectPath": "/tmp/fl-fixture",
+        "results": [
+            {
+                "criterionId": "vc-no-scope-creep",
+                "type": "automated",
+                "status": "pass",
+                "evidence": "merge_base=abc1234\nchanged files: 1\n  + scope/file.ts",
+                "durationMs": 88,
+            },
+            {
+                "criterionId": "vc-scope-creep-detected",
+                "type": "automated",
+                "status": "fail",
+                "evidence": (
+                    "merge_base=abc1234\nchanged files: 2\n"
+                    "out-of-scope files: 1\n  ✗ docs/UNRELATED.md"
+                ),
+                "durationMs": 92,
+            },
+        ],
+        "summary": {"pass": 1, "fail": 1, "skip": 0, "total": 2},
+    }
+    text, _ = _run_fl_validate(server_data=server_data)
+    assert "vc-no-scope-creep" in text
+    assert "vc-scope-creep-detected" in text
+    assert "docs/UNRELATED.md" in text
+    assert "out-of-scope files: 1" in text
+    assert "1 pass" in text and "1 fail" in text
+
+
+def test_fl_validate_mixed_with_behavioral_skip():
+    """Mixed cmd + diff_filter + behavioral; behavioral entries must surface as skip."""
+    server_data = {
+        "projectPath": "/tmp/fl-fixture",
+        "results": [
+            {
+                "criterionId": "vc-quality-check",
+                "type": "automated",
+                "status": "pass",
+                "evidence": "exit=0",
+                "durationMs": 1000,
+            },
+            {
+                "criterionId": "vc-no-scope-creep",
+                "type": "automated",
+                "status": "pass",
+                "evidence": "merge_base=abc1234\nchanged files: 0",
+                "durationMs": 50,
+            },
+            {
+                "criterionId": "vc-ux-judgement",
+                "type": "behavioral",
+                "status": "skip",
+                "evidence": "behavioral criterion — human / Planner review required",
+                "durationMs": 0,
+            },
+        ],
+        "summary": {"pass": 2, "fail": 0, "skip": 1, "total": 3},
+    }
+    text, captured = _run_fl_validate(
+        server_data=server_data, project_path="/override/path"
+    )
+    # project_path override surfaces in the request body
+    assert captured["body"] == {"projectPath": "/override/path"}
+    assert "vc-ux-judgement" in text
+    assert "behavioral" in text
+    assert "skip" in text
+    assert "2 pass" in text and "1 skip" in text and "total 3" in text
+
+
+def test_fl_validate_handles_404_feature_list_not_found():
+    """Backend 404 must surface a clear 'not found' error, not a stack trace."""
+    text, _ = _run_fl_validate(server_data={}, server_status=404)
+    assert "Error" in text
+    assert "not found" in text
+
+
+def test_fl_validate_empty_results_message():
+    """Empty results (no validation_criteria) must produce a friendly message, not an empty render."""
+    text, _ = _run_fl_validate(
+        server_data={
+            "projectPath": "/tmp/empty",
+            "results": [],
+            "summary": {"pass": 0, "fail": 0, "skip": 0, "total": 0},
+        },
+    )
+    assert "No validation_criteria defined" in text
+    assert "fl-test" in text
