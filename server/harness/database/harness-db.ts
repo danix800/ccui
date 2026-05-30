@@ -168,6 +168,19 @@ try {
   // Column already exists — expected on subsequent startups
 }
 
+// Runtime migration: harness_sessions — sub-worktree isolation (F-I2-2)
+for (const { column, type } of [
+  { column: 'sub_worktree_path', type: 'TEXT DEFAULT NULL' },
+  { column: 'sub_branch_name', type: 'TEXT DEFAULT NULL' },
+]) {
+  try {
+    db.prepare(`ALTER TABLE harness_sessions ADD COLUMN ${column} ${type}`).run();
+    log.info(`migration: added ${column} column to harness_sessions`);
+  } catch {
+    // Column already exists — expected on subsequent startups
+  }
+}
+
 // Runtime migration: harness_metrics table
 try {
   db.prepare(
@@ -256,6 +269,8 @@ interface HarnessSessionRow {
   assigned_items: string | null;
   iteration: number;
   status: string;
+  sub_worktree_path: string | null;
+  sub_branch_name: string | null;
   deleted_at: string | null;
   created_at: string;
 }
@@ -1508,6 +1523,30 @@ export const harnessDb = {
       log.debug('harness session assigned_items updated', { sessionId, assignedItems });
     }
     return result.changes > 0;
+  },
+
+  // F-I2-2: Generator-level sub-worktree isolation
+  setSubWorktreeInfo(sessionId: string, subWorktreePath: string, subBranchName: string): void {
+    db.prepare(
+      'UPDATE harness_sessions SET sub_worktree_path = ?, sub_branch_name = ? WHERE session_id = ?'
+    ).run(subWorktreePath || null, subBranchName || null, sessionId);
+  },
+
+  getSubWorktreeInfo(
+    sessionId: string
+  ): { subWorktreePath: string | null; subBranchName: string | null } | null {
+    const row = db
+      .prepare(
+        'SELECT sub_worktree_path, sub_branch_name FROM harness_sessions WHERE session_id = ?'
+      )
+      .get(sessionId) as
+      | { sub_worktree_path: string | null; sub_branch_name: string | null }
+      | undefined;
+    if (!row) return null;
+    return {
+      subWorktreePath: row.sub_worktree_path,
+      subBranchName: row.sub_branch_name,
+    };
   },
 
   // ── Harness Events ──

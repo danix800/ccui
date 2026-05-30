@@ -1028,201 +1028,254 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
   // ── Harness Reports ──
 
   // POST /harness/reports
-  router.post('/harness/reports', localhostOnly, express.json(), (req: Request, res: Response) => {
-    try {
-      const { id, sessionId, type, payload, relatedSessionId, featureListId, recommendation } =
-        req.body;
-      if (!id || !sessionId || !type || !payload) {
-        return res.status(400).json({ error: 'id, sessionId, type, and payload are required' });
-      }
-      if (!VALID_REPORT_TYPES.has(type)) {
-        return res.status(400).json({
-          error: `invalid type: '${type}'. must be one of: ${[...VALID_REPORT_TYPES].join(', ')}`,
-        });
-      }
-      if (type === 'evaluation' && !recommendation) {
-        return res.status(400).json({ error: 'recommendation is required for evaluation reports' });
-      }
-      if (recommendation && !VALID_RECOMMENDATIONS.has(recommendation)) {
-        return res.status(400).json({
-          error: `invalid recommendation: '${recommendation}'. must be one of: ${[...VALID_RECOMMENDATIONS].join(', ')}`,
-        });
-      }
-      // Reject orphan report writes: session_id (and related_session_id, when
-      // present) must reference an existing harness_sessions row. Without this
-      // check, reports could attach to non-existent sessions and surface as
-      // ghost rows in the UI.
-      if (!harnessDb.getHarnessSession(sessionId)) {
-        return res.status(404).json({ error: 'session not found', missing: 'session_id' });
-      }
-      if (relatedSessionId && !harnessDb.getHarnessSession(relatedSessionId)) {
-        return res.status(404).json({ error: 'session not found', missing: 'related_session_id' });
-      }
-      // Coverage validation: warn if evaluation is missing criteria results
-      if (type === 'evaluation' && featureListId) {
-        try {
-          const criteria = harnessDb.getCriteria(featureListId);
-          if (criteria && criteria.length > 0) {
-            const results = (payload as Record<string, unknown>).criteriaResults as
-              | Array<{ criterionId: string }>
-              | undefined;
-            const coveredIds = new Set((results ?? []).map((r) => r.criterionId));
-            const missing = criteria.filter((c) => !coveredIds.has(c.id));
-            if (missing.length > 0) {
-              log.warn('evaluation report missing criteria coverage', {
-                featureListId,
-                missingCriteria: missing.map((c) => c.id),
-                coveredCount: coveredIds.size,
-                totalCount: criteria.length,
-              });
-            }
-          }
-        } catch (err) {
-          log.warn('criteria coverage check failed', { err });
-        }
-      }
-      const normalizedPayload =
-        type === 'completion'
-          ? normalizeCompletionPayload(payload as Record<string, unknown>)
-          : payload;
-      // PGE F-I4: inject stale-server audit issue into evaluation phase2 when
-      // the dev server is running on an older commit than the FL's worktree
-      // HEAD. Non-blocking; the Evaluator still owns the recommendation.
-      let payloadToStore = normalizedPayload as Record<string, unknown>;
-      if (type === 'evaluation' && featureListId) {
-        try {
-          const fl = harnessDb.getFeatureList(featureListId);
-          const flProjectPath =
-            fl && typeof (fl as { projectPath?: string }).projectPath === 'string'
-              ? (fl as { projectPath?: string }).projectPath
-              : null;
-          const drift = readDevServerDrift(flProjectPath);
-          if (drift && typeof drift.commitsBehind === 'number' && drift.commitsBehind > 0) {
-            const cloned: Record<string, unknown> = {
-              ...(payloadToStore as Record<string, unknown>),
-            };
-            const phase2Raw = cloned.phase2;
-            const phase2: Record<string, unknown> =
-              phase2Raw && typeof phase2Raw === 'object' && !Array.isArray(phase2Raw)
-                ? { ...(phase2Raw as Record<string, unknown>) }
-                : {};
-            const existingIssues = Array.isArray(phase2.issues) ? (phase2.issues as unknown[]) : [];
-            const auditIssue = {
-              severity: 'info',
-              category: 'audit',
-              message: `dev server is ${drift.commitsBehind} commits behind; live HTTP verifications may not reflect committed source`,
-              serverCommit: drift.serverCommit,
-              branchHead: drift.branchHead,
-              commitsBehind: drift.commitsBehind,
-            };
-            phase2.issues = [...existingIssues, auditIssue];
-            cloned.phase2 = phase2;
-            payloadToStore = cloned;
-          }
-        } catch (driftErr) {
-          log.warn('dev server drift check failed', { driftErr });
-        }
-      }
-      const report = harnessDb.createReport(id, sessionId, type, payloadToStore, {
-        relatedSessionId,
-        featureListId,
-        recommendation,
-      });
-      // Record PGE event for completion/evaluation submissions
+  router.post(
+    '/harness/reports',
+    localhostOnly,
+    express.json(),
+    async (req: Request, res: Response) => {
       try {
-        const featureListIdForEvent = featureListId || report.featureListId;
-        if (featureListIdForEvent) {
-          const primaryEventType =
-            type === 'completion'
-              ? ('completion_submitted' as const)
-              : type === 'evaluation'
-                ? ('evaluation_submitted' as const)
-                : type === 'validation'
-                  ? ('validation_submitted' as const)
-                  : null;
-          if (primaryEventType) {
-            harnessDb.createEvent({
-              featureListId: featureListIdForEvent,
-              eventType: primaryEventType,
-              sessionId,
-              payload: {
-                reportId: report.id,
-                ...(type === 'completion'
-                  ? { status: (normalizedPayload as { status?: string })?.status }
-                  : {}),
-                ...(type === 'evaluation'
-                  ? { recommendation: recommendation as Recommendation }
-                  : {}),
-              },
-            });
-          }
-          // For evaluation reports, also emit a semantic outcome event
-          if (type === 'evaluation' && recommendation) {
-            const outcomeEventType =
-              recommendation === 'approve'
-                ? ('approved' as const)
-                : recommendation === 'require_fix'
-                  ? ('iteration_requested' as const)
-                  : null;
-            if (outcomeEventType) {
-              harnessDb.createEvent({
-                featureListId: featureListIdForEvent,
-                eventType: outcomeEventType,
-                sessionId,
-                payload: { reportId: report.id, recommendation: recommendation as Recommendation },
-              });
-            }
-          }
+        const { id, sessionId, type, payload, relatedSessionId, featureListId, recommendation } =
+          req.body;
+        if (!id || !sessionId || !type || !payload) {
+          return res.status(400).json({ error: 'id, sessionId, type, and payload are required' });
         }
-      } catch (eventErr) {
-        log.warn('failed to record harness event for report', { eventErr });
-      }
-      // Auto-resolve FL-level dependencies when evaluation approves
-      if (type === 'evaluation' && recommendation === 'approve' && featureListId) {
-        try {
-          harnessDb.resolveAllDependentsOf('feature_list', featureListId);
-        } catch (depErr) {
-          log.warn('failed to auto-resolve dependencies on FL approval', {
-            featureListId,
-            depErr,
+        if (!VALID_REPORT_TYPES.has(type)) {
+          return res.status(400).json({
+            error: `invalid type: '${type}'. must be one of: ${[...VALID_REPORT_TYPES].join(', ')}`,
           });
         }
-        // PGE F-I8: proactively notify the Planner about feature items that
-        // just became dispatchable now that this FL is approved. We treat
-        // every currently-completed item in the approved FL as a candidate
-        // "just approved" trigger and ask the DB for items it unblocked.
-        // The DB de-dupes by candidate; we additionally de-dupe across
-        // triggers and bail out when the FL has opted out via
-        // `auto_dispatch_notify=false`. Failures are logged at warn-level
-        // and never block the approval response.
+        if (type === 'evaluation' && !recommendation) {
+          return res
+            .status(400)
+            .json({ error: 'recommendation is required for evaluation reports' });
+        }
+        if (recommendation && !VALID_RECOMMENDATIONS.has(recommendation)) {
+          return res.status(400).json({
+            error: `invalid recommendation: '${recommendation}'. must be one of: ${[...VALID_RECOMMENDATIONS].join(', ')}`,
+          });
+        }
+        // Reject orphan report writes: session_id (and related_session_id, when
+        // present) must reference an existing harness_sessions row. Without this
+        // check, reports could attach to non-existent sessions and surface as
+        // ghost rows in the UI.
+        if (!harnessDb.getHarnessSession(sessionId)) {
+          return res.status(404).json({ error: 'session not found', missing: 'session_id' });
+        }
+        if (relatedSessionId && !harnessDb.getHarnessSession(relatedSessionId)) {
+          return res
+            .status(404)
+            .json({ error: 'session not found', missing: 'related_session_id' });
+        }
+        // Coverage validation: warn if evaluation is missing criteria results
+        if (type === 'evaluation' && featureListId) {
+          try {
+            const criteria = harnessDb.getCriteria(featureListId);
+            if (criteria && criteria.length > 0) {
+              const results = (payload as Record<string, unknown>).criteriaResults as
+                | Array<{ criterionId: string }>
+                | undefined;
+              const coveredIds = new Set((results ?? []).map((r) => r.criterionId));
+              const missing = criteria.filter((c) => !coveredIds.has(c.id));
+              if (missing.length > 0) {
+                log.warn('evaluation report missing criteria coverage', {
+                  featureListId,
+                  missingCriteria: missing.map((c) => c.id),
+                  coveredCount: coveredIds.size,
+                  totalCount: criteria.length,
+                });
+              }
+            }
+          } catch (err) {
+            log.warn('criteria coverage check failed', { err });
+          }
+        }
+        const normalizedPayload =
+          type === 'completion'
+            ? normalizeCompletionPayload(payload as Record<string, unknown>)
+            : payload;
+        // PGE F-I4: inject stale-server audit issue into evaluation phase2 when
+        // the dev server is running on an older commit than the FL's worktree
+        // HEAD. Non-blocking; the Evaluator still owns the recommendation.
+        let payloadToStore = normalizedPayload as Record<string, unknown>;
+        if (type === 'evaluation' && featureListId) {
+          try {
+            const fl = harnessDb.getFeatureList(featureListId);
+            const flProjectPath =
+              fl && typeof (fl as { projectPath?: string }).projectPath === 'string'
+                ? (fl as { projectPath?: string }).projectPath
+                : null;
+            const drift = readDevServerDrift(flProjectPath);
+            if (drift && typeof drift.commitsBehind === 'number' && drift.commitsBehind > 0) {
+              const cloned: Record<string, unknown> = {
+                ...(payloadToStore as Record<string, unknown>),
+              };
+              const phase2Raw = cloned.phase2;
+              const phase2: Record<string, unknown> =
+                phase2Raw && typeof phase2Raw === 'object' && !Array.isArray(phase2Raw)
+                  ? { ...(phase2Raw as Record<string, unknown>) }
+                  : {};
+              const existingIssues = Array.isArray(phase2.issues)
+                ? (phase2.issues as unknown[])
+                : [];
+              const auditIssue = {
+                severity: 'info',
+                category: 'audit',
+                message: `dev server is ${drift.commitsBehind} commits behind; live HTTP verifications may not reflect committed source`,
+                serverCommit: drift.serverCommit,
+                branchHead: drift.branchHead,
+                commitsBehind: drift.commitsBehind,
+              };
+              phase2.issues = [...existingIssues, auditIssue];
+              cloned.phase2 = phase2;
+              payloadToStore = cloned;
+            }
+          } catch (driftErr) {
+            log.warn('dev server drift check failed', { driftErr });
+          }
+        }
+        const report = harnessDb.createReport(id, sessionId, type, payloadToStore, {
+          relatedSessionId,
+          featureListId,
+          recommendation,
+        });
+        // Record PGE event for completion/evaluation submissions
         try {
-          notifyPlannerOfUnblockedItems(featureListId).catch((notifyErr) => {
-            log.warn('failed to notify planner of unblocked items (async)', {
+          const featureListIdForEvent = featureListId || report.featureListId;
+          if (featureListIdForEvent) {
+            const primaryEventType =
+              type === 'completion'
+                ? ('completion_submitted' as const)
+                : type === 'evaluation'
+                  ? ('evaluation_submitted' as const)
+                  : type === 'validation'
+                    ? ('validation_submitted' as const)
+                    : null;
+            if (primaryEventType) {
+              harnessDb.createEvent({
+                featureListId: featureListIdForEvent,
+                eventType: primaryEventType,
+                sessionId,
+                payload: {
+                  reportId: report.id,
+                  ...(type === 'completion'
+                    ? { status: (normalizedPayload as { status?: string })?.status }
+                    : {}),
+                  ...(type === 'evaluation'
+                    ? { recommendation: recommendation as Recommendation }
+                    : {}),
+                },
+              });
+            }
+            // For evaluation reports, also emit a semantic outcome event
+            if (type === 'evaluation' && recommendation) {
+              const outcomeEventType =
+                recommendation === 'approve'
+                  ? ('approved' as const)
+                  : recommendation === 'require_fix'
+                    ? ('iteration_requested' as const)
+                    : null;
+              if (outcomeEventType) {
+                harnessDb.createEvent({
+                  featureListId: featureListIdForEvent,
+                  eventType: outcomeEventType,
+                  sessionId,
+                  payload: {
+                    reportId: report.id,
+                    recommendation: recommendation as Recommendation,
+                  },
+                });
+              }
+            }
+          }
+        } catch (eventErr) {
+          log.warn('failed to record harness event for report', { eventErr });
+        }
+        // Auto-resolve FL-level dependencies when evaluation approves
+        if (type === 'evaluation' && recommendation === 'approve' && featureListId) {
+          try {
+            harnessDb.resolveAllDependentsOf('feature_list', featureListId);
+          } catch (depErr) {
+            log.warn('failed to auto-resolve dependencies on FL approval', {
+              featureListId,
+              depErr,
+            });
+          }
+          // PGE F-I8: proactively notify the Planner about feature items that
+          // just became dispatchable now that this FL is approved. We treat
+          // every currently-completed item in the approved FL as a candidate
+          // "just approved" trigger and ask the DB for items it unblocked.
+          // The DB de-dupes by candidate; we additionally de-dupe across
+          // triggers and bail out when the FL has opted out via
+          // `auto_dispatch_notify=false`. Failures are logged at warn-level
+          // and never block the approval response.
+          try {
+            notifyPlannerOfUnblockedItems(featureListId).catch((notifyErr) => {
+              log.warn('failed to notify planner of unblocked items (async)', {
+                featureListId,
+                notifyErr,
+              });
+            });
+          } catch (notifyErr) {
+            log.warn('failed to schedule unblock notification', {
               featureListId,
               notifyErr,
             });
-          });
-        } catch (notifyErr) {
-          log.warn('failed to schedule unblock notification', {
-            featureListId,
-            notifyErr,
-          });
+          }
         }
-      }
-      // Auto-update harness session status to 'completed' when a report is submitted
-      try {
-        if (type === 'completion' || type === 'evaluation' || type === 'validation') {
-          harnessDb.updateHarnessSessionStatus(sessionId, 'completed');
+        // Auto-update harness session status to 'completed' when a report is submitted
+        try {
+          if (type === 'completion' || type === 'evaluation' || type === 'validation') {
+            harnessDb.updateHarnessSessionStatus(sessionId, 'completed');
+          }
+        } catch (statusErr) {
+          log.warn('failed to auto-update session status on report submission', { statusErr });
         }
-      } catch (statusErr) {
-        log.warn('failed to auto-update session status on report submission', { statusErr });
+
+        // F-I2-2: cherry-pick the Generator's sub-worktree commits back to the
+        // main worktree on completion submission. On success, remove the sub.
+        // On conflict, leave the sub intact for the Planner to finalize via
+        // POST /sub-worktree/finalize. Best-effort: failure never blocks the
+        // response (the Planner will see the sub-worktree path in the warning).
+        let subWorktreeWarning: string | null = null;
+        if (type === 'completion') {
+          try {
+            const { cherryPickToMain, removeSubWorktree } =
+              await import('@server/harness/sub-worktree');
+            const cpResult = await cherryPickToMain({
+              mainWorkdir: process.cwd(),
+              sessionId,
+            });
+            if (cpResult.status === 'success') {
+              await removeSubWorktree({ mainWorkdir: process.cwd(), sessionId });
+              log.info('sub-worktree cherry-picked + cleaned', {
+                sessionId,
+                picked: cpResult.pickedCommits.length,
+              });
+            } else if (cpResult.status === 'conflict') {
+              const info = harnessDb.getSubWorktreeInfo(sessionId);
+              subWorktreeWarning = `Sub-worktree cherry-pick conflict at ${cpResult.conflictAt ?? 'unknown'}. Sub preserved at ${info?.subWorktreePath ?? 'unknown'}. Resolve then POST /api/internal/harness/sub-worktree/finalize {generatorSessionId:"${sessionId}"} or call finalize_sub_worktree MCP tool.`;
+              log.warn('sub-worktree cherry-pick conflict (sub preserved)', {
+                sessionId,
+                conflictAt: cpResult.conflictAt,
+                subPath: info?.subWorktreePath,
+              });
+            }
+          } catch (cpErr) {
+            log.warn('sub-worktree cherry-pick errored (non-fatal)', { sessionId, cpErr });
+          }
+        }
+
+        res.status(201).json({
+          success: true,
+          data: report,
+          ...(subWorktreeWarning ? { subWorktreeWarning } : {}),
+        });
+      } catch (error) {
+        log.error('create report error', { err: error });
+        res.status(500).json({ error: (error as Error).message });
       }
-      res.status(201).json({ success: true, data: report });
-    } catch (error) {
-      log.error('create report error', { err: error });
-      res.status(500).json({ error: (error as Error).message });
     }
-  });
+  );
 
   // GET /harness/reports/:id
   router.get('/harness/reports/:id', localhostOnly, (req: Request, res: Response) => {
@@ -1661,6 +1714,67 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
       } catch (error) {
         log.error('update harness session status error', { err: error });
         res.status(500).json({ error: (error as Error).message });
+      }
+    }
+  );
+
+  // F-I2-2: POST /harness/sub-worktree/create — create an isolated sub-worktree
+  // for a Generator session. Called by the MCP `new_generator` wrapper after
+  // it has obtained the appSessionId. Defaults `mainWorkdir` to process.cwd()
+  // so the harness server's running worktree owns the sub.
+  router.post(
+    '/harness/sub-worktree/create',
+    localhostOnly,
+    express.json(),
+    async (req: Request, res: Response) => {
+      try {
+        const { generatorSessionId, mainWorkdir } = req.body;
+        if (!generatorSessionId) {
+          return res.status(400).json({ error: 'generatorSessionId required' });
+        }
+        const resolvedMain =
+          typeof mainWorkdir === 'string' && mainWorkdir.trim() ? mainWorkdir : process.cwd();
+        const { createSubWorktree } = await import('@server/harness/sub-worktree');
+        const result = await createSubWorktree({
+          mainWorkdir: resolvedMain,
+          sessionId: generatorSessionId,
+        });
+        res.json({ success: true, data: result });
+      } catch (e) {
+        log.error('sub-worktree create failed', { err: e });
+        res.status(500).json({ error: (e as Error).message });
+      }
+    }
+  );
+
+  // F-I2-2: POST /harness/sub-worktree/finalize — retry cherry-pick after
+  // a Planner manually resolved a conflict, then clean up the sub.
+  router.post(
+    '/harness/sub-worktree/finalize',
+    localhostOnly,
+    express.json(),
+    async (req: Request, res: Response) => {
+      try {
+        const { generatorSessionId } = req.body;
+        if (!generatorSessionId) {
+          return res.status(400).json({ error: 'generatorSessionId required' });
+        }
+        const { cherryPickToMain, removeSubWorktree } =
+          await import('@server/harness/sub-worktree');
+        const result = await cherryPickToMain({
+          mainWorkdir: process.cwd(),
+          sessionId: generatorSessionId,
+        });
+        if (result.status === 'success') {
+          await removeSubWorktree({
+            mainWorkdir: process.cwd(),
+            sessionId: generatorSessionId,
+          });
+        }
+        res.json({ success: true, data: result });
+      } catch (e) {
+        log.error('sub-worktree finalize failed', { err: e });
+        res.status(500).json({ error: (e as Error).message });
       }
     }
   );

@@ -2286,6 +2286,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         parent_app_session_id: Optional[str] = None,
         parent_project_path: Optional[str] = None,
         previous_evaluation_session_id: Optional[str] = None,
+        isolation: bool = True,
     ) -> str:
         """
         Create a Generator session with automatic role and feature-list injection.
@@ -2311,6 +2312,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             parent_app_session_id: **Caller's app session ID** (typically Planner) — for callback. From <session-context>.
             parent_project_path: Caller's project path (for callback). From <session-context>.
             previous_evaluation_session_id: Optional **Evaluator app session ID** from the previous iteration (for auto-heal fix context injection).
+            isolation: F-I2-2. When True (default), harness creates an isolated git sub-worktree at <projectPath>/.subs/g-<sid8>/ for the Generator; commits land there and are cherry-picked back on submit_completion. Set False to opt out and run in the parent worktree (legacy behavior).
         """
         validation_err = await _validate_feature_list(feature_list_id)
         if validation_err:
@@ -2517,16 +2519,17 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
         try:
             async with httpx.AsyncClient() as client:
+                create_body = {
+                    "projectPath": resolved_project_path,
+                    "message": initial_message,
+                    "model": model,
+                    "permissionPolicy": {"mode": permission_mode},
+                    "fromProjectPath": os.getcwd(),
+                }
                 response = await client.post(
                     f"{claude_code_ui_url}/api/internal/sessions/create",
                     headers=get_headers(),
-                    json={
-                        "projectPath": resolved_project_path,
-                        "message": initial_message,
-                        "model": model,
-                        "permissionPolicy": {"mode": permission_mode},
-                        "fromProjectPath": os.getcwd(),
-                    },
+                    json=create_body,
                     timeout=30.0,
                 )
 
@@ -2581,6 +2584,39 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     except Exception as e:
                         logger.warning(f"Failed to persist assigned_items: {e}")
 
+                # F-I2-2: create Generator-level sub-worktree once we know the
+                # appSessionId. Best-effort: failure leaves the Generator
+                # running in the parent worktree (legacy behavior). Skipped
+                # when caller passes isolation=False.
+                sub_worktree_note = ""
+                if session_id and isolation:
+                    try:
+                        sw_resp = await client.post(
+                            f"{claude_code_ui_url}/api/internal/harness/sub-worktree/create",
+                            json={
+                                "generatorSessionId": session_id,
+                                "mainWorkdir": resolved_project_path,
+                            },
+                            headers=get_headers(),
+                            timeout=30.0,
+                        )
+                        if sw_resp.status_code == 200:
+                            sw_data = sw_resp.json().get("data", {})
+                            sub_worktree_note = (
+                                f"\nSub-worktree: {sw_data.get('subPath', '?')} "
+                                f"(branch {sw_data.get('subBranch', '?')})"
+                            )
+                        else:
+                            sub_worktree_note = (
+                                f"\nSub-worktree: FAILED (HTTP {sw_resp.status_code}); "
+                                f"Generator will run in main worktree"
+                            )
+                    except Exception as sw_err:
+                        sub_worktree_note = (
+                            f"\nSub-worktree: FAILED ({sw_err}); "
+                            f"Generator will run in main worktree"
+                        )
+
                 assigned_info = ""
                 if assigned_items:
                     assigned_info = f"\nAssigned Items: {', '.join(assigned_items)}"
@@ -2597,6 +2633,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     f"{assigned_info}\n"
                     f"Project: {resolved_project_path}\n"
                     f"Model: {model}"
+                    f"{sub_worktree_note}"
                     f"{dep_warning_text}"
                 )
         except Exception as e:
@@ -2979,6 +3016,30 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         except Exception as e:
             return f"Error: {str(e)}"
 
+    async def finalize_sub_worktree(generator_session_id: str) -> str:
+        """
+        F-I2-2. Retry cherry-pick of a Generator's sub-worktree commits to
+        the main worktree, then clean up the sub. Call this after manually
+        resolving a cherry-pick conflict that was reported by submit_completion.
+
+        Args:
+            generator_session_id: The Generator's app session ID (e.g. app-abc...).
+        """
+        try:
+            async with httpx.AsyncClient() as client:
+                r = await client.post(
+                    f"{claude_code_ui_url}/api/internal/harness/sub-worktree/finalize",
+                    json={"generatorSessionId": generator_session_id},
+                    headers=get_headers(),
+                    timeout=60.0,
+                )
+                if r.status_code != 200:
+                    return f"Error: HTTP {r.status_code} - {r.text}"
+                data = r.json().get("data", {})
+                return f"Finalize {data.get('status', 'unknown')}: {json.dumps(data)}"
+        except Exception as e:
+            return f"Error: {e!s}"
+
     async def get_pge_summary(
         feature_list_id: str,
     ) -> str:
@@ -3259,6 +3320,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         "new_generator": create_generator,
         "new_evaluator": create_evaluator,
         "new_validator": create_validator,
+        "finalize_sub_worktree": finalize_sub_worktree,
         "report_validation": submit_validation,
         "dev_server_info": get_dev_server_info,
         "pge_summary": get_pge_summary,

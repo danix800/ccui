@@ -257,6 +257,24 @@
      `**/__tests__/**`-scoped）：缺 `env:` 的 git spawn 在 `npm run check`
      阶段直接报错，防止回归。
 
+10. **Sub-worktree isolation (F-I2-2)**
+    - You may be running inside a Generator-level sub-worktree:
+      `<main>/.subs/g-<sid8>/` on branch `g-<sid8>`. Your `cwd` is already the
+      sub — do NOT manually `cd` to the main worktree to commit. All commits
+      land on the `g-<sid8>` branch and are cherry-picked back automatically
+      when your `report_gen` is accepted.
+    - **Commit only from the sub.** Use `safe_commit` (or plain `git add
+<files> && git commit`) inside the sub directory; never reach across
+      worktrees mid-commit.
+    - **If you need npm/pytest commands that require node_modules**, chdir to
+      the main worktree (`../../`) for THAT command only — but commit from
+      the sub. The sub-worktree shares the main repo's `.git/`, so `git`
+      operations work transparently.
+    - **Conflict path:** if cherry-pick fails, harness preserves the sub and
+      notifies the Planner with the sub path; the Planner resolves and calls
+      `finalize_sub_worktree`. You don't need to do anything special — just
+      don't delete the sub yourself.
+
 ---
 
 ### 补充规则
