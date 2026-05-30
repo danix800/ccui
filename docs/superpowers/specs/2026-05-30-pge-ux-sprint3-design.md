@@ -44,17 +44,17 @@ Planner: new_evaluator(fl, generator_session_id=G)
 
 **关键设计决策**：
 
-| 决策                 | 选择                                                                   | 理由                                                      |
-| -------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
-| sub-worktree 路径    | `<main>/.subs/g-<sid8>`                                                | 命名空间清晰；删主 worktree 时级联清理                    |
-| sub branch 命名      | `g-<sid8>`（session_id 前 8 位）                                       | 短、可读、不与 feature 分支冲突                           |
-| 回流时机             | report_gen 提交时（不是 evaluator approve 时）                         | Evaluator 必须能在主 worktree 读到 Generator 改动         |
-| 回流方式             | `git cherry-pick <sub HEAD>..<g-<sid8>>` 逐 commit                     | 保持线性历史；冲突时只挂在该 commit 而非整批回退          |
-| 冲突处理             | 暂停 cherry-pick，sub 保留，通知 Planner                               | 自动化无法解的冲突必须人工；sub 用于 diff 看冲突          |
-| 失败恢复入口         | `POST /sub-worktree/finalize {generator_session_id}` 解决冲突后调      | 不强制重启 PGE 循环                                       |
-| Evaluator 是否进 sub | 否，始终在主 worktree                                                  | Evaluator 只读不写；cherry-pick 已把 Generator 改动带过来 |
-| node_modules 处理    | sub 不 install；运行 npm/pytest 时 chdir 主 worktree 或软链            | 每 sub 装 1.5GB node_modules 不可接受                     |
-| watchdog 接入        | 沿用现有 45min generator / 20min evaluator；sub 孤立后由 watchdog 通知 | 复用已有机制                                              |
+| 决策                 | 选择                                                                   | 理由                                                                  |
+| -------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| sub-worktree 路径    | `<main>/.subs/g-<sid8>`                                                | 命名空间清晰；删主 worktree 时级联清理                                |
+| sub branch 命名      | `g-<sid8>`（session_id 前 8 位）                                       | 短、可读、不与 feature 分支冲突                                       |
+| 回流时机             | report_gen 提交时（不是 evaluator approve 时）                         | Evaluator 必须能在主 worktree 读到 Generator 改动                     |
+| 回流方式             | `git cherry-pick <sub HEAD>..<g-<sid8>>` 逐 commit                     | 保持线性历史；冲突时只挂在该 commit 而非整批回退                      |
+| 冲突处理             | 暂停 cherry-pick，sub 保留，通知 Planner                               | 自动化无法解的冲突必须人工；sub 用于 diff 看冲突                      |
+| 失败恢复入口         | `POST /sub-worktree/finalize {generator_session_id}` 解决冲突后调      | 不强制重启 PGE 循环                                                   |
+| Evaluator 是否进 sub | 否，始终在主 worktree                                                  | Evaluator 只读不写；cherry-pick 已把 Generator 改动带过来             |
+| node_modules 处理    | sub 不 install；运行 npm/pytest 时 chdir 主 worktree（不用软链）       | 每 sub 装 1.5GB node_modules 不可接受；chdir 更简单无符号链接维护成本 |
+| watchdog 接入        | 沿用现有 45min generator / 20min evaluator；sub 孤立后由 watchdog 通知 | 复用已有机制                                                          |
 
 **边界情况**：
 
@@ -131,7 +131,7 @@ Planner: new_evaluator(fl, generator_session_id=G)
 1. 新建 `server/__tests__/helpers/git-env.ts` 导出 `scrubbedGitEnv()`：返回过滤掉所有 `GIT_*`（除 `GIT_TERMINAL_PROMPT=0`）后的 env 对象
 2. F-I4 / F-I7 / F-I8 现有 fixture 重构使用这个 helper
 3. `generator.md` 加一句"jest test 涉及真实 git 操作必须用 `scrubbedGitEnv()`"
-4. (可选) `.eslintrc` 加一个自定义 rule：任何 `child_process.spawn` 调 `git` 且未传 `env: scrubbedGitEnv()` → 警告
+4. `.eslintrc` 加自定义 rule：任何 `child_process.spawn` 调 `git` 且未传 `env: scrubbedGitEnv()` → 错误（hard fail，npm run check 阻塞）。这条由 N3 commit 一并落地，**不是可选**
 
 **scope_files**：
 
@@ -140,7 +140,7 @@ Planner: new_evaluator(fl, generator_session_id=G)
 - `server/__tests__/regressions/harness-fl-validate.test.ts`（重构）
 - `server/__tests__/regressions/harness-dependency-notify.test.ts`（重构）
 - `server/harness/roles/generator.md`
-- `.eslintrc.cjs`（可选，custom rule）
+- `.eslintrc.cjs`（custom rule 必做）
 
 ---
 
