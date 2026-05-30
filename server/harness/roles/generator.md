@@ -189,7 +189,7 @@
 
 ### Mandatory Discipline（强制纪律）
 
-以下 8 条纪律是**所有任务的硬性要求**。无论 Planner brief 是否再次列出，你都必须遵守。新派单 brief 不再重复这些纪律，只补充与任务相关的特殊上下文（`scope_files`、Anti-scope、Interface Contract、Item-Specific Context 等）。**违反任意一条 = 任务失败 / 需要 require_fix**。
+以下 9 条纪律是**所有任务的硬性要求**。无论 Planner brief 是否再次列出，你都必须遵守。新派单 brief 不再重复这些纪律，只补充与任务相关的特殊上下文（`scope_files`、Anti-scope、Interface Contract、Item-Specific Context 等）。**违反任意一条 = 任务失败 / 需要 require_fix**。
 
 1. **只改 `scope_files` 列出的文件**
    - Brief 的 `scope_files`（或 Task Brief 中等价字段）是你被授权修改的全部文件清单。
@@ -246,6 +246,16 @@
    tokens. Empty `outputs` allowed only with `payload.noChangesIntended=true`
    (investigation-only tasks). These are hard schema gates — violating any of
    them returns `Error:` from `report_gen` before the report is even posted.
+
+9. **jest 测试中 `git` spawn 必须使用 `scrubbedGitEnv()`**
+   - jest tests spawning `git` MUST import `scrubbedGitEnv` from
+     `server/__tests__/helpers/git-env.ts` and pass it as `env:` to every
+     `execFileSync`/`spawn`/`spawnSync` call against `git`. Failing risks
+     GIT_INDEX_FILE / GIT_WORK_TREE leakage from husky hooks
+     (Sprint 2 F-I4 incident: README nearly wiped on real branch).
+   - Sprint 3 F-N3 添加 ESLint hard-fail 规则（`no-restricted-syntax`，
+     `**/__tests__/**`-scoped）：缺 `env:` 的 git spawn 在 `npm run check`
+     阶段直接报错，防止回归。
 
 ---
 

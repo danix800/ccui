@@ -187,6 +187,33 @@ export default tseslint.config(
     },
   },
 
+  // Sprint 3 F-N3: jest tests spawning `git` MUST pass env: scrubbedGitEnv()
+  // so husky-injected GIT_INDEX_FILE / GIT_WORK_TREE / GIT_AUTHOR_* cannot
+  // bleed into tmpdir git operations and mutate the outer repo
+  // (Sprint 2 F-I4 incident: README nearly wiped on real branch).
+  // Scoped to __tests__ only — product code under server/ and src/ is exempt.
+  {
+    files: ['**/__tests__/**/*.{ts,js}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        // Keep the existing alias-imports guard from the shared TS rule block
+        // alive inside the test scope too.
+        {
+          selector: "ImportExpression[source.type='Literal'][source.value=/^\\.{1,2}\\//]",
+          message:
+            'Use alias imports (`@/`, `@server/`, `@shared/`, `@root/`) instead of relative paths.',
+        },
+        {
+          selector:
+            "CallExpression[callee.name=/^(execFileSync|spawnSync|spawn)$/][arguments.0.value='git']:not(:has(Property[key.name='env']))",
+          message:
+            "Every git spawn must include env: scrubbedGitEnv() (from server/__tests__/helpers/git-env.ts) — see Sprint 3 F-N3.",
+        },
+      ],
+    },
+  },
+
   // Prettier config - must be last to override other formatting rules
   eslintConfigPrettier
 );

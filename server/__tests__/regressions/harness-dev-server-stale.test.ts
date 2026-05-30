@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import Database from 'better-sqlite3';
 import request from 'supertest';
 
+import { scrubbedGitEnv } from '@root/server/__tests__/helpers/git-env';
 import testUtils from '@root/server/__tests__/setup';
 
 /**
@@ -54,25 +55,20 @@ function openServerDb(): Database.Database {
 }
 
 function runGit(cwd: string, args: string[]): string {
-  // Explicitly strip any inherited GIT_DIR / GIT_WORK_TREE / GIT_INDEX_FILE
-  // env vars (husky/lint-staged sets them in the pre-commit hook context,
-  // which would otherwise redirect git operations away from `cwd` into the
-  // outer repo, producing wrong SHAs for these tmp fixtures).
-  const cleanEnv: NodeJS.ProcessEnv = { ...process.env };
-  delete cleanEnv.GIT_DIR;
-  delete cleanEnv.GIT_WORK_TREE;
-  delete cleanEnv.GIT_INDEX_FILE;
-  delete cleanEnv.GIT_OBJECT_DIRECTORY;
-  delete cleanEnv.GIT_COMMON_DIR;
-  cleanEnv.GIT_OPTIONAL_LOCKS = '0';
-  cleanEnv.GIT_AUTHOR_NAME = 'F-I4 Regression';
-  cleanEnv.GIT_AUTHOR_EMAIL = 'f-i4@example.com';
-  cleanEnv.GIT_COMMITTER_NAME = 'F-I4 Regression';
-  cleanEnv.GIT_COMMITTER_EMAIL = 'f-i4@example.com';
+  // Strip any inherited GIT_* env vars (husky/lint-staged sets them in the
+  // pre-commit hook context, which would otherwise redirect git operations
+  // away from `cwd` into the outer repo). Sprint 3 F-N3 enforces this via
+  // scrubbedGitEnv() helper + ESLint rule.
   return execFileSync('git', args, {
     cwd,
     encoding: 'utf-8',
-    env: cleanEnv,
+    env: scrubbedGitEnv({
+      GIT_OPTIONAL_LOCKS: '0',
+      GIT_AUTHOR_NAME: 'F-I4 Regression',
+      GIT_AUTHOR_EMAIL: 'f-i4@example.com',
+      GIT_COMMITTER_NAME: 'F-I4 Regression',
+      GIT_COMMITTER_EMAIL: 'f-i4@example.com',
+    }),
   })
     .toString()
     .trim();

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import Database from 'better-sqlite3';
 import request from 'supertest';
 
+import { scrubbedGitEnv } from '@root/server/__tests__/helpers/git-env';
 import testUtils from '@root/server/__tests__/setup';
 
 /**
@@ -49,18 +50,15 @@ function openServerDb(): Database.Database {
 }
 
 function cleanGitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  delete env.GIT_DIR;
-  delete env.GIT_WORK_TREE;
-  delete env.GIT_INDEX_FILE;
-  delete env.GIT_OBJECT_DIRECTORY;
-  delete env.GIT_COMMON_DIR;
-  env.GIT_OPTIONAL_LOCKS = '0';
-  env.GIT_AUTHOR_NAME = 'F-I7 Regression';
-  env.GIT_AUTHOR_EMAIL = 'f-i7@example.com';
-  env.GIT_COMMITTER_NAME = 'F-I7 Regression';
-  env.GIT_COMMITTER_EMAIL = 'f-i7@example.com';
-  return env;
+  // Sprint 3 F-N3: scrubbedGitEnv() centralises GIT_* stripping. Identity
+  // env vars stay test-local here so commit author lines remain stable.
+  return scrubbedGitEnv({
+    GIT_OPTIONAL_LOCKS: '0',
+    GIT_AUTHOR_NAME: 'F-I7 Regression',
+    GIT_AUTHOR_EMAIL: 'f-i7@example.com',
+    GIT_COMMITTER_NAME: 'F-I7 Regression',
+    GIT_COMMITTER_EMAIL: 'f-i7@example.com',
+  });
 }
 
 function runGit(cwd: string, args: string[]): string {
