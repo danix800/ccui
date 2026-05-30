@@ -336,6 +336,7 @@ CREATE TABLE IF NOT EXISTS feature_lists (
     scope_files TEXT DEFAULT NULL,
     validation_criteria TEXT DEFAULT NULL,
     max_iterations INTEGER DEFAULT 3,
+    auto_dispatch_notify INTEGER DEFAULT 1,
     deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );

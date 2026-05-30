@@ -353,6 +353,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         project_path: Optional[str] = None,
         validation_criteria: Optional[list[dict]] = None,
         max_iterations: Optional[int] = None,
+        auto_dispatch_notify: Optional[bool] = None,
     ) -> str:
         """
         Create a feature list to track implementation progress.
@@ -375,6 +376,10 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             project_path: Optional project path for context
             validation_criteria: Optional list of validation criteria dicts with 'id', 'description', and optional 'type' ('automated'|'behavioral')
             max_iterations: Optional max auto-heal iterations (default 3)
+            auto_dispatch_notify: When True (default), Planner is automatically
+                notified via send_msg the moment a dependent feature item
+                becomes dispatchable after this FL's evaluation is approved.
+                Set False to opt out (useful for degenerate test cases).
         """
         try:
             if not session_id or not session_id.strip():
@@ -420,6 +425,8 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 body["validationCriteria"] = validation_criteria
             if max_iterations is not None:
                 body["maxIterations"] = max_iterations
+            if auto_dispatch_notify is not None:
+                body["autoDispatchNotify"] = auto_dispatch_notify
             async with httpx.AsyncClient() as client:
                 response = await client.post(
                     f"{claude_code_ui_url}/api/internal/harness/feature-lists",

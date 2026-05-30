@@ -84,6 +84,7 @@ for (const { column, type } of [
   { column: 'scope_files', type: 'TEXT DEFAULT NULL' },
   { column: 'validation_criteria', type: 'TEXT DEFAULT NULL' },
   { column: 'max_iterations', type: 'INTEGER DEFAULT 3' },
+  { column: 'auto_dispatch_notify', type: 'INTEGER DEFAULT 1' },
 ]) {
   try {
     db.prepare(`ALTER TABLE feature_lists ADD COLUMN ${column} ${type}`).run();
@@ -211,6 +212,7 @@ interface FeatureListRow {
   scope_files: string | null;
   validation_criteria: string | null;
   max_iterations: number | null;
+  auto_dispatch_notify: number | null;
   created_at: string;
 }
 
@@ -465,6 +467,7 @@ export interface CreateFeatureListInput {
   scopeFiles?: string[] | null;
   validationCriteria?: Criterion[];
   maxIterations?: number;
+  autoDispatchNotify?: boolean;
   features: Array<{
     name: string;
     description?: string;
@@ -495,12 +498,14 @@ export const harnessDb = {
       scopeFiles = null,
       validationCriteria,
       maxIterations,
+      autoDispatchNotify,
       features,
     } = input;
 
     const scopeFilesJson = scopeFiles ? JSON.stringify(scopeFiles) : null;
     const criteriaJson = validationCriteria ? JSON.stringify(validationCriteria) : null;
     const maxIter = maxIterations ?? 3;
+    const autoDispatchNotifyInt = autoDispatchNotify === false ? 0 : 1;
 
     // Validate feature items
     const knownFields = new Set([
@@ -535,7 +540,7 @@ export const harnessDb = {
     }
 
     const insertList = db.prepare(
-      'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files, validation_criteria, max_iterations) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files, validation_criteria, max_iterations, auto_dispatch_notify) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     const insertItem = db.prepare(
       'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria, brief, scope_files, assigned_session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
@@ -552,7 +557,8 @@ export const harnessDb = {
         budgetClass,
         scopeFilesJson,
         criteriaJson,
-        maxIter
+        maxIter,
+        autoDispatchNotifyInt
       );
       const items: FeatureItem[] = [];
       for (let i = 0; i < features.length; i++) {
@@ -745,6 +751,78 @@ export const harnessDb = {
       .prepare('SELECT max_iterations FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
       .get(listId) as { max_iterations: number | null } | undefined;
     return row?.max_iterations ?? 3;
+  },
+
+  /** Get auto_dispatch_notify flag for a feature list (default true). */
+  getAutoDispatchNotify(listId: string): boolean {
+    const row = db
+      .prepare('SELECT auto_dispatch_notify FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
+      .get(listId) as { auto_dispatch_notify: number | null } | undefined;
+    if (!row) return true;
+    return row.auto_dispatch_notify === null || row.auto_dispatch_notify === 1;
+  },
+
+  /**
+   * Find feature items in a FL that just became dispatchable because
+   * `justApprovedFeatureId` was approved. An item is dispatchable when:
+   *   - it is still pending (not started)
+   *   - all of its dependencies (source=feature_item, depends_on=feature_item)
+   *     point to items whose status is 'completed'
+   *   - at least one of those dependencies is `justApprovedFeatureId`
+   *
+   * Items that became dispatchable for unrelated reasons in earlier rounds
+   * are excluded by the last condition, so callers won't re-notify Planners
+   * about items already known to be ready.
+   */
+  findUnblockedFeatures(featureListId: string, justApprovedFeatureId: string): FeatureItem[] {
+    // 1. Candidate items: pending items in this FL that depend on the
+    //    just-approved feature item.
+    const candidates = db
+      .prepare(
+        `SELECT fi.* FROM feature_items fi
+         INNER JOIN harness_dependencies d
+           ON d.source_type = 'feature_item'
+          AND d.source_id = fi.id
+          AND d.depends_on_type = 'feature_item'
+          AND d.depends_on_id = ?
+          AND d.deleted_at IS NULL
+         WHERE fi.feature_list_id = ?
+           AND fi.status = 'pending'
+           AND fi.deleted_at IS NULL
+         ORDER BY fi.seq`
+      )
+      .all(justApprovedFeatureId, featureListId) as FeatureItemRow[];
+
+    if (candidates.length === 0) return [];
+
+    // 2. For each candidate, verify ALL of its feature_item dependencies are
+    //    completed (or already resolved). Use a single prepared statement to
+    //    minimize per-candidate cost.
+    const depsStmt = db.prepare(
+      `SELECT d.depends_on_id, fi2.status AS dep_status
+       FROM harness_dependencies d
+       LEFT JOIN feature_items fi2
+         ON fi2.id = d.depends_on_id
+        AND fi2.deleted_at IS NULL
+       WHERE d.source_type = 'feature_item'
+         AND d.source_id = ?
+         AND d.depends_on_type = 'feature_item'
+         AND d.deleted_at IS NULL`
+    );
+
+    const unblocked: FeatureItem[] = [];
+    for (const candidate of candidates) {
+      const deps = depsStmt.all(candidate.id) as Array<{
+        depends_on_id: string;
+        dep_status: string | null;
+      }>;
+      // Every dependency must point to a completed feature item.
+      const allDone = deps.every((d) => d.dep_status === 'completed');
+      if (allDone) {
+        unblocked.push(toFeatureItem(candidate));
+      }
+    }
+    return unblocked;
   },
 
   /** Return all feature lists (with stats) for a given session. */

@@ -863,3 +863,63 @@ def test_report_gen_rejects_spec_drift_entry_with_empty_string_field():
     assert "Error" in text
     assert "specDrift[0]" in text
     assert "specRef" in text
+
+
+# ── fl_create: auto_dispatch_notify (F-I8) ──
+# When the Planner sets auto_dispatch_notify=False, the backend skips the
+# post-approval send_msg that notifies the Planner about newly-dispatchable
+# items. Default (omitted) must stay True (notification enabled) so existing
+# Planners don't lose the feature silently.
+
+
+def _run_fl_create(post_status=201, post_body=None, **kwargs):
+    """Invoke fl_create with mocked HTTP. Capture POST body to /feature-lists."""
+    tools = make_tools()
+    body = post_body if post_body is not None else {"data": {"id": "fl-test", "items": []}}
+    captured = {}
+
+    async def _run():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+
+            async def _post(url, json=None, headers=None, timeout=None):
+                if "/feature-lists" in url:
+                    captured["url"] = url
+                    captured["body"] = json
+                return FakeResponse(post_status, body)
+
+            instance.post = AsyncMock(side_effect=_post)
+            base_kwargs = {
+                "name": "test-fl",
+                "features": [{"name": "f1"}],
+                "session_id": "app-planner-1",
+            }
+            base_kwargs.update(kwargs)
+            return await tools["fl_create"](**base_kwargs)
+
+    text = asyncio.run(_run())
+    return text, captured
+
+
+def test_fl_create_auto_dispatch_notify_default_omits_field():
+    """Default (not passed): backend body must NOT include autoDispatchNotify."""
+    text, captured = _run_fl_create()
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    assert "autoDispatchNotify" not in body
+
+
+def test_fl_create_auto_dispatch_notify_true_serializes_true():
+    """auto_dispatch_notify=True: backend body must include autoDispatchNotify=True."""
+    text, captured = _run_fl_create(auto_dispatch_notify=True)
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    assert body.get("autoDispatchNotify") is True
+
+
+def test_fl_create_auto_dispatch_notify_false_serializes_false():
+    """auto_dispatch_notify=False: backend body must include autoDispatchNotify=False."""
+    text, captured = _run_fl_create(auto_dispatch_notify=False)
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    assert body.get("autoDispatchNotify") is False

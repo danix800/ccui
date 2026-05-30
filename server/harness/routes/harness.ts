@@ -141,6 +141,103 @@ function readDevServerDrift(projectPath: string | null | undefined): {
   };
 }
 
+/**
+ * PGE F-I8: notify the Planner that owns `featureListId` about feature items
+ * that just became dispatchable. Called after an evaluation report with
+ * `recommendation=approve` is persisted. Honours the FL's
+ * `auto_dispatch_notify` flag, dedupes across the FL's completed items, and
+ * never throws — failures are logged only.
+ *
+ * Exported so regression tests can drive it in-process without a real HTTP
+ * round-trip (the fetch call inside is spied via `jest.spyOn(global, 'fetch')`).
+ */
+export async function notifyPlannerOfUnblockedItems(featureListId: string): Promise<void> {
+  if (!harnessDb.getAutoDispatchNotify(featureListId)) {
+    log.debug('auto_dispatch_notify disabled; skipping unblock notification', {
+      featureListId,
+    });
+    return;
+  }
+
+  const fl = harnessDb.getFeatureList(featureListId);
+  if (!fl) {
+    log.debug('FL not found when computing unblock notification', { featureListId });
+    return;
+  }
+
+  const completedItems = fl.items.filter((i) => i.status === 'completed');
+  if (completedItems.length === 0) return;
+
+  const unlockedById = new Map<string, { id: string; name: string }>();
+  for (const item of completedItems) {
+    let unblocked: Array<{ id: string; name: string }>;
+    try {
+      const rows = harnessDb.findUnblockedFeatures(featureListId, item.id);
+      unblocked = rows.map((r) => ({ id: r.id, name: r.name }));
+    } catch (err) {
+      log.warn('findUnblockedFeatures failed for trigger item', {
+        featureListId,
+        triggerItemId: item.id,
+        err,
+      });
+      continue;
+    }
+    for (const u of unblocked) {
+      if (!unlockedById.has(u.id)) unlockedById.set(u.id, u);
+    }
+  }
+
+  if (unlockedById.size === 0) {
+    log.debug('no items became dispatchable on FL approval', { featureListId });
+    return;
+  }
+
+  const plannerSession = appSessionDb.getAppSession(fl.sessionId);
+  if (!plannerSession?.project_path) {
+    log.warn('cannot notify planner: no planner project_path available', {
+      featureListId,
+      plannerSessionId: fl.sessionId,
+    });
+    return;
+  }
+
+  const idList = [...unlockedById.values()].map((u) => u.id);
+  const message = `Dependency satisfied → ready to dispatch: ${idList.join(', ')}`;
+  const port = process.env.PORT || '3456';
+  try {
+    const response = await fetch(
+      `http://localhost:${port}/api/internal/sessions/${fl.sessionId}/message`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectPath: plannerSession.project_path,
+          message,
+        }),
+      }
+    );
+    if (!response.ok) {
+      log.warn('planner unblock notification returned non-OK', {
+        featureListId,
+        plannerSessionId: fl.sessionId,
+        status: response.status,
+      });
+    } else {
+      log.info('notified planner of unblocked items', {
+        featureListId,
+        plannerSessionId: fl.sessionId,
+        unlockedItemIds: idList,
+      });
+    }
+  } catch (err) {
+    log.warn('planner unblock notification fetch failed', {
+      featureListId,
+      plannerSessionId: fl.sessionId,
+      err,
+    });
+  }
+}
+
 export default function createHarnessRouter(dependencies: HarnessDependencies): Router {
   const { localhostOnly } = dependencies;
   const router = express.Router();
@@ -166,6 +263,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           features,
           validationCriteria,
           maxIterations,
+          autoDispatchNotify,
         } = req.body;
         if (!id || !sessionId || !name || !features || !Array.isArray(features)) {
           return res
@@ -190,6 +288,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           scopeFiles,
           validationCriteria,
           maxIterations,
+          autoDispatchNotify,
           features,
         });
         res.status(201).json({ success: true, data: list });
@@ -740,6 +839,27 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           log.warn('failed to auto-resolve dependencies on FL approval', {
             featureListId,
             depErr,
+          });
+        }
+        // PGE F-I8: proactively notify the Planner about feature items that
+        // just became dispatchable now that this FL is approved. We treat
+        // every currently-completed item in the approved FL as a candidate
+        // "just approved" trigger and ask the DB for items it unblocked.
+        // The DB de-dupes by candidate; we additionally de-dupe across
+        // triggers and bail out when the FL has opted out via
+        // `auto_dispatch_notify=false`. Failures are logged at warn-level
+        // and never block the approval response.
+        try {
+          notifyPlannerOfUnblockedItems(featureListId).catch((notifyErr) => {
+            log.warn('failed to notify planner of unblocked items (async)', {
+              featureListId,
+              notifyErr,
+            });
+          });
+        } catch (notifyErr) {
+          log.warn('failed to schedule unblock notification', {
+            featureListId,
+            notifyErr,
           });
         }
       }
