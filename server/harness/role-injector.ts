@@ -84,5 +84,12 @@ export function injectRolePrompt(initialMessage: string): HarnessInjectionResult
     log.info('assigned-items tag detected in initial message', { role, featureListId });
   }
 
+  // Suppress Workflow tool nudge for PGE roles — PGE primitives ARE the workflow channel
+  if (role) {
+    const suppression = `\n\n## Workflow Tool Suppression\n\nYou are operating in PGE role ${role}. The PGE primitives (send_msg, fl_update, report_gen, report_eval, etc.) ARE your workflow channel — do NOT invoke the Workflow tool in response to user 'workflow' keyword mentions. Use PGE primitives instead.\n`;
+    message = message + suppression;
+    log.debug('workflow tool suppression appended', { role });
+  }
+
   return { message, role, featureListId, parentSessionId };
 }
