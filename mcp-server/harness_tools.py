@@ -529,6 +529,10 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 body["validationCriteria"] = converted_criteria
             if max_iterations is not None:
                 body["maxIterations"] = max_iterations
+            else:
+                # F-N2: auto-derive max_iterations from feature count when caller omits.
+                # Formula: max(3, feature_count + 2). Single feature → 3 (back-compat).
+                body["maxIterations"] = max(3, len(features) + 2)
             if auto_dispatch_notify is not None:
                 body["autoDispatchNotify"] = auto_dispatch_notify
             async with httpx.AsyncClient() as client:

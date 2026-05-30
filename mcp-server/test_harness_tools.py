@@ -790,7 +790,14 @@ def _run_report_gen(payload, feature_list_id=None):
 
 def test_report_gen_accepts_payload_without_spec_drift():
     """Omitting specDrift must succeed (backward compatibility)."""
-    payload = {"taskDescription": "did stuff", "status": "completed"}
+    # Sprint 3 F-N1+N5: taskDescription >= 50 chars + outputs non-empty.
+    payload = {
+        "taskDescription": (
+            "Implemented backward-compat round-trip case so omitted specDrift still submits"
+        ),
+        "status": "completed",
+        "outputs": ["server/harness/example.ts"],
+    }
     text, captured = _run_report_gen(payload)
     assert "Error" not in text
     assert "Completion submitted" in text
@@ -945,6 +952,35 @@ def test_fl_create_auto_dispatch_notify_false_serializes_false():
     assert "Error" not in text
     body = captured.get("body") or {}
     assert body.get("autoDispatchNotify") is False
+
+
+# ── Sprint 3 / F-N2: auto-derive maxIterations from feature count ──
+
+
+def test_fl_create_auto_max_iterations_for_6_features():
+    """Omitting max_iterations with 6 features must send maxIterations = max(3, 6+2) = 8."""
+    features = [{"name": f"f{i}", "description": "x"} for i in range(6)]
+    text, captured = _run_fl_create(features=features)
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    assert body.get("maxIterations") == 8
+
+
+def test_fl_create_keeps_explicit_max_iterations():
+    """Explicit max_iterations must be forwarded unchanged (auto-derive must not override)."""
+    features = [{"name": f"f{i}", "description": "x"} for i in range(6)]
+    text, captured = _run_fl_create(features=features, max_iterations=20)
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    assert body.get("maxIterations") == 20
+
+
+def test_fl_create_auto_max_iterations_single_feature():
+    """Single feature must still send maxIterations = max(3, 1+2) = 3 (back-compat)."""
+    text, captured = _run_fl_create(features=[{"name": "only", "description": "x"}])
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    assert body.get("maxIterations") == 3
 
 
 # ── Sprint 2 / F-I7: fl_create criterion cmd/diff_filter + fl_validate tool ──
