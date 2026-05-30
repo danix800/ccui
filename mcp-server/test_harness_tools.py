@@ -1149,6 +1149,33 @@ def test_fl_create_validation_criteria_camelcases_diff_filter():
     assert "diffFilter" not in sent[2]
 
 
+# ── Sprint 3 / F-N4: fl_create passes cmd_template='schema-drift' verbatim ──
+
+
+def test_fl_create_accepts_cmd_template_schema_drift():
+    """validation_criteria entries with cmd_template='schema-drift' must arrive
+    on the backend body unchanged so fl_validate can dispatch the F-N4
+    built-in template (the snake_case → camelCase rewrite must only touch
+    `diff_filter`; `cmd_template` is preserved verbatim)."""
+    text, captured = _run_fl_create(
+        validation_criteria=[
+            {
+                "id": "vc-schema-drift",
+                "description": "no schema drift between init.sql and runtime ALTER",
+                "type": "automated",
+                "cmd_template": "schema-drift",
+            },
+        ],
+    )
+    assert "Error" not in text
+    body = captured.get("body") or {}
+    sent = body.get("validationCriteria")
+    assert isinstance(sent, list) and len(sent) == 1
+    assert sent[0]["cmd_template"] == "schema-drift"
+    assert sent[0]["id"] == "vc-schema-drift"
+    assert sent[0]["type"] == "automated"
+
+
 def _run_fl_validate(server_data=None, server_status=200, **kwargs):
     """Invoke fl_validate with a mocked /feature-lists/<id>/validate POST and capture the body."""
     tools = make_tools()

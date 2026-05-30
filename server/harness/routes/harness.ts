@@ -677,6 +677,38 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
             continue;
           }
 
+          if (cmdTemplate === 'schema-drift') {
+            // F-N4: Sprint 3 second built-in template. Diffs init.sql CREATE
+            // TABLE column lists vs runtime ALTER TABLE column lists in
+            // harness-db.ts and flags per-table column-set mismatches.
+            // Resolves under `projectPath` (FL.projectPath ?? cwd), so works
+            // for both main worktree and sub-worktree contexts.
+            const startTs = Date.now();
+            try {
+              const { detectSchemaDrift } = await import('@server/harness/schema-drift');
+              const drifts = await detectSchemaDrift({ workdir: projectPath });
+              results.push({
+                criterionId: raw.id,
+                type: 'automated',
+                status: drifts.length === 0 ? 'pass' : 'fail',
+                evidence:
+                  drifts.length === 0
+                    ? 'init.sql ↔ runtime ALTER agree'
+                    : JSON.stringify(drifts, null, 2),
+                durationMs: Date.now() - startTs,
+              });
+            } catch (e) {
+              results.push({
+                criterionId: raw.id,
+                type: 'automated',
+                status: 'fail',
+                evidence: `schema-drift detector threw: ${(e as Error).message}`,
+                durationMs: Date.now() - startTs,
+              });
+            }
+            continue;
+          }
+
           const enriched: Criterion & { _scopeFiles?: string[] | null } = {
             ...raw,
             _scopeFiles: fl.scopeFiles ?? null,
