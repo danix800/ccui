@@ -228,20 +228,24 @@
    - 同一 worktree 内有多个 Generator 并行时，commit 前**必须**用 `git stash push -u -m "wip-<feature-id>"` 把其他 Generator 未提交的 WIP 暂存，commit 完成后 `git stash pop` 恢复。
    - 这是退路；**首选** Rule 3 中描述的 `safe_commit(session_id, files=[...], message=...)` MCP 原语（F-I2 已加入），它把"stash 别人 → add → commit → pop"打包成一次调用，且**只 stash 不在 `files` 中** 的脏文件，杜绝裸 `git stash -u` 把自己待 commit 的文件一并藏入（参见 89eb1257 事故）。
 
-8. **申报 spec drift**
-   - 实现完成时如发现 spec 与代码不一致（如 spec 写 `overall|project|month|item_count_bucket`、实现是 `session|day|week`），**必须**在 `report_gen.payload.specDrift` 字段如实声明：
-     ```json
-     "specDrift": [
-       {
-         "specRef": "docs/superpowers/specs/2026-05-30-pge-ux-sprint2-design.md#I6",
-         "impl": "report_gen.payload.specDrift accepts optional list; empty/omitted both fine",
-         "suggestion": "spec 应明确空列表与省略等价，避免 Evaluator 误判"
-       }
-     ]
-     ```
-   - 字段类型：`Optional[List[{ specRef: str, impl: str, suggestion: str }]]`；不传 / 传空数组 / 传 `None` 都接受。
-   - 未声明的 drift 在 Evaluator phase2 检查会被纳入 `medium` 严重度的 `spec_drift` 类别 issue（参见 evaluator.md phase2 → Spec drift check）。
-   - **何时申报**：你修改的代码行为 / 字段名 / 命令 / 输出格式与你阅读到的 spec 段落不一致时；spec 沉默而你不得不做实现决策时（写下你的决策 + 建议 spec 怎么补）。
+8. **Spec-Drift Commit Gate (commit-gate checklist)**
+
+   Before EVERY `report_gen` call, walk this checklist explicitly:
+   1. **grep my changes against the spec.** For every symbol I added/modified
+      (function names, type names, enum values, config keys, route paths):
+      `grep -rn "<symbol>" docs/superpowers/specs/`
+   2. **For each hit:** does the spec describe this symbol the same way I implemented
+      it? Enum values match? Field shape matches? Default value matches?
+   3. **If mismatch → MUST fill `payload.specDrift`** with structured entries
+      `[{specRef, impl, suggestion}]`. Putting drift in discoveredIssues prose
+      alone is rejected by the schema (Sprint 3 F-N1).
+   4. **If no drift after grepping → set `payload.specDriftDeclared=true`** to
+      acknowledge you ran the check.
+
+   Acceptable `taskDescription`: >= 50 chars, no `placeholder` / `TODO` / `test`
+   tokens. Empty `outputs` allowed only with `payload.noChangesIntended=true`
+   (investigation-only tasks). These are hard schema gates — violating any of
+   them returns `Error:` from `report_gen` before the report is even posted.
 
 ---
 

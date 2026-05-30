@@ -881,6 +881,75 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                             f"specRef ('path/to/spec.md#section'), impl, and suggestion."
                         )
 
+            # Sprint 3 F-N1: specDriftDeclared gate.
+            # When discoveredIssues prose mentions 'drift' / 'spec' but the
+            # structured payload.specDrift is empty AND the Generator has not
+            # explicitly set payload.specDriftDeclared=true to acknowledge the
+            # Rule 8 commit-gate sweep, reject before POST. Forces drifts into
+            # the structured channel where the Evaluator can read them.
+            spec_drift_declared = (
+                bool(payload.get("specDriftDeclared"))
+                if isinstance(payload, dict)
+                else False
+            )
+            discovered_issues_text = ""
+            handoff_obj = payload.get("handoff") if isinstance(payload, dict) else None
+            if isinstance(handoff_obj, dict):
+                di = handoff_obj.get("discoveredIssues") or []
+                if isinstance(di, list):
+                    discovered_issues_text = " ".join(str(x) for x in di).lower()
+            drift_mention = ("drift" in discovered_issues_text) or (
+                "spec" in discovered_issues_text
+            )
+            if drift_mention and not spec_drift and not spec_drift_declared:
+                return (
+                    "Error: discoveredIssues mentions 'drift' or 'spec' but payload.specDrift "
+                    "is empty and specDriftDeclared is not true. If there is no drift, set "
+                    "payload.specDriftDeclared=true to acknowledge. Otherwise fill payload.specDrift "
+                    "with structured entries (specRef, impl, suggestion)."
+                )
+
+            # Sprint 3 F-N1/F-N5: placeholder taskDescription rejection.
+            # Reject obvious placeholder values: too short, contains
+            # 'placeholder'/'todo' tokens, or is literally 'test'.
+            task_desc = (
+                (payload.get("taskDescription") if isinstance(payload, dict) else "") or ""
+            )
+            if len(task_desc.strip()) < 50:
+                return (
+                    "Error: payload.taskDescription is too short "
+                    f"(got {len(task_desc.strip())} chars, need >= 50)."
+                )
+            lowered = task_desc.lower()
+            for placeholder in ("placeholder", "todo"):
+                if placeholder in lowered:
+                    return (
+                        f"Error: payload.taskDescription contains placeholder token "
+                        f"'{placeholder}'."
+                    )
+            if lowered.strip() == "test" or lowered.startswith("test "):
+                return (
+                    "Error: payload.taskDescription appears to be a placeholder ('test')."
+                )
+
+            # Sprint 3 F-N5: outputs (changedFiles) must be non-empty unless the
+            # Generator explicitly declares noChangesIntended=true.
+            outputs_val = (
+                payload.get("outputs") if isinstance(payload, dict) else None
+            )
+            no_changes_intended = (
+                bool(payload.get("noChangesIntended"))
+                if isinstance(payload, dict)
+                else False
+            )
+            if not no_changes_intended and (
+                not isinstance(outputs_val, list) or len(outputs_val) == 0
+            ):
+                return (
+                    "Error: payload.outputs is empty. Either list the files you changed, "
+                    "or set payload.noChangesIntended=true to declare an investigation-only task."
+                )
+
             feature_verification = None
             assigned_items: list[str] | None = None
 

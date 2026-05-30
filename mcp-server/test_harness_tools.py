@@ -820,8 +820,11 @@ def test_report_gen_accepts_well_formed_spec_drift_and_forwards_it():
         },
     ]
     payload = {
-        "taskDescription": "I6 spec drift",
+        "taskDescription": (
+            "I6 spec drift round-trip — confirm valid specDrift entries forward verbatim"
+        ),
         "status": "completed",
+        "outputs": ["mcp-server/harness_tools.py"],
         "specDrift": drift,
     }
     text, captured = _run_report_gen(payload)
@@ -887,6 +890,103 @@ def test_report_gen_rejects_spec_drift_entry_with_empty_string_field():
     assert "Error" in text
     assert "specDrift[0]" in text
     assert "specRef" in text
+
+
+# ── Sprint 3 / F-N1+N5: schema gate (specDriftDeclared + placeholder + outputs) ──
+# Three additional safeguards layered onto submit_completion:
+#   1. discoveredIssues that mention "drift"/"spec" without payload.specDrift
+#      AND without specDriftDeclared=true must be rejected (forces explicit
+#      Rule 8 commit-gate acknowledgement).
+#   2. taskDescription < 50 chars, or containing "placeholder"/"todo"/"test"
+#      placeholder tokens, must be rejected.
+#   3. Empty outputs must be rejected unless noChangesIntended=true.
+
+
+def test_submit_completion_rejects_drift_mentioned_without_specDrift():
+    """discoveredIssues mentions 'drift' but specDrift is empty AND specDriftDeclared
+    is not set → schema gate must reject before POST."""
+    payload = {
+        "taskDescription": (
+            "Refactor harness DB validation logic to enforce new schema constraints for FL ownership"
+        ),
+        "acceptanceCriteria": ["pytest pass", "lint clean"],
+        "status": "completed",
+        "selfEvaluation": {"pytest": "pass"},
+        "outputs": ["server/harness/database/harness-db.ts"],
+        "knownIssues": [],
+        "handoff": {
+            "completedWork": ["fix X"],
+            "undoneWork": [],
+            "commandsRun": [],
+            "discoveredIssues": [
+                "found a spec drift in §3c but didn't file specDrift"
+            ],
+        },
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" in text
+    assert "specDriftDeclared" in text
+    assert "required" in text.lower() or "true" in text.lower()
+    # Must reject BEFORE any /reports POST.
+    assert "report_body" not in captured
+
+
+def test_submit_completion_rejects_placeholder_task_description():
+    """taskDescription = 'test' (placeholder) must be rejected."""
+    payload = {
+        "taskDescription": "test",
+        "acceptanceCriteria": ["x"],
+        "status": "completed",
+        "selfEvaluation": {},
+        "outputs": ["src/foo.ts"],
+        "knownIssues": [],
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" in text
+    assert "taskDescription" in text
+    lowered = text.lower()
+    assert ("placeholder" in lowered) or ("too short" in lowered)
+    # Must reject BEFORE any /reports POST.
+    assert "report_body" not in captured
+
+
+def test_submit_completion_rejects_empty_outputs_without_no_changes_intended():
+    """Empty outputs must be rejected unless noChangesIntended=true is declared."""
+    payload = {
+        "taskDescription": (
+            "Implemented the full feature and verified with the integration test harness end to end"
+        ),
+        "acceptanceCriteria": ["x"],
+        "status": "completed",
+        "selfEvaluation": {},
+        "outputs": [],
+        "knownIssues": [],
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" in text
+    assert "outputs" in text.lower()
+    # Must reject BEFORE any /reports POST.
+    assert "report_body" not in captured
+
+
+def test_submit_completion_allows_empty_outputs_when_no_changes_intended():
+    """noChangesIntended=true unlocks the empty-outputs path (investigation-only task)."""
+    payload = {
+        "taskDescription": (
+            "Investigated the issue and confirmed no code change is required because the bug was external"
+        ),
+        "acceptanceCriteria": ["x"],
+        "status": "completed",
+        "selfEvaluation": {},
+        "outputs": [],
+        "knownIssues": [],
+        "noChangesIntended": True,
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" not in text, text
+    assert "Completion submitted" in text
+    # Field forwarded unchanged into the POST body so the Evaluator can read it.
+    assert captured["report_body"]["payload"].get("noChangesIntended") is True
 
 
 # ── fl_create: auto_dispatch_notify (F-I8) ──
