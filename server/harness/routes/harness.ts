@@ -339,29 +339,84 @@ export async function dispatchAutoGenerator(input: {
     dispatchBriefSection,
   ].join('\n\n');
 
+  // F-D3 (Sprint 4): wire the auto-dispatched Generator back to its Planner
+  // so the spawned session can `send_msg` to the right parent and the UI
+  // nests the new spawn under the parent. `linkedSessionIds` always
+  // includes the Planner (when present) so cross-session knowledge sharing
+  // works; `parentAppSessionId` mirrors what human-spawned Generators get.
+  const linkedSessionIds: string[] = input.parentSessionId ? [input.parentSessionId] : [];
+  const requestBody: Record<string, unknown> = {
+    projectPath: input.projectPath,
+    message: initialMessage,
+    model: 'claude-opus-4-7',
+    permissionPolicy: { mode: 'bypass_all' },
+    fromProjectPath: input.projectPath,
+    linkedSessionIds,
+  };
+  if (input.parentSessionId) {
+    requestBody.parentAppSessionId = input.parentSessionId;
+  }
   const response = await fetch(`http://localhost:${port}/api/internal/sessions/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      projectPath: input.projectPath,
-      message: initialMessage,
-      model: 'claude-opus-4-7',
-      permissionPolicy: { mode: 'bypass_all' },
-      fromProjectPath: input.projectPath,
-    }),
+    body: JSON.stringify(requestBody),
   });
   if (!response.ok) {
     throw new Error(
       `dispatchAutoGenerator: HTTP ${response.status} ${await response.text().catch(() => '')}`
     );
   }
-  const body = (await response.json()) as { sessionId?: string };
+  const responseBody = (await response.json()) as { sessionId?: string };
   log.info('auto-dispatched generator', {
     featureListId: input.featureListId,
     featureItemId: input.featureItemId,
-    sessionId: body.sessionId ?? null,
+    sessionId: responseBody.sessionId ?? null,
   });
-  return body.sessionId ?? null;
+  return responseBody.sessionId ?? null;
+}
+
+/**
+ * F-D3 (Sprint 4): given an item that just resolved (status=completed +
+ * dependency resolution applied), find unblocked dependents flagged for
+ * `auto_dispatch` and dispatch each at most once per cycle. Designed to
+ * be called from both the per-item evaluation approve path AND any
+ * future FL-level path; the in-cycle dedupe Set keeps them safe to
+ * combine.
+ *
+ * Per-item dispatch failures fall back silently to notify-only (Sprint 2
+ * F-I8) — the Planner can still see and dispatch the candidate manually.
+ */
+export async function dispatchAutoForResolvedItem(
+  resolvedItemId: string,
+  featureListId: string
+): Promise<void> {
+  const { computeAutoDispatchCandidates, claimAutoDispatch } =
+    await import('@server/harness/auto-dispatch');
+  const fl = harnessDb.getFeatureList(featureListId);
+  const candidates = computeAutoDispatchCandidates({ resolvedFeatureId: resolvedItemId });
+  for (const c of candidates) {
+    if (!claimAutoDispatch(c.featureId)) {
+      log.debug('auto-dispatch skip: already dispatched this cycle', {
+        featureItemId: c.featureId,
+        featureListId,
+      });
+      continue;
+    }
+    try {
+      await dispatchAutoGenerator({
+        featureListId,
+        featureItemId: c.featureId,
+        brief: c.dispatchBrief,
+        parentSessionId: fl?.sessionId ?? '',
+        projectPath: fl?.projectPath ?? '',
+      });
+    } catch (dispatchErr) {
+      log.warn(
+        `auto-dispatch failed for ${c.featureId}: ${String(dispatchErr)} — falling back to notify-only`,
+        { featureListId, featureItemId: c.featureId }
+      );
+    }
+  }
 }
 
 /**
@@ -1170,8 +1225,16 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     express.json(),
     async (req: Request, res: Response) => {
       try {
-        const { id, sessionId, type, payload, relatedSessionId, featureListId, recommendation } =
-          req.body;
+        const {
+          id,
+          sessionId,
+          type,
+          payload,
+          relatedSessionId,
+          featureListId,
+          recommendation,
+          featureItemId: requestFeatureItemId,
+        } = req.body;
         if (!id || !sessionId || !type || !payload) {
           return res.status(400).json({ error: 'id, sessionId, type, and payload are required' });
         }
@@ -1388,6 +1451,42 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
             log.warn('auto-dispatch outer scan failed (non-fatal)', {
               featureListId,
               autoErr,
+            });
+          }
+          // F-D3 (Sprint 4): per-item trigger. The FL-level scan above only
+          // catches deps that target the FL itself; in practice deps are
+          // almost always wired to feature_item ids. When the evaluation
+          // approves a specific item (`featureItemId` is in the request body
+          // OR derivable from the reviewed Generator's `assigned_items`),
+          // additionally dispatch any auto_dispatch dependents of THAT item.
+          // The shared `dispatchedThisCycle` Set inside auto-dispatch.ts
+          // ensures FL-level + per-item firing for the same item only spawns
+          // one Generator.
+          try {
+            let resolvedItemId: string | null =
+              typeof requestFeatureItemId === 'string' && requestFeatureItemId
+                ? requestFeatureItemId
+                : null;
+            if (!resolvedItemId && relatedSessionId) {
+              const gen = harnessDb.getHarnessSession(relatedSessionId);
+              const assigned = gen?.assignedItems;
+              if (
+                Array.isArray(assigned) &&
+                assigned.length > 0 &&
+                typeof assigned[0] === 'string'
+              ) {
+                resolvedItemId = assigned[0] as string;
+              }
+            }
+            if (resolvedItemId) {
+              const { clearAutoDispatchCycle } = await import('@server/harness/auto-dispatch');
+              clearAutoDispatchCycle();
+              await dispatchAutoForResolvedItem(resolvedItemId, featureListId);
+            }
+          } catch (perItemErr) {
+            log.warn('per-item auto-dispatch failed (non-fatal)', {
+              featureListId,
+              perItemErr,
             });
           }
         }

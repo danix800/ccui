@@ -23,6 +23,39 @@ import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
 
+/**
+ * F-D3 (Sprint 4): module-level dedupe of items dispatched in a single
+ * evaluation cycle. Both the FL-level trigger (when an entire FL
+ * approves) and the per-item trigger (when one item approves) can
+ * compute the same source item as a candidate; without this set, the
+ * Generator would spawn twice and step on its own commits.
+ *
+ * The set must be cleared at the start of every cycle via
+ * `clearAutoDispatchCycle()` so a future evaluation can reconsider items
+ * that were claimed previously.
+ */
+const dispatchedThisCycle = new Set<string>();
+
+/**
+ * F-D3 (Sprint 4): clear the dedupe set. Call once at the start of each
+ * independent dispatch cycle (e.g. on entry to a submit_evaluation
+ * handler) so previously-claimed items become eligible again.
+ */
+export function clearAutoDispatchCycle(): void {
+  dispatchedThisCycle.clear();
+}
+
+/**
+ * F-D3 (Sprint 4): claim an item for this cycle. Returns true if the
+ * caller wins the claim (and therefore MUST dispatch); false if some
+ * earlier trigger inside this same cycle already claimed it.
+ */
+export function claimAutoDispatch(itemId: string): boolean {
+  if (dispatchedThisCycle.has(itemId)) return false;
+  dispatchedThisCycle.add(itemId);
+  return true;
+}
+
 interface ComputeInput {
   resolvedFeatureId: string;
   /**
