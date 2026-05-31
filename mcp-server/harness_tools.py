@@ -2022,6 +2022,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         source_id: str,
         depends_on_type: str,
         depends_on_id: str,
+        on_resolve: str = "notify",
     ) -> str:
         """
         Declare a dependency between two entities (feature lists or feature items).
@@ -2037,6 +2038,10 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             source_id: **Entity ID** (e.g. 'fl-abc123' or 'fl-abc123-1') — NOT a session ID.
             depends_on_type: 'feature_list' or 'feature_item' -- the entity being depended upon.
             depends_on_id: **Entity ID** (e.g. 'fl-abc123' or 'fl-abc123-1') — NOT a session ID.
+            on_resolve: 'notify' (default; Sprint 2 F-I8 behavior — notify Planner)
+                or 'auto_dispatch' (F-I8-2 — automatically spawn a Generator for
+                the source feature when all its dependencies resolve, falls back
+                to notify-only on dispatch failure).
         """
         valid_types = {"feature_list", "feature_item"}
         if source_type not in valid_types:
@@ -2045,6 +2050,11 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             return f"Error: depends_on_type must be one of: {', '.join(sorted(valid_types))}. Got: '{depends_on_type}'"
         if source_id == depends_on_id:
             return "Error: an entity cannot depend on itself."
+        if on_resolve not in {"notify", "auto_dispatch"}:
+            return (
+                f"Error: on_resolve must be 'notify' or 'auto_dispatch', "
+                f"got: {on_resolve!r} (invalid)"
+            )
 
         dep_id = f"dep-{uuid.uuid4().hex[:12]}"
         try:
@@ -2057,6 +2067,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         "sourceId": source_id,
                         "dependsOnType": depends_on_type,
                         "dependsOnId": depends_on_id,
+                        "onResolve": on_resolve,
                     },
                     headers=get_headers(),
                     timeout=10.0,
@@ -2066,6 +2077,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                         f"Dependency created!\n\n"
                         f"ID: {dep_id}\n"
                         f"{source_type} '{source_id}' depends on {depends_on_type} '{depends_on_id}'\n"
+                        f"on_resolve: {on_resolve}\n"
                         f"Status: pending (auto-resolves when target completes)"
                     )
                 else:

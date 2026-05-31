@@ -241,6 +241,58 @@ export async function notifyPlannerOfUnblockedItems(featureListId: string): Prom
 }
 
 /**
+ * F-I8-2: dispatch a Generator session for an auto-dispatch eligible feature
+ * item. Posts to the same `/api/internal/sessions/create` endpoint that the
+ * MCP `new_generator` tool drives, with a minimal role-tagged initial message
+ * built from the feature item's `dispatch_brief`. Returns the new session ID
+ * on success; throws on HTTP error so the caller can fall back to notify-only.
+ *
+ * NOTE: this helper deliberately keeps the message envelope minimal (no
+ * fix-context / no convention extraction / no item-brief enrichment) — the
+ * full assembly lives in the Python `create_generator` for now. If we ever
+ * need parity with manual dispatch, the next iteration should extract a
+ * shared "build initial_message" routine. Captured in this FL's report as
+ * specDrift; tracked separately from F-I8-2 acceptance.
+ */
+export async function dispatchAutoGenerator(input: {
+  featureListId: string;
+  featureItemId: string;
+  brief: string;
+  parentSessionId: string;
+  projectPath: string;
+}): Promise<string | null> {
+  const port = process.env.PORT || '3456';
+  const initialMessage =
+    `<role>generator</role>\n` +
+    `<feature-list>${input.featureListId}</feature-list>\n` +
+    `<assigned-items>${input.featureItemId}</assigned-items>\n\n` +
+    input.brief;
+  const response = await fetch(`http://localhost:${port}/api/internal/sessions/create`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      projectPath: input.projectPath,
+      message: initialMessage,
+      model: 'claude-opus-4-7',
+      permissionPolicy: { mode: 'bypass_all' },
+      fromProjectPath: input.projectPath,
+    }),
+  });
+  if (!response.ok) {
+    throw new Error(
+      `dispatchAutoGenerator: HTTP ${response.status} ${await response.text().catch(() => '')}`
+    );
+  }
+  const body = (await response.json()) as { sessionId?: string };
+  log.info('auto-dispatched generator', {
+    featureListId: input.featureListId,
+    featureItemId: input.featureItemId,
+    sessionId: body.sessionId ?? null,
+  });
+  return body.sessionId ?? null;
+}
+
+/**
  * PGE F-I7: scrubbed git env for sandboxed subprocesses.
  *
  * Strips the inherited GIT_DIR / GIT_WORK_TREE / GIT_INDEX_FILE etc. that
@@ -932,7 +984,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     express.json(),
     (req: Request, res: Response) => {
       try {
-        const { id, sourceType, sourceId, dependsOnType, dependsOnId } = req.body;
+        const { id, sourceType, sourceId, dependsOnType, dependsOnId, onResolve } = req.body;
         if (!id || !sourceType || !sourceId || !dependsOnType || !dependsOnId) {
           return res
             .status(400)
@@ -944,12 +996,20 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
             error: `sourceType and dependsOnType must be one of: ${validTypes.join(', ')}`,
           });
         }
+        const resolvedOnResolve: 'notify' | 'auto_dispatch' =
+          onResolve === 'auto_dispatch' ? 'auto_dispatch' : 'notify';
+        if (onResolve != null && onResolve !== 'notify' && onResolve !== 'auto_dispatch') {
+          return res
+            .status(400)
+            .json({ error: `onResolve must be 'notify' or 'auto_dispatch', got: ${onResolve}` });
+        }
         const dep = harnessDb.addDependency(
           id,
           sourceType as DependencyEntityType,
           sourceId,
           dependsOnType as DependencyEntityType,
-          dependsOnId
+          dependsOnId,
+          resolvedOnResolve
         );
         if (!dep) {
           return res
@@ -1219,6 +1279,39 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
             log.warn('failed to schedule unblock notification', {
               featureListId,
               notifyErr,
+            });
+          }
+          // F-I8-2: on_resolve='auto_dispatch' branch. The notify call above is
+          // the Sprint 2 fallback; for any dep that opted into auto_dispatch,
+          // also try to spawn the Generator directly. Any dispatch failure
+          // catches into a warn() and intentionally leaves the notify-only
+          // path (which already ran above) as the user-visible signal.
+          try {
+            const { computeAutoDispatchCandidates } = await import('@server/harness/auto-dispatch');
+            const fl = harnessDb.getFeatureList(featureListId);
+            const candidates = computeAutoDispatchCandidates({
+              resolvedFeatureId: featureListId,
+            });
+            for (const c of candidates) {
+              try {
+                await dispatchAutoGenerator({
+                  featureListId,
+                  featureItemId: c.featureId,
+                  brief: c.dispatchBrief,
+                  parentSessionId: fl?.sessionId ?? '',
+                  projectPath: fl?.projectPath ?? '',
+                });
+              } catch (dispatchErr) {
+                log.warn(
+                  `auto-dispatch failed for ${c.featureId}: ${String(dispatchErr)} — falling back to notify-only`,
+                  { featureListId, featureItemId: c.featureId }
+                );
+              }
+            }
+          } catch (autoErr) {
+            log.warn('auto-dispatch outer scan failed (non-fatal)', {
+              featureListId,
+              autoErr,
             });
           }
         }

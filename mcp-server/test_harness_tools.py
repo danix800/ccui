@@ -1694,3 +1694,67 @@ def test_safe_commit_caller_session_id_silent(tmp_path, caplog):
         f"new-name-only safe_commit should be silent, got: "
         f"{[r.getMessage() for r in bad]}"
     )
+
+
+# --- (8) F-I8-2: add_dep on_resolve parameter ---
+
+
+def test_add_dep_passes_on_resolve_auto_dispatch_to_body():
+    """`add_dep(on_resolve='auto_dispatch')` must transmit `onResolve: 'auto_dispatch'`
+    in the HTTP POST body so the server can persist it on the dependency row.
+
+    Sprint 3 F-I8-2 — this is the user-facing knob that opts a dep into the
+    auto-dispatch path; without it the body would always reach the server with
+    the default 'notify' and on_resolve would silently regress to Sprint 2.
+    """
+    captured = {}
+    tools = make_tools()
+    fake_resp = FakeResponse(201, {"id": "dep-test"})
+
+    async def fake_post(self, url, json=None, **kw):
+        captured["url"] = url
+        captured["body"] = json
+        return fake_resp
+
+    async def _run():
+        with patch("httpx.AsyncClient.post", fake_post):
+            return await tools["add_dep"](
+                source_type="feature_item",
+                source_id="fl-x-2",
+                depends_on_type="feature_item",
+                depends_on_id="fl-x-1",
+                on_resolve="auto_dispatch",
+            )
+
+    result = asyncio.run(_run())
+    assert "Error" not in result, result
+    assert captured["body"]["onResolve"] == "auto_dispatch", captured
+    assert "on_resolve: auto_dispatch" in result, result
+
+
+def test_add_dep_rejects_invalid_on_resolve():
+    """Invalid `on_resolve` values (anything outside {'notify', 'auto_dispatch'})
+    must return an Error string before any HTTP call goes out — keeps the
+    server's enum invariant intact from the MCP boundary in."""
+    called = {"n": 0}
+    tools = make_tools()
+
+    async def fake_post(self, url, json=None, **kw):
+        called["n"] += 1
+        return FakeResponse(201, {})
+
+    async def _run():
+        with patch("httpx.AsyncClient.post", fake_post):
+            return await tools["add_dep"](
+                source_type="feature_item",
+                source_id="fl-x-2",
+                depends_on_type="feature_item",
+                depends_on_id="fl-x-1",
+                on_resolve="garbage",
+            )
+
+    result = asyncio.run(_run())
+    assert "Error" in result, result
+    assert "on_resolve" in result, result
+    assert "invalid" in result.lower(), result
+    assert called["n"] == 0, "must short-circuit before HTTP"

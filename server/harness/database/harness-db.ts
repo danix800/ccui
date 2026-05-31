@@ -95,7 +95,7 @@ for (const { column, type } of [
   }
 }
 
-// Runtime migration: feature_items — brief, scope_files, assigned_session_id, locked_by, locked_at, budget_class
+// Runtime migration: feature_items — brief, scope_files, assigned_session_id, locked_by, locked_at, budget_class, dispatch_brief
 for (const { column, type } of [
   { column: 'brief', type: 'TEXT DEFAULT NULL' },
   { column: 'scope_files', type: 'TEXT DEFAULT NULL' },
@@ -103,6 +103,7 @@ for (const { column, type } of [
   { column: 'locked_by', type: 'TEXT DEFAULT NULL' },
   { column: 'locked_at', type: 'DATETIME DEFAULT NULL' },
   { column: 'budget_class', type: 'TEXT DEFAULT NULL' },
+  { column: 'dispatch_brief', type: 'TEXT DEFAULT NULL' },
 ]) {
   try {
     db.prepare(`ALTER TABLE feature_items ADD COLUMN ${column} ${type}`).run();
@@ -158,6 +159,14 @@ try {
   ).run();
 } catch {
   // Table/indexes already exist — expected on subsequent startups
+}
+
+// Runtime migration: harness_dependencies — on_resolve column (F-I8-2)
+try {
+  db.prepare(`ALTER TABLE harness_dependencies ADD COLUMN on_resolve TEXT DEFAULT 'notify'`).run();
+  log.info('migration: added on_resolve column to harness_dependencies');
+} catch {
+  // Column already exists — expected on subsequent startups
 }
 
 // Runtime migration: harness_sessions — assigned_items
@@ -1625,7 +1634,8 @@ export const harnessDb = {
     sourceType: DependencyEntityType,
     sourceId: string,
     dependsOnType: DependencyEntityType,
-    dependsOnId: string
+    dependsOnId: string,
+    onResolve: 'notify' | 'auto_dispatch' = 'notify'
   ): HarnessDependency | null {
     // Validate that both entities exist
     const sourceExists = this._entityExists(sourceType, sourceId);
@@ -1645,16 +1655,23 @@ export const harnessDb = {
 
     const result = db
       .prepare(
-        'INSERT OR IGNORE INTO harness_dependencies (id, source_type, source_id, depends_on_type, depends_on_id) VALUES (?, ?, ?, ?, ?)'
+        'INSERT OR IGNORE INTO harness_dependencies (id, source_type, source_id, depends_on_type, depends_on_id, on_resolve) VALUES (?, ?, ?, ?, ?, ?)'
       )
-      .run(id, sourceType, sourceId, dependsOnType, dependsOnId) as RunResult;
+      .run(id, sourceType, sourceId, dependsOnType, dependsOnId, onResolve) as RunResult;
 
     if (result.changes === 0) {
       log.debug('dependency already exists', { sourceId, dependsOnId });
       return null;
     }
 
-    log.info('dependency added', { id, sourceType, sourceId, dependsOnType, dependsOnId });
+    log.info('dependency added', {
+      id,
+      sourceType,
+      sourceId,
+      dependsOnType,
+      dependsOnId,
+      onResolve,
+    });
 
     // Record event — find associated FL for the event
     const featureListId = this._resolveFeatureListId(sourceType, sourceId);
@@ -1663,7 +1680,14 @@ export const harnessDb = {
         this.createEvent({
           featureListId,
           eventType: 'dependency_added',
-          payload: { dependencyId: id, sourceType, sourceId, dependsOnType, dependsOnId },
+          payload: {
+            dependencyId: id,
+            sourceType,
+            sourceId,
+            dependsOnType,
+            dependsOnId,
+            onResolve,
+          },
         });
       } catch (err) {
         log.warn('failed to record dependency_added event', { err });
@@ -1699,6 +1723,55 @@ export const harnessDb = {
       )
       .all(dependsOnType, dependsOnId) as DependencyRow[];
     return rows.map(toDependency);
+  },
+
+  /**
+   * F-I8-2: get all dependencies that target a given entity, projected for
+   * the auto-dispatch path. `resolved_at` is derived from `status='resolved'`
+   * because our schema tracks resolution via the `status` column rather than
+   * a dedicated timestamp (see specDrift in F-I8-2 report).
+   */
+  getDependenciesByTarget(
+    targetId: string
+  ): Array<{ source_id: string; on_resolve: string; resolved_at: string | null }> {
+    const rows = db
+      .prepare(
+        "SELECT source_id, COALESCE(on_resolve, 'notify') AS on_resolve, status FROM harness_dependencies WHERE depends_on_id = ? AND deleted_at IS NULL"
+      )
+      .all(targetId) as Array<{ source_id: string; on_resolve: string; status: string }>;
+    return rows.map((r) => ({
+      source_id: r.source_id,
+      on_resolve: r.on_resolve,
+      resolved_at: r.status === 'resolved' ? 'resolved' : null,
+    }));
+  },
+
+  /**
+   * F-I8-2: get all dependencies sourced from a given entity, projected for
+   * the auto-dispatch path. `resolved_at` derivation mirrors
+   * `getDependenciesByTarget`.
+   */
+  getDependenciesBySource(
+    sourceId: string
+  ): Array<{ depends_on_id: string; resolved_at: string | null }> {
+    const rows = db
+      .prepare(
+        'SELECT depends_on_id, status FROM harness_dependencies WHERE source_id = ? AND deleted_at IS NULL'
+      )
+      .all(sourceId) as Array<{ depends_on_id: string; status: string }>;
+    return rows.map((r) => ({
+      depends_on_id: r.depends_on_id,
+      resolved_at: r.status === 'resolved' ? 'resolved' : null,
+    }));
+  },
+
+  /** F-I8-2: fetch a single feature_item's status + dispatch_brief. */
+  getFeatureItem(itemId: string): { status: string; dispatch_brief: string | null } | undefined {
+    return db
+      .prepare(
+        'SELECT status, dispatch_brief FROM feature_items WHERE id = ? AND deleted_at IS NULL'
+      )
+      .get(itemId) as { status: string; dispatch_brief: string | null } | undefined;
   },
 
   /** Get all dependencies involving items in a feature list. */

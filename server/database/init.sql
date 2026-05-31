@@ -357,6 +357,7 @@ CREATE TABLE IF NOT EXISTS feature_items (
     locked_by TEXT DEFAULT NULL,
     locked_at DATETIME DEFAULT NULL,
     budget_class TEXT DEFAULT NULL,
+    dispatch_brief TEXT DEFAULT NULL,
     completed_at DATETIME,
     deleted_at DATETIME DEFAULT NULL,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -433,6 +434,7 @@ CREATE TABLE IF NOT EXISTS harness_dependencies (
     depends_on_type TEXT NOT NULL,
     depends_on_id TEXT NOT NULL,
     status TEXT DEFAULT 'pending',
+    on_resolve TEXT DEFAULT 'notify',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     deleted_at DATETIME DEFAULT NULL,
     UNIQUE(source_id, depends_on_id)
