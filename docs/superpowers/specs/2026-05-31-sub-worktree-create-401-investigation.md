@@ -320,3 +320,18 @@ investigation:
 
 Both are out of scope for Sprint 4 per design (`不修 401，只调查`); record
 them in Sprint 5 backlog under `INV1-fix`.
+
+---
+
+## Sprint 5 closure note
+
+The Sprint 4 backlog item _"routes/harness.ts port hardcode (`process.env.PORT || '3456'`)"_ was resolved by the
+[Session Orchestrator extraction](./2026-05-31-session-orchestrator-extraction-design.md). All four loopback fetch
+callsites in `server/harness/` were replaced with in-process calls to the
+new `sessionOrchestrator` singleton. The port-hardcode root cause no
+longer applies; the 401 investigation's recommendation for fixing the
+port-resolution path is therefore moot.
+
+The remaining 401-investigation findings (auth-chain analysis for
+`POST /api/internal/harness/sub-worktree/create`) are independent and
+remain a Sprint backlog item.
