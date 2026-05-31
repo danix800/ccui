@@ -389,6 +389,7 @@ CREATE TABLE IF NOT EXISTS harness_sessions (
     parent_session_id TEXT,
     feature_list_id TEXT REFERENCES feature_lists(id),
     iteration INTEGER DEFAULT 1,
+    assigned_items TEXT DEFAULT NULL,
     status TEXT DEFAULT 'active',
     sub_worktree_path TEXT DEFAULT NULL,
     sub_branch_name TEXT DEFAULT NULL,
