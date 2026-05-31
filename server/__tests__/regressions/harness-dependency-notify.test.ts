@@ -32,6 +32,25 @@ process.env.DATABASE_PATH = TEST_DB_PATH;
 // Dynamic imports so the env override above takes effect before connection.ts
 // runs `new Database(DB_PATH)`. Using top-level `import` would race the env
 // assignment.
+//
+// Sprint 5 P2.5: the harness now invokes the session-orchestrator service
+// in-process instead of self-calling `fetch('http://localhost:.../api/...')`,
+// so we mock the orchestrator module via `jest.unstable_mockModule` BEFORE the
+// dynamic import resolves. This must be set up before `await import` runs.
+const mockSendMessage = jest.fn(async () => ({
+  success: true as const,
+  sessionId: 'app-planner',
+  message: 'Message sent',
+}));
+jest.unstable_mockModule('@server/services/session-orchestrator', () => ({
+  getSessionOrchestrator: () => ({
+    sendMessage: mockSendMessage,
+    createSession: jest.fn(),
+    getPendingRequest: jest.fn(),
+    setBroadcaster: jest.fn(),
+  }),
+}));
+
 const { harnessDb } = await import('@server/harness/database/harness-db');
 const { notifyPlannerOfUnblockedItems } = await import('@server/harness/routes/harness');
 const { db } = await import('@server/database/connection');
@@ -119,20 +138,13 @@ function teardownFixture(fx: FixtureContext): void {
 }
 
 describe('Regression: PGE F-I8 dependency-unblock planner notification', () => {
-  let fetchSpy: jest.SpiedFunction<typeof fetch>;
   let fixture: FixtureContext;
 
   beforeEach(() => {
-    fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async () => {
-      return new Response(JSON.stringify({ success: true }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
-    });
+    mockSendMessage.mockClear();
   });
 
   afterEach(() => {
-    fetchSpy.mockRestore();
     if (fixture) {
       teardownFixture(fixture);
     }
@@ -154,20 +166,21 @@ describe('Regression: PGE F-I8 dependency-unblock planner notification', () => {
 
     await notifyPlannerOfUnblockedItems(fixture.flId);
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
-    expect(url).toMatch(new RegExp(`/api/internal/sessions/${fixture.plannerSessionId}/message$`));
-    expect(init.method).toBe('POST');
-    const body = JSON.parse(String(init.body)) as { projectPath: string; message: string };
-    expect(body.projectPath).toBe(fixture.plannerProjectPath);
-    expect(body.message).toMatch(/ready to dispatch/);
+    expect(mockSendMessage).toHaveBeenCalledTimes(1);
+    const [sid, input] = mockSendMessage.mock.calls[0] as [
+      string,
+      { projectPath: string; message: string },
+    ];
+    expect(sid).toBe(fixture.plannerSessionId);
+    expect(input.projectPath).toBe(fixture.plannerProjectPath);
+    expect(input.message).toMatch(/ready to dispatch/);
     // Both unblocked item IDs present in the single merged message.
-    expect(body.message).toContain(fixture.itemB);
-    expect(body.message).toContain(fixture.itemC);
+    expect(input.message).toContain(fixture.itemB);
+    expect(input.message).toContain(fixture.itemC);
     // The unrelated still-blocked item must NOT be advertised.
-    expect(body.message).not.toContain(fixture.itemD);
+    expect(input.message).not.toContain(fixture.itemD);
     // The independent pending item must NOT be advertised.
-    expect(body.message).not.toContain(fixture.itemE);
+    expect(input.message).not.toContain(fixture.itemE);
   });
 
   it('skips notification when fl.auto_dispatch_notify is false', async () => {
@@ -176,7 +189,7 @@ describe('Regression: PGE F-I8 dependency-unblock planner notification', () => {
 
     await notifyPlannerOfUnblockedItems(fixture.flId);
 
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mockSendMessage).not.toHaveBeenCalled();
   });
 
   it('does not notify when no pending items are unblocked', async () => {
@@ -188,6 +201,6 @@ describe('Regression: PGE F-I8 dependency-unblock planner notification', () => {
 
     await notifyPlannerOfUnblockedItems(fixture.flId);
 
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(mockSendMessage).not.toHaveBeenCalled();
   });
 });
