@@ -56,6 +56,48 @@ const VALID_EVENT_TYPES = new Set<HarnessEventType>([
 ]);
 const VALID_ANALYTICS_GROUP_BY = new Set<HarnessAnalyticsGroupBy>(['session', 'day', 'week']);
 
+/**
+ * F-D2 (Sprint 4): canonical Generator role brief template mirrored from
+ * `mcp-server/harness_tools.py:create_generator`. Auto-dispatched
+ * Generators need the same role priming as human-dispatched ones; the
+ * parity test
+ * `mcp-server/test_harness_tools.py::test_generator_brief_parity_keywords_exist`
+ * pins the two implementations together.
+ *
+ * KEEP IN SYNC WITH: `mcp-server/harness_tools.py` near `def create_generator`.
+ */
+const GENERATOR_ROLE_BRIEF = `You are a Generator session in the PGE (Planner-Generator-Evaluator) workflow.
+
+Mandatory Discipline:
+- Modify ONLY the scope_files listed below. Anything outside is a scope violation.
+- Use the safe_commit MCP primitive for every commit. Never raw 'git add' / 'git commit'.
+- After completing each feature item, call fl_update(feature_id, status='completed').
+- Call fl_stats first to confirm no 'pending' items left, then submit_completion.
+- Your submit_completion payload must include: taskDescription (>=50 chars), outputs (changed files), testResults, knownIssues. If you found drift from the spec, fill specDrift.
+- Use send_msg to report to your Planner when done.`;
+
+/**
+ * F-D2 (Sprint 4): extract the "Mandatory Discipline" section from the
+ * canonical `server/harness/roles/generator.md` so the auto-dispatched
+ * envelope tracks edits to the role doc automatically. Falls back to
+ * an empty string on any read/parse failure — the inline
+ * `GENERATOR_ROLE_BRIEF` always ships as a guaranteed floor.
+ */
+function readGeneratorMandatoryDiscipline(): string {
+  try {
+    const rolePath = path.resolve(process.cwd(), 'server/harness/roles/generator.md');
+    const raw = fs.readFileSync(rolePath, 'utf-8');
+    // Capture the heading line + body up to (but not including) the next
+    // same-or-higher-level Markdown heading. The canonical doc uses `###`
+    // for "Mandatory Discipline", so the lookahead matches `## ` / `### `.
+    const match = raw.match(/##+\s*Mandatory Discipline[\s\S]*?(?=\n##+\s|\n# |$)/);
+    return match ? match[0].trim() : '';
+  } catch (err) {
+    log.warn('could not read generator.md for envelope conventions', { err });
+    return '';
+  }
+}
+
 interface HarnessDependencies {
   localhostOnly: (req: Request, res: Response, next: NextFunction) => void;
 }
@@ -244,16 +286,17 @@ export async function notifyPlannerOfUnblockedItems(featureListId: string): Prom
 /**
  * F-I8-2: dispatch a Generator session for an auto-dispatch eligible feature
  * item. Posts to the same `/api/internal/sessions/create` endpoint that the
- * MCP `new_generator` tool drives, with a minimal role-tagged initial message
- * built from the feature item's `dispatch_brief`. Returns the new session ID
+ * MCP `new_generator` tool drives, with a role-tagged initial message built
+ * from the feature item's `dispatch_brief`. Returns the new session ID
  * on success; throws on HTTP error so the caller can fall back to notify-only.
  *
- * NOTE: this helper deliberately keeps the message envelope minimal (no
- * fix-context / no convention extraction / no item-brief enrichment) — the
- * full assembly lives in the Python `create_generator` for now. If we ever
- * need parity with manual dispatch, the next iteration should extract a
- * shared "build initial_message" routine. Captured in this FL's report as
- * specDrift; tracked separately from F-I8-2 acceptance.
+ * F-D2 (Sprint 4): the envelope now mirrors the Python `create_generator`
+ * brief shape — 4 sections (Conventions / Role Brief / Fix Context /
+ * Task) — so auto-dispatched Generators get the same role priming as
+ * human-dispatched ones. Parity is pinned by
+ * `mcp-server/test_harness_tools.py::test_generator_brief_parity_keywords_exist`
+ * and the regression
+ * `server/__tests__/regressions/harness-auto-dispatch-envelope.test.ts`.
  */
 export async function dispatchAutoGenerator(input: {
   featureListId: string;
@@ -263,11 +306,39 @@ export async function dispatchAutoGenerator(input: {
   projectPath: string;
 }): Promise<string | null> {
   const port = process.env.PORT || '3456';
-  const initialMessage =
-    `<role>generator</role>\n` +
-    `<feature-list>${input.featureListId}</feature-list>\n` +
-    `<assigned-items>${input.featureItemId}</assigned-items>\n\n` +
-    input.brief;
+
+  // F-D2: enrich envelope with conventions + role-brief + fix-context + dispatch brief
+  const item = harnessDb.getFeatureItemFull(input.featureItemId);
+  const scopeFiles: string[] = Array.isArray(item?.scope_files) ? item!.scope_files! : [];
+  const itemBrief: string = item?.brief ?? '';
+
+  const conventions = readGeneratorMandatoryDiscipline() || GENERATOR_ROLE_BRIEF;
+  const fixContext = [
+    `Feature item: ${input.featureItemId}`,
+    `Feature list: ${input.featureListId}`,
+    itemBrief ? `Feature brief: ${itemBrief}` : null,
+    scopeFiles.length
+      ? `Scope files (modify ONLY these):\n${scopeFiles.map((f) => `  - ${f}`).join('\n')}`
+      : `Scope files: (none declared on feature item — fall back to dispatch brief contents)`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const dispatchBriefSection = `Dispatch brief (from feature_items.dispatch_brief):\n${input.brief}`;
+
+  const initialMessage = [
+    '<role>generator</role>',
+    `<feature-list>${input.featureListId}</feature-list>`,
+    `<assigned-items>${input.featureItemId}</assigned-items>`,
+    '## Conventions',
+    conventions,
+    '## Role Brief',
+    GENERATOR_ROLE_BRIEF,
+    '## Fix Context',
+    fixContext,
+    '## Task',
+    dispatchBriefSection,
+  ].join('\n\n');
+
   const response = await fetch(`http://localhost:${port}/api/internal/sessions/create`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

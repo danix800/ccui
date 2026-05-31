@@ -1792,6 +1792,45 @@ export const harnessDb = {
       .get(itemId) as { status: string; dispatch_brief: string | null } | undefined;
   },
 
+  /**
+   * F-D2 (Sprint 4): full feature_item row for `dispatchAutoGenerator`
+   * envelope composition. Unlike `getFeatureItem`, this returns the
+   * fields needed to build a Generator initial message — `brief`,
+   * parsed `scope_files`, and `dispatch_brief` — without forcing the
+   * caller to hand-craft another SELECT or import `toFeatureItem`.
+   */
+  getFeatureItemFull(itemId: string):
+    | {
+        id: string;
+        status: string;
+        brief: string | null;
+        scope_files: string[] | null;
+        dispatch_brief: string | null;
+      }
+    | undefined {
+    const row = db
+      .prepare(
+        'SELECT id, status, brief, scope_files, dispatch_brief FROM feature_items WHERE id = ? AND deleted_at IS NULL'
+      )
+      .get(itemId) as
+      | {
+          id: string;
+          status: string;
+          brief: string | null;
+          scope_files: string | null;
+          dispatch_brief: string | null;
+        }
+      | undefined;
+    if (!row) return undefined;
+    return {
+      id: row.id,
+      status: row.status,
+      brief: row.brief,
+      scope_files: row.scope_files ? (JSON.parse(row.scope_files) as string[]) : null,
+      dispatch_brief: row.dispatch_brief,
+    };
+  },
+
   /** F-D1 (Sprint 4): write the auto-dispatch brief for a feature item. */
   setDispatchBrief(itemId: string, brief: string): void {
     db.prepare(

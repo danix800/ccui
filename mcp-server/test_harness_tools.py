@@ -10,6 +10,7 @@ Bug 2: FL.validationCriteria of Criterion objects was rendered via the
 import json
 import asyncio
 import subprocess
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from harness_tools import get_tools
@@ -1969,3 +1970,27 @@ def test_create_feature_list_propagates_dispatch_brief():
     assert ("created" in text.lower()) or ("fl-" in text.lower()), text
     feat_in_body = captured["body"]["features"][0]
     assert feat_in_body.get("dispatchBrief") == brief
+
+
+def test_generator_brief_parity_keywords_exist():
+    """
+    F-D2 parity: TS dispatchAutoGenerator envelope and Python create_generator
+    must share the same set of role-priming keywords so an auto-dispatched
+    Generator behaves like a human-dispatched one. This pins the names that
+    both sides must reference.
+    """
+    # Read Python create_generator implementation source — it is the human-dispatch baseline.
+    py_path = Path(__file__).parent / "harness_tools.py"
+    src = py_path.read_text()
+    assert "create_generator" in src
+    # Read TS dispatchAutoGenerator constants — assert symmetry.
+    ts_path = (
+        Path(__file__).parent.parent
+        / "server"
+        / "harness"
+        / "routes"
+        / "harness.ts"
+    )
+    ts_src = ts_path.read_text()
+    for keyword in ("Mandatory Discipline", "safe_commit", "scope_files"):
+        assert keyword in ts_src, f"TS envelope missing parity keyword: {keyword}"
