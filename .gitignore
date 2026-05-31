@@ -107,6 +107,7 @@ temp/
 # Claude Code UI worktree support
 .claude-code-ui/
 .worktrees/
+.subs/
 
 
 # Database files
