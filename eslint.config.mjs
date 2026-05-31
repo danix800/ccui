@@ -217,6 +217,35 @@ export default tseslint.config(
     },
   },
 
+  // Sprint 5: ban loopback HTTP self-calls from server/harness/ to
+  // /api/internal/sessions/*. Use sessionOrchestrator from
+  // '@server/services/session-orchestrator' instead. See
+  // docs/superpowers/specs/2026-05-31-session-orchestrator-extraction-design.md.
+  {
+    files: ['server/harness/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        // Keep the existing alias-imports guard alive inside harness.
+        {
+          selector: "ImportExpression[source.type='Literal'][source.value=/^\\.{1,2}\\//]",
+          message:
+            'Use alias imports (`@/`, `@server/`, `@shared/`, `@root/`) instead of relative paths.',
+        },
+        {
+          selector: "Literal[value=/http:\\/\\/localhost.*api\\/internal\\/sessions/]",
+          message:
+            'Loopback HTTP self-call to /api/internal/sessions/* is forbidden in server/harness/. Use `getSessionOrchestrator()` from @server/services/session-orchestrator instead.',
+        },
+        {
+          selector: "TemplateElement[value.raw=/http:\\/\\/localhost.*api\\/internal\\/sessions/]",
+          message:
+            'Loopback HTTP self-call to /api/internal/sessions/* is forbidden in server/harness/. Use `getSessionOrchestrator()` from @server/services/session-orchestrator instead.',
+        },
+      ],
+    },
+  },
+
   // Prettier config - must be last to override other formatting rules
   eslintConfigPrettier
 );
