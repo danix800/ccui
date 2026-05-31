@@ -290,8 +290,6 @@ export async function dispatchAutoGenerator(input: {
   parentSessionId: string;
   projectPath: string;
 }): Promise<string | null> {
-  const port = process.env.PORT || '3456';
-
   // F-D2: enrich envelope with conventions + role-brief + fix-context + dispatch brief
   const item = harnessDb.getFeatureItemFull(input.featureItemId);
   const scopeFiles: string[] = Array.isArray(item?.scope_files) ? item!.scope_files! : [];
@@ -341,23 +339,21 @@ export async function dispatchAutoGenerator(input: {
   if (input.parentSessionId) {
     requestBody.parentAppSessionId = input.parentSessionId;
   }
-  const response = await fetch(`http://localhost:${port}/api/internal/sessions/create`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(requestBody),
+  const result = await getSessionOrchestrator().createSession({
+    projectPath: requestBody.projectPath as string,
+    message: requestBody.message as string,
+    model: requestBody.model as string,
+    permissionPolicy: requestBody.permissionPolicy as { mode: string },
+    fromProjectPath: requestBody.fromProjectPath as string,
+    linkedSessionIds: requestBody.linkedSessionIds as string[],
+    parentSessionId: requestBody.parentAppSessionId as string | undefined,
   });
-  if (!response.ok) {
-    throw new Error(
-      `dispatchAutoGenerator: HTTP ${response.status} ${await response.text().catch(() => '')}`
-    );
-  }
-  const responseBody = (await response.json()) as { sessionId?: string };
   log.info('auto-dispatched generator', {
     featureListId: input.featureListId,
     featureItemId: input.featureItemId,
-    sessionId: responseBody.sessionId ?? null,
+    sessionId: result.appSessionId,
   });
-  return responseBody.sessionId ?? null;
+  return result.appSessionId;
 }
 
 /**
