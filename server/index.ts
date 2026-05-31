@@ -61,6 +61,8 @@ import { startStream } from '@server/notifications/stream-client';
 import { setupEditorWebSocketProxy } from '@server/routes/editor';
 import { startArchiveCleanup } from '@server/services/archive-cleanup';
 import { startIpMonitor } from '@server/services/ip-monitor';
+import { initSessionOrchestrator } from '@server/services/session-orchestrator';
+import { buildGlobalBroadcaster } from '@server/services/session-orchestrator-broadcaster';
 import { createLogger } from '@server/utils/logger';
 
 import type { Express } from 'express';
@@ -92,6 +94,13 @@ const wss: WebSocketServer = createWebSocketServer(server);
 
 // Make WebSocket server available to routes
 app.locals.wss = wss;
+
+// Session orchestrator singleton — initialized AFTER wss exists, BEFORE
+// mountRoutes so the routes can call getSessionOrchestrator() safely.
+initSessionOrchestrator(
+  { ptySessionsMap: getPtySessionsMap(), AI_MASTER_WORKSPACE },
+  buildGlobalBroadcaster(wss)
+);
 
 // Setup editor WebSocket proxy — must be after server creation and after
 // createWebSocketServer (which skips /api/editor/proxy paths via early return)
