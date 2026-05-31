@@ -1758,3 +1758,111 @@ def test_add_dep_rejects_invalid_on_resolve():
     assert "on_resolve" in result, result
     assert "invalid" in result.lower(), result
     assert called["n"] == 0, "must short-circuit before HTTP"
+
+
+# ── Sprint 4 / F-N1-fix: tighten specDrift keyword gate ──
+# The Sprint 3 F-N1 gate triggered on ANY mention of "drift" or "spec" in
+# discoveredIssues prose, which produced too many false positives (e.g.
+# "wrote a unit test" or "the spec example JSON"). Sprint 4 tightens the
+# keyword set to a small list of explicit drift phrases.
+
+
+def test_submit_completion_allows_plain_test_word_in_discovered_issues():
+    """A bare 'test' word in discoveredIssues must NOT trigger the specDrift gate."""
+    payload = {
+        "taskDescription": (
+            "Wrote a unit test for the new validator that exercises the happy path and one failure mode"
+        ),
+        "acceptanceCriteria": ["pytest pass"],
+        "status": "completed",
+        "selfEvaluation": {"pytest": "pass"},
+        "outputs": ["src/foo.ts"],
+        "knownIssues": [],
+        "handoff": {
+            "completedWork": ["wrote test"],
+            "undoneWork": [],
+            "commandsRun": [],
+            "discoveredIssues": ["the test fixture is awkward"],
+        },
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" not in text, text
+    assert "Completion submitted" in text
+    # POST must have happened (gate did NOT reject).
+    assert "report_body" in captured
+
+
+def test_submit_completion_allows_plain_spec_word_in_discovered_issues():
+    """A bare 'spec' word in discoveredIssues must NOT trigger the specDrift gate."""
+    payload = {
+        "taskDescription": (
+            "Implemented the validator according to the spec section 4b and verified the integration end to end"
+        ),
+        "acceptanceCriteria": ["x"],
+        "status": "completed",
+        "selfEvaluation": {},
+        "outputs": ["src/foo.ts"],
+        "knownIssues": [],
+        "handoff": {
+            "completedWork": ["implemented"],
+            "undoneWork": [],
+            "commandsRun": [],
+            "discoveredIssues": ["the spec example JSON is missing a field"],
+        },
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" not in text, text
+    assert "Completion submitted" in text
+    assert "report_body" in captured
+
+
+def test_submit_completion_rejects_explicit_spec_drift_phrase():
+    """An explicit 'spec drift' phrase WITHOUT structured specDrift must still reject."""
+    payload = {
+        "taskDescription": (
+            "Refactored the validator and discovered the implementation diverges from the spec in subtle ways"
+        ),
+        "acceptanceCriteria": ["x"],
+        "status": "completed",
+        "selfEvaluation": {},
+        "outputs": ["src/foo.ts"],
+        "knownIssues": [],
+        "handoff": {
+            "completedWork": ["refactored"],
+            "undoneWork": [],
+            "commandsRun": [],
+            "discoveredIssues": ["found a spec drift in §3c but did not file specDrift"],
+        },
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" in text, text
+    assert ("specDriftDeclared" in text) or ("specDrift" in text)
+    # Must reject BEFORE any /reports POST.
+    assert "report_body" not in captured
+
+
+def test_submit_completion_allows_spec_drift_phrase_when_specDrift_provided():
+    """An explicit drift phrase with structured payload.specDrift filled must pass."""
+    payload = {
+        "taskDescription": (
+            "Refactored the validator and discovered the implementation diverges from the spec in subtle ways"
+        ),
+        "acceptanceCriteria": ["x"],
+        "status": "completed",
+        "selfEvaluation": {},
+        "outputs": ["src/foo.ts"],
+        "knownIssues": [],
+        "specDrift": [
+            {"specRef": "spec.md#3c", "impl": "X", "suggestion": "update spec"},
+        ],
+        "handoff": {
+            "completedWork": [],
+            "undoneWork": [],
+            "commandsRun": [],
+            "discoveredIssues": ["found spec drift in §3c — filed in specDrift"],
+        },
+    }
+    text, captured = _run_report_gen(payload)
+    assert "Error" not in text, text
+    assert "Completion submitted" in text
+    assert "report_body" in captured

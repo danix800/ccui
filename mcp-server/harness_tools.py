@@ -907,9 +907,17 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 di = handoff_obj.get("discoveredIssues") or []
                 if isinstance(di, list):
                     discovered_issues_text = " ".join(str(x) for x in di).lower()
-            drift_mention = ("drift" in discovered_issues_text) or (
-                "spec" in discovered_issues_text
+            # F-N1-fix (Sprint 4): tightened keyword set — only explicit "spec drift" phrases trigger the gate.
+            # Bare "spec" or "test" matches generated too many false positives.
+            _DRIFT_PHRASES = (
+                "spec drift",
+                "drift from spec",
+                "does not match spec",
+                "spec mismatch",
+                "inconsistent with spec",
+                "diverges from spec",
             )
+            drift_mention = any(p in discovered_issues_text for p in _DRIFT_PHRASES)
             if drift_mention and not spec_drift and not spec_drift_declared:
                 return (
                     "Error: discoveredIssues mentions 'drift' or 'spec' but payload.specDrift "
