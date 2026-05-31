@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { harnessDb } from '@server/harness/database/harness-db';
+import { scrubbedGitEnv } from '@server/utils/git-env';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -10,22 +11,13 @@ const log = createLogger(import.meta.url);
 /**
  * F-I2-2: scrubbed git env for sub-worktree spawns.
  *
- * Husky pre-commit hooks set GIT_INDEX_FILE / GIT_WORK_TREE that, if inherited
- * into a git subprocess targeting a different worktree, will misroute writes
- * back to the outer repo. We MUST strip these before every `git worktree add`,
- * `git cherry-pick`, etc. Pattern matches F-I6+I7 inline helper (intentionally
- * duplicated until Sprint 4 extracts a shared server-utils module).
+ * The canonical implementation lives in `server/utils/git-env.ts`
+ * (Sprint 4 F-U1 consolidation). Husky pre-commit hooks set
+ * GIT_INDEX_FILE / GIT_WORK_TREE that, if inherited into a git
+ * subprocess targeting a different worktree, will misroute writes back
+ * to the outer repo. We MUST strip these before every `git worktree
+ * add`, `git cherry-pick`, etc.
  */
-function scrubbedEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  delete env.GIT_DIR;
-  delete env.GIT_WORK_TREE;
-  delete env.GIT_INDEX_FILE;
-  delete env.GIT_OBJECT_DIRECTORY;
-  delete env.GIT_COMMON_DIR;
-  env.GIT_OPTIONAL_LOCKS = '0';
-  return env;
-}
 
 function sidShort(sessionId: string): string {
   const stripped = sessionId.startsWith('app-') ? sessionId.slice(4) : sessionId;
@@ -54,7 +46,7 @@ export async function createSubWorktree(input: CreateInput): Promise<CreateOutpu
   const subDir = path.join(subsRoot, subBranch);
   fs.mkdirSync(subsRoot, { recursive: true });
 
-  const env = scrubbedEnv();
+  const env = scrubbedGitEnv();
   execFileSync('git', ['worktree', 'add', '-b', subBranch, subDir, 'HEAD'], {
     cwd: input.mainWorkdir,
     env,
@@ -136,7 +128,7 @@ function resolveSubPath(
 }
 
 async function doCherryPick(input: CherryPickInput): Promise<CherryPickResult> {
-  const env = scrubbedEnv();
+  const env = scrubbedGitEnv();
   const subBranch = resolveSubBranch(input.mainWorkdir, input.sessionId, env);
   if (!subBranch) {
     return { status: 'empty', pickedCommits: [], reason: 'no sub-worktree info' };
@@ -207,7 +199,7 @@ interface RemoveInput {
 }
 
 export async function removeSubWorktree(input: RemoveInput): Promise<void> {
-  const env = scrubbedEnv();
+  const env = scrubbedGitEnv();
   const subBranch = resolveSubBranch(input.mainWorkdir, input.sessionId, env);
   const subPath = resolveSubPath(input.mainWorkdir, input.sessionId, subBranch);
 

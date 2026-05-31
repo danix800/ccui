@@ -187,11 +187,14 @@ export default tseslint.config(
     },
   },
 
-  // Sprint 3 F-N3: jest tests spawning `git` MUST pass env: scrubbedGitEnv()
-  // so husky-injected GIT_INDEX_FILE / GIT_WORK_TREE / GIT_AUTHOR_* cannot
-  // bleed into tmpdir git operations and mutate the outer repo
-  // (Sprint 2 F-I4 incident: README nearly wiped on real branch).
-  // Scoped to __tests__ only — product code under server/ and src/ is exempt.
+  // Sprint 3 F-N3 / Sprint 4 F-U1: jest tests spawning `git` MUST pass
+  // env: scrubbedGitEnv() so husky-injected GIT_INDEX_FILE / GIT_WORK_TREE /
+  // GIT_AUTHOR_* cannot bleed into tmpdir git operations and mutate the outer
+  // repo (Sprint 2 F-I4 incident: README nearly wiped on real branch).
+  // Sprint 4 F-U1 consolidated the helper into `server/utils/git-env.ts`; the
+  // legacy `server/__tests__/helpers/git-env.ts` re-exports from there so
+  // existing test imports continue to work. Scoped to __tests__ only —
+  // product code under server/ and src/ is exempt.
   {
     files: ['**/__tests__/**/*.{ts,js}'],
     rules: {
@@ -208,7 +211,7 @@ export default tseslint.config(
           selector:
             "CallExpression[callee.name=/^(execFileSync|spawnSync|spawn)$/][arguments.0.value='git']:not(:has(Property[key.name='env']))",
           message:
-            "Every git spawn must include env: scrubbedGitEnv() (from server/__tests__/helpers/git-env.ts) — see Sprint 3 F-N3.",
+            'Every git spawn must include env: scrubbedGitEnv() — import from `@server/utils/git-env` (canonical, Sprint 4 F-U1) or `@server/__tests__/helpers/git-env` (legacy re-export). See Sprint 3 F-N3.',
         },
       ],
     },

@@ -7,6 +7,7 @@ import express from 'express';
 import { appSessionDb } from '@server/database/app-sessions';
 import { harnessDb, normalizeCompletionPayload } from '@server/harness/database/harness-db';
 import { queryObservability } from '@server/harness/observability/query-router';
+import { scrubbedGitEnv } from '@server/utils/git-env';
 import { createLogger } from '@server/utils/logger';
 
 import type {
@@ -295,24 +296,14 @@ export async function dispatchAutoGenerator(input: {
 /**
  * PGE F-I7: scrubbed git env for sandboxed subprocesses.
  *
- * Strips the inherited GIT_DIR / GIT_WORK_TREE / GIT_INDEX_FILE etc. that
- * husky/lint-staged set in pre-commit hook contexts (and that test fixtures
- * spawned inside the outer repo would inherit). Without scrubbing, every
- * `git diff` we run from a tmpdir fixture would resolve against the outer
- * repo, producing wildly wrong results — and on F-I4 it once stomped on the
- * outer repo's README. See harness-dev-server-stale.test.ts for the original
- * incident.
+ * The canonical implementation lives in `server/utils/git-env.ts`
+ * (Sprint 4 F-U1 consolidation). This module imports it from there so
+ * routes / sub-worktree / tests all share a single source of truth.
+ * Without scrubbing, every `git diff` we run from a tmpdir fixture
+ * would resolve against the outer repo, producing wildly wrong results
+ * — and on F-I4 it once stomped on the outer repo's README. See
+ * harness-dev-server-stale.test.ts for the original incident.
  */
-function scrubbedGitEnv(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  delete env.GIT_DIR;
-  delete env.GIT_WORK_TREE;
-  delete env.GIT_INDEX_FILE;
-  delete env.GIT_OBJECT_DIRECTORY;
-  delete env.GIT_COMMON_DIR;
-  env.GIT_OPTIONAL_LOCKS = '0';
-  return env;
-}
 
 /**
  * PGE F-I7: execute a `vc-*` validation criterion in the FL worktree.
