@@ -2,15 +2,19 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
 /**
- * Regression: PGE Sprint 4 F-D3 — `dispatchAutoGenerator` POST body must
- * propagate the Planner session id as both `parentAppSessionId` and inside
- * `linkedSessionIds` so the spawned Generator can `send_msg` back to its
- * Planner and the UI nests the spawn under the parent session. Sprint 3
- * F-I8-2 shipped without either field; F-D2 enriched the envelope text
- * but left the POST body bare. F-D3 closes the loop.
+ * Regression: PGE Sprint 4 F-D3 — `dispatchAutoGenerator` must propagate the
+ * Planner session id as both `parentSessionId` and inside `linkedSessionIds`
+ * on the orchestrator service input so the spawned Generator can `send_msg`
+ * back to its Planner and the UI nests the spawn under the parent session.
+ * Sprint 3 F-I8-2 shipped without either field; F-D2 enriched the envelope
+ * text but left the propagation bare. F-D3 closes the loop.
+ *
+ * Sprint 5 P2.7: the harness now invokes the session-orchestrator service
+ * in-process; the HTTP body field `parentAppSessionId` is mapped to the
+ * service input field `parentSessionId` by `dispatchAutoGenerator`.
  */
 
 // ── DB path must be set BEFORE the harness module imports its connection ──
@@ -22,6 +26,25 @@ const { dbPath: TEST_DB_PATH } = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))
 };
 process.env.DATABASE_PATH = TEST_DB_PATH;
 
+const mockCreateSession = jest.fn(async () => ({
+  success: true as const,
+  requestId: 'req-test',
+  sessionId: null as string | null,
+  appSessionId: 'app-auto-spawn-d3',
+  projectPath: '/tmp/proj',
+  provider: 'claude' as const,
+  message: 'Session creation started.',
+  status: 'starting' as const,
+}));
+jest.unstable_mockModule('@server/services/session-orchestrator', () => ({
+  getSessionOrchestrator: () => ({
+    createSession: mockCreateSession,
+    sendMessage: jest.fn(),
+    getPendingRequest: jest.fn(),
+    setBroadcaster: jest.fn(),
+  }),
+}));
+
 const { harnessDb } = await import('@server/harness/database/harness-db');
 const { db } = await import('@server/database/connection');
 const { dispatchAutoGenerator } = await import('@server/harness/routes/harness');
@@ -30,40 +53,13 @@ function uniqueSuffix(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-interface CapturedRequest {
-  url: string;
-  body: Record<string, unknown>;
-}
-
 describe('Regression: PGE Sprint 4 F-D3 dispatchAutoGenerator parent/linked propagation', () => {
-  let captured: CapturedRequest | null;
-  const realFetch = global.fetch;
-
   let flId: string;
   let itemId: string;
   let plannerSessionId: string;
 
-  beforeAll(() => {
-    global.fetch = (async (url: unknown, init?: { body?: string }) => {
-      captured = {
-        url: String(url),
-        body: JSON.parse(init?.body ?? '{}'),
-      };
-      return {
-        status: 200,
-        ok: true,
-        text: async () => '',
-        json: async () => ({ sessionId: 'app-auto-spawn-d3', success: true }),
-      } as unknown as Response;
-    }) as typeof fetch;
-  });
-
-  afterAll(() => {
-    global.fetch = realFetch;
-  });
-
   beforeEach(() => {
-    captured = null;
+    mockCreateSession.mockClear();
     const suffix = uniqueSuffix();
     plannerSessionId = `f-d3-planner-${suffix}`;
     flId = `fl-f-d3p-${suffix}`;
@@ -98,7 +94,7 @@ describe('Regression: PGE Sprint 4 F-D3 dispatchAutoGenerator parent/linked prop
     db.prepare('DELETE FROM app_sessions WHERE app_session_id = ?').run(plannerSessionId);
   });
 
-  it('POST body includes linkedSessionIds=[planner] and parentAppSessionId=planner', async () => {
+  it('service input includes linkedSessionIds=[planner] and parentSessionId=planner', async () => {
     await dispatchAutoGenerator({
       featureListId: flId,
       featureItemId: itemId,
@@ -106,13 +102,15 @@ describe('Regression: PGE Sprint 4 F-D3 dispatchAutoGenerator parent/linked prop
       parentSessionId: plannerSessionId,
       projectPath: `/tmp/${flId}`,
     });
-    expect(captured).toBeTruthy();
-    const body = captured?.body ?? {};
-    expect(body.linkedSessionIds).toEqual(expect.arrayContaining([plannerSessionId]));
-    expect(body.parentAppSessionId).toBe(plannerSessionId);
+    expect(mockCreateSession).toHaveBeenCalledTimes(1);
+    const [input] = mockCreateSession.mock.calls[0] as [
+      { linkedSessionIds?: string[]; parentSessionId?: string },
+    ];
+    expect(input.linkedSessionIds).toEqual(expect.arrayContaining([plannerSessionId]));
+    expect(input.parentSessionId).toBe(plannerSessionId);
   });
 
-  it('POST body omits parent fields gracefully when parentSessionId is empty', async () => {
+  it('service input omits parent fields gracefully when parentSessionId is empty', async () => {
     await dispatchAutoGenerator({
       featureListId: flId,
       featureItemId: itemId,
@@ -120,9 +118,11 @@ describe('Regression: PGE Sprint 4 F-D3 dispatchAutoGenerator parent/linked prop
       parentSessionId: '',
       projectPath: `/tmp/${flId}`,
     });
-    expect(captured).toBeTruthy();
-    const body = captured?.body ?? {};
-    expect(body.linkedSessionIds).toEqual([]);
-    expect(body.parentAppSessionId).toBeUndefined();
+    expect(mockCreateSession).toHaveBeenCalledTimes(1);
+    const [input] = mockCreateSession.mock.calls[0] as [
+      { linkedSessionIds?: string[]; parentSessionId?: string },
+    ];
+    expect(input.linkedSessionIds).toEqual([]);
+    expect(input.parentSessionId).toBeUndefined();
   });
 });
