@@ -4,6 +4,11 @@ import { fileURLToPath } from 'url';
 
 import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
+import type {
+  CreateSessionInput,
+  CreateSessionResult,
+} from '@server/services/session-orchestrator';
+
 /**
  * Regression: PGE Sprint 4 F-D3 — `dispatchAutoGenerator` must propagate the
  * Planner session id as both `parentSessionId` and inside `linkedSessionIds`
@@ -26,16 +31,18 @@ const { dbPath: TEST_DB_PATH } = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))
 };
 process.env.DATABASE_PATH = TEST_DB_PATH;
 
-const mockCreateSession = jest.fn(async () => ({
-  success: true as const,
-  requestId: 'req-test',
-  sessionId: null as string | null,
-  appSessionId: 'app-auto-spawn-d3',
-  projectPath: '/tmp/proj',
-  provider: 'claude' as const,
-  message: 'Session creation started.',
-  status: 'starting' as const,
-}));
+const mockCreateSession = jest.fn<(input: CreateSessionInput) => Promise<CreateSessionResult>>(
+  async () => ({
+    success: true as const,
+    requestId: 'req-test',
+    sessionId: null as string | null,
+    appSessionId: 'app-auto-spawn-d3',
+    projectPath: '/tmp/proj',
+    provider: 'claude' as const,
+    message: 'Session creation started.',
+    status: 'starting' as const,
+  })
+);
 jest.unstable_mockModule('@server/services/session-orchestrator', () => ({
   getSessionOrchestrator: () => ({
     createSession: mockCreateSession,

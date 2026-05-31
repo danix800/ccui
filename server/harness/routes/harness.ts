@@ -11,6 +11,7 @@ import { getSessionOrchestrator } from '@server/services/session-orchestrator';
 import { scrubbedGitEnv } from '@server/utils/git-env';
 import { createLogger } from '@server/utils/logger';
 
+import type { PermissionPolicy } from '@server/domain/session/permission-policy';
 import type {
   Criterion,
   CriterionRunResult,
@@ -343,7 +344,7 @@ export async function dispatchAutoGenerator(input: {
     projectPath: requestBody.projectPath as string,
     message: requestBody.message as string,
     model: requestBody.model as string,
-    permissionPolicy: requestBody.permissionPolicy as { mode: string },
+    permissionPolicy: requestBody.permissionPolicy as PermissionPolicy,
     fromProjectPath: requestBody.fromProjectPath as string,
     linkedSessionIds: requestBody.linkedSessionIds as string[],
     parentSessionId: requestBody.parentAppSessionId as string | undefined,

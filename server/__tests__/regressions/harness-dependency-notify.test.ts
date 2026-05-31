@@ -4,6 +4,8 @@ import { fileURLToPath } from 'url';
 
 import { jest, beforeEach, afterEach, describe, it, expect } from '@jest/globals';
 
+import type { SendMessageInput, SendMessageResult } from '@server/services/session-orchestrator';
+
 /**
  * Regression: PGE F-I8 — when an evaluation report is submitted with
  * `recommendation=approve` for a feature list, the harness should proactively
@@ -37,7 +39,9 @@ process.env.DATABASE_PATH = TEST_DB_PATH;
 // in-process instead of self-calling `fetch('http://localhost:.../api/...')`,
 // so we mock the orchestrator module via `jest.unstable_mockModule` BEFORE the
 // dynamic import resolves. This must be set up before `await import` runs.
-const mockSendMessage = jest.fn(async () => ({
+const mockSendMessage = jest.fn<
+  (rawSessionId: string, input: SendMessageInput) => Promise<SendMessageResult>
+>(async () => ({
   success: true as const,
   sessionId: 'app-planner',
   message: 'Message sent',
