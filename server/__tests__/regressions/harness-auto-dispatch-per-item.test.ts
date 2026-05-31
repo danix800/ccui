@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { jest, describe, it, expect } from '@jest/globals';
 
 /**
  * Regression: PGE Sprint 4 F-D3 — per-item evaluation approve must trigger
@@ -13,6 +13,11 @@ import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
  * Also pins the `dispatchedThisCycle` Set dedupe: when the FL-level path
  * AND the per-item path both fire in the same evaluation cycle, the same
  * item must only be dispatched once.
+ *
+ * Sprint 5 P2.8: the harness now invokes the session-orchestrator service
+ * in-process instead of self-calling `fetch('http://localhost:.../api/...')`,
+ * so we mock the orchestrator module via `jest.unstable_mockModule` BEFORE the
+ * dynamic import resolves.
  */
 
 // ── DB path must be set BEFORE the harness module imports its connection ──
@@ -24,6 +29,25 @@ const { dbPath: TEST_DB_PATH } = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))
 };
 process.env.DATABASE_PATH = TEST_DB_PATH;
 
+const mockCreateSession = jest.fn(async () => ({
+  success: true as const,
+  requestId: 'req-test',
+  sessionId: null as string | null,
+  appSessionId: `app-auto-${Date.now()}`,
+  projectPath: '/tmp/proj',
+  provider: 'claude' as const,
+  message: 'Session creation started.',
+  status: 'starting' as const,
+}));
+jest.unstable_mockModule('@server/services/session-orchestrator', () => ({
+  getSessionOrchestrator: () => ({
+    createSession: mockCreateSession,
+    sendMessage: jest.fn(),
+    getPendingRequest: jest.fn(),
+    setBroadcaster: jest.fn(),
+  }),
+}));
+
 const { harnessDb } = await import('@server/harness/database/harness-db');
 const { db } = await import('@server/database/connection');
 const { dispatchAutoForResolvedItem } = await import('@server/harness/routes/harness');
@@ -33,31 +57,7 @@ function uniqueSuffix(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-interface CapturedBody {
-  message?: string;
-  [k: string]: unknown;
-}
-
 describe('Regression: PGE Sprint 4 F-D3 per-item auto-dispatch trigger', () => {
-  let dispatchCalls: CapturedBody[] = [];
-  const realFetch = global.fetch;
-
-  beforeAll(() => {
-    global.fetch = (async (_url: unknown, init?: { body?: string }) => {
-      dispatchCalls.push(JSON.parse(init?.body ?? '{}'));
-      return {
-        status: 200,
-        ok: true,
-        text: async () => '',
-        json: async () => ({ sessionId: `app-auto-${Date.now()}`, success: true }),
-      } as unknown as Response;
-    }) as typeof fetch;
-  });
-
-  afterAll(() => {
-    global.fetch = realFetch;
-  });
-
   function cleanFl(flId: string, plannerSessionId: string) {
     db.prepare(
       'DELETE FROM harness_dependencies WHERE source_id = ? OR depends_on_id = ? OR source_id LIKE ? OR depends_on_id LIKE ?'
@@ -104,14 +104,15 @@ describe('Regression: PGE Sprint 4 F-D3 per-item auto-dispatch trigger', () => {
     harnessDb.updateFeature(itemA, { status: 'completed' }, `app-generator-a-${suffix}`);
     harnessDb.resolveAllDependentsOf('feature_item', itemA);
 
-    dispatchCalls = [];
+    mockCreateSession.mockClear();
     clearAutoDispatchCycle();
     await dispatchAutoForResolvedItem(itemA, flId);
 
-    expect(dispatchCalls.length).toBeGreaterThanOrEqual(1);
-    const targetItemMentioned = dispatchCalls.some(
-      (b) => typeof b.message === 'string' && b.message!.includes(itemB)
-    );
+    expect(mockCreateSession.mock.calls.length).toBeGreaterThanOrEqual(1);
+    const targetItemMentioned = mockCreateSession.mock.calls.some((call) => {
+      const input = call[0] as { message?: string };
+      return typeof input.message === 'string' && input.message.includes(itemB);
+    });
     expect(targetItemMentioned).toBe(true);
 
     cleanFl(flId, plannerSessionId);
@@ -152,16 +153,17 @@ describe('Regression: PGE Sprint 4 F-D3 per-item auto-dispatch trigger', () => {
     harnessDb.updateFeature(itemA, { status: 'completed' }, `app-generator-a-${suffix}`);
     harnessDb.resolveAllDependentsOf('feature_item', itemA);
 
-    dispatchCalls = [];
+    mockCreateSession.mockClear();
     clearAutoDispatchCycle();
     // Simulate FL-level trigger AND per-item trigger firing in the same
     // evaluation cycle — both call into dispatchAutoForResolvedItem.
     await dispatchAutoForResolvedItem(itemA, flId);
     await dispatchAutoForResolvedItem(itemA, flId);
 
-    const dispatchesForB = dispatchCalls.filter(
-      (b) => typeof b.message === 'string' && b.message!.includes(itemB)
-    );
+    const dispatchesForB = mockCreateSession.mock.calls.filter((call) => {
+      const input = call[0] as { message?: string };
+      return typeof input.message === 'string' && input.message.includes(itemB);
+    });
     expect(dispatchesForB.length).toBe(1);
 
     cleanFl(flId, plannerSessionId);
