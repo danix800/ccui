@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from '@jest/globals';
+import { jest, describe, it, expect, beforeEach, afterEach } from '@jest/globals';
 
 /**
  * Regression: PGE Sprint 4 F-D2 — `dispatchAutoGenerator` envelope must
@@ -19,6 +19,11 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from
  * Symmetry with Python `mcp-server/harness_tools.py::create_generator`
  * is pinned by `test_generator_brief_parity_keywords_exist` in
  * `mcp-server/test_harness_tools.py` (added in the same commit).
+ *
+ * Sprint 5 P2.6: the harness now invokes the session-orchestrator service
+ * in-process instead of self-calling `fetch('http://localhost:.../api/...')`,
+ * so we mock the orchestrator module via `jest.unstable_mockModule` BEFORE the
+ * dynamic import resolves.
  */
 
 // ── DB path must be set BEFORE the harness module imports its connection ──
@@ -30,6 +35,25 @@ const { dbPath: TEST_DB_PATH } = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'))
 };
 process.env.DATABASE_PATH = TEST_DB_PATH;
 
+const mockCreateSession = jest.fn(async () => ({
+  success: true as const,
+  requestId: 'req-test',
+  sessionId: null as string | null,
+  appSessionId: 'app-auto-spawn-test',
+  projectPath: '/tmp/proj',
+  provider: 'claude' as const,
+  message: 'Session creation started.',
+  status: 'starting' as const,
+}));
+jest.unstable_mockModule('@server/services/session-orchestrator', () => ({
+  getSessionOrchestrator: () => ({
+    createSession: mockCreateSession,
+    sendMessage: jest.fn(),
+    getPendingRequest: jest.fn(),
+    setBroadcaster: jest.fn(),
+  }),
+}));
+
 const { harnessDb } = await import('@server/harness/database/harness-db');
 const { db } = await import('@server/database/connection');
 const { dispatchAutoGenerator } = await import('@server/harness/routes/harness');
@@ -38,40 +62,13 @@ function uniqueSuffix(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-interface CapturedRequest {
-  url: string;
-  body: { message: string; projectPath: string; model: string };
-}
-
 describe('Regression: PGE Sprint 4 F-D2 dispatchAutoGenerator envelope', () => {
-  let captured: CapturedRequest | null;
-  const realFetch = global.fetch;
-
   let flId: string;
   let itemId: string;
   let plannerSessionId: string;
 
-  beforeAll(() => {
-    global.fetch = (async (url: unknown, init?: { body?: string }) => {
-      captured = {
-        url: String(url),
-        body: JSON.parse(init?.body ?? '{}'),
-      };
-      return {
-        status: 200,
-        ok: true,
-        text: async () => '',
-        json: async () => ({ sessionId: 'app-auto-spawn-test', success: true }),
-      } as unknown as Response;
-    }) as typeof fetch;
-  });
-
-  afterAll(() => {
-    global.fetch = realFetch;
-  });
-
   beforeEach(() => {
-    captured = null;
+    mockCreateSession.mockClear();
     const suffix = uniqueSuffix();
     plannerSessionId = `f-d2-planner-${suffix}`;
     flId = `fl-f-d2-${suffix}`;
@@ -116,8 +113,9 @@ describe('Regression: PGE Sprint 4 F-D2 dispatchAutoGenerator envelope', () => {
     });
 
     expect(newSid).toBeTruthy();
-    expect(captured).toBeTruthy();
-    const message = String(captured?.body.message ?? '');
+    expect(mockCreateSession).toHaveBeenCalledTimes(1);
+    const [input] = mockCreateSession.mock.calls[0] as [{ message: string }];
+    const message = input.message;
 
     // Conventions section (extracted from generator.md "Mandatory Discipline" heading)
     expect(message).toMatch(/Mandatory Discipline/);
