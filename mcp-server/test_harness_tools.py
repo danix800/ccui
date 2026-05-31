@@ -1866,3 +1866,106 @@ def test_submit_completion_allows_spec_drift_phrase_when_specDrift_provided():
     assert "Error" not in text, text
     assert "Completion submitted" in text
     assert "report_body" in captured
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Sprint 4 F-D1 — dispatch_brief write path through update_feature +
+# create_feature_list. Without these, F-I8-2 auto-dispatch silently no-ops
+# because feature_items.dispatch_brief is never written. The MCP layer must:
+#   (a) accept `dispatch_brief=...` on update_feature and forward as JSON
+#       body field `dispatchBrief` to the harness PUT route.
+#   (b) reject briefs shorter than 50 chars before any HTTP call.
+#   (c) propagate per-feature `dispatch_brief` (or camelCase alias) into the
+#       POST body for /harness/feature-lists so the DB-layer INSERT can
+#       persist into feature_items.dispatch_brief.
+# ─────────────────────────────────────────────────────────────────────────────
+
+
+def _run_update_feature(**kwargs):
+    """Drive `update_feature` with mocked httpx and return (text, captured_put_body)."""
+    tools = make_tools()
+    captured = {}
+
+    async def _put(url, json=None, headers=None, timeout=None):
+        captured["url"] = url
+        captured["body"] = json
+        return FakeResponse(200, {"data": {}})
+
+    async def _runner():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+            instance.put = AsyncMock(side_effect=_put)
+            return await tools["fl_update"](**kwargs)
+
+    text = asyncio.run(_runner())
+    return text, captured
+
+
+def _run_create_feature_list(**kwargs):
+    """Drive `create_feature_list` with mocked httpx and return (text, captured_post_body)."""
+    tools = make_tools()
+    captured = {}
+
+    async def _post(url, json=None, headers=None, timeout=None):
+        captured["url"] = url
+        captured["body"] = json
+        return FakeResponse(200, {"data": {"id": (json or {}).get("id", "fl-x")}})
+
+    async def _runner():
+        with patch("httpx.AsyncClient") as MockClient:
+            instance = MockClient.return_value.__aenter__.return_value
+            instance.post = AsyncMock(side_effect=_post)
+            return await tools["fl_create"](**kwargs)
+
+    text = asyncio.run(_runner())
+    return text, captured
+
+
+def test_update_feature_writes_dispatch_brief():
+    """update_feature(dispatch_brief=...) must forward as PUT body `dispatchBrief`."""
+    brief = (
+        "Auto-dispatch brief for F-D1 verification; long enough to clear the 50-char gate."
+    )
+    text, captured = _run_update_feature(
+        feature_id="fl-test-1",
+        status="pending",
+        notes="set dispatch brief",
+        caller_session_id="app-planner",
+        dispatch_brief=brief,
+    )
+    assert "updated" in text.lower(), text
+    assert captured["body"]["dispatchBrief"] == brief
+
+
+def test_update_feature_rejects_short_dispatch_brief():
+    """A dispatch brief shorter than 50 chars must be rejected before any HTTP call."""
+    text, _ = _run_update_feature(
+        feature_id="fl-test-1",
+        status="pending",
+        caller_session_id="app-planner",
+        dispatch_brief="too short",
+    )
+    assert "dispatch_brief" in text, text
+    assert ("too short" in text.lower()) or (">=" in text), text
+
+
+def test_create_feature_list_propagates_dispatch_brief():
+    """Per-feature `dispatch_brief` must surface as `dispatchBrief` in the POST body."""
+    brief = (
+        "Auto-dispatch brief that survives FL creation and lands on the feature "
+        "item row for later auto-dispatch reads."
+    )
+    text, captured = _run_create_feature_list(
+        name="d1-test",
+        features=[
+            {
+                "name": "f1",
+                "description": "x",
+                "dispatch_brief": brief,
+            }
+        ],
+        owner_session_id="app-planner",
+    )
+    assert ("created" in text.lower()) or ("fl-" in text.lower()), text
+    feat_in_body = captured["body"]["features"][0]
+    assert feat_in_body.get("dispatchBrief") == brief

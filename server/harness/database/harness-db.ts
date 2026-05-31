@@ -502,6 +502,8 @@ export interface CreateFeatureListInput {
     brief?: string;
     scopeFiles?: string[];
     assignedSessionId?: string;
+    /** F-D1 (Sprint 4): auto-dispatch brief, persisted to feature_items.dispatch_brief. */
+    dispatchBrief?: string;
   }>;
 }
 
@@ -545,6 +547,8 @@ export const harnessDb = {
       'scopeFiles',
       'scope_files',
       'assignedSessionId',
+      'dispatchBrief',
+      'dispatch_brief',
     ]);
     const warnings: string[] = [];
     for (let i = 0; i < features.length; i++) {
@@ -555,6 +559,19 @@ export const harnessDb = {
             `Got keys: [${Object.keys(f).join(', ')}]. ` +
             `Each feature must have: {name: string, description?: string, acceptance_criteria?: string}`
         );
+      }
+      // F-D1 (Sprint 4): if a dispatch brief was supplied, it must be substantive.
+      if (f.dispatchBrief != null) {
+        if (typeof f.dispatchBrief !== 'string' || f.dispatchBrief.trim().length < 50) {
+          throw new Error(
+            `Feature item at index ${i} ("${f.name}"): dispatchBrief must be a string >= 50 characters when supplied.`
+          );
+        }
+        if (f.description && f.dispatchBrief.trim() === f.description.trim()) {
+          throw new Error(
+            `Feature item at index ${i} ("${f.name}"): dispatchBrief must differ from description (copy/paste is not a real auto-dispatch brief).`
+          );
+        }
       }
       const unknownKeys = Object.keys(f).filter((k) => !knownFields.has(k));
       if (unknownKeys.length > 0) {
@@ -571,7 +588,7 @@ export const harnessDb = {
       'INSERT INTO feature_lists (id, session_id, project_path, name, description, brief, budget_class, scope_files, validation_criteria, max_iterations, auto_dispatch_notify, spec_ref) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     const insertItem = db.prepare(
-      'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria, brief, scope_files, assigned_session_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
+      'INSERT INTO feature_items (id, feature_list_id, seq, name, description, acceptance_criteria, brief, scope_files, assigned_session_id, dispatch_brief, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)'
     );
 
     const transaction = db.transaction(() => {
@@ -611,7 +628,8 @@ export const harnessDb = {
           itemAcceptanceCriteria,
           f.brief || null,
           itemScopeFiles,
-          f.assignedSessionId || null
+          f.assignedSessionId || null,
+          f.dispatchBrief || null
         );
         items.push({
           id: itemId,
@@ -1772,6 +1790,14 @@ export const harnessDb = {
         'SELECT status, dispatch_brief FROM feature_items WHERE id = ? AND deleted_at IS NULL'
       )
       .get(itemId) as { status: string; dispatch_brief: string | null } | undefined;
+  },
+
+  /** F-D1 (Sprint 4): write the auto-dispatch brief for a feature item. */
+  setDispatchBrief(itemId: string, brief: string): void {
+    db.prepare(
+      'UPDATE feature_items SET dispatch_brief = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL'
+    ).run(brief, itemId);
+    log.debug('feature item dispatch_brief updated', { itemId, length: brief.length });
   },
 
   /** Get all dependencies involving items in a feature list. */

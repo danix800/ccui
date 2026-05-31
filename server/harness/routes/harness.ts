@@ -811,12 +811,21 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
     (req: Request, res: Response) => {
       try {
         const { featureId } = req.params;
-        const { status, notes, sessionId: requestSessionId } = req.body;
+        const { status, notes, sessionId: requestSessionId, dispatchBrief } = req.body;
         if (!status) return res.status(400).json({ error: 'status is required' });
         if (!VALID_FEATURE_STATUSES.has(status)) {
           return res.status(400).json({
             error: `invalid status: '${status}'. must be one of: ${[...VALID_FEATURE_STATUSES].join(', ')}`,
           });
+        }
+        // F-D1 (Sprint 4): validate dispatchBrief shape before any DB work.
+        if (dispatchBrief !== undefined && dispatchBrief !== null) {
+          if (typeof dispatchBrief !== 'string' || dispatchBrief.trim().length < 50) {
+            return res.status(400).json({
+              error:
+                'dispatchBrief must be a string >= 50 characters (auto-dispatch needs a self-contained brief).',
+            });
+          }
         }
         const result = harnessDb.updateFeature(
           featureId,
@@ -827,6 +836,11 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           return res.status(409).json({ error: 'Feature item is locked by another session' });
         }
         if (!result.updated) return res.status(404).json({ error: 'Feature item not found' });
+
+        // F-D1 (Sprint 4): persist dispatch_brief when supplied.
+        if (typeof dispatchBrief === 'string' && dispatchBrief.length > 0) {
+          harnessDb.setDispatchBrief(featureId, dispatchBrief);
+        }
 
         // Auto-resolve dependencies when item is completed
         if (status === 'completed') {

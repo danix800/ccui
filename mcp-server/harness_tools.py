@@ -501,6 +501,22 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     cf["assignedSessionId"] = f["assigned_session_id"]
                 elif f.get("assignedSessionId"):
                     cf["assignedSessionId"] = f["assignedSessionId"]
+                # F-D1 (Sprint 4): preserve per-feature dispatch_brief through to
+                # the HTTP body so the harness route persists it into
+                # feature_items.dispatch_brief, where F-I8-2 auto-dispatch reads.
+                raw_brief = f.get("dispatch_brief") or f.get("dispatchBrief")
+                if raw_brief is not None:
+                    if not isinstance(raw_brief, str) or len(raw_brief.strip()) < 50:
+                        return (
+                            f"Error: features[{features.index(f)}].dispatch_brief is too short "
+                            "(need >= 50 chars)."
+                        )
+                    if f.get("description") and raw_brief.strip() == str(f["description"]).strip():
+                        return (
+                            f"Error: features[{features.index(f)}].dispatch_brief must differ from "
+                            "description (copy/paste is not a real auto-dispatch brief)."
+                        )
+                    cf["dispatchBrief"] = raw_brief
                 converted_features.append(cf)
 
             body = {
@@ -625,6 +641,7 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         notes: Optional[str] = None,
         caller_session_id: Optional[str] = None,
         session_id: Optional[str] = None,
+        dispatch_brief: Optional[str] = None,
     ) -> str:
         """
         Update feature item status. Don't declare task complete while features are 'pending'.
@@ -644,14 +661,27 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                 lock CAS check can detect concurrent writes. Without it, another
                 session can clobber your update.
             session_id: **Deprecated** alias for `caller_session_id` (Sprint 3 removal). Emits a deprecation warning when used.
+            dispatch_brief: Sprint 4 F-D1 — auto-dispatch brief persisted to
+                ``feature_items.dispatch_brief`` so F-I8-2 auto-dispatch can
+                re-spawn this item without manual brief composition. Must be a
+                string >= 50 characters (a notify-only stub is rejected).
         """
         try:
             resolved_session = _resolve_session_alias(
                 "fl_update", "caller_session_id", caller_session_id, session_id
             )
+            # F-D1 (Sprint 4): validate dispatch_brief shape before hitting HTTP.
+            if dispatch_brief is not None:
+                if not isinstance(dispatch_brief, str) or len(dispatch_brief.strip()) < 50:
+                    return (
+                        "Error: dispatch_brief is too short (need >= 50 chars). "
+                        "Provide a self-contained brief that an auto-dispatched Generator could act on."
+                    )
             body: dict = {"status": status, "notes": notes}
             if resolved_session:
                 body["sessionId"] = resolved_session
+            if dispatch_brief is not None:
+                body["dispatchBrief"] = dispatch_brief
             async with httpx.AsyncClient() as client:
                 response = await client.put(
                     f"{claude_code_ui_url}/api/internal/harness/feature-items/{feature_id}",
