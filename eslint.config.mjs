@@ -238,7 +238,12 @@ export default tseslint.config(
             'Loopback HTTP self-call to /api/internal/sessions/* is forbidden in server/harness/. Use `getSessionOrchestrator()` from @server/services/session-orchestrator instead.',
         },
         {
-          selector: "TemplateElement[value.raw=/http:\\/\\/localhost.*api\\/internal\\/sessions/]",
+          // Catches `http://localhost:${PORT}/api/internal/sessions/...` (interpolated)
+          // AND `http://localhost:3000/api/internal/sessions/...` (single-quasi backtick).
+          // Two :has clauses can be satisfied by the same TemplateElement in the
+          // single-quasi case, or by separate quasis in the interpolated case.
+          selector:
+            "TemplateLiteral:has(TemplateElement[value.raw=/http:\\/\\/localhost/]):has(TemplateElement[value.raw=/api\\/internal\\/sessions/])",
           message:
             'Loopback HTTP self-call to /api/internal/sessions/* is forbidden in server/harness/. Use `getSessionOrchestrator()` from @server/services/session-orchestrator instead.',
         },
