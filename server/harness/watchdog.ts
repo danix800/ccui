@@ -377,20 +377,17 @@ export class HarnessWatchdog {
             });
           } else if (plannerSession?.status === 'active') {
             // Attempt to notify Planner
-            try {
-              const port = process.env.PORT || '3456';
-              fetch(`http://localhost:${port}/api/internal/sessions/${fl.session_id}/message`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  message: `Stale handoff detected: Generator ${ce.session_id.slice(0, 12)} submitted completion ${Math.round((now - completionTime) / 60000)} minutes ago but no Evaluator has been started. Please dispatch an Evaluator for feature list ${ce.feature_list_id}.`,
-                }),
-              }).catch((fetchErr) => {
-                log.warn('failed to notify planner of stale handoff', { err: fetchErr });
+            const plannerProject = db
+              .prepare('SELECT project_path FROM app_sessions WHERE id = ?')
+              .get(fl.session_id) as { project_path: string } | undefined;
+            getSessionOrchestrator()
+              .sendMessage(fl.session_id, {
+                projectPath: plannerProject?.project_path ?? '',
+                message: `Stale handoff detected: Generator ${ce.session_id.slice(0, 12)} submitted completion ${Math.round((now - completionTime) / 60000)} minutes ago but no Evaluator has been started. Please dispatch an Evaluator for feature list ${ce.feature_list_id}.`,
+              })
+              .catch((err) => {
+                log.warn('failed to notify planner of stale handoff', { err });
               });
-            } catch (notifyErr) {
-              log.warn('failed to send stale handoff notification', { err: notifyErr });
-            }
           }
         }
       }
