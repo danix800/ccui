@@ -1,5 +1,6 @@
 import { db } from '@server/database/connection';
 import { harnessDb } from '@server/harness/database/harness-db';
+import { getSessionOrchestrator } from '@server/services/session-orchestrator';
 import { createLogger } from '@server/utils/logger';
 
 import type { HarnessSessionStatus } from '@shared/types/harness';
@@ -203,23 +204,14 @@ export class HarnessWatchdog {
                   });
 
                   // Use internal session messaging API
-                  try {
-                    const port = process.env.PORT || '3456';
-                    fetch(
-                      `http://localhost:${port}/api/internal/sessions/${fl.session_id}/message`,
-                      {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          message: `Generator session ${row.session_id.slice(0, 12)} timed out after ${Math.round(this.generatorTimeoutMs / 60000)} minutes.\n\n${notification}`,
-                        }),
-                      }
-                    ).catch((fetchErr) => {
-                      log.warn('failed to send timeout notification to planner', { err: fetchErr });
+                  getSessionOrchestrator()
+                    .sendMessage(fl.session_id, {
+                      projectPath: plannerProject.project_path,
+                      message: `Generator session ${row.session_id.slice(0, 12)} timed out after ${Math.round(this.generatorTimeoutMs / 60000)} minutes.\n\n${notification}`,
+                    })
+                    .catch((err) => {
+                      log.warn('failed to send timeout notification to planner', { err });
                     });
-                  } catch (notifyErr) {
-                    log.warn('failed to notify planner of timeout', { notifyErr });
-                  }
                 }
               }
 
