@@ -219,19 +219,10 @@ function mapCliOptionsToSDK(options: ClaudeOptions = {}): SDKOptions {
   // This does not override allowlists; it only feeds the canUseTool gate.
   sdkOptions.disallowedTools = settings.disallowedTools || [];
 
-  // Map model - check environment variable first, then options, then default.
-  // The SDK's native binary resolves short aliases internally (e.g. 'opus'
-  // → 'claude-opus-4-8' in SDK 0.3.156), but our inference gateway doesn't
-  // support every model the upstream binary advertises. Expand UI aliases
-  // here so we pin the exact model ID instead of relying on the binary's
-  // ever-changing default.
-  const MODEL_ALIASES: Record<string, string> = {
-    opus: 'claude-opus-4-7',
-    opusplan: 'claude-opus-4-7',
-  };
+  // Map model - check environment variable first, then options, then default
+  // Valid models: sonnet, opus, haiku, opusplan, sonnet[1m]
   const defaultModel = process.env.CLAUDE_DEFAULT_MODEL || CLAUDE_MODELS.DEFAULT;
-  const rawModel = options.model || defaultModel;
-  sdkOptions.model = MODEL_ALIASES[rawModel] ?? rawModel;
+  sdkOptions.model = options.model || defaultModel;
   log.info(`Using model: ${sdkOptions.model}`);
 
   // Map system prompt configuration
