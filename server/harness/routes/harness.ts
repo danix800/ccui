@@ -7,6 +7,7 @@ import express from 'express';
 import { appSessionDb } from '@server/database/app-sessions';
 import { harnessDb, normalizeCompletionPayload } from '@server/harness/database/harness-db';
 import { queryObservability } from '@server/harness/observability/query-router';
+import { getSessionOrchestrator } from '@server/services/session-orchestrator';
 import { scrubbedGitEnv } from '@server/utils/git-env';
 import { createLogger } from '@server/utils/logger';
 
@@ -248,34 +249,18 @@ export async function notifyPlannerOfUnblockedItems(featureListId: string): Prom
 
   const idList = [...unlockedById.values()].map((u) => u.id);
   const message = `Dependency satisfied → ready to dispatch: ${idList.join(', ')}`;
-  const port = process.env.PORT || '3456';
   try {
-    const response = await fetch(
-      `http://localhost:${port}/api/internal/sessions/${fl.sessionId}/message`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projectPath: plannerSession.project_path,
-          message,
-        }),
-      }
-    );
-    if (!response.ok) {
-      log.warn('planner unblock notification returned non-OK', {
-        featureListId,
-        plannerSessionId: fl.sessionId,
-        status: response.status,
-      });
-    } else {
-      log.info('notified planner of unblocked items', {
-        featureListId,
-        plannerSessionId: fl.sessionId,
-        unlockedItemIds: idList,
-      });
-    }
+    await getSessionOrchestrator().sendMessage(fl.sessionId, {
+      projectPath: plannerSession.project_path,
+      message,
+    });
+    log.info('notified planner of unblocked items', {
+      featureListId,
+      plannerSessionId: fl.sessionId,
+      unlockedItemIds: idList,
+    });
   } catch (err) {
-    log.warn('planner unblock notification fetch failed', {
+    log.warn('planner unblock notification failed', {
       featureListId,
       plannerSessionId: fl.sessionId,
       err,
