@@ -321,6 +321,22 @@ export interface SoftDeleteResult {
   errors: string[];
 }
 
+// ── Spec Drift ──
+
+/**
+ * F-U2 (Sprint 4): canonical SpecDriftItem shape used by:
+ *  - Generator's `report_gen.payload.specDrift` (Python schema mirror)
+ *  - F-I6+I7 spec-drift detector (`server/harness/spec-drift.ts`)
+ *  - fl_validate report output
+ *
+ * Python side keeps its own dict shape; TS callers import from here.
+ */
+export interface SpecDriftItem {
+  specRef: string;
+  impl: string;
+  suggestion?: string;
+}
+
 // ── Dependencies ──
 
 export type DependencyEntityType = 'feature_list' | 'feature_item';

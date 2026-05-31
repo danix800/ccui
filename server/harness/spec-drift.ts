@@ -4,7 +4,14 @@ import path from 'path';
 
 import { createLogger } from '@server/utils/logger';
 
+import type { SpecDriftItem } from '@shared/types/harness';
+
 const log = createLogger(import.meta.url);
+
+// F-U2 (Sprint 4): re-export canonical SpecDriftItem for backward
+// compatibility so callers that previously imported from spec-drift.ts
+// continue to work.
+export type { SpecDriftItem };
 
 export interface SpecDrift {
   specRef: string;
