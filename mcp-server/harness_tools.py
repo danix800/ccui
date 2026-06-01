@@ -161,6 +161,87 @@ def _resolve_session_alias(
     return None
 
 
+def _evaluate_generator_cap(
+    *,
+    feature_list_id: str,
+    target_item_id: Optional[str],
+    max_iterations: int,
+    item_count: int,
+    sessions: list[dict],
+) -> tuple[str, str]:
+    """Decide whether to admit a new generator session (MI-002 per-item cap).
+
+    Pure function — no I/O. Called from ``new_generator`` after fetching the
+    FL and existing harness sessions; isolated here so it can be unit-tested
+    without HTTP / DB stubs.
+
+    Args:
+        feature_list_id: FL id, only used in rejection messages.
+        target_item_id: The feature_item id this new generator would target
+            (i.e. ``assigned_items[0]``) — or ``None`` for the legacy
+            unscoped path (back-compat with the FL-global cap).
+        max_iterations: FL ``maxIterations`` — now interpreted as
+            retries-per-item, not FL-global total.
+        item_count: Total items in the FL (used by the safety net only).
+        sessions: Raw list of existing harness sessions for this FL, as
+            returned from ``/api/internal/harness/sessions/by-feature-list``.
+            Only entries with ``role == 'generator'`` are counted.
+
+    Returns:
+        ``('ok', '')`` when the new generator may proceed, or
+        ``('rejected', <reason>)`` when it must be refused.
+
+    Semantics (MI-002):
+        * Safety net first: if total generator count is already
+          ``max_iterations * max(item_count, 1) + 10`` or more, reject —
+          even if per-item counts look fine. Defends against per-item logic
+          bugs that could allow unbounded dispatch.
+        * If ``target_item_id is None``: legacy FL-global cap — reject when
+          total generator count >= ``max_iterations``.
+        * If ``target_item_id`` is supplied: count generators whose
+          ``assigned_items[0]`` equals ``target_item_id``; reject when
+          per-item count >= ``max_iterations``.
+    """
+    generators = [s for s in sessions if s.get("role") == "generator"]
+    total_count = len(generators)
+
+    # Safety net first — defends against per-item logic bugs.
+    safety_cap = max_iterations * max(item_count, 1) + 10
+    if total_count >= safety_cap:
+        return (
+            "rejected",
+            f"safety net: total generators ({total_count}) >= "
+            f"max_iterations*item_count+10 ({safety_cap}) for FL {feature_list_id}",
+        )
+
+    if target_item_id is None:
+        # Legacy / unscoped path: behave like the FL-global cap.
+        if total_count >= max_iterations:
+            return (
+                "rejected",
+                f"max_iterations reached ({total_count}/{max_iterations}) "
+                f"for FL {feature_list_id}",
+            )
+        return ("ok", "")
+
+    # Per-item path.
+    def _first_assigned(s: dict) -> Optional[str]:
+        items = s.get("assigned_items") or []
+        if isinstance(items, list) and items:
+            first = items[0]
+            return first if isinstance(first, str) else None
+        return None
+
+    per_item = sum(1 for s in generators if _first_assigned(s) == target_item_id)
+    if per_item >= max_iterations:
+        return (
+            "rejected",
+            f"per-item max_iterations reached ({per_item}/{max_iterations}) "
+            f"for item {target_item_id} (FL {feature_list_id})",
+        )
+    return ("ok", "")
+
+
 # Role mapping for every MCP tool parameter that names a session or entity ID.
 # Sprint 2 (I3-2) introduces role-specific parameter names alongside the
 # legacy `session_id`. Entries below name BOTH the new (preferred) parameter
@@ -461,7 +542,13 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
             scope_files: Optional FL-level list of relevant file paths.
             project_path: Optional project path for context
             validation_criteria: Optional list of validation criteria dicts with 'id', 'description', and optional 'type' ('automated'|'behavioral')
-            max_iterations: Optional max auto-heal iterations (default 3)
+            max_iterations: Optional per-item generator retry cap (default 3).
+                Interpreted as the maximum number of Generator dispatches
+                targeting a *single* feature item before the safety valve
+                trips. A top-level safety net additionally caps the total
+                generator count for the FL at ``max_iterations * item_count
+                + 10`` to prevent runaway dispatch. MI-002 changed this from
+                the legacy FL-global total cap.
             auto_dispatch_notify: When True (default), Planner is automatically
                 notified via send_msg the moment a dependent feature item
                 becomes dispatchable after this FL's evaluation is approved.
@@ -2352,6 +2439,14 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
         Wraps create_session -- the Generator receives the full role template automatically.
 
+        Cap semantics (MI-002): the FL's ``maxIterations`` is interpreted as
+        a *per-item* retry cap — at most ``maxIterations`` Generator
+        dispatches per individual feature item before the safety valve
+        trips. A top-level safety net additionally rejects dispatch once the
+        FL's total generator count reaches ``maxIterations * item_count +
+        10``. When ``assigned_items`` is omitted, the legacy FL-global cap
+        path is used (back-compat for 1-item FLs and untargeted callers).
+
         Args:
             feature_list_id: Required. The feature list ID to bind (e.g. 'fl-abc123').
             task: Required. Plain-text task description for the Generator.
@@ -2370,12 +2465,23 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
         resolved_project_path = project_path or os.getcwd()
 
-        # Safety valve: check iteration count against maxIterations
+        # Safety valve: MI-002 per-item cap + top-level safety net.
         try:
             fl_data = await _get_feature_list_data(feature_list_id)
             if fl_data:
                 max_iterations = fl_data.get("maxIterations", 3)
-                # Count existing generator sessions for this FL
+                item_count = len(fl_data.get("items", []) or [])
+
+                # Target item = first assigned_item when supplied. When not
+                # supplied, fall back to the legacy FL-global cap path so the
+                # 1-item-FL back-compat case is preserved.
+                target_item_id: Optional[str] = None
+                if assigned_items:
+                    first = assigned_items[0]
+                    if isinstance(first, str):
+                        target_item_id = first
+
+                # Count existing generator sessions for this FL.
                 async with httpx.AsyncClient() as client:
                     sessions_resp = await client.get(
                         f"{claude_code_ui_url}/api/internal/harness/sessions/by-feature-list/{feature_list_id}",
@@ -2384,9 +2490,19 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     )
                     if sessions_resp.status_code == 200:
                         sessions = sessions_resp.json().get("data", [])
-                        iteration_count = len([s for s in sessions if s.get("role") == "generator"])
-                        if iteration_count >= max_iterations:
-                            # Emit max_iterations_reached event
+                        status, reason = _evaluate_generator_cap(
+                            feature_list_id=feature_list_id,
+                            target_item_id=target_item_id,
+                            max_iterations=max_iterations,
+                            item_count=item_count,
+                            sessions=sessions,
+                        )
+                        if status == "rejected":
+                            total_count = len(
+                                [s for s in sessions if s.get("role") == "generator"]
+                            )
+                            # Emit max_iterations_reached event (kept for
+                            # observability parity with the legacy cap).
                             try:
                                 await client.post(
                                     f"{claude_code_ui_url}/api/internal/harness/events",
@@ -2394,8 +2510,10 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                                         "featureListId": feature_list_id,
                                         "eventType": "max_iterations_reached",
                                         "payload": {
-                                            "currentIteration": iteration_count,
+                                            "currentIteration": total_count,
                                             "maxIterations": max_iterations,
+                                            "targetItemId": target_item_id,
+                                            "reason": reason,
                                         },
                                     },
                                     headers=get_headers(),
@@ -2404,9 +2522,11 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                             except Exception:
                                 pass
                             return (
-                                f"Safety valve triggered: max iterations reached ({iteration_count}/{max_iterations}).\n"
-                                f"Feature list {feature_list_id} has already had {iteration_count} Generator sessions.\n"
-                                f"Recommendation: use human_review or increase max_iterations via fl_add_criteria."
+                                f"Safety valve triggered: {reason}.\n"
+                                f"Recommendation: mark items completed via update_feature() "
+                                f"and call fl_validate to finalize, pass an explicit "
+                                f"assigned_items=[item-id] to target a different item, "
+                                f"or increase max_iterations via fl_add_criteria."
                             )
         except Exception as e:
             log(f"Warning: safety valve check failed: {e}")
