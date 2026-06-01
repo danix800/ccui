@@ -1839,32 +1839,48 @@ export const harnessDb = {
     log.debug('feature item dispatch_brief updated', { itemId, length: brief.length });
   },
 
-  /** Get all dependencies involving items in a feature list. */
+  /** Get all dependencies involving items in a feature list OR the FL itself. */
   getDependenciesByFeatureList(featureListId: string): HarnessDependency[] {
-    // Get all item IDs in this feature list
+    // Item IDs for the feature_item-scoped half.
     const itemRows = db
       .prepare('SELECT id FROM feature_items WHERE feature_list_id = ? AND deleted_at IS NULL')
       .all(featureListId) as { id: string }[];
-
-    if (itemRows.length === 0) return [];
-
     const itemIds = itemRows.map((r) => r.id);
-    const placeholders = itemIds.map(() => '?').join(',');
 
-    // Find all dependencies where either source or target is in this feature list
-    const rows = db
+    const collected = new Map<string, DependencyRow>();
+
+    if (itemIds.length > 0) {
+      const placeholders = itemIds.map(() => '?').join(',');
+      const itemDeps = db
+        .prepare(
+          `SELECT * FROM harness_dependencies
+           WHERE deleted_at IS NULL
+             AND (
+               (source_type = 'feature_item' AND source_id IN (${placeholders}))
+               OR (depends_on_type = 'feature_item' AND depends_on_id IN (${placeholders}))
+             )`
+        )
+        .all(...itemIds, ...itemIds) as DependencyRow[];
+      for (const row of itemDeps) collected.set(row.id, row);
+    }
+
+    // FL-scoped half — runs regardless of item count.
+    const flDeps = db
       .prepare(
         `SELECT * FROM harness_dependencies
          WHERE deleted_at IS NULL
            AND (
-             (source_type = 'feature_item' AND source_id IN (${placeholders}))
-             OR (depends_on_type = 'feature_item' AND depends_on_id IN (${placeholders}))
-           )
-         ORDER BY created_at`
+             (source_type = 'feature_list' AND source_id = ?)
+             OR (depends_on_type = 'feature_list' AND depends_on_id = ?)
+           )`
       )
-      .all(...itemIds, ...itemIds) as DependencyRow[];
+      .all(featureListId, featureListId) as DependencyRow[];
+    for (const row of flDeps) collected.set(row.id, row);
 
-    return rows.map(toDependency);
+    const merged = Array.from(collected.values()).sort((a, b) =>
+      a.created_at.localeCompare(b.created_at)
+    );
+    return merged.map(toDependency);
   },
 
   /** Check if all dependencies for an entity are resolved. */
