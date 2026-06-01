@@ -60,3 +60,12 @@
 1. plan / setup shell 必须显式 `cd /Users/.../.worktrees/v2-acceptance-test` 后再跑 mkdir+commit
 2. driver 后续不要再在自己 worktree 下创建任何 acceptance/\* 路径（E2 driver 也已转存到 gen worktree）
 3. vc-no-pollution 校验现在重新满足（driver worktree HEAD=f66ee85e，无 acceptance/ 目录）
+
+### MI-016 (2026-06-01) — FL-level dependencies 不显示在 UI Dependencies tab
+
+**Phase:** Phase 4 B6 截图（主 Planner agent-browser）
+**Severity:** P1（UI 缺关键可视化，dep 实际存在但用户看不到）
+**Detail:** `add_dep(source_type='feature_list', source_id=fl-1569c3c0a5e6, depends_on_type='feature_list', depends_on_id=fl-f4a77edc354d, on_resolve='notify')` 写库成功，sqlite3 直查 `harness_dependencies` 表显示 `dep-88fa7593f13c|feature_list|fl-1569c3c0a5e6|feature_list|fl-f4a77edc354d|notify`。但在 FloatingHarness Dependencies tab 上无论选 upstream 还是 downstream FL，都显示 "No dependencies defined"。
+**Root cause:** `server/harness/database/harness-db.ts:1843` `getDependenciesByFeatureList()` 的 SQL 只 filter `source_type='feature_item' AND source_id IN <items>` 或对称的 depends_on_type，**完全没考虑 `source_type='feature_list'` 的情况**。FL-level dep 永远查不到。
+**Fix path:** SQL 需要 UNION 一份 `WHERE source_type='feature_list' AND source_id=? OR depends_on_type='feature_list' AND depends_on_id=?` 才能完整覆盖。
+**Follow-up：** 进 V2 follow-up backlog；B6 截图明确标 "partial" 反映此 bug。
