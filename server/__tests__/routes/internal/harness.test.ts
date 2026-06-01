@@ -1,3 +1,8 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+import Database from 'better-sqlite3';
 import request from 'supertest';
 
 import testUtils from '@root/server/__tests__/setup';
@@ -15,14 +20,61 @@ import testUtils from '@root/server/__tests__/setup';
 const BASE = testUtils.TEST_CONFIG.BASE_URL;
 const HARNESS = '/api/internal/harness';
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const STATE_FILE = path.join(__dirname, '..', '..', '..', '..', '.test-server-state.json');
+
+// POST /harness/reports requires session_id (and related_session_id when
+// supplied) to reference real harness_sessions rows. Tests below pass literal
+// strings for those ids, so seed minimal rows up front and clean them up after.
+const SEEDED_HARNESS_SESSIONS: Array<{
+  sessionId: string;
+  role: 'generator' | 'evaluator';
+  parent: string | null;
+}> = [
+  { sessionId: 'evaluator-session-1', role: 'evaluator', parent: 'gen-session-x' },
+  { sessionId: 'gen-session-x', role: 'generator', parent: null },
+];
+
+function openServerDb(): Database.Database {
+  const { dbPath } = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
+  const conn = new Database(dbPath);
+  conn.pragma('busy_timeout = 5000');
+  return conn;
+}
+
 function uniqueId(prefix = 'fl') {
   return `${prefix}-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
 describe('Harness PGE task decomposition routes', () => {
+  let db: Database.Database | null = null;
+
   beforeAll(async () => {
     // Ensure test server is authenticated (some internal routes may check auth)
     await testUtils.getAuthToken();
+
+    db = openServerDb();
+    const insertApp = db.prepare(
+      'INSERT OR IGNORE INTO app_sessions (app_session_id, project_path) VALUES (?, ?)'
+    );
+    const insertHarness = db.prepare(
+      'INSERT OR IGNORE INTO harness_sessions (session_id, role, parent_session_id, feature_list_id) VALUES (?, ?, ?, ?)'
+    );
+    for (const row of SEEDED_HARNESS_SESSIONS) {
+      insertApp.run(row.sessionId, '/tmp/test-project');
+      insertHarness.run(row.sessionId, row.role, row.parent, null);
+    }
+  });
+
+  afterAll(() => {
+    if (!db) return;
+    const ids = SEEDED_HARNESS_SESSIONS.map((r) => r.sessionId);
+    const placeholders = ids.map(() => '?').join(', ');
+    db.prepare(`DELETE FROM harness_reports WHERE session_id IN (${placeholders})`).run(...ids);
+    db.prepare(`DELETE FROM harness_sessions WHERE session_id IN (${placeholders})`).run(...ids);
+    db.prepare(`DELETE FROM app_sessions WHERE app_session_id IN (${placeholders})`).run(...ids);
+    db.close();
   });
 
   // ── Feature list creation with new fields ──
