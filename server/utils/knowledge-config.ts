@@ -66,7 +66,7 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
     type: 'enum',
     enumOptions: [
       { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
-      { value: 'claude-sonnet-4-6-20250514', label: 'Claude Sonnet 4.6' },
+      { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
     ],
     defaultStringValue: 'claude-haiku-4-5-20251001',
   },

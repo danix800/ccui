@@ -980,6 +980,34 @@ const runMigrations = (): void => {
         }
       }
 
+      // Migration: Repair injection.llm_model that still references the dated
+      // claude-sonnet-4-6-20250514 ID. The upstream Anthropic-compatible endpoint
+      // returns HTTP 503 model_not_found for the dated ID; the dateless
+      // claude-sonnet-4-6 succeeds. Idempotent — only rewrites the exact stale value.
+      {
+        const configTables = db
+          .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='knowledge_config'")
+          .all() as TableInfo[];
+        if (configTables.length > 0) {
+          const result = db
+            .prepare(
+              `UPDATE knowledge_config
+               SET value = 'claude-sonnet-4-6',
+                   updated_at = CURRENT_TIMESTAMP,
+                   updated_by = 'system-migration'
+               WHERE key = 'injection.llm_model'
+                 AND value = 'claude-sonnet-4-6-20250514'`
+            )
+            .run();
+          if (result.changes > 0) {
+            log.info(
+              'Running migration: rewrote stale injection.llm_model value to claude-sonnet-4-6',
+              { changes: result.changes }
+            );
+          }
+        }
+      }
+
       // Migration: Add rating_type and source columns to knowledge_feedback
       {
         const kfCols = db.pragma('table_info(knowledge_feedback)') as ColumnInfo[];

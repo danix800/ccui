@@ -293,14 +293,14 @@ describe('getAllConfigWithDefaults', () => {
     mockGetAllConfig.mockReturnValue([
       {
         key: 'injection.llm_model',
-        value: 'claude-sonnet-4-6-20250514',
+        value: 'claude-sonnet-4-6',
         updatedAt: '2024-01-01',
         updatedBy: 'human',
       },
     ]);
     const result = getAllConfigWithDefaults();
     const llmModel = result.find((r) => r.key === 'injection.llm_model');
-    expect(llmModel!.stringValue).toBe('claude-sonnet-4-6-20250514');
+    expect(llmModel!.stringValue).toBe('claude-sonnet-4-6');
   });
 });
 
@@ -363,13 +363,9 @@ describe('setConfigValue', () => {
 
   it('accepts valid enum string for enum keys', () => {
     mockSetConfig.mockReturnValue(undefined);
-    const result = setConfigValue('injection.llm_model', 'claude-sonnet-4-6-20250514');
+    const result = setConfigValue('injection.llm_model', 'claude-sonnet-4-6');
     expect(result).toBeNull();
-    expect(mockSetConfig).toHaveBeenCalledWith(
-      'injection.llm_model',
-      'claude-sonnet-4-6-20250514',
-      'human'
-    );
+    expect(mockSetConfig).toHaveBeenCalledWith('injection.llm_model', 'claude-sonnet-4-6', 'human');
   });
 
   it('rejects invalid enum string for enum keys', () => {
