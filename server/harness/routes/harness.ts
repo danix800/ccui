@@ -55,6 +55,7 @@ const VALID_EVENT_TYPES = new Set<HarnessEventType>([
   'max_iterations_reached',
   'evaluator_handoff_stale',
   'planner_orphaned',
+  'completion_after_delete',
 ]);
 const VALID_ANALYTICS_GROUP_BY = new Set<HarnessAnalyticsGroupBy>(['session', 'day', 'week']);
 
@@ -1247,6 +1248,34 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
             .status(404)
             .json({ error: 'session not found', missing: 'related_session_id' });
         }
+        // MI-009: when `featureListId` is supplied, decide whether to accept
+        // the report based on the FL's lifecycle state:
+        //   - FL is live (getFeatureList returns a row): proceed normally.
+        //   - FL was soft-deleted AND type === 'completion': accept the
+        //     report. A Generator that already finished before the FL was
+        //     torn down should be able to land its work without ghost
+        //     "FL not found" failures. Emit a `completion_after_delete`
+        //     event so the timeline records the after-deletion arrival.
+        //   - FL was soft-deleted but type !== 'completion': reject 404.
+        //     There is no live FL to evaluate / validate against.
+        //   - FL id is unknown entirely (never existed): reject 404.
+        let completionAfterDelete = false;
+        if (featureListId) {
+          const fl = harnessDb.getFeatureList(featureListId);
+          if (!fl) {
+            const softDeleted = harnessDb.isFeatureListSoftDeleted(featureListId);
+            if (softDeleted && type === 'completion') {
+              completionAfterDelete = true;
+              log.warn('completion report on soft-deleted FL accepted', {
+                featureListId,
+                sessionId,
+                reportId: id,
+              });
+            } else {
+              return res.status(404).json({ error: 'Feature list not found' });
+            }
+          }
+        }
         // Coverage validation: warn if evaluation is missing criteria results
         if (type === 'evaluation' && featureListId) {
           try {
@@ -1370,6 +1399,25 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           }
         } catch (eventErr) {
           log.warn('failed to record harness event for report', { eventErr });
+        }
+        // MI-009: emit `completion_after_delete` event so the FL timeline
+        // records that a Generator completed after the FL was soft-deleted.
+        // Best-effort; failures degrade to a warn log without affecting the
+        // 201 response.
+        if (completionAfterDelete && featureListId) {
+          try {
+            harnessDb.createEvent({
+              featureListId,
+              eventType: 'completion_after_delete',
+              sessionId,
+              payload: { reportId: report.id },
+            });
+          } catch (eventErr) {
+            log.warn('failed to record completion_after_delete event', {
+              featureListId,
+              eventErr,
+            });
+          }
         }
         // Auto-resolve FL-level dependencies when evaluation approves
         if (type === 'evaluation' && recommendation === 'approve' && featureListId) {
@@ -1519,6 +1567,12 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           success: true,
           data: report,
           ...(subWorktreeWarning ? { subWorktreeWarning } : {}),
+          ...(completionAfterDelete
+            ? {
+                warning:
+                  'feature_list was soft-deleted before this completion report arrived (MI-009: report accepted, completion_after_delete event recorded)',
+              }
+            : {}),
         });
       } catch (error) {
         log.error('create report error', { err: error });

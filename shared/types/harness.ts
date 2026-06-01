@@ -212,7 +212,8 @@ export type HarnessEventType =
   | 'auto_heal_triggered'
   | 'max_iterations_reached'
   | 'evaluator_handoff_stale' // completion_submitted but no evaluator_started within threshold
-  | 'planner_orphaned'; // planner session inactive when stale handoff detected
+  | 'planner_orphaned' // planner session inactive when stale handoff detected
+  | 'completion_after_delete'; // MI-009: completion report landed after owner FL was soft-deleted
 
 export interface HarnessEvent {
   id: number;

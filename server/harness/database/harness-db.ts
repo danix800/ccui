@@ -687,6 +687,18 @@ export const harnessDb = {
     } as FeatureList;
   },
 
+  /**
+   * MI-009: check whether a feature_list row exists with `deleted_at IS NOT NULL`.
+   * Used by POST /harness/reports to distinguish "FL never existed" (404) from
+   * "FL was soft-deleted after the Generator started" (completion allowed).
+   */
+  isFeatureListSoftDeleted(listId: string): boolean {
+    const row = db
+      .prepare('SELECT id FROM feature_lists WHERE id = ? AND deleted_at IS NOT NULL')
+      .get(listId);
+    return !!row;
+  },
+
   getFeatureList(listId: string, statusFilter?: FeatureStatus): FeatureList | undefined {
     const listRow = db
       .prepare('SELECT * FROM feature_lists WHERE id = ? AND deleted_at IS NULL')
@@ -1982,6 +1994,20 @@ export const harnessDb = {
         .prepare('UPDATE feature_lists SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL')
         .run(now, featureListId) as RunResult;
       deleted += listResult.changes;
+
+      // MI-009: cascade lock release on associated feature items BEFORE
+      // soft-delete. Without this, owner Generators believe they still
+      // hold the lock and `update_feature` returns "locked by" / 404.
+      // Acceptance proof required a SQL hack to recover stuck Generators.
+      const lockClearResult = db
+        .prepare(
+          'UPDATE feature_items SET locked_by = NULL, locked_at = NULL, assigned_session_id = NULL WHERE feature_list_id = ? AND deleted_at IS NULL'
+        )
+        .run(featureListId) as RunResult;
+      log.debug('feature_items locks cleared on FL delete', {
+        featureListId,
+        cleared: lockClearResult.changes,
+      });
 
       // Soft-delete associated feature items
       const itemResult = db
