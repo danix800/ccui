@@ -1761,16 +1761,25 @@ export const harnessDb = {
    * because our schema tracks resolution via the `status` column rather than
    * a dedicated timestamp (see specDrift in F-I8-2 report).
    */
-  getDependenciesByTarget(
-    targetId: string
-  ): Array<{ source_id: string; on_resolve: string; resolved_at: string | null }> {
+  getDependenciesByTarget(targetId: string): Array<{
+    source_id: string;
+    source_type: string;
+    on_resolve: string;
+    resolved_at: string | null;
+  }> {
     const rows = db
       .prepare(
-        "SELECT source_id, COALESCE(on_resolve, 'notify') AS on_resolve, status FROM harness_dependencies WHERE depends_on_id = ? AND deleted_at IS NULL"
+        "SELECT source_id, source_type, COALESCE(on_resolve, 'notify') AS on_resolve, status FROM harness_dependencies WHERE depends_on_id = ? AND deleted_at IS NULL"
       )
-      .all(targetId) as Array<{ source_id: string; on_resolve: string; status: string }>;
+      .all(targetId) as Array<{
+      source_id: string;
+      source_type: string;
+      on_resolve: string;
+      status: string;
+    }>;
     return rows.map((r) => ({
       source_id: r.source_id,
+      source_type: r.source_type,
       on_resolve: r.on_resolve,
       resolved_at: r.status === 'resolved' ? 'resolved' : null,
     }));

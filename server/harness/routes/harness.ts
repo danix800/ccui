@@ -5,6 +5,7 @@ import path from 'path';
 import express from 'express';
 
 import { appSessionDb } from '@server/database/app-sessions';
+import { db } from '@server/database/connection';
 import { harnessDb, normalizeCompletionPayload } from '@server/harness/database/harness-db';
 import { queryObservability } from '@server/harness/observability/query-router';
 import { getSessionOrchestrator } from '@server/services/session-orchestrator';
@@ -397,6 +398,49 @@ export async function dispatchAutoForResolvedItem(
       log.warn(
         `auto-dispatch failed for ${c.featureId}: ${String(dispatchErr)} — falling back to notify-only`,
         { featureListId, featureItemId: c.featureId }
+      );
+    }
+  }
+}
+
+/**
+ * MI-010 (V2 release blockers): FL-level analogue of
+ * `dispatchAutoForResolvedItem`. Triggered when an entire feature list is
+ * approved/resolved as a dependency target. Auto-dispatch candidates whose
+ * source is itself an FL are computed by `computeAutoDispatchCandidates`
+ * (which already targets the first pending item of the source FL); this
+ * helper resolves the owning FL for each candidate and routes to
+ * `dispatchAutoGenerator`.
+ */
+export async function dispatchAutoForResolvedFeatureList(resolvedFlId: string): Promise<void> {
+  const { computeAutoDispatchCandidates, claimAutoDispatch } =
+    await import('@server/harness/auto-dispatch');
+  const candidates = computeAutoDispatchCandidates({ resolvedFeatureId: resolvedFlId });
+  for (const cand of candidates) {
+    if (!claimAutoDispatch(cand.featureId)) {
+      log.debug('auto-dispatch skip: already dispatched this cycle', {
+        featureItemId: cand.featureId,
+      });
+      continue;
+    }
+    const ownerRow = db
+      .prepare('SELECT feature_list_id FROM feature_items WHERE id = ? AND deleted_at IS NULL')
+      .get(cand.featureId) as { feature_list_id: string } | undefined;
+    if (!ownerRow) continue;
+    const fl = harnessDb.getFeatureList(ownerRow.feature_list_id);
+    if (!fl) continue;
+    try {
+      await dispatchAutoGenerator({
+        featureListId: fl.id,
+        featureItemId: cand.featureId,
+        brief: cand.dispatchBrief,
+        parentSessionId: fl.sessionId ?? '',
+        projectPath: fl.projectPath ?? '',
+      });
+    } catch (dispatchErr) {
+      log.warn(
+        `auto-dispatch failed for ${cand.featureId}: ${String(dispatchErr)} — falling back to notify-only`,
+        { featureListId: fl.id, featureItemId: cand.featureId }
       );
     }
   }

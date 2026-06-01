@@ -18,6 +18,7 @@
  * Planner can still drive the work manually.
  */
 
+import { db } from '@server/database/connection';
 import { harnessDb } from '@server/harness/database/harness-db';
 import { createLogger } from '@server/utils/logger';
 
@@ -87,20 +88,55 @@ export function computeAutoDispatchCandidates(input: ComputeInput): AutoDispatch
     const sourceDeps = harnessDb.getDependenciesBySource?.(dep.source_id) ?? [];
     const allResolved = sourceDeps.every((d) => d.resolved_at !== null);
     if (!allResolved) continue;
-    const item = harnessDb.getFeatureItem?.(dep.source_id);
-    if (!item || item.status !== 'pending') continue;
-    if (!item.dispatch_brief) {
-      log.warn(
-        `auto-dispatch skip: ${dep.source_id} has on_resolve=auto_dispatch but no dispatch_brief`
-      );
+
+    if (dep.source_type === 'feature_item') {
+      const item = harnessDb.getFeatureItem?.(dep.source_id);
+      if (!item || item.status !== 'pending') continue;
+      if (!item.dispatch_brief) {
+        log.warn(
+          `auto-dispatch skip: ${dep.source_id} has on_resolve=auto_dispatch but no dispatch_brief`
+        );
+        continue;
+      }
+      out.push({
+        featureId: dep.source_id,
+        dispatchBrief: item.dispatch_brief,
+        parentSessionId: '',
+        projectPath: '',
+      });
       continue;
     }
-    out.push({
-      featureId: dep.source_id,
-      dispatchBrief: item.dispatch_brief,
-      parentSessionId: '',
-      projectPath: '',
-    });
+
+    if (dep.source_type === 'feature_list') {
+      // Source is an FL: target its first pending item with a brief.
+      // `getFeatureList(...).items` does not expose dispatch_brief (see
+      // toFeatureItem at harness-db.ts:357), so query the items table directly.
+      const itemRows = db
+        .prepare(
+          `SELECT id, dispatch_brief
+             FROM feature_items
+             WHERE feature_list_id = ? AND status = 'pending' AND deleted_at IS NULL
+             ORDER BY seq
+             LIMIT 1`
+        )
+        .all(dep.source_id) as Array<{ id: string; dispatch_brief: string | null }>;
+      const target = itemRows[0];
+      if (!target || !target.dispatch_brief) {
+        log.warn(
+          `auto-dispatch skip: FL ${dep.source_id} has on_resolve=auto_dispatch but no pending item with dispatch_brief`
+        );
+        continue;
+      }
+      out.push({
+        featureId: target.id,
+        dispatchBrief: target.dispatch_brief,
+        parentSessionId: '',
+        projectPath: '',
+      });
+      continue;
+    }
+
+    log.warn(`auto-dispatch skip: unknown source_type=${dep.source_type} src=${dep.source_id}`);
   }
   return out;
 }
