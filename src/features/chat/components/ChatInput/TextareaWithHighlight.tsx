@@ -9,6 +9,8 @@ interface TextareaWithHighlightProps {
   input: string;
   knowledgeMentionRegex?: RegExp | null;
   knowledgeMentionSet?: Set<string>;
+  sessionMentionRegex?: RegExp | null;
+  sessionMentionSet?: Set<string>;
   isLoading?: boolean;
   isTextareaExpanded?: boolean;
   onBlur?: () => void;
@@ -30,7 +32,9 @@ function renderInputWithMentions(
   fileMentionRegex: RegExp | null | undefined,
   fileMentionSet: Set<string> | undefined,
   knowledgeMentionRegex: RegExp | null | undefined,
-  knowledgeMentionSet: Set<string> | undefined
+  knowledgeMentionSet: Set<string> | undefined,
+  sessionMentionRegex: RegExp | null | undefined,
+  sessionMentionSet: Set<string> | undefined
 ): React.ReactNode {
   if (!text) return '';
 
@@ -39,9 +43,11 @@ function renderInputWithMentions(
   // to avoid nested captures when we wrap in our own capture group.
   // String.split() with nested capture groups duplicates matched text.
   const regexParts: string[] = [];
-  if (fileMentionRegex) regexParts.push(fileMentionRegex.source.replace(/\((?!\?)/g, '(?:'));
+  if (fileMentionRegex) regexParts.push(fileMentionRegex.source.replace(/(?<!\\)\((?!\?)/g, '(?:'));
   if (knowledgeMentionRegex)
-    regexParts.push(knowledgeMentionRegex.source.replace(/\((?!\?)/g, '(?:'));
+    regexParts.push(knowledgeMentionRegex.source.replace(/(?<!\\)\((?!\?)/g, '(?:'));
+  if (sessionMentionRegex)
+    regexParts.push(sessionMentionRegex.source.replace(/(?<!\\)\((?!\?)/g, '(?:'));
 
   if (regexParts.length === 0) return text;
 
@@ -58,6 +64,26 @@ function renderInputWithMentions(
           className="bg-green-200/70 dark:bg-green-300/40 rounded-md box-decoration-clone text-transparent"
         >
           {part}
+        </span>
+      );
+    }
+
+    // Check session mention (format: *[title](path::app-id))
+    if (sessionMentionSet?.has(part)) {
+      const m = part.match(/^\*\[([^\]]+)\]\(([^)]+)::(app-[a-zA-Z0-9-]+)\)$/);
+      const title = m?.[1] ?? part;
+      const projectPath = m?.[2] ?? '';
+      const segments = projectPath.match(/^(.*)\/\.worktrees\/([^/]+)$/);
+      const projectLabel = segments
+        ? `${segments[1].split('/').pop() ?? segments[1]}/${segments[2]}`
+        : (projectPath.split('/').pop() ?? projectPath);
+      return (
+        <span
+          key={`s-mention-${index}`}
+          data-session-chip
+          className="bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded px-1 py-0.5"
+        >
+          📁 {projectLabel} · {title}
         </span>
       );
     }
@@ -108,6 +134,8 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
       fileMentionSet,
       knowledgeMentionRegex,
       knowledgeMentionSet,
+      sessionMentionRegex,
+      sessionMentionSet,
     },
     ref
   ) {
@@ -172,7 +200,9 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
               fileMentionRegex,
               fileMentionSet,
               knowledgeMentionRegex,
-              knowledgeMentionSet
+              knowledgeMentionSet,
+              sessionMentionRegex,
+              sessionMentionSet
             )}
           </div>
         </div>
