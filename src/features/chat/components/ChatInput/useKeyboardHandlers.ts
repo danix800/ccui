@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 
+import type { SessionPickerItem } from '@/hooks/useSessionMentions';
 import type { Command } from '@/utils/commandGrouper';
 import type { SessionListItem } from '@shared/models';
 
@@ -30,6 +31,12 @@ interface UseKeyboardHandlersParams {
   setKnowledgeSelectedIndex?: React.Dispatch<React.SetStateAction<number>>;
   selectKnowledge?: (entry: KnowledgeItem) => void;
   setShowKnowledgeDropdown?: React.Dispatch<React.SetStateAction<boolean>>;
+  showSessionDropdown?: boolean;
+  sessionSelectedIndex?: number;
+  filteredSessions?: SessionPickerItem[];
+  setSessionSelectedIndex?: React.Dispatch<React.SetStateAction<number>>;
+  setShowSessionDropdown?: React.Dispatch<React.SetStateAction<boolean>>;
+  onSelectSession?: (s: SessionPickerItem) => void;
   provider: string;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
@@ -67,6 +74,12 @@ export function useKeyboardHandlers({
   setKnowledgeSelectedIndex,
   selectKnowledge,
   setShowKnowledgeDropdown,
+  showSessionDropdown,
+  sessionSelectedIndex,
+  filteredSessions,
+  setSessionSelectedIndex,
+  setShowSessionDropdown,
+  onSelectSession,
   provider,
   permissionMode,
   setPermissionMode,
@@ -118,6 +131,33 @@ export function useKeyboardHandlers({
         if (e.key === 'Escape') {
           e.preventDefault();
           setShowFileDropdown(false);
+          return;
+        }
+      }
+
+      // Handle session dropdown navigation (priority over knowledge)
+      if (showSessionDropdown && filteredSessions && filteredSessions.length > 0) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          setSessionSelectedIndex?.((i) => Math.min(i + 1, filteredSessions.length - 1));
+          return;
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          setSessionSelectedIndex?.((i) => Math.max(i - 1, 0));
+          return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          if (sessionSelectedIndex !== undefined && sessionSelectedIndex >= 0) {
+            e.preventDefault();
+            onSelectSession?.(filteredSessions[sessionSelectedIndex]);
+            setShowSessionDropdown?.(false);
+            return;
+          }
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowSessionDropdown?.(false);
           return;
         }
       }
@@ -225,6 +265,12 @@ export function useKeyboardHandlers({
       setKnowledgeSelectedIndex,
       selectKnowledge,
       setShowKnowledgeDropdown,
+      showSessionDropdown,
+      sessionSelectedIndex,
+      filteredSessions,
+      setSessionSelectedIndex,
+      setShowSessionDropdown,
+      onSelectSession,
       provider,
       permissionMode,
       setPermissionMode,
