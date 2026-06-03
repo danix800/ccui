@@ -2,6 +2,7 @@ import React, { useCallback, useRef, useState, useEffect } from 'react';
 
 import CommandMenu from '@/components/CommandMenu';
 import AttachedImagesBar from '@/features/chat/components/AttachedImagesBar';
+import SessionMentionDropdown from '@/features/chat/components/ChatInput/SessionMentionDropdown';
 import TextareaWithHighlight from '@/features/chat/components/ChatInput/TextareaWithHighlight';
 import { useKeyboardHandlers } from '@/features/chat/components/ChatInput/useKeyboardHandlers';
 import { useMessageSubmit } from '@/features/chat/components/ChatInput/useMessageSubmit';
@@ -11,6 +12,7 @@ import InputControls from '@/features/chat/components/InputControls';
 import { useFileMentions } from '@/hooks/useFileMentions';
 import { useImageAttachments } from '@/hooks/useImageOperations';
 import { useKnowledgeMentions } from '@/hooks/useKnowledgeMentions';
+import { useSessionMentions } from '@/hooks/useSessionMentions';
 import { useVideoAttachments } from '@/hooks/useVideoAttachments';
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
@@ -413,6 +415,20 @@ function ChatInput({
     addMention,
   } = useKnowledgeMentions(input, cursorPosition);
 
+  const {
+    showSessionDropdown,
+    filteredSessions,
+    selectedIndex: sessionSelectedIndex,
+    starPosition,
+    sessionMentionRegex,
+    sessionMentionSet,
+    setShowSessionDropdown,
+    setSelectedIndex: setSessionSelectedIndex,
+  } = useSessionMentions(input, cursorPosition, {
+    currentProjectPath: selectedProject?.path ?? '',
+    excludeIds: currentSessionId ? [currentSessionId] : [],
+  });
+
   const selectKnowledge = useCallback(
     (entry: { id: string; content: string }) => {
       const mention = addMention(entry);
@@ -461,7 +477,7 @@ function ChatInput({
     linkedSessionIds,
   });
 
-  const { selectFile, selectCommand } = useSelectionHandlers({
+  const { selectFile, selectCommand, selectSession } = useSelectionHandlers({
     input,
     atSymbolPosition,
     slashPosition,
@@ -603,6 +619,20 @@ function ChatInput({
     setKnowledgeSelectedIndex,
     selectKnowledge,
     setShowKnowledgeDropdown,
+    showSessionDropdown,
+    sessionSelectedIndex,
+    filteredSessions,
+    setSessionSelectedIndex,
+    setShowSessionDropdown,
+    onSelectSession: (s) =>
+      selectSession(
+        { id: s.id, projectPath: s.projectPath, title: s.lastUserMessage || s.summary || s.id },
+        starPosition,
+        input,
+        setInput,
+        setCursorPosition,
+        textareaRef
+      ),
     provider,
     permissionMode,
     setPermissionMode,
@@ -779,6 +809,28 @@ function ChatInput({
           ))}
         </div>
       )}
+      {showSessionDropdown && (
+        <SessionMentionDropdown
+          sessions={filteredSessions}
+          selectedIndex={sessionSelectedIndex}
+          onSelect={(s) => {
+            selectSession(
+              {
+                id: s.id,
+                projectPath: s.projectPath,
+                title: s.lastUserMessage || s.summary || s.id,
+              },
+              starPosition,
+              input,
+              setInput,
+              setCursorPosition,
+              textareaRef
+            );
+            setShowSessionDropdown(false);
+          }}
+          onHover={setSessionSelectedIndex}
+        />
+      )}
       <CommandMenu
         commands={filteredCommands}
         selectedIndex={selectedCommandIndex}
@@ -839,6 +891,8 @@ function ChatInput({
           fileMentionSet={fileMentionSet}
           knowledgeMentionRegex={knowledgeMentionRegex}
           knowledgeMentionSet={knowledgeMentionSet}
+          sessionMentionRegex={sessionMentionRegex}
+          sessionMentionSet={sessionMentionSet}
         >
           <InputControls
             onAttachFiles={open}
