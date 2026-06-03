@@ -21,9 +21,23 @@ interface UseSelectionHandlersParams {
   textareaRef: React.RefObject<HTMLTextAreaElement>;
 }
 
+interface SessionPick {
+  id: string;
+  projectPath: string;
+  title: string;
+}
+
 interface UseSelectionHandlersReturn {
   selectFile: (file: FileItem) => void;
   selectCommand: (command: Command) => void;
+  selectSession: (
+    session: SessionPick,
+    starPosition: number,
+    currentInput: string,
+    setInputArg: (v: string) => void,
+    setCursorPositionArg: (n: number) => void,
+    textareaRefArg: React.RefObject<HTMLTextAreaElement>
+  ) => void;
 }
 
 /**
@@ -117,5 +131,42 @@ export function useSelectionHandlers({
     ]
   );
 
-  return { selectFile, selectCommand };
+  const selectSession = useCallback(
+    (
+      session: SessionPick,
+      starPosition: number,
+      currentInput: string,
+      setInputArg: (v: string) => void,
+      setCursorPositionArg: (n: number) => void,
+      textareaRefArg: React.RefObject<HTMLTextAreaElement>
+    ) => {
+      if (starPosition < 0) return;
+      const safeTitle = session.title.replace(/[\r\n\]]+/g, ' ').trim();
+      const label = safeTitle.length > 60 ? `${safeTitle.slice(0, 60)}...` : safeTitle;
+      const insert = `*[${label}](${session.projectPath}::${session.id})`;
+
+      // Find the end of the current query (whitespace or newline, or end of string).
+      const tail = currentInput.slice(starPosition + 1);
+      const endOffset = tail.search(/[\s\n]/);
+      const queryEnd = endOffset === -1 ? currentInput.length : starPosition + 1 + endOffset;
+
+      const before = currentInput.slice(0, starPosition);
+      const after = currentInput.slice(queryEnd);
+      const next = `${before}${insert}${after}`;
+      setInputArg(next);
+
+      const nextCursor = before.length + insert.length;
+      setCursorPositionArg(nextCursor);
+      requestAnimationFrame(() => {
+        const ta = textareaRefArg.current;
+        if (ta) {
+          if (!ta.matches(':focus')) ta.focus();
+          ta.setSelectionRange(nextCursor, nextCursor);
+        }
+      });
+    },
+    []
+  );
+
+  return { selectFile, selectCommand, selectSession };
 }
