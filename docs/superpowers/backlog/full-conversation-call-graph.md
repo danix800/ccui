@@ -1,5 +1,15 @@
 # Backlog: 全会话调用图 (Full Conversation Call Graph)
 
+## Roadmap 整合状态
+
+本卡片已并入 [Conductor + Task Layer Roadmap](../specs/2026-06-04-conductor-and-task-layer-roadmap.md) 作为**低优先级并行项**。
+
+**启动条件**: Conductor (Roadmap S5) 上线后观察 2 周。若用户仍频繁需要 FL 内部 spawn-tree 可视化才能理解复杂任务，则启动；否则继续延后。
+
+**理由**: Conductor 的 macro triage 会大幅降低用户打开 FL 详情页的频率。本项是 micro debug 工具，价值与频率挂钩，等数据说话。
+
+---
+
 **Status:** backlog (idea capture, no spec/plan yet)
 **Captured:** 2026-06-01 by main Planner during V2 release blocker sprint
 **Trigger:** 用户在 FloatingHarness FL 详情页（"PGE v2 偏差修复 5/5"）看到 6 个 session 平铺，分不清 sub-Planner 是哪个、跟其他 FL 的关系是什么；harness 已经有功能列表/依赖图/报告/时间线/会话四个 tab 做展示，但复杂任务里依然容易迷失。
