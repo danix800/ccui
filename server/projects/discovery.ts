@@ -426,38 +426,56 @@ async function extractProjectDirectory(projectName: string): Promise<string> {
         // Only one cwd, use it
         extractedPath = Array.from(cwdCounts.keys())[0];
       } else {
-        // Multiple cwd values — use the most frequent CWD as the project directory.
-        // When sessions change CWD (e.g., via EnterWorktree), the primary project
-        // directory will have far more CWD entries than a temporary worktree CWD.
-        const sortedByCount = Array.from(cwdCounts.entries()).sort((a, b) => b[1] - a[1]);
-        const topCwd = sortedByCount[0];
-
-        if (sortedByCount.length > 1 && topCwd[1] === sortedByCount[1][1]) {
-          // Tie in counts — fall back to longest common directory prefix
-          log.debug('CWD frequency tie, falling back to common prefix', {
-            projectName,
-            tiedCwds: sortedByCount.filter(([, c]) => c === topCwd[1]).map(([p]) => p),
-          });
-          const cwds = sortedByCount.filter(([, c]) => c === topCwd[1]).map(([p]) => p);
-          const segments = cwds.map((cwd) => cwd.split('/'));
-          const commonParts: string[] = [];
-          for (let i = 0; i < segments[0].length; i++) {
-            const part = segments[0][i];
-            if (segments.every((s) => s[i] === part)) {
-              commonParts.push(part);
-            } else {
-              break;
-            }
-          }
-          extractedPath = commonParts.join('/') || cwds[0];
-        } else {
-          extractedPath = topCwd[0];
-          log.debug('Resolved project directory by most-frequent CWD', {
+        // Strategy 1: prefer the CWD whose encoded form matches the JSONL project
+        // directory name. The JSONL directory is named after the encoded path Claude
+        // was originally opened in (/ and . → -), so a CWD matching that encoding is
+        // the true project root — regardless of whether it's the most frequent (it
+        // usually isn't when an agent cd's into a subdirectory).
+        const encodeAsProjectName = (cwd: string): string => cwd.replace(/[/.]/g, '-');
+        const matchByEncoding = Array.from(cwdCounts.keys()).find(
+          (cwd) => encodeAsProjectName(cwd) === projectName
+        );
+        if (matchByEncoding) {
+          extractedPath = matchByEncoding;
+          log.debug('Resolved project directory by project-name encoding match', {
             projectName,
             extractedPath,
-            count: topCwd[1],
-            totalCwds: sortedByCount.length,
+            count: cwdCounts.get(matchByEncoding),
           });
+        } else {
+          // Strategy 2 (fallback): most-frequent CWD with prefix tie-break. Reached
+          // when no CWD matches the project-name encoding (e.g., the project was
+          // moved on disk after Claude first ran in it).
+          const sortedByCount = Array.from(cwdCounts.entries()).sort((a, b) => b[1] - a[1]);
+          const topCwd = sortedByCount[0];
+
+          if (sortedByCount.length > 1 && topCwd[1] === sortedByCount[1][1]) {
+            // Tie in counts — fall back to longest common directory prefix
+            log.debug('CWD frequency tie, falling back to common prefix', {
+              projectName,
+              tiedCwds: sortedByCount.filter(([, c]) => c === topCwd[1]).map(([p]) => p),
+            });
+            const cwds = sortedByCount.filter(([, c]) => c === topCwd[1]).map(([p]) => p);
+            const segments = cwds.map((cwd) => cwd.split('/'));
+            const commonParts: string[] = [];
+            for (let i = 0; i < segments[0].length; i++) {
+              const part = segments[0][i];
+              if (segments.every((s) => s[i] === part)) {
+                commonParts.push(part);
+              } else {
+                break;
+              }
+            }
+            extractedPath = commonParts.join('/') || cwds[0];
+          } else {
+            extractedPath = topCwd[0];
+            log.debug('Resolved project directory by most-frequent CWD', {
+              projectName,
+              extractedPath,
+              count: topCwd[1],
+              totalCwds: sortedByCount.length,
+            });
+          }
         }
       }
     }

@@ -134,4 +134,37 @@ describe('extractProjectDirectory — CWD pollution from EnterWorktree', () => {
     expect(result).toBe(primary);
     expect(result).not.toBe('/Users/test/repo');
   });
+
+  it('prefers the CWD whose encoded form matches the project dir name (scenario A: agent cd into subdir)', async () => {
+    // Real-world scenario: agent cd's into src/muleteam, polluting the cwd distribution.
+    // The project root has fewer CWD hits than the subdir, but its encoded form matches
+    // the JSONL project directory name.
+    const projectName = '-Users-test-mule-run-mmessage-muleteam-testing';
+    const rootCwd = '/Users/test/mule-run-mmessage-muleteam-testing';
+    const subdirCwd = '/Users/test/mule-run-mmessage-muleteam-testing/src/muleteam';
+
+    writeJsonl(projectName, [
+      { cwd: subdirCwd, count: 256 }, // most frequent — the polluted one
+      { cwd: rootCwd, count: 235 }, // less frequent but encoded form matches projectName
+    ]);
+
+    const result = await extractProjectDirectory(projectName);
+    expect(result).toBe(rootCwd);
+  });
+
+  it('handles project names with dashes (encoding is dash-replacement, not reversible)', async () => {
+    // Same idea, but a name that highlights dash-encoding ambiguity:
+    // raw name has real dashes that would mis-decode if we naively decoded the dir name.
+    const projectName = '-Users-test-my-project--worktrees-feature';
+    const worktreeCwd = '/Users/test/my-project/.worktrees/feature';
+    const mainCwd = '/Users/test/my-project';
+
+    writeJsonl(projectName, [
+      { cwd: mainCwd, count: 50 }, // most frequent (sub-agent ran here)
+      { cwd: worktreeCwd, count: 10 }, // less frequent BUT encoded form matches projectName
+    ]);
+
+    const result = await extractProjectDirectory(projectName);
+    expect(result).toBe(worktreeCwd);
+  });
 });
