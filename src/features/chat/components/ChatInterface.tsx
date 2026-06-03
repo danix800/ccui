@@ -1968,6 +1968,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                                   ? cacheTtl.remainingMs
                                   : undefined
                               }
+                              onNavigateToSession={(_projectPath, appSessionId) =>
+                                onNavigateToSession('', appSessionId)
+                              }
                             />
                           </div>
                         </>

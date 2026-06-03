@@ -199,6 +199,8 @@ interface MessageComponentProps {
   onTurnReviewDelete?: (turnIndex: number) => void;
   /** Cache TTL remaining ms — passed to last message's timestamp */
   cacheTtlMs?: number | null;
+  /** Navigate to a referenced session when a *session-ref link is clicked. */
+  onNavigateToSession?: (projectPath: string, appSessionId: string) => void;
   // Bookmark props
   isBookmarked?: boolean;
   bookmarkToggling?: boolean;
@@ -414,6 +416,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
     isBookmarked,
     bookmarkToggling,
     onBookmarkToggle,
+    onNavigateToSession,
   }) => {
     const { t } = useTranslation('chat');
 
@@ -1073,7 +1076,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                     Prompt ({taskPrompt.length} chars)
                   </summary>
                   <div className="mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg overflow-hidden text-gray-700 dark:text-gray-300 max-h-[300px] overflow-y-auto prose prose-xs dark:prose-invert prose-pre:text-xs prose-pre:p-2 prose-code:text-xs">
-                    <Markdown>{taskPrompt}</Markdown>
+                    <Markdown onNavigateToSession={onNavigateToSession}>{taskPrompt}</Markdown>
                   </div>
                 </details>
               </div>
@@ -1092,6 +1095,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 childMessages={message.childMessages}
                 isRunning={isTaskRunning}
                 autoExpandTools={autoExpandTools ?? false}
+                onNavigateToSession={onNavigateToSession}
               />
             )}
 
@@ -1162,7 +1166,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                       </button>
                     </summary>
                     <div className="group/result relative mt-1 text-xs bg-gray-50 dark:bg-gray-800/50 border border-gray-200/60 dark:border-gray-700/60 p-3 rounded-lg overflow-hidden text-gray-700 dark:text-gray-300 max-h-[300px] overflow-y-auto prose prose-xs dark:prose-invert prose-pre:text-xs prose-pre:p-2 prose-code:text-xs">
-                      <Markdown>{resultContent}</Markdown>
+                      <Markdown onNavigateToSession={onNavigateToSession}>{resultContent}</Markdown>
                       {/* Hover copy buttons */}
                       <div className="sticky bottom-0 flex justify-end gap-1 pt-1 opacity-0 group-hover/result:opacity-100 transition-opacity">
                         <CopyButton

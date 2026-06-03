@@ -31,6 +31,8 @@ interface TaskSubagentMessagesProps {
   /** true when the Task tool has not yet received its result */
   isRunning: boolean;
   autoExpandTools: boolean;
+  /** Navigate to a referenced session when a *session-ref link is clicked. */
+  onNavigateToSession?: (projectPath: string, appSessionId: string) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -133,18 +135,23 @@ function renderChildToolCard(child: ChildMessage, idx: number): React.ReactNode 
 // Memoized text message to avoid re-rendering unchanged messages in the list
 // ---------------------------------------------------------------------------
 
-const SubagentTextMessage = React.memo<{ content: string; isStreaming?: boolean }>(
-  ({ content, isStreaming }) => (
-    <div className="text-xs text-gray-600 dark:text-gray-400 py-1 pl-2 border-l-2 border-purple-200/50 dark:border-purple-700/50">
-      <Markdown className="prose prose-xs dark:prose-invert max-w-none text-xs text-gray-600 dark:text-gray-400 prose-p:my-0.5 prose-headings:text-xs prose-pre:text-xs prose-code:text-xs">
-        {content}
-      </Markdown>
-      {isStreaming && (
-        <span className="inline-block w-1.5 h-3 bg-purple-400 dark:bg-purple-500 animate-pulse ml-0.5 align-text-bottom rounded-sm" />
-      )}
-    </div>
-  )
-);
+const SubagentTextMessage = React.memo<{
+  content: string;
+  isStreaming?: boolean;
+  onNavigateToSession?: (projectPath: string, appSessionId: string) => void;
+}>(({ content, isStreaming, onNavigateToSession }) => (
+  <div className="text-xs text-gray-600 dark:text-gray-400 py-1 pl-2 border-l-2 border-purple-200/50 dark:border-purple-700/50">
+    <Markdown
+      className="prose prose-xs dark:prose-invert max-w-none text-xs text-gray-600 dark:text-gray-400 prose-p:my-0.5 prose-headings:text-xs prose-pre:text-xs prose-code:text-xs"
+      onNavigateToSession={onNavigateToSession}
+    >
+      {content}
+    </Markdown>
+    {isStreaming && (
+      <span className="inline-block w-1.5 h-3 bg-purple-400 dark:bg-purple-500 animate-pulse ml-0.5 align-text-bottom rounded-sm" />
+    )}
+  </div>
+));
 SubagentTextMessage.displayName = 'SubagentTextMessage';
 
 // ---------------------------------------------------------------------------
@@ -155,6 +162,7 @@ const TaskSubagentMessages: React.FC<TaskSubagentMessagesProps> = ({
   childMessages,
   isRunning,
   autoExpandTools: _autoExpandTools,
+  onNavigateToSession,
 }) => {
   const stepCount = childMessages.filter((m) => m.isToolUse).length;
   const textMessages = childMessages.filter((m) => !m.isToolUse && m.content);
@@ -224,6 +232,7 @@ const TaskSubagentMessages: React.FC<TaskSubagentMessagesProps> = ({
               key={`child-text-${idx}`}
               content={content}
               isStreaming={child.isStreaming}
+              onNavigateToSession={onNavigateToSession}
             />
           );
         })}
