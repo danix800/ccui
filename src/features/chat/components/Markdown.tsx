@@ -8,12 +8,13 @@
  */
 
 import React, { useMemo } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 
 import CodeBlock from '@/features/chat/components/CodeBlock';
+import SessionRefBadge from '@/features/chat/components/SessionRefBadge';
 
 import type { Element } from 'hast';
 import type { Components } from 'react-markdown';
@@ -22,6 +23,7 @@ import type { PluggableList } from 'unified';
 interface MarkdownProps {
   children: string;
   className?: string;
+  onNavigateToSession?: (projectPath: string, appSessionId: string) => void;
 }
 
 interface ChildrenProps {
@@ -67,6 +69,19 @@ function normalizeInlineCodeFences(text: string): string {
   } catch {
     return text;
   }
+}
+
+/**
+ * Convert `*[title](path::app-id)` segments into `[title](session-ref:path::app-id)`
+ * so the leading `*` is consumed (avoiding stray emphasis / list bullets) and the
+ * link picks up a custom URL scheme our `a` override can detect.
+ */
+function preprocessSessionRefs(text: string): string {
+  if (!text || typeof text !== 'string') return text;
+  return text.replace(
+    /\*\[([^\]]+)\]\(([^)]+)::(app-[a-zA-Z0-9-]+)\)/g,
+    (_full, title, projectPath, appId) => `[${title}](session-ref:${projectPath}::${appId})`
+  );
 }
 
 /**
@@ -145,24 +160,70 @@ const markdownComponents: Components = {
 /**
  * Small wrapper to keep markdown behavior consistent in one place
  */
-const Markdown: React.FC<MarkdownProps> = React.memo(({ children, className }) => {
-  const content = normalizeInlineCodeFences(unescapeWithMathProtection(String(children ?? '')));
-  const remarkPlugins = useMemo<PluggableList>(() => [remarkGfm, remarkMath], []);
-  // Configure KaTeX with strict: false to ignore malformed LaTeX instead of throwing warnings
-  const rehypePlugins = useMemo<PluggableList>(() => [[rehypeKatex, { strict: false }]], []);
+const Markdown: React.FC<MarkdownProps> = React.memo(
+  ({ children, className, onNavigateToSession }) => {
+    const content = normalizeInlineCodeFences(
+      preprocessSessionRefs(unescapeWithMathProtection(String(children ?? '')))
+    );
+    const remarkPlugins = useMemo<PluggableList>(() => [remarkGfm, remarkMath], []);
+    // Configure KaTeX with strict: false to ignore malformed LaTeX instead of throwing warnings
+    const rehypePlugins = useMemo<PluggableList>(() => [[rehypeKatex, { strict: false }]], []);
 
-  return (
-    <div className={className}>
-      <ReactMarkdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
-        components={markdownComponents}
-      >
-        {content}
-      </ReactMarkdown>
-    </div>
-  );
-});
+    const components = useMemo<Components>(
+      () => ({
+        ...markdownComponents,
+        a: ({ href, children: linkChildren }: LinkProps) => {
+          if (typeof href === 'string' && href.startsWith('session-ref:')) {
+            const rest = href.slice('session-ref:'.length);
+            const idx = rest.lastIndexOf('::app-');
+            if (idx !== -1) {
+              const projectPath = rest.slice(0, idx);
+              const appSessionId = rest.slice(idx + 2);
+              const title =
+                typeof linkChildren === 'string' ? linkChildren : String(linkChildren ?? '');
+              return (
+                <SessionRefBadge
+                  title={title}
+                  projectPath={projectPath}
+                  appSessionId={appSessionId}
+                  onNavigate={onNavigateToSession}
+                />
+              );
+            }
+          }
+          return (
+            <a
+              href={href}
+              className="text-blue-600 dark:text-blue-400 hover:underline"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {linkChildren}
+            </a>
+          );
+        },
+      }),
+      [onNavigateToSession]
+    );
+
+    return (
+      <div className={className}>
+        <ReactMarkdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          components={components}
+          urlTransform={(url) =>
+            typeof url === 'string' && url.startsWith('session-ref:')
+              ? url
+              : defaultUrlTransform(url)
+          }
+        >
+          {content}
+        </ReactMarkdown>
+      </div>
+    );
+  }
+);
 Markdown.displayName = 'Markdown';
 
 export default Markdown;
