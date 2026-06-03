@@ -733,6 +733,9 @@ export default function createKnowledgeRouter(dependencies: KnowledgeDependencie
           projectName: r.project_path.split('/').pop() || r.project_path,
           lastActivity: r.last_activity,
           provider: r.provider,
+          // Extended fields populated by searchSessions for the picker UI.
+          lastUserMessage: r.last_user_message ?? null,
+          branch: r.branch ?? null,
         }));
 
         res.json({ success: true, sessions });

@@ -1,4 +1,5 @@
 import { db } from '@server/database/connection';
+import { getBranch } from '@server/utils/git-branch-cache';
 
 // App session record interface (DB row)
 export interface DbAppSessionRow {
@@ -20,6 +21,10 @@ export interface DbAppSessionRow {
   last_activity: string;
   created_at: string;
   updated_at: string;
+  /** Most recent user message (truncated to 120 chars); only present on searchSessions rows. */
+  last_user_message?: string | null;
+  /** Current git branch for project_path; only present on searchSessions rows. */
+  branch?: string | null;
 }
 
 interface AppSessionSaveOptions {
@@ -304,6 +309,12 @@ const appSessionDb = {
    * Search sessions across all projects by summary/title/id.
    * Empty query returns the most recently active sessions.
    * When preferProjectPath is set, same-project sessions sort first.
+   *
+   * Each row is augmented with:
+   *   - last_user_message: most recent user message (truncated to 120 chars),
+   *                       null when the session has no indexed user messages.
+   *   - branch:            current git branch for project_path via getBranch(),
+   *                       null when path is not a git repo / git is unavailable.
    */
   searchSessions: (
     query: string,
@@ -312,17 +323,17 @@ const appSessionDb = {
     const { excludeIds = [], limit = 20, preferProjectPath } = options;
 
     const excludePlaceholders = excludeIds.length
-      ? `AND app_session_id NOT IN (${excludeIds.map(() => '?').join(',')})`
+      ? `AND s.app_session_id NOT IN (${excludeIds.map(() => '?').join(',')})`
       : '';
 
     const searchClause = query
-      ? `WHERE (summary LIKE ? OR title LIKE ? OR app_session_id LIKE ?) ${excludePlaceholders}`
+      ? `WHERE (s.summary LIKE ? OR s.title LIKE ? OR s.app_session_id LIKE ?) ${excludePlaceholders}`
       : `WHERE 1=1 ${excludePlaceholders}`;
 
     // Same-project sessions first, then by recency
     const orderClause = preferProjectPath
-      ? 'ORDER BY (CASE WHEN project_path = ? THEN 0 ELSE 1 END), last_activity DESC'
-      : 'ORDER BY last_activity DESC';
+      ? 'ORDER BY (CASE WHEN s.project_path = ? THEN 0 ELSE 1 END), s.last_activity DESC'
+      : 'ORDER BY s.last_activity DESC';
 
     const params: unknown[] = [];
     if (query) {
@@ -333,9 +344,33 @@ const appSessionDb = {
     if (preferProjectPath) params.push(preferProjectPath);
     params.push(limit);
 
-    return db
-      .prepare(`SELECT * FROM app_sessions ${searchClause} ${orderClause} LIMIT ?`)
-      .all(...params) as DbAppSessionRow[];
+    // LATERAL-style subquery: pick the most recent user message per session
+    // from message_index, joined via provider_session_id. Truncated to 120 chars
+    // server-side so the picker payload stays small.
+    const sql = `
+      SELECT
+        s.*,
+        (
+          SELECT substr(mi.content, 1, 120)
+          FROM message_index mi
+          WHERE mi.session_id = s.provider_session_id
+            AND mi.role = 'user'
+          ORDER BY mi.created_at DESC, mi.id DESC
+          LIMIT 1
+        ) AS last_user_message
+      FROM app_sessions s
+      ${searchClause}
+      ${orderClause}
+      LIMIT ?
+    `;
+
+    const rows = db.prepare(sql).all(...params) as DbAppSessionRow[];
+
+    return rows.map((row) => ({
+      ...row,
+      last_user_message: row.last_user_message ?? null,
+      branch: getBranch(row.project_path),
+    }));
   },
 };
 
