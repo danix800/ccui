@@ -74,6 +74,7 @@ import searchRoutes from '@server/routes/search';
 import settingsRoutes from '@server/routes/settings';
 import systemRoutes from '@server/routes/system';
 import taskmasterRoutes from '@server/routes/taskmaster';
+import tasksRoutes from '@server/routes/tasks';
 import ttsRoutes from '@server/routes/tts';
 import turnReviewsRoutes from '@server/routes/turn-reviews';
 import userRoutes from '@server/routes/user';
@@ -576,6 +577,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // TaskMaster API Routes (protected)
   app.use('/api/taskmaster', authenticateToken, taskmasterRoutes);
+
+  // Unified Task Layer (S1) — reads across feature_items, session_tasks, job_runs
+  app.use('/api/tasks', authenticateToken, tasksRoutes);
 
   // MCP utilities
   app.use('/api/mcp-utils', authenticateToken, mcpUtilsRoutes);
