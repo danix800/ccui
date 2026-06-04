@@ -15,7 +15,6 @@ interface Flip {
 interface TaskState {
   flips: Flip[];
   raised: boolean;
-  raisedTaskId: string | null; // Which task triggered the active pending row (for clearing)
 }
 
 interface SessionState {
@@ -76,7 +75,7 @@ export function createRetryLoopDetector(): Detector {
 
       let ts = session.tasks.get(p.task_id);
       if (!ts) {
-        ts = { flips: [], raised: false, raisedTaskId: null };
+        ts = { flips: [], raised: false };
         session.tasks.set(p.task_id, ts);
       }
       ts.flips.push({
