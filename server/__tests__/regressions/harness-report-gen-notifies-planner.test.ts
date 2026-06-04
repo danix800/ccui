@@ -126,6 +126,7 @@ describe('Regression: PGE Plan C — server-side Planner notify on report_gen', 
       featureListId: fx.flId,
       generatorSessionId: fx.generatorSessionId,
       reportSummary: 'unit-test summary line',
+      eventId: 4242,
     });
 
     expect(mockSendMessage).toHaveBeenCalledTimes(1);
@@ -139,6 +140,12 @@ describe('Regression: PGE Plan C — server-side Planner notify on report_gen', 
     // Planner can resume the PGE flow.
     expect(input.message).toMatch(/Generator|report_gen|completion/);
     expect(input.message).toContain(fx.flId);
+    // Task 5: the message body MUST embed the `completion_submitted` event id
+    // so the Planner can dedupe between this server-side notify and the
+    // Generator's own client-side `send_msg`. The event_id line is appended
+    // LAST so a simple tail-line parse on the Planner side is reliable.
+    expect(input.message).toMatch(/event_id=\d+/);
+    expect(input.message).toMatch(/\(event_id=4242\)$/);
   });
 
   it('does not throw and does not call sendMessage when the feature_list is missing', async () => {

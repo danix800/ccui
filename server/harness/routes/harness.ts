@@ -298,8 +298,9 @@ export async function notifyPlannerOfCompletion(input: {
   featureListId: string;
   generatorSessionId: string;
   reportSummary?: string;
+  eventId?: number | null;
 }): Promise<void> {
-  const { featureListId, generatorSessionId, reportSummary } = input;
+  const { featureListId, generatorSessionId, reportSummary, eventId } = input;
 
   const fl = harnessDb.getFeatureList(featureListId);
   if (!fl) {
@@ -318,9 +319,16 @@ export async function notifyPlannerOfCompletion(input: {
 
   const summaryLine =
     reportSummary && reportSummary.trim().length > 0 ? ` — ${reportSummary.trim()}` : '';
+  // Task 5: append the `completion_submitted` event id as the LAST line so the
+  // Planner can dedupe between this server-side notify and the Generator's own
+  // client-side send_msg (both fire on the same completion). Tail-line parse on
+  // the Planner side is reliable because the line is always last and always in
+  // the literal form `(event_id=<int>)`.
+  const eventIdLine = typeof eventId === 'number' ? `\n(event_id=${eventId})` : '';
   const message =
     `Generator ${generatorSessionId} submitted completion report for ${featureListId}${summaryLine}. ` +
-    `Please review (server-side notify; original Generator send_msg may have been dropped by SDK idle reap).`;
+    `Please review (server-side notify; original Generator send_msg may have been dropped by SDK idle reap).` +
+    eventIdLine;
 
   try {
     await getSessionOrchestrator().sendMessage(fl.sessionId, {
@@ -331,6 +339,7 @@ export async function notifyPlannerOfCompletion(input: {
       featureListId,
       plannerSessionId: fl.sessionId,
       generatorSessionId,
+      eventId: eventId ?? null,
     });
   } catch (err) {
     log.warn('planner completion notification failed', {
@@ -1464,6 +1473,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
           recommendation,
         });
         // Record PGE event for completion/evaluation submissions
+        let completionEventId: number | null = null;
         try {
           const featureListIdForEvent = featureListId || report.featureListId;
           if (featureListIdForEvent) {
@@ -1476,7 +1486,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
                     ? ('validation_submitted' as const)
                     : null;
             if (primaryEventType) {
-              harnessDb.createEvent({
+              const evt = harnessDb.createEvent({
                 featureListId: featureListIdForEvent,
                 eventType: primaryEventType,
                 sessionId,
@@ -1490,6 +1500,9 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
                     : {}),
                 },
               });
+              if (type === 'completion') {
+                completionEventId = evt.id;
+              }
             }
             // For evaluation reports, also emit a semantic outcome event
             if (type === 'evaluation' && recommendation) {
@@ -1698,6 +1711,7 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
               featureListId,
               generatorSessionId: sessionId,
               reportSummary: summary,
+              eventId: completionEventId,
             });
           } catch (notifyErr) {
             log.warn('planner completion notify dispatch failed (non-fatal)', {
