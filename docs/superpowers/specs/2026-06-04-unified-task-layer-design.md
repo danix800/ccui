@@ -151,6 +151,17 @@ interface UnifiedTask {
   - 仅对当前 session 内 `session_tasks where source='todowrite'` 为空的 session 跑（有 TodoWrite 就别多此一举）
   - feature flag `enable_task_extraction`，默认 OFF
   - 节流：每 session 每 30 分钟最多跑一次
+
+#### 范围与节流控制
+
+| 配置                              | 默认                 | 硬上限 | 用途                                                                                 |
+| --------------------------------- | -------------------- | ------ | ------------------------------------------------------------------------------------ |
+| `extractor_lookback_days`         | 14 天                | 30 天  | archaeology pass 只处理 session 的 `updated_at` 在该窗口内的会话，更老的会话不被扫到 |
+| `extractor_max_sessions_per_tick` | 20                   | 100    | 单次 tick 处理上限，防突发负载                                                       |
+| `extractor_enabled`               | false (feature flag) | -      | 默认关，稳定后默认开                                                                 |
+
+幂等仍靠 `session_tasks.source='archaeology'` + 现有 `archaeology_progress` 表（`processed_up_to` 字段），不新增管理表。
+
 - **Prompt 草稿**：见附录 A
 
 ---
@@ -203,6 +214,7 @@ interface UnifiedTask {
 - [ ] 开启 feature flag + 选一个无 TodoWrite 的 ad-hoc session，extractor 抽出 ≥ 1 个合理 task
 - [ ] 人类阅读 3+ session 的抽取结果，确认"这就是我做的事" 至少有 2 个匹配
 - [ ] 节流生效：同一 session 30 分钟内第二次触发 extraction 直接 short-circuit
+- [ ] 范围控制生效：配置 `extractor_lookback_days=7` 后，`updated_at` 超过 7 天的会话不被处理；改成 30 后这些老会话才进入处理队列
 
 ---
 

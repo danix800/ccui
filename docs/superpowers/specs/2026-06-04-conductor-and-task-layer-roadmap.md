@@ -116,16 +116,16 @@ flowchart TB
 
 ## 6. 增量建造路径
 
-| 阶段                     | 内容                                                                           | 解锁的能力                | 难度 | 当前状态               | 关联 spec                                                             |
-| ------------------------ | ------------------------------------------------------------------------------ | ------------------------- | ---- | ---------------------- | --------------------------------------------------------------------- |
-| **S0**                   | TodoWrite frame 持久化到 `session_tasks` 表                                    | 第一批权威 task 数据      | 低   | spec 已写              | [Unified Task Layer S0-S2](./2026-06-04-unified-task-layer-design.md) |
-| **S1**                   | 统一 Task 视图（聚合 feature_items + session_tasks + scheduler.job_runs 三源） | 跨 PGE/ad-hoc 边界看 task | 低   | spec 已写              | [Unified Task Layer S0-S2](./2026-06-04-unified-task-layer-design.md) |
-| **S2**                   | archaeology 扩展 LLM 抽取 ad-hoc 会话 task                                     | 覆盖无 TodoWrite 的会话   | 中   | spec 已写              | [Unified Task Layer S0-S2](./2026-06-04-unified-task-layer-design.md) |
-| **S3**                   | Event Bus（订阅 harness_events + scheduler 事件）                              | Conductor 实时触发基础    | 中   | 待 spec                | TBD                                                                   |
-| **S4**                   | Stuck Signals 检测器（idle / retry loop / timed_out 聚合）                     | 触发 triage 的具体信号    | 中   | 待 spec                | TBD                                                                   |
-| **S5**                   | Conductor Session（常驻 master，passive triage 模式）                          | 自动产出 triage 收件      | 高   | 待 spec                | TBD                                                                   |
-| **S6**                   | Triage Inbox UI（基于 master_messages 升级）                                   | 用户消费 triage 结果      | 中   | 待 spec                | TBD                                                                   |
-| **Call-Graph（并行项）** | 单 PGE 任务内部 spawn-tree 可视化                                              | micro debug               | 中   | 低优先级，观察期后评估 | [backlog](../backlog/full-conversation-call-graph.md)                 |
+| 阶段                     | 内容                                                                                                       | 解锁的能力                | 难度 | 当前状态               | 关联 spec                                                             |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------------------- | ---- | ---------------------- | --------------------------------------------------------------------- |
+| **S0**                   | TodoWrite frame 持久化到 `session_tasks` 表                                                                | 第一批权威 task 数据      | 低   | spec 已写              | [Unified Task Layer S0-S2](./2026-06-04-unified-task-layer-design.md) |
+| **S1**                   | 统一 Task 视图（聚合 feature_items + session_tasks + scheduler.job_runs 三源）                             | 跨 PGE/ad-hoc 边界看 task | 低   | spec 已写              | [Unified Task Layer S0-S2](./2026-06-04-unified-task-layer-design.md) |
+| **S2**                   | archaeology 扩展 LLM 抽取 ad-hoc 会话 task（范围可控：`extractor_lookback_days` 默认 14 天，硬上限 30 天） | 覆盖无 TodoWrite 的会话   | 中   | spec 已写              | [Unified Task Layer S0-S2](./2026-06-04-unified-task-layer-design.md) |
+| **S3**                   | Event Bus（订阅 harness_events + scheduler 事件）                                                          | Conductor 实时触发基础    | 中   | 待 spec                | TBD                                                                   |
+| **S4**                   | Stuck Signals 检测器（idle / retry loop / timed_out 聚合）                                                 | 触发 triage 的具体信号    | 中   | 待 spec                | TBD                                                                   |
+| **S5**                   | Conductor Session（常驻 master，passive triage 模式）                                                      | 自动产出 triage 收件      | 高   | 待 spec                | TBD                                                                   |
+| **S6**                   | Triage Inbox UI（基于 master_messages 升级）                                                               | 用户消费 triage 结果      | 中   | 待 spec                | TBD                                                                   |
+| **Call-Graph（并行项）** | 单 PGE 任务内部 spawn-tree 可视化                                                                          | micro debug               | 中   | 低优先级，观察期后评估 | [backlog](../backlog/full-conversation-call-graph.md)                 |
 
 ---
 
