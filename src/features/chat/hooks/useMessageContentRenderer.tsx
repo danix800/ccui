@@ -1,10 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import ReactMarkdown from 'react-markdown';
-import rehypeKatex from 'rehype-katex';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
 
 import { useMarkdownReader } from '@/contexts/MarkdownReaderContext';
+import Markdown from '@/features/chat/components/Markdown';
 import MessageTocPanel from '@/features/chat/components/MessageTocPanel';
 import SessionIdentityCard from '@/features/chat/components/SessionIdentityCard';
 import { extractHeadings } from '@/utils/extractHeadings';
@@ -30,11 +27,15 @@ const TOC_MARGIN_PX = 208;
  * Hook to render message content based on message type and properties
  * @param message - The message object
  * @param showThinking - Whether to show thinking content
+ * @param onNavigateToSession - Optional handler for clicks on
+ *   `*[title](path::app-id)` session-reference badges embedded inside
+ *   assistant message bodies. Forwarded to `<Markdown>`.
  * @returns Function that returns rendered message content JSX
  */
 export function useMessageContentRenderer(
   message: Message,
-  showThinking: boolean
+  showThinking: boolean,
+  onNavigateToSession?: (projectPath: string, appSessionId: string) => void
 ): () => JSX.Element {
   const contentRef = useRef<HTMLDivElement | null>(null);
   const proseRef = useRef<HTMLDivElement | null>(null);
@@ -198,13 +199,12 @@ export function useMessageContentRenderer(
                 onOpenReader={() => openReader(content)}
               />
             )}
-            <ReactMarkdown
-              remarkPlugins={[remarkGfm, remarkMath]}
-              rehypePlugins={[rehypeKatex]}
+            <Markdown
               components={markdownComponents as Components}
+              onNavigateToSession={onNavigateToSession}
             >
               {content}
-            </ReactMarkdown>
+            </Markdown>
           </div>
           {identities.length > 0 && (
             <div className="not-prose mt-1">

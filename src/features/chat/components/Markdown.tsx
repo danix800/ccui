@@ -15,6 +15,7 @@ import remarkMath from 'remark-math';
 
 import CodeBlock from '@/features/chat/components/CodeBlock';
 import SessionRefBadge from '@/features/chat/components/SessionRefBadge';
+import { extractTextFromChildren } from '@/utils/extractHeadings';
 
 import type { Element } from 'hast';
 import type { Components } from 'react-markdown';
@@ -24,7 +25,21 @@ interface MarkdownProps {
   children: string;
   className?: string;
   onNavigateToSession?: (projectPath: string, appSessionId: string) => void;
+  /**
+   * Optional per-call-site component overrides (e.g. bubble-flavored `<a>`,
+   * `<code>`, headings). They are merged on top of the wrapper's defaults so
+   * call sites keep their styling while still picking up the session-ref `a`
+   * interception below. The session-ref override stays in charge of the `a`
+   * element — non-session-ref links are delegated back to the caller's `a`
+   * (if provided) so its className/target survive.
+   */
+  components?: Components;
 }
+
+/** URL scheme inserted by `preprocessSessionRefs`; intercepted by the `a` override. */
+const SESSION_REF_SCHEME = 'session-ref:';
+/** Marker between projectPath and appSessionId inside a session-ref URL. */
+const SESSION_REF_SEP = '::';
 
 interface ChildrenProps {
   children?: React.ReactNode;
@@ -161,7 +176,7 @@ const markdownComponents: Components = {
  * Small wrapper to keep markdown behavior consistent in one place
  */
 const Markdown: React.FC<MarkdownProps> = React.memo(
-  ({ children, className, onNavigateToSession }) => {
+  ({ children, className, onNavigateToSession, components: componentOverrides }) => {
     const content = normalizeInlineCodeFences(
       preprocessSessionRefs(unescapeWithMathProtection(String(children ?? '')))
     );
@@ -169,42 +184,61 @@ const Markdown: React.FC<MarkdownProps> = React.memo(
     // Configure KaTeX with strict: false to ignore malformed LaTeX instead of throwing warnings
     const rehypePlugins = useMemo<PluggableList>(() => [[rehypeKatex, { strict: false }]], []);
 
-    const components = useMemo<Components>(
-      () => ({
-        ...markdownComponents,
-        a: ({ href, children: linkChildren }: LinkProps) => {
-          if (typeof href === 'string' && href.startsWith('session-ref:')) {
-            const rest = href.slice('session-ref:'.length);
-            const idx = rest.lastIndexOf('::app-');
-            if (idx !== -1) {
-              const projectPath = rest.slice(0, idx);
-              const appSessionId = rest.slice(idx + 2);
-              const title =
-                typeof linkChildren === 'string' ? linkChildren : String(linkChildren ?? '');
-              return (
-                <SessionRefBadge
-                  title={title}
-                  projectPath={projectPath}
-                  appSessionId={appSessionId}
-                  onNavigate={onNavigateToSession}
-                />
-              );
-            }
+    const components = useMemo<Components>(() => {
+      // Default link renderer used when the caller did not supply their own.
+      const defaultLink: NonNullable<Components['a']> = ({ href, children: linkChildren }) => (
+        <a
+          href={href}
+          className="text-blue-600 dark:text-blue-400 hover:underline"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {linkChildren}
+        </a>
+      );
+      // Caller-supplied `a` (e.g. bubble-styled white-on-color) takes over for
+      // non-session-ref links so callers' className/target survive.
+      const callerLink: NonNullable<Components['a']> = componentOverrides?.a ?? defaultLink;
+
+      const sessionRefAware: Components['a'] = (linkProps) => {
+        const { href, children: linkChildren } = linkProps as LinkProps;
+        if (typeof href === 'string' && href.startsWith(SESSION_REF_SCHEME)) {
+          const rest = href.slice(SESSION_REF_SCHEME.length);
+          // Use a length-aware separator so the slice offset can't silently
+          // drift if SESSION_REF_SEP ever changes (was a magic `2` before).
+          const idx = rest.lastIndexOf(`${SESSION_REF_SEP}app-`);
+          if (idx !== -1) {
+            const projectPath = rest.slice(0, idx);
+            const appSessionId = rest.slice(idx + SESSION_REF_SEP.length);
+            // react-markdown passes link children as a node array (even for a
+            // plain text label). Falling back to `String(children)` produced
+            // `[object Object]` whenever the label contained nested markdown
+            // (e.g. `**bold**`). Recurse through the React tree instead.
+            const title = extractTextFromChildren(linkChildren);
+            return (
+              <SessionRefBadge
+                title={title}
+                projectPath={projectPath}
+                appSessionId={appSessionId}
+                onNavigate={onNavigateToSession}
+              />
+            );
           }
-          return (
-            <a
-              href={href}
-              className="text-blue-600 dark:text-blue-400 hover:underline"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {linkChildren}
-            </a>
-          );
-        },
-      }),
-      [onNavigateToSession]
-    );
+        }
+        // Non-session-ref → delegate to caller's `a` (or default) so the
+        // wrapper does not steal bubble/dialog link styling.
+        return React.createElement(callerLink, linkProps);
+      };
+
+      return {
+        ...markdownComponents,
+        ...(componentOverrides ?? {}),
+        // session-ref override is applied LAST so it always wins over any
+        // caller-supplied `a`, while still delegating non-session-ref links
+        // to the caller above.
+        a: sessionRefAware,
+      };
+    }, [onNavigateToSession, componentOverrides]);
 
     return (
       <div className={className}>
@@ -213,7 +247,7 @@ const Markdown: React.FC<MarkdownProps> = React.memo(
           rehypePlugins={rehypePlugins}
           components={components}
           urlTransform={(url) =>
-            typeof url === 'string' && url.startsWith('session-ref:')
+            typeof url === 'string' && url.startsWith(SESSION_REF_SCHEME)
               ? url
               : defaultUrlTransform(url)
           }

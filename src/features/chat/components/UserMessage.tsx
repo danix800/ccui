@@ -7,6 +7,7 @@ import remarkGfm from 'remark-gfm';
 import CopyButton from '@/components/shared/CopyButton';
 import LazyImage from '@/components/shared/LazyImage';
 import CodeBlock from '@/features/chat/components/CodeBlock';
+import Markdown from '@/features/chat/components/Markdown';
 import MessageMetadataTooltip from '@/features/chat/components/MessageMetadataTooltip';
 import { useBubbleResize } from '@/hooks/useBubbleResize';
 import { authenticatedFetch } from '@/utils/api';
@@ -82,6 +83,12 @@ interface UserMessageProps {
   message?: UserMessageType;
   onPreviewImage?: (img?: PreviewImageArg) => void;
   selectedProject?: ProjectType | null;
+  /**
+   * Forwarded to `<Markdown>` so that `*[title](path::app-id)` references in
+   * a sent message bubble render as a clickable `SessionRefBadge`. Optional;
+   * when absent the badge still renders but clicking it is a no-op.
+   */
+  onNavigateToSession?: (projectPath: string, appSessionId: string) => void;
 }
 
 /**
@@ -272,6 +279,7 @@ const UserMessage: React.FC<UserMessageProps> = ({
   isGrouped,
   selectedProject,
   onPreviewImage,
+  onNavigateToSession,
 }: UserMessageProps) => {
   const { customWidth, isResizing, handleMouseDown, resetWidth } = useBubbleResize();
   const { t } = useTranslation();
@@ -443,9 +451,9 @@ const UserMessage: React.FC<UserMessageProps> = ({
         className={`${style.bg} text-white rounded-2xl rounded-br-md px-3 sm:px-4 py-2 shadow-sm flex-1 sm:flex-initial min-w-0`}
       >
         <div className="text-sm break-words">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={bubbleMarkdownComponents}>
+          <Markdown components={bubbleMarkdownComponents} onNavigateToSession={onNavigateToSession}>
             {contentStr}
-          </ReactMarkdown>
+          </Markdown>
         </div>
 
         {/* Display attached video */}

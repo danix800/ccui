@@ -445,7 +445,8 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
         content: messageContentForRenderer,
         ...(messageReasoningForRenderer ? { reasoning: messageReasoningForRenderer } : {}),
       },
-      showThinking ?? false
+      showThinking ?? false,
+      onNavigateToSession
     );
 
     // Return null early if no message
@@ -1405,6 +1406,7 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
             onPreviewImage={onPreviewImage}
             isGrouped={isGrouped}
             selectedProject={selectedProject}
+            onNavigateToSession={onNavigateToSession}
           />
         </div>
       );
