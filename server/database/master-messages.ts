@@ -1,4 +1,8 @@
 import { db } from '@server/database/connection';
+import { emitEvent } from '@server/services/event-bus';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
 
 // Master message record interface
 interface MasterMessage {
@@ -31,6 +35,32 @@ function parseJson(value: string): unknown {
 interface RunResult {
   lastInsertRowid: number | bigint;
   changes: number;
+}
+
+// S3 Event Bus — emit message_status_changed. Looks up routing fields from
+// the row so callers don't need to thread them through. Wrapped so a Bus
+// failure never poisons the source UPDATE.
+function emitStatusChanged(
+  messageId: number,
+  newStatus: string,
+  handledBy: string,
+  response: string | null = null
+): void {
+  try {
+    const row = db
+      .prepare('SELECT from_session_id, from_project_path FROM master_messages WHERE id = ?')
+      .get(messageId) as { from_session_id: string; from_project_path: string } | undefined;
+    emitEvent({
+      source: 'messages',
+      event_type: 'message_status_changed',
+      session_id: row?.from_session_id ?? null,
+      project_path: row?.from_project_path ?? null,
+      source_pk: String(messageId),
+      payload: { status: newStatus, handled_by: handledBy, response },
+    });
+  } catch (err) {
+    log.warn('event-bus emit failed for status change (continuing)', { err, messageId, newStatus });
+  }
 }
 
 // Create message options interface
@@ -85,6 +115,24 @@ const masterMessagesDb = {
       details ? JSON.stringify(details) : null,
       suggestedTarget
     ) as RunResult;
+
+    // S3 Event Bus — must never break the source write.
+    try {
+      emitEvent({
+        source: 'messages',
+        event_type: 'message_created',
+        session_id: fromSessionId,
+        project_path: fromProjectPath,
+        source_pk: String(result.lastInsertRowid),
+        payload: { type, priority, summary, status: 'pending' },
+      });
+    } catch (err) {
+      log.warn('event-bus emit failed for createMessage (continuing)', {
+        err,
+        messageId: result.lastInsertRowid,
+      });
+    }
+
     return { id: result.lastInsertRowid, fromSessionId, type, summary };
   },
 
@@ -148,6 +196,7 @@ const masterMessagesDb = {
       WHERE id = ? AND status = 'pending'
     `);
     const result = stmt.run(handledBy, messageId) as RunResult;
+    if (result.changes > 0) emitStatusChanged(messageId, 'processing', handledBy);
     return result.changes > 0;
   },
 
@@ -159,6 +208,7 @@ const masterMessagesDb = {
       WHERE id = ?
     `);
     const result = stmt.run(handledBy, response, messageId) as RunResult;
+    if (result.changes > 0) emitStatusChanged(messageId, 'handled', handledBy, response);
     return result.changes > 0;
   },
 
@@ -174,6 +224,7 @@ const masterMessagesDb = {
       WHERE id = ?
     `);
     const result = stmt.run(handledBy, response, messageId) as RunResult;
+    if (result.changes > 0) emitStatusChanged(messageId, 'dismissed', handledBy, response);
     return result.changes > 0;
   },
 
