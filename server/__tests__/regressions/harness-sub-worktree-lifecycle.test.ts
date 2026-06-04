@@ -6,8 +6,25 @@ import path from 'path';
 import { describe, expect, it, beforeEach, afterEach } from '@jest/globals';
 
 import { scrubbedGitEnv } from '@root/server/__tests__/helpers/git-env';
+import { db } from '@server/database/connection';
+import { harnessDb } from '@server/harness/database/harness-db';
 
 const env = scrubbedGitEnv();
+
+function seedSession(sid: string) {
+  db.prepare('INSERT OR IGNORE INTO app_sessions (app_session_id, project_path) VALUES (?, ?)').run(
+    sid,
+    '/tmp/sub-worktree-test'
+  );
+  // Use INSERT OR REPLACE semantics: createHarnessSession throws on duplicate
+  // because of PRIMARY KEY, so clear first.
+  db.prepare('DELETE FROM harness_sessions WHERE session_id = ?').run(sid);
+  harnessDb.createHarnessSession({ sessionId: sid, role: 'generator' });
+}
+
+function cleanupSession(sid: string) {
+  db.prepare('DELETE FROM harness_sessions WHERE session_id = ?').run(sid);
+}
 
 describe('sub-worktree lifecycle', () => {
   let mainRepo: string;
@@ -27,35 +44,41 @@ describe('sub-worktree lifecycle', () => {
   });
 
   it('creates sub, commits in sub, cherry-picks back to main, cleans up', async () => {
-    const { createSubWorktree, cherryPickToMain, removeSubWorktree } =
+    const { createSubWorktree, cherryPickToParentWorktree, removeSubWorktree } =
       await import('@server/harness/sub-worktree');
 
     const sid = 'app-test12345678';
-    const { subPath } = await createSubWorktree({
-      mainWorkdir: mainRepo,
-      sessionId: sid,
-    });
-    expect(fs.existsSync(subPath)).toBe(true);
+    seedSession(sid);
+    try {
+      const { subPath } = await createSubWorktree({
+        mainWorkdir: mainRepo,
+        sessionId: sid,
+      });
+      expect(fs.existsSync(subPath)).toBe(true);
 
-    fs.writeFileSync(path.join(subPath, 'hello.txt'), 'world');
-    execFileSync('git', ['add', '.'], { cwd: subPath, env });
-    execFileSync(
-      'git',
-      ['-c', 'user.email=g@g', '-c', 'user.name=g', 'commit', '-m', 'add hello'],
-      { cwd: subPath, env }
-    );
+      fs.writeFileSync(path.join(subPath, 'hello.txt'), 'world');
+      execFileSync('git', ['add', '.'], { cwd: subPath, env });
+      execFileSync(
+        'git',
+        ['-c', 'user.email=g@g', '-c', 'user.name=g', 'commit', '-m', 'add hello'],
+        { cwd: subPath, env }
+      );
 
-    const result = await cherryPickToMain({ mainWorkdir: mainRepo, sessionId: sid });
-    expect(result.status).toBe('success');
-    expect(result.pickedCommits.length).toBe(1);
-    expect(fs.existsSync(path.join(mainRepo, 'hello.txt'))).toBe(true);
+      const result = await cherryPickToParentWorktree({ sessionId: sid });
+      expect(result.status).toBe('success');
+      expect(result.pickedCommits.length).toBe(1);
+      expect(fs.existsSync(path.join(mainRepo, 'hello.txt'))).toBe(true);
 
-    await removeSubWorktree({ mainWorkdir: mainRepo, sessionId: sid });
-    expect(fs.existsSync(subPath)).toBe(false);
+      await removeSubWorktree({ sessionId: sid });
+      expect(fs.existsSync(subPath)).toBe(false);
+    } finally {
+      cleanupSession(sid);
+    }
   });
 
   it('preserves sub on cherry-pick conflict', async () => {
-    const { createSubWorktree, cherryPickToMain } = await import('@server/harness/sub-worktree');
+    const { createSubWorktree, cherryPickToParentWorktree } =
+      await import('@server/harness/sub-worktree');
 
     fs.writeFileSync(path.join(mainRepo, 'collide.txt'), 'main version');
     execFileSync('git', ['add', '.'], { cwd: mainRepo, env });
@@ -66,26 +89,31 @@ describe('sub-worktree lifecycle', () => {
     );
 
     const sid = 'app-collide1234567';
-    const { subPath } = await createSubWorktree({ mainWorkdir: mainRepo, sessionId: sid });
-    fs.writeFileSync(path.join(subPath, 'collide.txt'), 'sub version');
-    execFileSync('git', ['add', '.'], { cwd: subPath, env });
-    execFileSync(
-      'git',
-      ['-c', 'user.email=g@g', '-c', 'user.name=g', 'commit', '-m', 'sub change'],
-      { cwd: subPath, env }
-    );
+    seedSession(sid);
+    try {
+      const { subPath } = await createSubWorktree({ mainWorkdir: mainRepo, sessionId: sid });
+      fs.writeFileSync(path.join(subPath, 'collide.txt'), 'sub version');
+      execFileSync('git', ['add', '.'], { cwd: subPath, env });
+      execFileSync(
+        'git',
+        ['-c', 'user.email=g@g', '-c', 'user.name=g', 'commit', '-m', 'sub change'],
+        { cwd: subPath, env }
+      );
 
-    // Diverge main with another change to same file
-    fs.writeFileSync(path.join(mainRepo, 'collide.txt'), 'main re-changed');
-    execFileSync('git', ['add', '.'], { cwd: mainRepo, env });
-    execFileSync(
-      'git',
-      ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'main re-change'],
-      { cwd: mainRepo, env }
-    );
+      // Diverge main with another change to same file
+      fs.writeFileSync(path.join(mainRepo, 'collide.txt'), 'main re-changed');
+      execFileSync('git', ['add', '.'], { cwd: mainRepo, env });
+      execFileSync(
+        'git',
+        ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'main re-change'],
+        { cwd: mainRepo, env }
+      );
 
-    const result = await cherryPickToMain({ mainWorkdir: mainRepo, sessionId: sid });
-    expect(result.status).toBe('conflict');
-    expect(fs.existsSync(subPath)).toBe(true);
+      const result = await cherryPickToParentWorktree({ sessionId: sid });
+      expect(result.status).toBe('conflict');
+      expect(fs.existsSync(subPath)).toBe(true);
+    } finally {
+      cleanupSession(sid);
+    }
   });
 });

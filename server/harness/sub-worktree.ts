@@ -25,6 +25,13 @@ function sidShort(sessionId: string): string {
 }
 
 interface CreateInput {
+  /**
+   * Parent worktree path. Historically named `mainWorkdir`; kept for HTTP/MCP
+   * backward-compat (POST /sub-worktree/create JSON field). NOT necessarily
+   * the main repo — for a Generator dispatched from `.worktrees/foo`, this
+   * is `.worktrees/foo`. The cherry-pick target is computed from this value
+   * (persisted as `parent_worktree_path`) at completion time.
+   */
   mainWorkdir: string;
   sessionId: string;
 }
@@ -36,34 +43,37 @@ interface CreateOutput {
 
 /**
  * Create an isolated git worktree for one Generator session.
- * Layout: <mainWorkdir>/.subs/g-<sid8>/ on branch `g-<sid8>` from current HEAD.
- * Best-effort persists path+branch on harness_sessions (no row → no-op).
+ * Layout: <parentWorktreePath>/.subs/g-<sid8>/ on branch `g-<sid8>` from current HEAD.
+ * Persists path+branch+parentWorktreePath on harness_sessions (no row → no-op).
  */
 export async function createSubWorktree(input: CreateInput): Promise<CreateOutput> {
   const sid8 = sidShort(input.sessionId);
   const subBranch = `g-${sid8}`;
-  const subsRoot = path.join(input.mainWorkdir, '.subs');
+  // input.mainWorkdir is misnamed at the API boundary (kept for HTTP/MCP
+  // back-compat); internally it is the *parent worktree*, which is the
+  // cherry-pick target on completion.
+  const parentWorktreePath = input.mainWorkdir;
+  const subsRoot = path.join(parentWorktreePath, '.subs');
   const subDir = path.join(subsRoot, subBranch);
   fs.mkdirSync(subsRoot, { recursive: true });
 
   const env = scrubbedGitEnv();
   execFileSync('git', ['worktree', 'add', '-b', subBranch, subDir, 'HEAD'], {
-    cwd: input.mainWorkdir,
+    cwd: parentWorktreePath,
     env,
     stdio: 'pipe',
   });
 
   try {
-    harnessDb.setSubWorktreeInfo(input.sessionId, subDir, subBranch);
+    harnessDb.setSubWorktreeInfo(input.sessionId, subDir, subBranch, parentWorktreePath);
   } catch (e) {
     log.warn(`setSubWorktreeInfo failed for ${input.sessionId}: ${String(e)}`);
   }
-  log.info(`sub-worktree created: ${subDir} (branch ${subBranch})`);
+  log.info(`sub-worktree created: ${subDir} (branch ${subBranch}, parent ${parentWorktreePath})`);
   return { subPath: subDir, subBranch };
 }
 
 interface CherryPickInput {
-  mainWorkdir: string;
   sessionId: string;
 }
 
@@ -75,16 +85,44 @@ interface CherryPickResult {
 }
 
 /**
- * Per-mainWorkdir serializer so concurrent submit_completion calls cannot
- * interleave cherry-picks against the same shared worktree HEAD. Keyed by
- * absolute main worktree path. Each new caller chains onto the prior promise.
+ * Resolve the parent worktree that owns the Generator's sub-worktree.
+ *
+ * Primary source: persisted `parent_worktree_path` on harness_sessions.
+ * Fallback for legacy rows (pre-2026-06-04 fix): derive from layout
+ * convention `<parent>/.subs/g-<sid8>/` via `dirname^2`. The fallback can
+ * be removed once all pre-fix rows have aged out.
+ */
+function resolveParentWorktreePath(sessionId: string): string | null {
+  const info = harnessDb.getSubWorktreeInfo(sessionId);
+  if (info?.parentWorktreePath) return info.parentWorktreePath;
+  if (info?.subWorktreePath) {
+    return path.dirname(path.dirname(info.subWorktreePath));
+  }
+  return null;
+}
+
+/**
+ * Per-parent-worktree serializer so concurrent submit_completion calls cannot
+ * interleave cherry-picks against the same shared HEAD. Keyed by the resolved
+ * parent worktree path (or `sid:<sessionId>` if parent path is unknown).
  */
 const cherryPickLocks = new Map<string, Promise<unknown>>();
 
-export async function cherryPickToMain(input: CherryPickInput): Promise<CherryPickResult> {
-  const key = input.mainWorkdir;
+/**
+ * Cherry-pick a Generator's sub-worktree commits onto its **parent worktree**'s
+ * branch. The parent path is resolved from `harness_sessions` (primary) or
+ * derived via layout convention (fallback). Callers no longer pass a workdir
+ * — previously they passed `process.cwd()`, which was always the main repo
+ * and silently misrouted commits to `main` regardless of which worktree
+ * spawned the Generator.
+ */
+export async function cherryPickToParentWorktree(
+  input: CherryPickInput
+): Promise<CherryPickResult> {
+  const parent = resolveParentWorktreePath(input.sessionId);
+  const key = parent ?? `sid:${input.sessionId}`;
   const prev = cherryPickLocks.get(key) ?? Promise.resolve();
-  const run = prev.then(async () => doCherryPick(input));
+  const run = prev.then(async () => doCherryPick(input, parent));
   cherryPickLocks.set(
     key,
     run.catch(() => undefined)
@@ -93,7 +131,7 @@ export async function cherryPickToMain(input: CherryPickInput): Promise<CherryPi
 }
 
 function resolveSubBranch(
-  mainWorkdir: string,
+  parentWorktreePath: string,
   sessionId: string,
   env: NodeJS.ProcessEnv
 ): string | null {
@@ -103,7 +141,7 @@ function resolveSubBranch(
   const convention = `g-${sidShort(sessionId)}`;
   try {
     execFileSync('git', ['rev-parse', '--verify', `refs/heads/${convention}`], {
-      cwd: mainWorkdir,
+      cwd: parentWorktreePath,
       env,
       stdio: 'pipe',
     });
@@ -114,22 +152,28 @@ function resolveSubBranch(
 }
 
 function resolveSubPath(
-  mainWorkdir: string,
+  parentWorktreePath: string,
   sessionId: string,
   fallbackBranch: string | null
 ): string | null {
   const info = harnessDb.getSubWorktreeInfo(sessionId);
   if (info?.subWorktreePath) return info.subWorktreePath;
   if (fallbackBranch) {
-    const guess = path.join(mainWorkdir, '.subs', fallbackBranch);
+    const guess = path.join(parentWorktreePath, '.subs', fallbackBranch);
     if (fs.existsSync(guess)) return guess;
   }
   return null;
 }
 
-async function doCherryPick(input: CherryPickInput): Promise<CherryPickResult> {
+async function doCherryPick(
+  input: CherryPickInput,
+  parentWorktreePath: string | null
+): Promise<CherryPickResult> {
+  if (!parentWorktreePath) {
+    return { status: 'empty', pickedCommits: [], reason: 'no parent worktree info' };
+  }
   const env = scrubbedGitEnv();
-  const subBranch = resolveSubBranch(input.mainWorkdir, input.sessionId, env);
+  const subBranch = resolveSubBranch(parentWorktreePath, input.sessionId, env);
   if (!subBranch) {
     return { status: 'empty', pickedCommits: [], reason: 'no sub-worktree info' };
   }
@@ -137,7 +181,7 @@ async function doCherryPick(input: CherryPickInput): Promise<CherryPickResult> {
   let mergeBase: string;
   try {
     mergeBase = execFileSync('git', ['merge-base', 'HEAD', subBranch], {
-      cwd: input.mainWorkdir,
+      cwd: parentWorktreePath,
       env,
       encoding: 'utf8',
     }).trim();
@@ -148,7 +192,7 @@ async function doCherryPick(input: CherryPickInput): Promise<CherryPickResult> {
   let revList: string[] = [];
   try {
     const out = execFileSync('git', ['rev-list', '--reverse', `${mergeBase}..${subBranch}`], {
-      cwd: input.mainWorkdir,
+      cwd: parentWorktreePath,
       env,
       encoding: 'utf8',
     });
@@ -167,7 +211,7 @@ async function doCherryPick(input: CherryPickInput): Promise<CherryPickResult> {
   for (const sha of revList) {
     try {
       execFileSync('git', ['cherry-pick', sha], {
-        cwd: input.mainWorkdir,
+        cwd: parentWorktreePath,
         env,
         stdio: 'pipe',
       });
@@ -175,7 +219,7 @@ async function doCherryPick(input: CherryPickInput): Promise<CherryPickResult> {
     } catch (e) {
       try {
         execFileSync('git', ['cherry-pick', '--abort'], {
-          cwd: input.mainWorkdir,
+          cwd: parentWorktreePath,
           env,
           stdio: 'pipe',
         });
@@ -194,19 +238,29 @@ async function doCherryPick(input: CherryPickInput): Promise<CherryPickResult> {
 }
 
 interface RemoveInput {
-  mainWorkdir: string;
   sessionId: string;
 }
 
 export async function removeSubWorktree(input: RemoveInput): Promise<void> {
+  const parentWorktreePath = resolveParentWorktreePath(input.sessionId);
+  if (!parentWorktreePath) {
+    log.warn(`removeSubWorktree: no parent worktree info for ${input.sessionId}`);
+    // Still attempt to clear DB row so we don't leak the dangling info.
+    try {
+      harnessDb.setSubWorktreeInfo(input.sessionId, '', '', '');
+    } catch {
+      // best-effort
+    }
+    return;
+  }
   const env = scrubbedGitEnv();
-  const subBranch = resolveSubBranch(input.mainWorkdir, input.sessionId, env);
-  const subPath = resolveSubPath(input.mainWorkdir, input.sessionId, subBranch);
+  const subBranch = resolveSubBranch(parentWorktreePath, input.sessionId, env);
+  const subPath = resolveSubPath(parentWorktreePath, input.sessionId, subBranch);
 
   if (subPath) {
     try {
       execFileSync('git', ['worktree', 'remove', '--force', subPath], {
-        cwd: input.mainWorkdir,
+        cwd: parentWorktreePath,
         env,
         stdio: 'pipe',
       });
@@ -224,7 +278,7 @@ export async function removeSubWorktree(input: RemoveInput): Promise<void> {
   if (subBranch) {
     try {
       execFileSync('git', ['branch', '-D', subBranch], {
-        cwd: input.mainWorkdir,
+        cwd: parentWorktreePath,
         env,
         stdio: 'pipe',
       });
@@ -234,7 +288,7 @@ export async function removeSubWorktree(input: RemoveInput): Promise<void> {
   }
 
   try {
-    harnessDb.setSubWorktreeInfo(input.sessionId, '', '');
+    harnessDb.setSubWorktreeInfo(input.sessionId, '', '', '');
   } catch (e) {
     log.warn(`clearing sub-worktree info failed for ${input.sessionId}: ${String(e)}`);
   }

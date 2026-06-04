@@ -181,6 +181,9 @@ try {
 for (const { column, type } of [
   { column: 'sub_worktree_path', type: 'TEXT DEFAULT NULL' },
   { column: 'sub_branch_name', type: 'TEXT DEFAULT NULL' },
+  // 2026-06-04: parent worktree path so cherry-pick targets the right
+  // branch instead of process.cwd() (always the main repo).
+  { column: 'parent_worktree_path', type: 'TEXT DEFAULT NULL' },
 ]) {
   try {
     db.prepare(`ALTER TABLE harness_sessions ADD COLUMN ${column} ${type}`).run();
@@ -280,6 +283,7 @@ interface HarnessSessionRow {
   status: string;
   sub_worktree_path: string | null;
   sub_branch_name: string | null;
+  parent_worktree_path: string | null;
   deleted_at: string | null;
   created_at: string;
 }
@@ -1564,27 +1568,41 @@ export const harnessDb = {
     return result.changes > 0;
   },
 
-  // F-I2-2: Generator-level sub-worktree isolation
-  setSubWorktreeInfo(sessionId: string, subWorktreePath: string, subBranchName: string): void {
+  // F-I2-2: Generator-level sub-worktree isolation.
+  // 2026-06-04: parentWorktreePath added so cherry-pick can target the
+  // correct branch instead of process.cwd() (always main repo).
+  setSubWorktreeInfo(
+    sessionId: string,
+    subWorktreePath: string,
+    subBranchName: string,
+    parentWorktreePath: string
+  ): void {
     db.prepare(
-      'UPDATE harness_sessions SET sub_worktree_path = ?, sub_branch_name = ? WHERE session_id = ?'
-    ).run(subWorktreePath || null, subBranchName || null, sessionId);
+      'UPDATE harness_sessions SET sub_worktree_path = ?, sub_branch_name = ?, parent_worktree_path = ? WHERE session_id = ?'
+    ).run(subWorktreePath || null, subBranchName || null, parentWorktreePath || null, sessionId);
   },
 
-  getSubWorktreeInfo(
-    sessionId: string
-  ): { subWorktreePath: string | null; subBranchName: string | null } | null {
+  getSubWorktreeInfo(sessionId: string): {
+    subWorktreePath: string | null;
+    subBranchName: string | null;
+    parentWorktreePath: string | null;
+  } | null {
     const row = db
       .prepare(
-        'SELECT sub_worktree_path, sub_branch_name FROM harness_sessions WHERE session_id = ?'
+        'SELECT sub_worktree_path, sub_branch_name, parent_worktree_path FROM harness_sessions WHERE session_id = ?'
       )
       .get(sessionId) as
-      | { sub_worktree_path: string | null; sub_branch_name: string | null }
+      | {
+          sub_worktree_path: string | null;
+          sub_branch_name: string | null;
+          parent_worktree_path: string | null;
+        }
       | undefined;
     if (!row) return null;
     return {
       subWorktreePath: row.sub_worktree_path,
       subBranchName: row.sub_branch_name,
+      parentWorktreePath: row.parent_worktree_path,
     };
   },
 

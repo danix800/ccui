@@ -1658,21 +1658,18 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         }
 
         // F-I2-2: cherry-pick the Generator's sub-worktree commits back to the
-        // main worktree on completion submission. On success, remove the sub.
+        // parent worktree on completion submission. On success, remove the sub.
         // On conflict, leave the sub intact for the Planner to finalize via
         // POST /sub-worktree/finalize. Best-effort: failure never blocks the
         // response (the Planner will see the sub-worktree path in the warning).
         let subWorktreeWarning: string | null = null;
         if (type === 'completion') {
           try {
-            const { cherryPickToMain, removeSubWorktree } =
+            const { cherryPickToParentWorktree, removeSubWorktree } =
               await import('@server/harness/sub-worktree');
-            const cpResult = await cherryPickToMain({
-              mainWorkdir: process.cwd(),
-              sessionId,
-            });
+            const cpResult = await cherryPickToParentWorktree({ sessionId });
             if (cpResult.status === 'success') {
-              await removeSubWorktree({ mainWorkdir: process.cwd(), sessionId });
+              await removeSubWorktree({ sessionId });
               log.info('sub-worktree cherry-picked + cleaned', {
                 sessionId,
                 picked: cpResult.pickedCommits.length,
@@ -2222,17 +2219,13 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
         if (!generatorSessionId) {
           return res.status(400).json({ error: 'generatorSessionId required' });
         }
-        const { cherryPickToMain, removeSubWorktree } =
+        const { cherryPickToParentWorktree, removeSubWorktree } =
           await import('@server/harness/sub-worktree');
-        const result = await cherryPickToMain({
-          mainWorkdir: process.cwd(),
+        const result = await cherryPickToParentWorktree({
           sessionId: generatorSessionId,
         });
         if (result.status === 'success') {
-          await removeSubWorktree({
-            mainWorkdir: process.cwd(),
-            sessionId: generatorSessionId,
-          });
+          await removeSubWorktree({ sessionId: generatorSessionId });
         }
         res.json({ success: true, data: result });
       } catch (e) {
