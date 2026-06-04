@@ -2,6 +2,7 @@
 import crypto from 'crypto';
 
 import { db } from '@server/database/connection';
+import { emitEvent } from '@server/services/event-bus';
 import { cronToHuman, getNextFireTime, validateCronExpression } from '@server/utils/cron';
 import { createLogger } from '@server/utils/logger';
 
@@ -372,10 +373,39 @@ export function getDueJobs(now: Date): ScheduledJob[] {
 
 export function createJobRun(jobId: string, status: RunStatus): string {
   const id = crypto.randomUUID();
+  const firedAt = new Date().toISOString();
   db.prepare(
     `INSERT INTO job_runs (id, job_id, fired_at, status)
      VALUES (?, ?, datetime('now'), ?)`
   ).run(id, jobId, status);
+
+  // S3 Event Bus mirror — must never break the source write.
+  try {
+    // 'running' → job_started, 'skipped' → job_skipped. 'completed'/'failed'
+    // are only set via updateJobRun, but if someone ever inserts a terminal
+    // status here, map it consistently below.
+    const evtType =
+      status === 'running'
+        ? 'job_started'
+        : status === 'skipped'
+          ? 'job_skipped'
+          : status === 'completed'
+            ? 'job_completed'
+            : 'job_failed';
+    const job = db.prepare('SELECT project_path FROM scheduled_jobs WHERE id = ?').get(jobId) as
+      | { project_path: string | null }
+      | undefined;
+    emitEvent({
+      source: 'scheduler',
+      event_type: evtType,
+      session_id: null,
+      project_path: job?.project_path ?? null,
+      source_pk: id,
+      payload: { job_id: jobId, status, fired_at: firedAt },
+    });
+  } catch (err) {
+    log.warn('event-bus emit failed for createJobRun (continuing)', { err, jobId, status });
+  }
   return id;
 }
 
@@ -392,6 +422,37 @@ export function updateJobRun(
      SET status = ?, session_id = ?, error = ?, completed_at = ?
      WHERE id = ?`
   ).run(status, sessionId ?? null, error ?? null, completedAt, runId);
+
+  // S3 Event Bus mirror — only fire on terminal transitions; 'running' →
+  // 'running' is a no-op visible to subscribers (no new event).
+  if (!isTerminal) return;
+  try {
+    const job = db
+      .prepare(
+        `SELECT j.project_path FROM job_runs r
+         JOIN scheduled_jobs j ON j.id = r.job_id
+         WHERE r.id = ?`
+      )
+      .get(runId) as { project_path: string | null } | undefined;
+    const jobIdRow = db.prepare('SELECT job_id FROM job_runs WHERE id = ?').get(runId) as
+      | { job_id: string }
+      | undefined;
+    emitEvent({
+      source: 'scheduler',
+      event_type: status === 'completed' ? 'job_completed' : 'job_failed',
+      session_id: sessionId ?? null,
+      project_path: job?.project_path ?? null,
+      source_pk: runId,
+      payload: {
+        job_id: jobIdRow?.job_id ?? null,
+        status,
+        error: error ?? null,
+        completed_at: completedAt,
+      },
+    });
+  } catch (err) {
+    log.warn('event-bus emit failed for updateJobRun (continuing)', { err, runId, status });
+  }
 }
 
 export function getJobRuns(jobId: string, limit = 20, offset = 0): JobRun[] {
