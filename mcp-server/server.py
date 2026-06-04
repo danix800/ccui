@@ -169,6 +169,13 @@ try:
 except Exception as _e:
     _log(f"FAILED to load scheduler_tools: {_e}")
 
+try:
+    import tasks_tools  # noqa: E402
+    _ACTIONS.update(tasks_tools.get_tools(CLAUDE_CODE_UI_URL, get_headers, _log))
+    _log(f"  +tasks_tools: {len(_ACTIONS)} total")
+except Exception as _e:
+    _log(f"FAILED to load tasks_tools: {_e}")
+
 _log(f"_ACTIONS registry built: {len(_ACTIONS)} actions")
 
 
@@ -298,6 +305,7 @@ _MODULE_GROUPS: list[tuple[str, str]] = [
     ("media", "Media"),
     ("notification_tools", "Notifications"),
     ("scheduler_tools", "Scheduler"),
+    ("tasks_tools", "Tasks"),
 ]
 
 
