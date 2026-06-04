@@ -72,13 +72,17 @@ function clearTestData(): void {
 function seed(): void {
   clearTestData();
 
+  // Use far-future last_activity dates so test rows always win the
+  // `ORDER BY last_activity DESC LIMIT 10` ranking in searchSessions,
+  // regardless of how many sessions jest.globalSetup seeds with
+  // CURRENT_TIMESTAMP. Relative ordering between test rows is preserved.
   const insertSession = db.prepare(
     `INSERT INTO app_sessions (app_session_id, project_path, provider, provider_session_id, summary, message_count, last_activity)
      VALUES (?, ?, 'claude', ?, ?, 0, ?)`
   );
-  insertSession.run('app-a1', '/repo/a', 'prov-a1', 'session A older', '2026-06-01T10:00:00Z');
-  insertSession.run('app-a2', '/repo/a', 'prov-a2', 'session A newer', '2026-06-04T10:00:00Z');
-  insertSession.run('app-b1', '/repo/b', 'prov-b1', 'session B', '2026-06-03T10:00:00Z');
+  insertSession.run('app-a1', '/repo/a', 'prov-a1', 'session A older', '9999-12-01T10:00:00Z');
+  insertSession.run('app-a2', '/repo/a', 'prov-a2', 'session A newer', '9999-12-04T10:00:00Z');
+  insertSession.run('app-b1', '/repo/b', 'prov-b1', 'session B', '9999-12-03T10:00:00Z');
 
   const insertMsg = db.prepare(
     `INSERT INTO message_index (session_id, project_path, message_id, role, content, created_at)
@@ -133,7 +137,7 @@ describe('appSessionDb.searchSessions extended fields', () => {
   it('returns null branch when project is not a git repo', () => {
     db.prepare(
       `INSERT INTO app_sessions (app_session_id, project_path, provider, provider_session_id, summary, message_count, last_activity)
-       VALUES ('app-c1', '/repo/c', 'claude', 'prov-c1', 'session C', 0, '2026-06-02T10:00:00Z')`
+       VALUES ('app-c1', '/repo/c', 'claude', 'prov-c1', 'session C', 0, '9999-12-02T10:00:00Z')`
     ).run();
 
     const rows = appSessionDb.searchSessions('', { limit: 10 });
