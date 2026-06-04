@@ -539,3 +539,120 @@ export async function runTaskExtractionTick(args: TickArgs): Promise<TickResult>
 
   return { processed, extracted, throttled, candidates: candidates.length };
 }
+
+// ============================================================================
+// Per-session opt-in hook — fired from message-loop after session completion
+// ============================================================================
+
+export interface AutoExtractDeps {
+  /** Override the Anthropic client (tests). Production constructs one from env. */
+  anthropic?: Anthropic;
+  /** Override the message-tail loader (tests). */
+  loadMessageTail?: LoadMessageTailFn;
+}
+
+let cachedAnthropic: Anthropic | null = null;
+
+async function getOrCreateAnthropic(): Promise<Anthropic | null> {
+  if (cachedAnthropic) return cachedAnthropic;
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return null;
+  // Dynamic import — keeps cold-start cheap when flag is off.
+  const { default: AnthropicSdk } = await import('@anthropic-ai/sdk');
+  cachedAnthropic = new AnthropicSdk({ apiKey });
+  return cachedAnthropic;
+}
+
+/**
+ * Default loader for the message tail — uses messageService to read the
+ * recent conversation turns from disk JSONL. Filters out non-text frames.
+ */
+async function defaultLoadMessageTail(
+  sessionId: string,
+  projectPath: string,
+  limit: number
+): Promise<MessageTailEntry[]> {
+  // Lazy import to keep the cold-start light when the flag is off.
+  const messageService = (await import('@server/services/message-service')).default;
+  const { cwdToProjectName } = await import('@server/services/session-entry-cache');
+  const projectName = cwdToProjectName(projectPath);
+  const result = await messageService.getMessages(sessionId, {
+    projectName,
+    offset: 0,
+    limit: null,
+  });
+  interface Raw {
+    type?: string;
+    message?: { role?: string; content?: string | Array<{ type: string; text?: string }> };
+  }
+  const conversational = new Set(['user', 'assistant', 'human']);
+  const all: MessageTailEntry[] = [];
+  for (const m of result.messages as Raw[]) {
+    if (!m.type || !conversational.has(m.type) || !m.message) continue;
+    const raw = m.message.content;
+    let text = '';
+    if (typeof raw === 'string') text = raw;
+    else if (Array.isArray(raw)) {
+      text = raw
+        .filter((c) => c.type === 'text' && c.text)
+        .map((c) => c.text!)
+        .join('\n');
+    }
+    if (!text.trim()) continue;
+    const role: MessageTailEntry['role'] = m.type === 'assistant' ? 'assistant' : 'user';
+    all.push({ role, content: text });
+  }
+  // Tail = last N
+  return all.slice(-limit);
+}
+
+/**
+ * Auto-extract ad-hoc tasks from a completed session.
+ *
+ * Fire-and-forget: never throws. Gated by `extractor.enabled` (read-time
+ * fresh, not cached). Mirrors the shape of `autoExtractSessionKnowledge` in
+ * `server/jobs/knowledge-extraction.ts` — wire it next to that call so
+ * downstream pipelines stay aligned.
+ *
+ * Scoped to a single project to avoid pulling in unrelated sessions on a
+ * busy multi-project install.
+ */
+export async function autoExtractSessionTasks(
+  sessionId: string,
+  projectPath: string,
+  deps: AutoExtractDeps = {}
+): Promise<void> {
+  try {
+    invalidateConfigCache();
+    if (!getTaskExtractorConfig().enabled) {
+      log.debug('autoExtractSessionTasks.disabled', { sessionId });
+      return;
+    }
+
+    const anthropic = deps.anthropic ?? (await getOrCreateAnthropic());
+    if (!anthropic) {
+      log.warn('autoExtractSessionTasks.no_api_key', { sessionId });
+      return;
+    }
+    const loadMessageTail = deps.loadMessageTail ?? defaultLoadMessageTail;
+
+    const result = await runTaskExtractionTick({
+      now: Date.now(),
+      anthropic,
+      loadMessageTail,
+      project_path: projectPath,
+    });
+    log.info('autoExtractSessionTasks.done', {
+      sessionId,
+      project_path: projectPath,
+      processed: result.processed,
+      extracted: result.extracted,
+      throttled: result.throttled,
+    });
+  } catch (err) {
+    log.warn('autoExtractSessionTasks.failed', {
+      sessionId,
+      err: (err as Error).message,
+    });
+  }
+}

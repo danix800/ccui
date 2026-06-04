@@ -25,6 +25,7 @@ import { appSessionDb } from '@server/database/app-sessions';
 import { responseMetricsDb } from '@server/database/response-metrics';
 import { tokenUsageDb } from '@server/database/token-usage';
 import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
+import { autoExtractSessionTasks } from '@server/jobs/task-extraction';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { sessionEntryCache, cwdToProjectName } from '@server/services/session-entry-cache';
@@ -876,6 +877,7 @@ export function handleQueryCompletion({
       clearSessionInput(capturedSessionId);
       notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
       autoExtractSessionKnowledge(capturedSessionId, options.cwd);
+      void autoExtractSessionTasks(capturedSessionId, options.cwd || process.cwd());
     }
   } else {
     // Mark session as completed and schedule delayed cleanup
@@ -884,6 +886,7 @@ export function handleQueryCompletion({
       scheduleSessionRemoval(capturedSessionId, 'completed');
       notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
       autoExtractSessionKnowledge(capturedSessionId, options.cwd);
+      void autoExtractSessionTasks(capturedSessionId, options.cwd || process.cwd());
     }
   }
 }
