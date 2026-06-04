@@ -12,6 +12,7 @@ import createKnowledgeRouter from '@server/routes/internal/knowledge';
 import createMcpToolsRouter from '@server/routes/internal/mcp-tools';
 import createMessagesRouter from '@server/routes/internal/messages';
 import createNotebooksRouter from '@server/routes/internal/notebooks';
+import createNotificationsRouter from '@server/routes/internal/notifications';
 import createOrchestrationRouter from '@server/routes/internal/orchestration';
 import createProjectsRouter from '@server/routes/internal/projects';
 import createResponseMetricsRouter from '@server/routes/internal/response-metrics';
@@ -56,6 +57,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   const orchestrationRouter = createOrchestrationRouter(authDeps);
   const archiveRouter = createArchiveRouter(authDeps);
   const notebooksRouter = createNotebooksRouter(authDeps);
+  const notificationsRouter = createNotificationsRouter(authDeps);
   const tokenUsageRouter = createTokenUsageRouter(authDeps);
   const knowledgeRouter = createKnowledgeRouter(authDeps);
   const archaeologyRouter = createArchaeologyRouter(authDeps);
@@ -76,6 +78,7 @@ export default function createInternalApiRouter(dependencies: InternalApiDepende
   router.use('/', orchestrationRouter);
   router.use('/', archiveRouter);
   router.use('/', notebooksRouter);
+  router.use('/', notificationsRouter);
   router.use('/', tokenUsageRouter);
   router.use('/', knowledgeRouter);
   router.use('/', archaeologyRouter);

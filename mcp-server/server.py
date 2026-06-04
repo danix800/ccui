@@ -148,6 +148,13 @@ except Exception as _e:
     _log(f"FAILED to load media: {_e}")
 
 try:
+    import notification_tools  # noqa: E402
+    _ACTIONS.update(notification_tools.get_tools(CLAUDE_CODE_UI_URL, get_headers, _log))
+    _log(f"  +notification_tools: {len(_ACTIONS)} total")
+except Exception as _e:
+    _log(f"FAILED to load notification_tools: {_e}")
+
+try:
     import markdown_tools  # noqa: E402
     _tools = markdown_tools.get_tools(CLAUDE_CODE_UI_URL, get_headers, _log)
     _ACTIONS.update(_tools)
@@ -289,6 +296,7 @@ _MODULE_GROUPS: list[tuple[str, str]] = [
     ("harness_tools", "Harness"),
     ("notebook", "Notebooks"),
     ("media", "Media"),
+    ("notification_tools", "Notifications"),
     ("scheduler_tools", "Scheduler"),
 ]
 
