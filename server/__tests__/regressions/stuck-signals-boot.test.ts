@@ -54,9 +54,19 @@ describe('regression: stuck-signals boot wiring', () => {
       source_pk: 't1',
       payload: { task_id: 't1', content: 'x', from_status: 'pending', to_status: 'in_progress' },
     });
-    // Nothing observable to assert without driving tick — the test purely
-    // confirms the wiring did not throw and the subscriber callback runs
-    // without unhandled rejection.
+    // Beyond "didn't throw": confirm the event reached persistent storage
+    // — without that we'd silently accept a regression where emitEvent
+    // bails before INSERT (e.g. transaction rollback, missing migration).
+    const row = db
+      .prepare(
+        `SELECT source, event_type, source_pk FROM events
+         WHERE session_id = ? AND source = 'tasks' AND event_type = 'todo_in_progress'`
+      )
+      .get(SID) as { source: string; event_type: string; source_pk: string } | undefined;
+    expect(row).toBeDefined();
+    expect(row?.source).toBe('tasks');
+    expect(row?.event_type).toBe('todo_in_progress');
+    expect(row?.source_pk).toBe('t1');
   });
 
   it('stopStuckSignals after start releases handles (no leaked timers)', () => {
