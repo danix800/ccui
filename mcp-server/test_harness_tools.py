@@ -743,6 +743,213 @@ def test_safe_commit_two_generators_alternating_simulated(tmp_path):
     assert log[2] == "seed"
 
 
+# ── Regression: 2026-06-04 stash-pop incident ──
+# safe_commit must never apply a foreign stash to the active worktree, and
+# must never pop a concurrent stash that happens to land at stash@{0}
+# between our push and our pop. Stashes are repo-wide; pop-by-position is
+# unsafe.
+
+
+def test_safe_commit_does_not_pop_foreign_stash_when_push_was_a_noop(tmp_path):
+    """Regression for 2026-06-04 incident.
+
+    A stash from a totally unrelated branch (created days earlier from a
+    different worktree) was applied onto the active sub-worktree, producing
+    `<<<<<<< Updated upstream` conflict markers in the Generator's source
+    files.
+
+    Root cause: `git stash push -m <label> -- <paths>` exits 0 *without
+    creating a stash entry* when the paths produced no changes (e.g.
+    race: a file listed as "modified" during snapshot was reset/deleted
+    before the push reached it). The old code set `stash_created=True`
+    purely on returncode==0 and then unconditionally ran `git stash pop`,
+    eating the top entry of the REPO-WIDE stash list.
+
+    We reproduce by patching `harness_tools.subprocess.run` so the actual
+    `git stash push -- other.py` fires with other.py already deleted,
+    while a foreign stash sits at stash@{0}.
+    """
+    import harness_tools
+
+    _init_git_repo(tmp_path)
+
+    # 1. Plant a foreign stash whose payload would visibly corrupt
+    #    README.md if it were applied onto this worktree.
+    (tmp_path / "README.md").write_text(
+        "FOREIGN STASH CONTENT — must not appear in working tree\n"
+    )
+    subprocess.run(
+        ["git", "stash", "push", "-u", "-m", "foreign-from-another-branch"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    foreign_stash_sha = subprocess.run(
+        ["git", "rev-parse", "refs/stash"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert foreign_stash_sha, "foreign stash should be planted"
+
+    # 2. Set up the scenario. mine.py is our explicit file. other.py exists
+    #    so it shows up in the untracked listing, but we delete it during
+    #    the actual stash push to simulate the race.
+    (tmp_path / "mine.py").write_text("mine = 1\n")
+    (tmp_path / "other.py").write_text("transient = 1\n")
+
+    real_run = subprocess.run
+
+    def fake_run(args, *a, **kw):
+        # Right before the git stash push fires, delete other.py so the
+        # push becomes a no-op ("No local changes to save", exit 0, NO
+        # new stash entry).
+        if (
+            isinstance(args, list)
+            and len(args) >= 3
+            and args[0] == "git"
+            and args[1] == "stash"
+            and args[2] == "push"
+        ):
+            try:
+                (tmp_path / "other.py").unlink()
+            except FileNotFoundError:
+                pass
+        return real_run(args, *a, **kw)
+
+    with patch.object(harness_tools.subprocess, "run", side_effect=fake_run):
+        result = _run_safe_commit(
+            tmp_path,
+            session_id="app-victim01",
+            files=["mine.py"],
+            message="feat: mine [F-RACE]",
+        )
+
+    # 3. The commit itself must succeed.
+    assert "Error" not in result, result
+    assert _files_in_last_commit(tmp_path) == {"mine.py"}, result
+
+    # 4. The foreign stash must STILL be on the list (we did not eat it).
+    stash_list = subprocess.run(
+        ["git", "stash", "list", "--format=%H %gs"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert foreign_stash_sha in stash_list, (
+        f"Foreign stash was eaten! safe_commit corrupted the repo-wide "
+        f"stash list.\nExpected {foreign_stash_sha} to remain; stash list:\n"
+        f"{stash_list}\nsafe_commit output:\n{result}"
+    )
+
+    # 5. README.md in the working tree must NOT have the foreign stash's
+    #    payload — only the seed content (or whatever HEAD has).
+    readme_now = (tmp_path / "README.md").read_text()
+    assert readme_now == "seed\n", (
+        f"README.md was corrupted by foreign-stash payload!\n"
+        f"Content: {readme_now!r}\nsafe_commit output:\n{result}"
+    )
+
+
+def test_safe_commit_pops_only_its_own_stash_when_concurrent_stash_exists(tmp_path):
+    """Even when our stash push succeeds, a concurrent stash push from
+    another worktree of the same repo would slide ahead of ours in
+    stash@{0}. Position-based `git stash pop` would then eat the
+    concurrent stash. We must target our stash by SHA/ref instead.
+
+    Reproduce by patching `subprocess.run`: after our `git stash push`
+    completes, immediately fabricate a concurrent stash from this test
+    process so it becomes the new stash@{0}.
+    """
+    import harness_tools
+
+    _init_git_repo(tmp_path)
+
+    (tmp_path / "mine.py").write_text("mine = 1\n")
+    # An "other" file we legitimately want stashed.
+    (tmp_path / "other_ours.py").write_text("ours = 1\n")
+
+    real_run = subprocess.run
+    injected = {"done": False}
+
+    def fake_run(args, *a, **kw):
+        out = real_run(args, *a, **kw)
+        # Right AFTER our own stash push completes, inject a "concurrent"
+        # stash so it becomes the new stash@{0}.
+        if (
+            not injected["done"]
+            and isinstance(args, list)
+            and len(args) >= 3
+            and args[0] == "git"
+            and args[1] == "stash"
+            and args[2] == "push"
+            and getattr(out, "returncode", 1) == 0
+        ):
+            injected["done"] = True
+            (tmp_path / "concurrent.py").write_text(
+                "CONCURRENT STASH — must not be popped by safe_commit\n"
+            )
+            real_run(
+                [
+                    "git",
+                    "stash",
+                    "push",
+                    "-u",
+                    "-m",
+                    "concurrent-from-other-worktree",
+                    "--",
+                    "concurrent.py",
+                ],
+                cwd=tmp_path,
+                check=True,
+                capture_output=True,
+            )
+        return out
+
+    with patch.object(harness_tools.subprocess, "run", side_effect=fake_run):
+        result = _run_safe_commit(
+            tmp_path,
+            session_id="app-victim02",
+            files=["mine.py"],
+            message="feat: mine [F-CONCURRENT]",
+        )
+
+    assert "Error" not in result, result
+    assert _files_in_last_commit(tmp_path) == {"mine.py"}, result
+
+    # The CONCURRENT stash must still be in the list — we must not have
+    # popped it. We target by message because its SHA isn't known to us
+    # outside the test's stash list.
+    stash_list = subprocess.run(
+        ["git", "stash", "list", "--format=%gs"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert "concurrent-from-other-worktree" in stash_list, (
+        f"safe_commit ate the concurrent stash. stash list:\n{stash_list}\n"
+        f"output:\n{result}"
+    )
+
+    # Our own "other" file must be restored to the working tree (our
+    # stash was applied + dropped).
+    assert (tmp_path / "other_ours.py").exists(), (
+        f"Our 'other' file was NOT restored. safe_commit output:\n{result}"
+    )
+    assert (tmp_path / "other_ours.py").read_text() == "ours = 1\n"
+
+    # And we must NOT have applied the concurrent payload.
+    concurrent_path = tmp_path / "concurrent.py"
+    if concurrent_path.exists():
+        assert (
+            concurrent_path.read_text()
+            != "CONCURRENT STASH — must not be popped by safe_commit\n"
+        ), "concurrent stash payload leaked into working tree"
+
+
 # ── Sprint 2 / I6: report_gen.payload.specDrift schema gate ──
 # Optional field. When present, must be a list of {specRef, impl, suggestion}
 # objects with non-empty string values. The field, when valid, is forwarded
