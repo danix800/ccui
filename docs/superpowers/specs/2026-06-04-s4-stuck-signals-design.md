@@ -271,17 +271,24 @@ Map<
   string /* sessionId */,
   {
     lastActivityMs: number;
-    inProgressTaskCount: number;
+    inProgressTaskIds: Set<string>; // 当前 in_progress 状态的 task_id 集合
     projectPath: string;
     raised: boolean; // 已经 raise 过且 pending（避免重复 raise）
   }
 >;
 ```
 
+**为什么用 `Set<task_id>` 而非整型 counter**：整数 counter 在三种场景下会漂移：(a) task 创建时即为 `in_progress`（没有 pending→in_progress 翻转事件），(b) 检测器在 session 中途启动、错过先前转换，(c) 事件被重投递导致双计。Set 按 task_id 去重，幂等且自校正——重复的 `todo_in_progress` 只插入一次；先于 `todo_in_progress` 到达的 `todo_completed` 会试图删除一个不存在的 key，是 no-op。`details.in_progress_task_count = set.size`。
+
 **Trigger**:
 
-- `onEvent(row)`：把 `lastActivityMs = now`；如果 `row.source==='tasks'`，根据 `event_type` 调整 `inProgressTaskCount`（todo_in_progress +1；todo_completed / todo_abandoned -1）。如果之前 `raised=true` → `clearSignal` 且 `raised=false`（自愈：有新事件就不再 idle）
-- `tick(now)`：扫 Map，对每条 `inProgressTaskCount > 0` 且 `(now - lastActivityMs) >= idle_minutes*60_000` 的，`raiseSignal`，`raised=true`
+- `onEvent(row)`：把 `lastActivityMs = now`；如果 `row.source==='tasks'` 且 `payload.task_id` 是字符串：
+  - `event_type==='todo_in_progress'` → `inProgressTaskIds.add(task_id)`
+  - `event_type ∈ {todo_completed, todo_abandoned}` → `inProgressTaskIds.delete(task_id)`
+
+  如果之前 `raised=true` → `clearSignal` 且 `raised=false`（自愈：有新事件就不再 idle）
+
+- `tick(now)`：扫 Map，对每条 `inProgressTaskIds.size > 0` 且 `(now - lastActivityMs) >= idle_minutes*60_000` 的，`raiseSignal`，`raised=true`
 
 **默认阈值**: `idle_minutes = 30`
 
