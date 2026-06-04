@@ -38,6 +38,7 @@ import indexer from '@server/services/indexer';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import projectService from '@server/services/project-service';
 import scheduler from '@server/services/scheduler';
+import { startStuckSignals, stopStuckSignals } from '@server/services/stuck-signals';
 import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
@@ -116,6 +117,9 @@ export async function startServer(PORT: number): Promise<void> {
       // Start S3 event-bus retention cleanup (24h interval, 90-day retention)
       startEventCleanup();
 
+      // Start S4 stuck-signals detector (subscribe + 1min tick)
+      startStuckSignals();
+
       // Warm up project cache in background so first user request hits hot cache
       projectService.listProjects().catch((err) => {
         log.warn('Project cache warmup failed (non-fatal):', { err });
@@ -140,6 +144,9 @@ async function gracefulCleanup(): Promise<void> {
 
   // 1.6. Stop S3 event-bus retention cleanup interval
   stopEventCleanup();
+
+  // 1.7. Stop S4 stuck-signals detector
+  stopStuckSignals();
 
   // 2. Stop periodic indexer
   indexer.stop();
