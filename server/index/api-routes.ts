@@ -64,6 +64,7 @@ import commandsRoutes from '@server/routes/commands';
 import cursorRoutes from '@server/routes/cursor';
 import debugRoutes from '@server/routes/debug';
 import editorRoutes from '@server/routes/editor';
+import eventsRoutes from '@server/routes/events';
 import gitRoutes from '@server/routes/git';
 import internalApiRoutes from '@server/routes/internal-api';
 import mcpRoutes from '@server/routes/mcp';
@@ -580,6 +581,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Unified Task Layer (S1) — reads across feature_items, session_tasks, job_runs
   app.use('/api/tasks', authenticateToken, tasksRoutes);
+
+  // S3 Event Bus — read-only debug endpoint over the events table
+  app.use('/api/events', authenticateToken, eventsRoutes);
 
   // MCP utilities
   app.use('/api/mcp-utils', authenticateToken, mcpUtilsRoutes);
