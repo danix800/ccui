@@ -1060,6 +1060,16 @@ export const harnessDb = {
     input: UpdateFeatureInput,
     requestSessionId?: string
   ): { updated: boolean; conflict?: boolean } {
+    // Snapshot prior status before any UPDATE so the S3 event-bus hook
+    // can emit only on genuine status flips (the UPDATE below always
+    // touches updated_at, so result.changes alone can't tell us if
+    // status actually moved).
+    const priorRow = db
+      .prepare(
+        'SELECT status, feature_list_id FROM feature_items WHERE id = ? AND deleted_at IS NULL'
+      )
+      .get(featureId) as { status: string; feature_list_id: string } | undefined;
+
     // Check lock conflict: if item is locked by another session, reject
     if (requestSessionId) {
       const item = db
@@ -1103,6 +1113,31 @@ export const harnessDb = {
     const result = db.prepare(sql).run(...params) as RunResult;
     if (result.changes > 0) {
       log.debug('feature updated', { featureId, status: input.status });
+    }
+
+    // S3 Event Bus — emit feature_status_changed only when status actually
+    // flipped. Best-effort: never poisons the UPDATE.
+    if (result.changes > 0 && priorRow && priorRow.status !== input.status) {
+      try {
+        const fl = db
+          .prepare('SELECT project_path FROM feature_lists WHERE id = ?')
+          .get(priorRow.feature_list_id) as { project_path: string | null } | undefined;
+        emitEvent({
+          source: 'feature_item',
+          event_type: 'feature_status_changed',
+          session_id: requestSessionId ?? null,
+          project_path: fl?.project_path ?? null,
+          source_pk: featureId,
+          payload: {
+            feature_id: featureId,
+            feature_list_id: priorRow.feature_list_id,
+            from_status: priorRow.status,
+            to_status: input.status,
+          },
+        });
+      } catch (err) {
+        log.warn('event-bus emit failed for updateFeature (continuing)', { err, featureId });
+      }
     }
     return { updated: result.changes > 0 };
   },
