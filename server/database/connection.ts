@@ -1094,6 +1094,43 @@ const runMigrations = (): void => {
         }
       }
 
+      // ── session_tasks table (Unified Task Layer S0) ──
+      {
+        try {
+          const tables = db
+            .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='session_tasks'")
+            .all() as TableInfo[];
+          if (tables.length === 0) {
+            log.info('Running migration: Creating session_tasks table');
+            db.exec(`
+              CREATE TABLE IF NOT EXISTS session_tasks (
+                id              TEXT PRIMARY KEY,
+                session_id      TEXT NOT NULL,
+                project_path    TEXT NOT NULL,
+                source          TEXT NOT NULL CHECK (source IN ('todowrite','archaeology','manual')),
+                external_ref    TEXT,
+                content         TEXT NOT NULL,
+                active_form     TEXT,
+                status          TEXT NOT NULL CHECK (status IN ('pending','in_progress','completed','abandoned')),
+                parent_task_id  TEXT,
+                feature_item_id TEXT,
+                ordinal         INTEGER NOT NULL DEFAULT 0,
+                created_at      INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000),
+                updated_at      INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000),
+                completed_at    INTEGER,
+                FOREIGN KEY (parent_task_id) REFERENCES session_tasks(id) ON DELETE SET NULL
+              );
+              CREATE INDEX IF NOT EXISTS idx_session_tasks_session_id ON session_tasks(session_id);
+              CREATE INDEX IF NOT EXISTS idx_session_tasks_status ON session_tasks(status);
+              CREATE INDEX IF NOT EXISTS idx_session_tasks_source_session ON session_tasks(source, session_id);
+            `);
+          }
+        } catch (e) {
+          // Non-fatal: existing-table races / sqlite quirks should not block server startup.
+          log.warn('session_tasks migration failed (non-fatal)', { err: e });
+        }
+      }
+
       // ── knowledge_metrics_snapshots table ──
       {
         const tables = db
