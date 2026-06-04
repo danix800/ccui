@@ -15,7 +15,19 @@ export class Pushable<T = unknown> implements AsyncIterable<T> {
   private resolvers: ((value: IteratorResult<T>) => void)[] = [];
   private done = false;
 
+  /**
+   * Returns true once end() has been called. Callers holding a long-lived
+   * Pushable reference should check this before push()-ing — pushing to a
+   * done Pushable throws (see PGE notify-deadlock regression, 2026-06-04).
+   */
+  isDone(): boolean {
+    return this.done;
+  }
+
   push(item: T): void {
+    if (this.done) {
+      throw new Error('Pushable: push() called after end() — input stream is closed');
+    }
     if (this.resolvers.length > 0) {
       const resolve = this.resolvers.shift()!;
       resolve({ value: item, done: false });
@@ -25,6 +37,7 @@ export class Pushable<T = unknown> implements AsyncIterable<T> {
   }
 
   end(): void {
+    if (this.done) return;
     this.done = true;
     while (this.resolvers.length > 0) {
       const resolve = this.resolvers.shift()!;

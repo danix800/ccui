@@ -571,7 +571,24 @@ export function createSessionOrchestrator(deps: SessionOrchestratorDeps): Sessio
 
       const sessionByApp = getSession(rawSessionId);
       const sessionByProvider = rawSessionId !== sessionId ? getSession(sessionId) : null;
-      const pushableInput = sessionByApp?.input || sessionByProvider?.input || null;
+      const candidateInput = sessionByApp?.input || sessionByProvider?.input || null;
+
+      // Defensive: a Pushable left over from a reaped persistent query is not
+      // a live consumer. Treat it as a cache miss so we take the fresh-query
+      // path below. Without this guard, push() on a done Pushable would throw
+      // (Plan B) or silently drop (pre-fix), breaking the PGE Planner
+      // notification path. See docs/superpowers/plans/2026-06-04-pge-notify-deadlock.md.
+      const pushableInput = candidateInput && !candidateInput.isDone() ? candidateInput : null;
+
+      if (!pushableInput && candidateInput?.isDone()) {
+        log.warn('sendMessage: discarding stale Pushable for session; will start fresh query', {
+          sessionId,
+          rawSessionId,
+        });
+        // Best-effort: clear so the next call hits the fresh path quickly.
+        if (sessionByApp) sessionByApp.input = undefined;
+        if (sessionByProvider) sessionByProvider.input = undefined;
+      }
 
       if (pushableInput) {
         const metaParts = [`<!-- sender-type:${senderType} -->`];
