@@ -28,6 +28,7 @@ import { autoExtractSessionKnowledge } from '@server/jobs/knowledge-extraction';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { sessionEntryCache, cwdToProjectName } from '@server/services/session-entry-cache';
+import { recordTodoWriteIfPresent } from '@server/services/todo-write-recorder';
 import { createLogger } from '@server/utils/logger';
 import { resolveModelPricing, calculateCost } from '@shared/pricing';
 import { isPlainRecord } from '@shared/utils/record';
@@ -628,6 +629,12 @@ export function processMessage({
       uuid: sdkMsg.uuid as string | undefined,
       parentUuid: sdkMsg.parentUuid as string | null | undefined,
     });
+  }
+
+  // S0 — capture TodoWrite items into session_tasks (best-effort, never blocks stream).
+  // Runs AFTER appendFromStream so the JSONL is already safe even if the DAO throws.
+  if (currentSessionId && options.cwd && options.appSessionId) {
+    recordTodoWriteIfPresent(msg, options.appSessionId, options.cwd);
   }
 
   // For persistent queries, detect the end of a turn as early as possible.
