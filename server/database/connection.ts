@@ -1131,6 +1131,31 @@ const runMigrations = (): void => {
         }
       }
 
+      // ── task_extraction_runs table (Unified Task Layer S2 — per-session throttle) ──
+      {
+        try {
+          const tables = db
+            .prepare(
+              "SELECT name FROM sqlite_master WHERE type='table' AND name='task_extraction_runs'"
+            )
+            .all() as TableInfo[];
+          if (tables.length === 0) {
+            log.info('Running migration: Creating task_extraction_runs table');
+            db.exec(`
+              CREATE TABLE IF NOT EXISTS task_extraction_runs (
+                session_id   TEXT PRIMARY KEY,
+                project_path TEXT NOT NULL,
+                last_run_at  INTEGER NOT NULL
+              );
+              CREATE INDEX IF NOT EXISTS idx_task_extraction_runs_last
+                ON task_extraction_runs(last_run_at);
+            `);
+          }
+        } catch (e) {
+          log.warn('task_extraction_runs migration failed (non-fatal)', { err: e });
+        }
+      }
+
       // ── knowledge_metrics_snapshots table ──
       {
         const tables = db

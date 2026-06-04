@@ -21,10 +21,13 @@
  * Appendix A (prompt body verbatim).
  */
 
+import { db } from '@server/database/connection';
+import { sessionTasksDb, taskExtractionRunsDb } from '@server/database/session-tasks';
+import { getTaskExtractorConfig, invalidateConfigCache } from '@server/utils/knowledge-config';
 import { createLogger } from '@server/utils/logger';
 
 import type Anthropic from '@anthropic-ai/sdk';
-
+import type { ExtractedTaskItem } from '@server/database/session-tasks';
 const log = createLogger(import.meta.url);
 
 // ============================================================================
@@ -313,4 +316,226 @@ Now extract from the actual conversation above.`;
   });
 
   return { tasks: filtered, usage: message.usage };
+}
+
+// ============================================================================
+// Tick orchestrator — candidate selection, throttle, persist
+// ============================================================================
+
+const THROTTLE_MS = 30 * 60 * 1000;
+const MESSAGE_TAIL_DEFAULT = 30;
+
+export interface CandidateSession {
+  session_id: string;
+  project_path: string;
+  /** epoch ms */
+  updated_at: number;
+}
+
+interface SelectArgs {
+  now: number;
+  lookback_days: number;
+  max_count: number;
+  /** Optional filter — when set, only sessions for this project are returned. */
+  project_path?: string;
+}
+
+/**
+ * Pick sessions eligible for task extraction:
+ *   - updated within the lookback window
+ *   - no TodoWrite frames (those sessions already have authoritative tasks)
+ *   - (optionally) belonging to a specific project
+ *
+ * Returns at most `max_count` rows, oldest-updated first (so the longest-idle
+ * sessions get attention before fresher ones — they're the most likely to have
+ * stable, finalized work to extract).
+ */
+export function selectCandidateSessions(args: SelectArgs): CandidateSession[] {
+  const { now, lookback_days, max_count, project_path } = args;
+  const cutoffMs = now - lookback_days * 86_400_000;
+  const cutoffIso = new Date(cutoffMs).toISOString();
+
+  const projectClause = project_path ? 'AND a.project_path = ?' : '';
+  const params: Array<string | number> = project_path
+    ? [cutoffIso, project_path, max_count]
+    : [cutoffIso, max_count];
+
+  const rows = db
+    .prepare(
+      `SELECT
+         a.app_session_id AS session_id,
+         a.project_path   AS project_path,
+         a.updated_at     AS updated_at_iso
+       FROM app_sessions a
+       LEFT JOIN session_tasks st
+         ON st.session_id = a.app_session_id
+        AND st.source = 'todowrite'
+       WHERE a.updated_at >= ?
+         ${projectClause}
+         AND st.id IS NULL
+       GROUP BY a.app_session_id
+       ORDER BY a.updated_at ASC
+       LIMIT ?`
+    )
+    .all(...params) as Array<{
+    session_id: string;
+    project_path: string;
+    updated_at_iso: string;
+  }>;
+
+  return rows.map((r) => ({
+    session_id: r.session_id,
+    project_path: r.project_path,
+    updated_at: new Date(r.updated_at_iso).getTime(),
+  }));
+}
+
+export type LoadMessageTailFn = (
+  session_id: string,
+  project_path: string,
+  limit: number
+) => Promise<MessageTailEntry[]>;
+
+export interface TickArgs {
+  now: number;
+  anthropic: Anthropic;
+  loadMessageTail: LoadMessageTailFn;
+  /** Override candidate selection (mainly for tests). */
+  selectCandidates?: (args: SelectArgs) => CandidateSession[];
+  /** Override message tail size (default 30 per spec). */
+  message_tail_limit?: number;
+  /** Optional project scope — when set, only sessions for this project are considered. */
+  project_path?: string;
+}
+
+export interface TickResult {
+  skipped?: 'disabled';
+  /** Sessions for which the LLM was actually invoked. */
+  processed: number;
+  /** New session_tasks rows persisted across all processed sessions. */
+  extracted: number;
+  /** Sessions skipped because of the 30-min per-session throttle. */
+  throttled: number;
+  /** Candidate sessions considered (pre-throttle). */
+  candidates: number;
+}
+
+/**
+ * One sweep of the archaeology task-extraction pass.
+ *
+ * Cheap by design: short-circuits on flag-off; per-session throttle prevents
+ * the same session from being re-extracted within 30 minutes; max_sessions_per_tick
+ * bounds the burst. Safe to call frequently.
+ */
+export async function runTaskExtractionTick(args: TickArgs): Promise<TickResult> {
+  const { now, anthropic, loadMessageTail } = args;
+
+  // Force fresh config read — the cache could be holding a stale value from a
+  // prior tick's perspective (config can flip mid-run in tests / settings UI).
+  invalidateConfigCache();
+  const config = getTaskExtractorConfig();
+  if (!config.enabled) {
+    log.debug('runTaskExtractionTick.disabled');
+    return { skipped: 'disabled', processed: 0, extracted: 0, throttled: 0, candidates: 0 };
+  }
+
+  const select = args.selectCandidates ?? selectCandidateSessions;
+  const candidates = select({
+    now,
+    lookback_days: config.lookback_days,
+    max_count: config.max_sessions_per_tick,
+    project_path: args.project_path,
+  });
+  log.info('runTaskExtractionTick.candidates', { count: candidates.length });
+
+  let processed = 0;
+  let extracted = 0;
+  let throttled = 0;
+  const tailLimit = args.message_tail_limit ?? MESSAGE_TAIL_DEFAULT;
+
+  for (const cand of candidates) {
+    // Throttle: skip if recent run exists
+    const lastRun = taskExtractionRunsDb.getLastRun(cand.session_id);
+    if (lastRun !== null && now - lastRun < THROTTLE_MS) {
+      throttled++;
+      log.debug('runTaskExtractionTick.throttled', {
+        session_id: cand.session_id,
+        age_ms: now - lastRun,
+      });
+      continue;
+    }
+
+    let messageTail: MessageTailEntry[];
+    try {
+      messageTail = await loadMessageTail(cand.session_id, cand.project_path, tailLimit);
+    } catch (err) {
+      log.warn('runTaskExtractionTick.tail_load_failed', {
+        session_id: cand.session_id,
+        err: (err as Error).message,
+      });
+      // Record the run anyway so we don't hammer a broken session every tick.
+      taskExtractionRunsDb.recordRun(cand.session_id, cand.project_path, now);
+      continue;
+    }
+    if (messageTail.length === 0) {
+      log.debug('runTaskExtractionTick.empty_tail', { session_id: cand.session_id });
+      taskExtractionRunsDb.recordRun(cand.session_id, cand.project_path, now);
+      continue;
+    }
+
+    // Existing archaeology tasks for this session — feed to LLM so it doesn't
+    // re-extract them.
+    const existingRows = sessionTasksDb
+      .listBySession(cand.session_id)
+      .filter((r) => r.source === 'archaeology');
+    const existingTasksJson = JSON.stringify(
+      existingRows.map((r) => ({ content: r.content, status: r.status }))
+    );
+
+    let result;
+    try {
+      result = await extractTasksFromSession({
+        session_id: cand.session_id,
+        project_path: cand.project_path,
+        message_tail: messageTail,
+        existing_tasks_json: existingTasksJson,
+        anthropic,
+      });
+    } catch (err) {
+      log.warn('runTaskExtractionTick.extract_failed', {
+        session_id: cand.session_id,
+        err: (err as Error).message,
+      });
+      taskExtractionRunsDb.recordRun(cand.session_id, cand.project_path, now);
+      continue;
+    }
+
+    processed++;
+    taskExtractionRunsDb.recordRun(cand.session_id, cand.project_path, now);
+
+    if (result.tasks.length > 0) {
+      const items: ExtractedTaskItem[] = result.tasks.map((t) => ({
+        ordinal: t.ordinal,
+        content: t.content,
+        active_form: t.active_form,
+        status: t.status,
+      }));
+      const inserted = sessionTasksDb.insertExtracted({
+        session_id: cand.session_id,
+        project_path: cand.project_path,
+        run_id: `${cand.session_id}:${now}`,
+        items,
+      });
+      extracted += inserted;
+    }
+  }
+
+  log.info('runTaskExtractionTick.done', {
+    candidates: candidates.length,
+    processed,
+    extracted,
+    throttled,
+  });
+
+  return { processed, extracted, throttled, candidates: candidates.length };
 }
