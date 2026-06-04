@@ -186,6 +186,21 @@ function getSessionInput(sessionId: string): Pushable<SDKUserMessage> | undefine
 }
 
 /**
+ * Clears the Pushable input reference for a session WITHOUT removing the
+ * session record. Call this when the persistent SDK query backing this
+ * session is reaped — the session row stays so the UI can read status, but
+ * the input pointer must not be handed out to writers (it would push into a
+ * dead queue with no consumer).
+ */
+function clearSessionInput(sessionId: string): void {
+  const session = activeSessions.get(sessionId);
+  if (session && session.input) {
+    log.debug(`Clearing stale input reference for session ${sessionId}`);
+    session.input = undefined;
+  }
+}
+
+/**
  * Gets all active session IDs
  */
 function getAllSessions(): string[] {
@@ -247,6 +262,7 @@ export {
   setSessionSummary,
   getSessionPermissionPolicy,
   getSessionInput,
+  clearSessionInput,
   getAllSessions,
   isClaudeSDKSessionActive,
   isSessionAborted,

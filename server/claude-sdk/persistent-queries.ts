@@ -3,6 +3,7 @@
  * Based on claude-code-acp-local-repo implementation
  */
 
+import { clearSessionInput } from '@server/claude-sdk/session-management';
 import { createLogger } from '@server/utils/logger';
 
 import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
@@ -20,6 +21,12 @@ export interface PersistentQueryWrapper {
   lastUsed: number;
   isActive: boolean;
   messageHandler: unknown | null;
+  /**
+   * The app session id this wrapper is bound to (when known). Stored on the
+   * wrapper so reap paths can clear `activeSessions[sid].input` without
+   * needing the caller to thread the sid through every code path.
+   */
+  appSessionId?: string;
 }
 
 export interface PersistentQueryStats {
@@ -54,7 +61,8 @@ function createPersistentQuery(
   sessionKey: string,
   queryInstance: Query,
   input: Pushable<SDKUserMessage>,
-  sdkOptions: SDKOptions
+  sdkOptions: SDKOptions,
+  appSessionId?: string
 ): PersistentQueryWrapper {
   const wrapper: PersistentQueryWrapper = {
     query: queryInstance,
@@ -64,6 +72,7 @@ function createPersistentQuery(
     lastUsed: Date.now(),
     isActive: true,
     messageHandler: null, // Will be set by the message processing loop
+    appSessionId,
   };
 
   persistentQueries.set(sessionKey, wrapper);
@@ -118,12 +127,19 @@ function resumeQueryTimeout(sessionKey: string): void {
  * Used when a new session's real session ID arrives and the query needs
  * to be moved from the temporary key (e.g. {cwd}-new-{timestamp}) to
  * the real key ({cwd}-{sessionId}).
+ *
+ * If `newAppSessionId` is provided, the wrapper's stored appSessionId is
+ * updated so subsequent reap paths can clear the right activeSessions entry.
  */
-function renamePersistentQuery(oldKey: string, newKey: string): void {
+function renamePersistentQuery(oldKey: string, newKey: string, newAppSessionId?: string): void {
   const wrapper = persistentQueries.get(oldKey);
   if (!wrapper) {
     log.debug(`renamePersistentQuery: no entry found for old key ${oldKey}`);
     return;
+  }
+
+  if (newAppSessionId) {
+    wrapper.appSessionId = newAppSessionId;
   }
 
   // Move the wrapper to the new key
@@ -141,10 +157,17 @@ function renamePersistentQuery(oldKey: string, newKey: string): void {
 }
 
 /**
- * Closes a persistent Query instance
+ * Closes a persistent Query instance.
+ *
+ * Also clears `activeSessions[appSessionId].input` so a sibling Generator's
+ * orchestrator.sendMessage() cannot push into a dead Pushable after this
+ * query is reaped. The appSessionId is read from the wrapper (set by
+ * createPersistentQuery / renamePersistentQuery); pass `sessionId` to
+ * override when the caller already knows it.
  */
-async function closePersistentQuery(sessionKey: string): Promise<void> {
+async function closePersistentQuery(sessionKey: string, sessionId?: string): Promise<void> {
   const wrapper = persistentQueries.get(sessionKey);
+  const appSessionId = sessionId ?? wrapper?.appSessionId;
 
   if (wrapper) {
     log.info(`Closing persistent Query for session: ${sessionKey}`);
@@ -162,6 +185,13 @@ async function closePersistentQuery(sessionKey: string): Promise<void> {
   if (queryTimeouts.has(sessionKey)) {
     clearTimeout(queryTimeouts.get(sessionKey)!);
     queryTimeouts.delete(sessionKey);
+  }
+
+  // Drop the activeSessions input pointer for this session — otherwise
+  // cross-session writers (e.g. PGE Planner notification via send_msg)
+  // would push into the now-dead Pushable and deadlock.
+  if (appSessionId) {
+    clearSessionInput(appSessionId);
   }
 }
 

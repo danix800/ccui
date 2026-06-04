@@ -13,6 +13,7 @@ import {
   updateSessionStatus,
   scheduleSessionRemoval,
   isSessionAborted,
+  clearSessionInput,
 } from '@server/claude-sdk/session-management';
 import { registerActiveAgent, deregisterSession } from '@server/claude-sdk/sidechain-poller';
 import {
@@ -826,7 +827,7 @@ export async function runPersistentMessageLoop({
     if (tempSessionKey && result.capturedSessionId && !capturedSessionId) {
       const realSessionKey = `${options.cwd || 'global'}-${result.capturedSessionId}`;
       log.debug(`Remapping persistent Query from ${tempSessionKey} to ${realSessionKey}`);
-      renamePersistentQuery(tempSessionKey, realSessionKey);
+      renamePersistentQuery(tempSessionKey, realSessionKey, result.capturedSessionId);
     }
 
     if (result.shouldBreak) {
@@ -865,6 +866,7 @@ export function handleQueryCompletion({
     // Mark session as completed but don't remove
     if (capturedSessionId) {
       updateSessionStatus(capturedSessionId, 'completed');
+      clearSessionInput(capturedSessionId);
       notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
       autoExtractSessionKnowledge(capturedSessionId, options.cwd);
     }
@@ -901,6 +903,7 @@ export function handleQueryError({
     // Mark session as failed but don't remove
     if (capturedSessionId) {
       updateSessionStatus(capturedSessionId, 'failed');
+      clearSessionInput(capturedSessionId);
       notifySessionError(capturedSessionId, options.cwd || process.cwd());
     }
   } else {
