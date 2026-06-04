@@ -28,6 +28,19 @@ export interface TaskExtractorConfig {
   max_sessions_per_tick: number; // default 20, hard cap 100
 }
 
+/**
+ * S4 Stuck Signals — six thresholds, read every detector tick.
+ * Read-time clamping protects against out-of-range DB or env values.
+ */
+export interface StuckSignalsConfig {
+  idle_minutes: number;
+  retry_loop_k: number;
+  retry_loop_window_minutes: number;
+  timeout_minutes: number;
+  error_storm_count: number;
+  error_storm_window_minutes: number;
+}
+
 export interface ConfigItemDef {
   key: string;
   envVar: string | null;
@@ -138,6 +151,63 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
     defaultValue: 20,
     minBound: 1,
     maxBound: 100,
+    step: 1,
+    isBoolean: false,
+  },
+  // ---------------------------------------------------------------------------
+  // S4 — Stuck Signals (always on; thresholds tunable)
+  // ---------------------------------------------------------------------------
+  {
+    key: 'stuck_signals.idle_minutes',
+    envVar: 'STUCK_SIGNALS_IDLE_MINUTES',
+    defaultValue: 30,
+    minBound: 1,
+    maxBound: 240,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'stuck_signals.retry_loop_k',
+    envVar: 'STUCK_SIGNALS_RETRY_LOOP_K',
+    defaultValue: 3,
+    minBound: 2,
+    maxBound: 20,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'stuck_signals.retry_loop_window_minutes',
+    envVar: 'STUCK_SIGNALS_RETRY_LOOP_WINDOW_MINUTES',
+    defaultValue: 30,
+    minBound: 5,
+    maxBound: 240,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'stuck_signals.timeout_minutes',
+    envVar: 'STUCK_SIGNALS_TIMEOUT_MINUTES',
+    defaultValue: 20,
+    minBound: 1,
+    maxBound: 240,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'stuck_signals.error_storm_count',
+    envVar: 'STUCK_SIGNALS_ERROR_STORM_COUNT',
+    defaultValue: 5,
+    minBound: 2,
+    maxBound: 50,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'stuck_signals.error_storm_window_minutes',
+    envVar: 'STUCK_SIGNALS_ERROR_STORM_WINDOW_MINUTES',
+    defaultValue: 10,
+    minBound: 1,
+    maxBound: 120,
     step: 1,
     isBoolean: false,
   },
@@ -333,4 +403,43 @@ export function resetAllConfig(): void {
   knowledgeDb.deleteConfigKeys(keys);
   invalidateConfigCache();
   log.info('Knowledge config reset to defaults', { keys });
+}
+
+/**
+ * S4 Stuck Signals — read 6 thresholds with hard-cap clamping. Not cached;
+ * called once per 1-min detector tick. DB row > env var > in-code default.
+ */
+export function getStuckSignalsConfig(): StuckSignalsConfig {
+  const defs = {
+    idle_minutes: CONFIG_MAP.get('stuck_signals.idle_minutes')!,
+    retry_loop_k: CONFIG_MAP.get('stuck_signals.retry_loop_k')!,
+    retry_loop_window_minutes: CONFIG_MAP.get('stuck_signals.retry_loop_window_minutes')!,
+    timeout_minutes: CONFIG_MAP.get('stuck_signals.timeout_minutes')!,
+    error_storm_count: CONFIG_MAP.get('stuck_signals.error_storm_count')!,
+    error_storm_window_minutes: CONFIG_MAP.get('stuck_signals.error_storm_window_minutes')!,
+  };
+
+  const clamp = (value: number, def: ConfigItemDef): number => {
+    if (value < def.minBound) return def.minBound;
+    if (value > def.maxBound) return def.maxBound;
+    return value;
+  };
+
+  const cfg: StuckSignalsConfig = {
+    idle_minutes: clamp(readValue(defs.idle_minutes), defs.idle_minutes),
+    retry_loop_k: clamp(readValue(defs.retry_loop_k), defs.retry_loop_k),
+    retry_loop_window_minutes: clamp(
+      readValue(defs.retry_loop_window_minutes),
+      defs.retry_loop_window_minutes
+    ),
+    timeout_minutes: clamp(readValue(defs.timeout_minutes), defs.timeout_minutes),
+    error_storm_count: clamp(readValue(defs.error_storm_count), defs.error_storm_count),
+    error_storm_window_minutes: clamp(
+      readValue(defs.error_storm_window_minutes),
+      defs.error_storm_window_minutes
+    ),
+  };
+
+  log.debug('Stuck signals config loaded', { cfg });
+  return cfg;
 }
