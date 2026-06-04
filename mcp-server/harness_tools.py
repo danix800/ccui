@@ -1828,9 +1828,27 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
 
         stash_label = f"safe-commit-{resolved_session[:8] if resolved_session else 'anon'}"
         stash_created = False
+        our_stash_sha: Optional[str] = None
+
+        def _list_stash_shas() -> list[str]:
+            r = _run_git(["stash", "list", "--format=%H"])
+            if r.returncode != 0:
+                return []
+            return [line.strip() for line in r.stdout.splitlines() if line.strip()]
 
         # 2. Stash "others" with explicit paths so our commit can't pick them up.
         if others:
+            # Snapshot the stash list BEFORE pushing so we can detect whether
+            # our push actually created a new entry. `git stash push -- <paths>`
+            # exits 0 even when nothing was stashed ("No local changes to
+            # save"); we must NOT subsequently pop whatever happens to sit at
+            # stash@{0}, because the stash list is REPO-WIDE and may contain
+            # foreign entries from other worktrees / unrelated branches.
+            # (2026-06-04 incident: a 3-day-old stash from feature/v2-release-blockers
+            # was applied onto an active sub-worktree, leaving conflict markers
+            # in the Generator's source files.)
+            before_shas = set(_list_stash_shas())
+
             stash_args = [
                 "stash",
                 "push",
@@ -1846,7 +1864,27 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
                     f"Error: failed to stash other files before commit: {err}. "
                     "No commit attempted."
                 )
-            stash_created = True
+
+            after_shas = _list_stash_shas()
+            new_shas = [s for s in after_shas if s not in before_shas]
+            if new_shas:
+                # Newest stash is at index 0 of the stash list. If multiple new
+                # SHAs appeared (would require another process pushing a stash
+                # to this same repo in the tiny window between before_shas and
+                # after_shas), prefer the one whose label matches ours.
+                our_stash_sha = new_shas[0]
+                if len(new_shas) > 1:
+                    list_with_msg = _run_git(["stash", "list", "--format=%H %gs"])
+                    if list_with_msg.returncode == 0:
+                        for line in list_with_msg.stdout.splitlines():
+                            parts = line.split(" ", 1)
+                            if len(parts) == 2 and stash_label in parts[1]:
+                                our_stash_sha = parts[0]
+                                break
+                stash_created = True
+            # else: push exited 0 but created no stash entry (paths became
+            # clean between snapshot and push). Do NOT pop — there is nothing
+            # of ours to restore, and popping would eat a foreign stash.
 
         # 3. Add + commit our explicit files.
         commit_sha: Optional[str] = None
@@ -1871,15 +1909,42 @@ def get_tools(claude_code_ui_url: str, get_headers, log) -> dict:
         except Exception as e:
             commit_error = f"unexpected error during commit: {e}"
 
-        # 4. Always try to restore the stash if we created one.
+        # 4. Always try to restore OUR stash if we created one. Target by SHA
+        #    via `apply <ref>` + `drop <ref>` so a concurrent stash push from
+        #    a sibling worktree cannot trick us into popping THEIR stash.
         pop_status = "no stash"
-        if stash_created:
-            pop_result = _run_git(["stash", "pop"])
-            if pop_result.returncode != 0:
-                pop_err = pop_result.stderr.strip() or pop_result.stdout.strip()
-                pop_status = f"pop FAILED ({pop_err})"
+        if stash_created and our_stash_sha:
+            list_with_ref = _run_git(["stash", "list", "--format=%H %gd"])
+            target_ref: Optional[str] = None
+            if list_with_ref.returncode == 0:
+                for line in list_with_ref.stdout.splitlines():
+                    parts = line.split(" ", 1)
+                    if len(parts) == 2 and parts[0] == our_stash_sha:
+                        target_ref = parts[1].strip()
+                        break
+            if not target_ref:
+                pop_status = (
+                    f"ERROR: our stash {our_stash_sha[:12]} vanished from "
+                    f"the stash list before pop — left in place"
+                )
             else:
-                pop_status = "popped OK"
+                apply_result = _run_git(["stash", "apply", target_ref])
+                if apply_result.returncode != 0:
+                    apply_err = apply_result.stderr.strip() or apply_result.stdout.strip()
+                    pop_status = (
+                        f"apply {target_ref} FAILED ({apply_err}); stash retained, "
+                        f"drop manually after resolving conflicts"
+                    )
+                else:
+                    drop_result = _run_git(["stash", "drop", target_ref])
+                    if drop_result.returncode != 0:
+                        drop_err = drop_result.stderr.strip() or drop_result.stdout.strip()
+                        pop_status = (
+                            f"popped OK from {target_ref} but drop failed "
+                            f"({drop_err}); drop manually"
+                        )
+                    else:
+                        pop_status = f"popped OK ({target_ref})"
 
         if commit_error:
             return (
