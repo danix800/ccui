@@ -20,6 +20,7 @@ import { queryCodex } from '@server/openai-codex';
 import { runOpencode } from '@server/opencode-cli';
 import knowledgeRepo from '@server/repositories/knowledge';
 import appSessionService from '@server/services/app-session-service';
+import { emitSessionCreated } from '@server/services/session-events';
 import { buildKnowledgeInjectionForMessage } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
 import { OPENCODE_MODELS, CODEX_MODELS, CURSOR_MODELS } from '@shared/modelConstants';
@@ -186,6 +187,10 @@ export function createSessionOrchestrator(deps: SessionOrchestratorDeps): Sessio
         projectPath,
         provider: resolvedProvider,
       });
+
+      // S3 Event Bus — emit session_created right after the app session
+      // row is persisted. Best-effort: helper isolates Bus failures.
+      emitSessionCreated({ appSessionId, projectPath, model: model ?? null });
 
       const linkParent = parentSessionId || callerFromSessionId;
       if (linkParent && typeof linkParent === 'string' && linkParent.startsWith('app-')) {

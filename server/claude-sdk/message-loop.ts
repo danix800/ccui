@@ -29,6 +29,7 @@ import { autoExtractSessionTasks } from '@server/jobs/task-extraction';
 import { notifySessionCompleted, notifySessionError } from '@server/notifications/events';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { sessionEntryCache, cwdToProjectName } from '@server/services/session-entry-cache';
+import { emitSessionCompleted } from '@server/services/session-events';
 import { recordTodoWriteIfPresent } from '@server/services/todo-write-recorder';
 import { createLogger } from '@server/utils/logger';
 import { resolveModelPricing, calculateCost } from '@shared/pricing';
@@ -878,6 +879,12 @@ export function handleQueryCompletion({
       notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
       autoExtractSessionKnowledge(capturedSessionId, options.cwd);
       void autoExtractSessionTasks(capturedSessionId, options.cwd || process.cwd());
+      // S3 Event Bus — emit session_completed for persistent path.
+      emitSessionCompleted({
+        appSessionId: capturedSessionId,
+        projectPath: options.cwd ?? null,
+        model: options.model ?? null,
+      });
     }
   } else {
     // Mark session as completed and schedule delayed cleanup
@@ -887,6 +894,12 @@ export function handleQueryCompletion({
       notifySessionCompleted(capturedSessionId, options.cwd || process.cwd());
       autoExtractSessionKnowledge(capturedSessionId, options.cwd);
       void autoExtractSessionTasks(capturedSessionId, options.cwd || process.cwd());
+      // S3 Event Bus — emit session_completed for one-shot path.
+      emitSessionCompleted({
+        appSessionId: capturedSessionId,
+        projectPath: options.cwd ?? null,
+        model: options.model ?? null,
+      });
     }
   }
 }

@@ -39,6 +39,7 @@ import {
 import appSessionRepository from '@server/repositories/app-session';
 import knowledgeRepo from '@server/repositories/knowledge';
 import { getLatestLeafUuid, getCompactBoundaryTime } from '@server/services/session-entry-cache';
+import { emitSessionAborted } from '@server/services/session-events';
 import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
 import { createLogger } from '@server/utils/logger';
@@ -801,6 +802,15 @@ async function abortClaudeSDKSession(sessionId: string): Promise<boolean> {
     // Mark session as aborted BEFORE close to prevent the message loop
     // from sending any further messages to the frontend
     markSessionAborted(sessionId);
+
+    // S3 Event Bus — emit session_aborted right after the marker is set.
+    // sessionId here may be either an app session id or provider session id;
+    // we surface whatever we have. Best-effort helper isolates Bus failures.
+    emitSessionAborted({
+      appSessionId: sessionId,
+      projectPath: session.projectPath ?? null,
+      model: null,
+    });
 
     // Use query.close() to forcefully terminate the underlying process.
     // Unlike interrupt() which only sends a control message, close()
