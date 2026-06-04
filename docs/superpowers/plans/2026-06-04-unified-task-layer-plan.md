@@ -30,25 +30,23 @@ Exploration of the worktree turned up three places where the spec wording does n
 
 These research tasks resolve open design questions before any code is written. Each one writes a decision back into this plan file (replace the `<DECISION TBD>` placeholder in the affected task with the chosen approach + 1-2 sentence rationale).
 
-### Research Task R-1: Transport for TodoWrite upsert — WebSocket vs REST
+### Research Task R-1: Transport for TodoWrite upsert — Backend interception vs frontend POST ✅ DECIDED
 
-**Why this matters:** TodoWrite frames stream rapidly during a session. A naive REST POST per frame may produce 10-20 requests/sec under heavy use. WebSocket would piggyback on the existing session WS connection.
+**Decision (2026-06-04):** **Backend interception in `server/claude-sdk/message-loop.ts`.**
 
-- [ ] **Step 1: Grep existing WebSocket usage**
+**Rationale:**
 
-Run: search `src/utils/websocket` and `server/websocket*` to confirm if the frontend already has a session-scoped WS connection in scope when `ToolInputRenderers.tsx` runs. If yes, what API does it expose for sending arbitrary frames?
+- Headless / scheduler / pure-script-spawned sessions still produce TodoWrite frames in their JSONL stream but have no UI in the loop. Front-end POST would silently drop those — losing exactly the kind of "ad-hoc cross-session task" that the unified Task Layer is supposed to capture.
+- `message-loop.ts` is already the chokepoint where every Claude SDK stream message is appended to JSONL (see `sessionEntryCache.appendFromStream` call ~line 621) AND where response metrics are recorded (`responseMetricsDb.record` ~line 272). Adding one more side-effect there mirrors an existing pattern.
+- Zero new HTTP surface, zero new client plumbing.
 
-- [ ] **Step 2: Estimate frame rate**
+**Considerations baked into Tasks 1.4 + 1.5:**
 
-Open a real session, set `localStorage.setItem('ccui-log-level', 'debug')`, trigger TodoWrite-heavy work, and count frames/sec in DevTools network panel.
+- Partial streaming frames may arrive with `status` missing — reuse the same tolerance pattern as commit `e25b67bd` (default to `'pending'`).
+- Upsert errors MUST NOT break the message-loop — wrap in try/catch + `log.warn`, then continue.
+- `session_id` and `project_path` are already in scope in `message-loop.ts` as `options.appSessionId` and `options.cwd` respectively.
 
-- [ ] **Step 3: Make the call**
-
-If WS is already plumbed AND average rate > 2 frames/sec under realistic load → **WebSocket**. Otherwise → **REST POST** (simpler, no new plumbing, frame coalescing on server side via the sha1 stable-id trick already handles dupes).
-
-Default if uncertain: **REST POST** (the spec's payload shape already assumes REST; flip to WS only with evidence).
-
-Record decision in Task 1.3 below where `<TRANSPORT-DECISION>` appears.
+**Implication for Task 1.3 (REST route):** still implementable, but **deferred** — see Task 1.3 header. Not blocking S0 acceptance.
 
 ### Research Task R-2: Unified Task Service — pure TS service vs SQL VIEW
 
@@ -354,15 +352,21 @@ git add server/database/session-tasks.ts server/__tests__/regressions/session-ta
 git commit -m "feat(db): session-tasks repository with stable-id upsert (S0)"
 ```
 
-## Task 1.3: REST route `POST /api/internal/session-tasks/upsert`
+## Task 1.3: REST route `POST /api/internal/session-tasks/upsert` — ⚠️ DEFERRED (post-S0)
 
-**Files:**
+> **Status:** Deferred out of S0 scope per R-1 decision. The backend interception in Task 1.4 covers the live write path. This REST endpoint is **only** valuable as (a) a manual debug entry-point (curl in dev shell) and (b) a future 3rd-party SDK hook (e.g. external orchestrators writing tasks directly into CCUI without going through Claude).
+>
+> **Do NOT implement during the S0 sprint.** Skip straight to Task 1.4. Revisit this task only if a concrete consumer materializes.
+>
+> The original spec/implementation outline is preserved below for the deferred follow-up.
+
+**Files (deferred):**
 
 - Create: `server/routes/internal/session-tasks.ts`
 - Modify: `server/routes/internal/index.ts` (mount the new router)
 - Test: `server/__tests__/regressions/session-tasks-route.test.ts`
 
-**Transport decision (from R-1):** `<TRANSPORT-DECISION>` — fill in after R-1. If WebSocket, swap this task for a WS-handler task that calls `sessionTasksDb.upsertFrame` directly; route below assumes REST.
+**Transport decision (from R-1):** Backend interception is the live path; this REST route is deferred and only needed for manual debug / 3rd-party SDK use cases.
 
 - [ ] **Step 1: Write the failing route test**
 
@@ -437,96 +441,422 @@ git add server/routes/internal/session-tasks.ts server/routes/internal/index.ts 
 git commit -m "feat(api): POST /api/internal/session-tasks/upsert (S0)"
 ```
 
-## Task 1.4: Wire frontend frame handler to POST upsert
+## Task 1.4: Backend message-loop interception + DAO upsert
 
 **Files:**
 
-- Modify: `src/components/ToolInputRenderers.tsx` (the `renderTodoWriteInput` function — the actual frame entry, NOT `TodoList.tsx` which is presentational)
-- Create: `src/hooks/useSessionTaskUpsert.ts` (small client hook to encapsulate the POST + frame_id generation + degraded-mode logic)
+- Create: `server/services/todo-write-recorder.ts` — small pure helper: parse a Claude SDK frame, detect `tool_use` with `name === 'TodoWrite'`, normalize `input.todos`, hand off to `sessionTasksDb.upsertFrame`. Keeps the hook surface in `message-loop.ts` to a single function call.
+- Modify: `server/claude-sdk/message-loop.ts` — insert one call right after the existing `sessionEntryCache.appendFromStream({...})` block (currently lines ~621-629).
+- Test: `server/__tests__/services/todo-write-recorder.test.ts` (unit) — covers parse / normalize / no-op branches without booting the real loop.
 
-- [ ] **Step 1: Create the hook**
+### Why this location
+
+`message-loop.ts` is the single chokepoint where:
+
+1. Every Claude SDK stream message passes through (assistant / user / tool_use / tool_result frames alike).
+2. The frame has already been validated and is about to be persisted to JSONL via `sessionEntryCache.appendFromStream`.
+3. `options.appSessionId` (the persistent session_id) and `options.cwd` (the project path) are already in lexical scope (the appendFromStream call literally uses both).
+4. `responseMetricsDb.record` already runs as a sibling side-effect (~line 272), so adding one more best-effort write follows the established pattern.
+
+Calling order: append to JSONL **first**, then attempt upsert. If upsert throws, the JSONL is already safe.
+
+### Context safety
+
+- `options.appSessionId` is the stable session id (string). Always present in this code path.
+- `options.cwd` is the absolute project path passed by the WS/HTTP caller. Already used by the surrounding code as `project_path` synonym; pass through verbatim.
+- If either is missing (defensive), the recorder no-ops and emits a `log.warn`. Never throws.
+
+- [ ] **Step 1: Write the failing unit test for the recorder helper**
+
+Create `server/__tests__/services/todo-write-recorder.test.ts`:
 
 ```typescript
-// src/hooks/useSessionTaskUpsert.ts
-import { useCallback, useRef } from 'react';
-import { createLogger } from '@/utils/logger';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { recordTodoWriteIfPresent } from '@server/services/todo-write-recorder';
+import { sessionTasksDb } from '@server/database/session-tasks';
 
-const log = createLogger('useSessionTaskUpsert');
+vi.mock('@server/database/session-tasks', () => ({
+  sessionTasksDb: { upsertFrame: vi.fn() },
+}));
 
-interface FrameItem {
-  ordinal: number;
-  content: string;
-  active_form?: string;
-  status: 'pending' | 'in_progress' | 'completed';
-}
-
-export function useSessionTaskUpsert(session_id: string, project_path: string) {
-  // dedupe identical frames: hash of last payload
-  const lastHash = useRef<string>('');
-
-  return useCallback(
-    async (items: FrameItem[]) => {
-      if (!session_id || !project_path || items.length === 0) return;
-      const hash = JSON.stringify(items.map((i) => [i.ordinal, i.content, i.status]));
-      if (hash === lastHash.current) return;
-      lastHash.current = hash;
-      const frame_id = crypto.randomUUID();
-      try {
-        await fetch('/api/internal/session-tasks/upsert', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ session_id, project_path, frame_id, items }),
-        });
-      } catch (err) {
-        // degraded mode — UI continues to work even if persistence fails
-        log.warn('upsert failed (degraded mode)', { err, session_id });
-      }
+function mkToolUseFrame(name: string, input: unknown, id = 'tu_1') {
+  return {
+    type: 'assistant',
+    message: {
+      role: 'assistant',
+      content: [{ type: 'tool_use', id, name, input }],
     },
-    [session_id, project_path]
-  );
+  };
 }
+
+describe('recordTodoWriteIfPresent', () => {
+  beforeEach(() => vi.mocked(sessionTasksDb.upsertFrame).mockReset());
+
+  it('forwards TodoWrite frames to upsertFrame', () => {
+    recordTodoWriteIfPresent(
+      mkToolUseFrame('TodoWrite', {
+        todos: [
+          { content: 'a', status: 'pending', activeForm: 'doing a' },
+          { content: 'b', status: 'in_progress', activeForm: 'doing b' },
+        ],
+      }),
+      'sess-1',
+      '/proj/x'
+    );
+    expect(sessionTasksDb.upsertFrame).toHaveBeenCalledOnce();
+    const arg = vi.mocked(sessionTasksDb.upsertFrame).mock.calls[0][0];
+    expect(arg.session_id).toBe('sess-1');
+    expect(arg.project_path).toBe('/proj/x');
+    expect(arg.items).toHaveLength(2);
+    expect(arg.items[0].ordinal).toBe(0);
+    expect(arg.items[1].ordinal).toBe(1);
+    // frame_id is derived from the tool_use id for idempotency
+    expect(arg.frame_id).toBe('tu_1');
+  });
+
+  it('tolerates partial frames missing status (defaults to pending)', () => {
+    recordTodoWriteIfPresent(
+      mkToolUseFrame('TodoWrite', {
+        todos: [{ content: 'partial', activeForm: 'doing partial' }], // no status
+      }),
+      'sess-1',
+      '/proj/x'
+    );
+    const arg = vi.mocked(sessionTasksDb.upsertFrame).mock.calls[0][0];
+    expect(arg.items[0].status).toBe('pending');
+  });
+
+  it('ignores non-TodoWrite tool_use frames', () => {
+    recordTodoWriteIfPresent(mkToolUseFrame('Bash', { command: 'ls' }), 's', '/p');
+    expect(sessionTasksDb.upsertFrame).not.toHaveBeenCalled();
+  });
+
+  it('ignores user / system / text-only assistant frames', () => {
+    recordTodoWriteIfPresent({ type: 'user', message: { role: 'user', content: 'hi' } }, 's', '/p');
+    recordTodoWriteIfPresent(
+      {
+        type: 'assistant',
+        message: { role: 'assistant', content: [{ type: 'text', text: 'hi' }] },
+      },
+      's',
+      '/p'
+    );
+    expect(sessionTasksDb.upsertFrame).not.toHaveBeenCalled();
+  });
+
+  it('swallows malformed input.todos shape without throwing', () => {
+    expect(() =>
+      recordTodoWriteIfPresent(mkToolUseFrame('TodoWrite', { not_todos: 'wat' }), 's', '/p')
+    ).not.toThrow();
+    expect(sessionTasksDb.upsertFrame).not.toHaveBeenCalled();
+  });
+
+  it('no-ops when session_id or project_path is missing', () => {
+    recordTodoWriteIfPresent(
+      mkToolUseFrame('TodoWrite', { todos: [{ content: 'x', status: 'pending', activeForm: '' }] }),
+      '',
+      '/p'
+    );
+    recordTodoWriteIfPresent(
+      mkToolUseFrame('TodoWrite', { todos: [{ content: 'x', status: 'pending', activeForm: '' }] }),
+      's',
+      ''
+    );
+    expect(sessionTasksDb.upsertFrame).not.toHaveBeenCalled();
+  });
+
+  it('catches DAO throws and never re-throws (best-effort)', () => {
+    vi.mocked(sessionTasksDb.upsertFrame).mockImplementationOnce(() => {
+      throw new Error('db gone');
+    });
+    expect(() =>
+      recordTodoWriteIfPresent(
+        mkToolUseFrame('TodoWrite', {
+          todos: [{ content: 'x', status: 'pending', activeForm: '' }],
+        }),
+        's',
+        '/p'
+      )
+    ).not.toThrow();
+  });
+});
 ```
 
-- [ ] **Step 2: Call the hook from `renderTodoWriteInput` in `ToolInputRenderers.tsx`**
-
-Open `src/components/ToolInputRenderers.tsx`, locate `renderTodoWriteInput` (around the top of the file based on exploration), and add the hook call. Note: if the renderer is a function (not a component), you may need to either (a) convert it to a small component wrapping `<TodoList>` so hooks can be used, or (b) thread `session_id`/`project_path` from the calling component and POST eagerly there.
-
-Implementation guidance: prefer (a) — make a `<TodoWriteFrame items={...} sessionId=... projectPath=... />` component that internally uses the hook, then renders `<TodoList>`. Replace the JSX returned by `renderTodoWriteInput` with this wrapper. Verify the parent `MessageComponent.tsx` already has `session_id`/`project_path` in scope.
-
-- [ ] **Step 3: Manual smoke**
-
-Restart dev server. Open a session in the browser. Trigger a TodoWrite (ask Claude to use TodoWrite). Check `sqlite3 server/database/auth.db "SELECT * FROM session_tasks ORDER BY updated_at DESC LIMIT 5;"`.
-
-Expected: new rows appear with `source='todowrite'`.
-
-- [ ] **Step 4: Verify `npm run check` passes (lint forbids raw `console.*`)**
-
-Run: `npm run check`
-Expected: PASS.
-
-- [ ] **Step 5: Commit**
+- [ ] **Step 2: Run, expect FAIL**
 
 ```bash
-git add src/components/ToolInputRenderers.tsx src/hooks/useSessionTaskUpsert.ts
-git commit -m "feat(ui): persist TodoWrite frames to session_tasks (S0)"
+npx vitest run server/__tests__/services/todo-write-recorder.test.ts
 ```
 
-## Task 1.5: Phase 1 end-to-end regression test
+Expected: FAIL — module `@server/services/todo-write-recorder` not found.
+
+- [ ] **Step 3: Implement the recorder helper**
+
+```typescript
+// server/services/todo-write-recorder.ts
+import { sessionTasksDb } from '@server/database/session-tasks';
+import { createLogger } from '@server/utils/logger';
+
+const log = createLogger(import.meta.url);
+
+interface ToolUseBlock {
+  type: string;
+  id?: string;
+  name?: string;
+  input?: { todos?: unknown };
+}
+
+interface AssistantLikeFrame {
+  type?: string;
+  message?: { content?: ToolUseBlock[] };
+}
+
+interface IncomingTodo {
+  content?: string;
+  status?: 'pending' | 'in_progress' | 'completed';
+  activeForm?: string;
+}
+
+function normalizeStatus(s: unknown): 'pending' | 'in_progress' | 'completed' {
+  // Mirror commit e25b67bd: partial streaming frames may arrive without status.
+  if (s === 'in_progress' || s === 'completed' || s === 'pending') return s;
+  return 'pending';
+}
+
+/**
+ * If the frame is an `assistant` message containing a `tool_use` block named
+ * `TodoWrite`, forward its todos to `sessionTasksDb.upsertFrame`.
+ *
+ * Best-effort: never throws. Errors are logged at warn level and swallowed so
+ * the message-loop continues to deliver the frame to the client.
+ */
+export function recordTodoWriteIfPresent(
+  frame: unknown,
+  sessionId: string,
+  projectPath: string
+): void {
+  if (!sessionId || !projectPath) {
+    log.warn('recordTodoWriteIfPresent: missing session_id or project_path', {
+      sessionId,
+      projectPath,
+    });
+    return;
+  }
+  const f = frame as AssistantLikeFrame;
+  if (f?.type !== 'assistant') return;
+  const blocks = f.message?.content;
+  if (!Array.isArray(blocks)) return;
+
+  for (const block of blocks) {
+    if (block?.type !== 'tool_use' || block.name !== 'TodoWrite') continue;
+    const todos = block.input?.todos;
+    if (!Array.isArray(todos)) {
+      log.debug('TodoWrite frame had non-array todos; skipping', { sessionId });
+      continue;
+    }
+    const items = (todos as IncomingTodo[]).map((t, idx) => ({
+      ordinal: idx,
+      content: typeof t.content === 'string' ? t.content : '',
+      active_form: typeof t.activeForm === 'string' ? t.activeForm : undefined,
+      status: normalizeStatus(t.status),
+    }));
+    try {
+      sessionTasksDb.upsertFrame({
+        session_id: sessionId,
+        project_path: projectPath,
+        frame_id: block.id ?? `tu_${Date.now()}`, // tool_use id is stable per frame
+        items,
+      });
+    } catch (err) {
+      // CRITICAL: never let DB failures break the message-loop.
+      log.warn('upsertFrame failed (continuing message-loop)', {
+        err,
+        sessionId,
+        frame_id: block.id,
+      });
+    }
+  }
+}
+```
+
+- [ ] **Step 4: Run unit tests, expect PASS**
+
+```bash
+npx vitest run server/__tests__/services/todo-write-recorder.test.ts
+```
+
+- [ ] **Step 5: Wire into `server/claude-sdk/message-loop.ts`**
+
+Read the file's import block first (around line 1-50) to match style. Add:
+
+```typescript
+import { recordTodoWriteIfPresent } from '@server/services/todo-write-recorder';
+```
+
+Then immediately AFTER the `sessionEntryCache.appendFromStream({...})` call (currently lines ~621-629 — locate by searching for `appendFromStream`), insert:
+
+```typescript
+// S0: capture TodoWrite items into session_tasks (best-effort, never blocks stream).
+if (currentSessionId && options.cwd) {
+  recordTodoWriteIfPresent(msg, options.appSessionId, options.cwd);
+}
+```
+
+Note: `options.appSessionId` is the persistent app-session id (the `session_tasks.session_id` column); `currentSessionId` is the Claude-SDK turn-scoped id, which is the same as `options.appSessionId` for most cases but the guard above keeps the same shape as the surrounding `appendFromStream` block.
+
+- [ ] **Step 6: Run typecheck + targeted vitest**
+
+```bash
+npm run typecheck
+npx vitest run server/__tests__/services/todo-write-recorder.test.ts
+```
+
+Both PASS expected.
+
+- [ ] **Step 7: Commit**
+
+```bash
+git add server/services/todo-write-recorder.ts \
+        server/claude-sdk/message-loop.ts \
+        server/__tests__/services/todo-write-recorder.test.ts
+git commit -m "feat(tasks): persist TodoWrite via message-loop interception (S0)"
+```
+
+## Task 1.5: Phase 1 end-to-end regression test (message-loop interception path)
 
 **Files:**
 
-- Test: `server/__tests__/regressions/session-tasks-e2e-s0.test.ts`
+- Test: `server/__tests__/regressions/session-tasks-message-loop-s0.test.ts`
 
-- [ ] **Step 1: Write the e2e test**
+**Scope (per R-1 decision):** This test guards the **live write path** — TodoWrite frames flowing through `server/claude-sdk/message-loop.ts`. The deferred REST route (Task 1.3) is **not** under test in S0.
 
-Boot the test app, POST 3 frames (initial, mutation, deletion) via supertest, then assert that `GET /api/internal/session-tasks/upsert` produces the expected state and that restarting the in-test DB connection still reads the rows back.
+The three regression scenarios this test must cover (locked-in from the S0 architecture switch):
 
-- [ ] **Step 2: Run, commit**
+1. **Happy path** — feeding a complete assistant `tool_use` frame with `name === 'TodoWrite'` into `recordTodoWriteIfPresent` causes the expected `session_tasks` rows to appear (state + ordering + status).
+2. **Error isolation** — if the DAO (`sessionTasksDb.upsertFrame`) throws, `recordTodoWriteIfPresent` swallows the error (no rethrow) so that the surrounding message-loop iteration is never aborted. A `log.warn` must be emitted.
+3. **Idempotency** — invoking `recordTodoWriteIfPresent` twice with the **same `frame_id` (`block.id`)** and the same items produces exactly the same DB state (no duplicate rows, no `created_at`/`completed_at` flapping).
+
+- [ ] **Step 1: Write the regression test**
+
+```typescript
+// server/__tests__/regressions/session-tasks-message-loop-s0.test.ts
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import Database from 'better-sqlite3';
+import { recordTodoWriteIfPresent } from '@server/services/todo-write-recorder';
+import { sessionTasksDb, __setDbForTests } from '@server/database/session-tasks';
+import { runMigrations } from '@server/database/migrate';
+
+const SESSION_ID = 'sess-s0-regression';
+const PROJECT_PATH = '/tmp/ccui-s0-regression';
+
+function makeTodoWriteFrame(
+  blockId: string,
+  todos: Array<{ content: string; status: string; activeForm?: string }>
+) {
+  return {
+    type: 'assistant',
+    message: {
+      content: [{ type: 'tool_use', id: blockId, name: 'TodoWrite', input: { todos } }],
+    },
+  };
+}
+
+describe('S0 regression: TodoWrite via message-loop interception', () => {
+  let db: Database.Database;
+
+  beforeEach(() => {
+    db = new Database(':memory:');
+    runMigrations(db); // applies init.sql incl. session_tasks
+    __setDbForTests(db); // DAO singleton points at in-memory db
+  });
+
+  afterEach(() => {
+    db.close();
+    vi.restoreAllMocks();
+  });
+
+  it('happy path: complete TodoWrite frame produces session_tasks rows', () => {
+    const frame = makeTodoWriteFrame('tu_001', [
+      { content: 'Write spec', status: 'completed', activeForm: 'Writing spec' },
+      { content: 'Write plan', status: 'in_progress', activeForm: 'Writing plan' },
+      { content: 'Ship S0', status: 'pending', activeForm: 'Shipping S0' },
+    ]);
+
+    recordTodoWriteIfPresent(frame, SESSION_ID, PROJECT_PATH);
+
+    const rows = sessionTasksDb.listBySession(SESSION_ID);
+    expect(rows).toHaveLength(3);
+    expect(rows.map((r) => r.status)).toEqual(['completed', 'in_progress', 'pending']);
+    expect(rows.map((r) => r.ordinal)).toEqual([0, 1, 2]);
+    expect(rows.every((r) => r.source === 'todowrite')).toBe(true);
+    expect(rows.every((r) => r.project_path === PROJECT_PATH)).toBe(true);
+  });
+
+  it('error isolation: DAO throw does not abort recordTodoWriteIfPresent', () => {
+    const spy = vi.spyOn(sessionTasksDb, 'upsertFrame').mockImplementation(() => {
+      throw new Error('simulated DAO failure');
+    });
+
+    const frame = makeTodoWriteFrame('tu_err', [
+      { content: 'Boom', status: 'pending', activeForm: 'Booming' },
+    ]);
+
+    // Must NOT throw — message-loop must be allowed to continue.
+    expect(() => recordTodoWriteIfPresent(frame, SESSION_ID, PROJECT_PATH)).not.toThrow();
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('idempotency: replaying the same frame_id leaves DB unchanged', () => {
+    const frame = makeTodoWriteFrame('tu_idem', [
+      { content: 'A', status: 'pending', activeForm: 'Doing A' },
+      { content: 'B', status: 'in_progress', activeForm: 'Doing B' },
+    ]);
+
+    recordTodoWriteIfPresent(frame, SESSION_ID, PROJECT_PATH);
+    const firstSnapshot = sessionTasksDb.listBySession(SESSION_ID).map((r) => ({
+      id: r.id,
+      status: r.status,
+      ordinal: r.ordinal,
+      created_at: r.created_at,
+    }));
+
+    recordTodoWriteIfPresent(frame, SESSION_ID, PROJECT_PATH); // replay
+
+    const secondSnapshot = sessionTasksDb.listBySession(SESSION_ID).map((r) => ({
+      id: r.id,
+      status: r.status,
+      ordinal: r.ordinal,
+      created_at: r.created_at,
+    }));
+
+    expect(secondSnapshot).toEqual(firstSnapshot);
+    // No duplicates introduced.
+    expect(secondSnapshot).toHaveLength(2);
+  });
+});
+```
+
+- [ ] **Step 2: Run the regression test**
+
+Run: `npx vitest run server/__tests__/regressions/session-tasks-message-loop-s0.test.ts`
+Expected: 3 passing — happy path, error isolation, idempotency.
+
+- [ ] **Step 3: Manual smoke (real message-loop)**
+
+In dev, start a normal session, ask Claude to run TodoWrite with 2–3 items, then check the database:
 
 ```bash
-npx jest server/__tests__/regressions/session-tasks-e2e-s0.test.ts
-git add server/__tests__/regressions/session-tasks-e2e-s0.test.ts
-git commit -m "test(s0): e2e regression for TodoWrite persistence"
+sqlite3 server/database/auth.db \
+  "SELECT id, ordinal, status, content FROM session_tasks WHERE session_id='<your-app-session-id>' ORDER BY ordinal;"
+```
+
+Expected: rows match the TodoWrite list. Then ask Claude to update one item's status; re-query and verify the same `id` row's `status` flipped (no new row appeared).
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add server/__tests__/regressions/session-tasks-message-loop-s0.test.ts
+git commit -m "test(s0): regression for TodoWrite message-loop interception"
 ```
 
 ---
