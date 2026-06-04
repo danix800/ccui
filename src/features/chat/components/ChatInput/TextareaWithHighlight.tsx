@@ -69,21 +69,19 @@ function renderInputWithMentions(
     }
 
     // Check session mention (format: *[title](path::app-id))
+    // Render with text-transparent so the underlying textarea text shows through
+    // a purple highlight that matches the raw text's width — matches the pattern
+    // used for file/knowledge mentions above. A shorter "chip" rendering here
+    // would visually overlap the wider underlying textarea text (textareas can't
+    // hide arbitrary character ranges).
     if (sessionMentionSet?.has(part)) {
-      const m = part.match(/^\*\[([^\]]+)\]\(([^)]+)::(app-[a-zA-Z0-9-]+)\)$/);
-      const title = m?.[1] ?? part;
-      const projectPath = m?.[2] ?? '';
-      const segments = projectPath.match(/^(.*)\/\.worktrees\/([^/]+)$/);
-      const projectLabel = segments
-        ? `${segments[1].split('/').pop() ?? segments[1]}/${segments[2]}`
-        : (projectPath.split('/').pop() ?? projectPath);
       return (
         <span
           key={`s-mention-${index}`}
           data-session-chip
-          className="bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 rounded px-1 py-0.5"
+          className="bg-purple-200/70 dark:bg-purple-300/40 rounded-md box-decoration-clone text-transparent"
         >
-          📁 {projectLabel} · {title}
+          {part}
         </span>
       );
     }

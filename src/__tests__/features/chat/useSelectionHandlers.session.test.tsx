@@ -77,7 +77,7 @@ describe('useSelectionHandlers.selectSession', () => {
     );
   });
 
-  it('truncates titles longer than 60 chars and appends ellipsis', () => {
+  it('truncates titles longer than 20 chars and appends ellipsis', () => {
     const { result, setInput } = setup();
     const longTitle = 'a'.repeat(120);
 
@@ -97,7 +97,7 @@ describe('useSelectionHandlers.selectSession', () => {
     });
 
     expect(setInput).toHaveBeenCalledWith(
-      `*[${'a'.repeat(60)}...](/repo/a::app-1234abcd-ffff-0000-1111-222233334444)`
+      `*[${'a'.repeat(20)}...](/repo/a::app-1234abcd-ffff-0000-1111-222233334444)`
     );
   });
 

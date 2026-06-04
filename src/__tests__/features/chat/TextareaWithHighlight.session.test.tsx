@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import TextareaWithHighlight from '@/features/chat/components/ChatInput/TextareaWithHighlight';
 
 describe('TextareaWithHighlight session mention rendering', () => {
-  it('renders a purple chip for *[title](path::app-id) segments', () => {
+  it('renders a purple highlight whose text matches the raw mention width', () => {
     const ref = createRef<HTMLTextAreaElement>();
     const sessionRegex = /(\*\[[^\]]+\]\([^)]+::app-[a-zA-Z0-9-]+\))/g;
     const mention = '*[Hello](/repo/a::app-1234abcd-ffff-0000-1111-222233334444)';
@@ -24,6 +24,12 @@ describe('TextareaWithHighlight session mention rendering', () => {
 
     const chip = container.querySelector('[data-session-chip]');
     expect(chip).not.toBeNull();
-    expect(chip?.textContent).toContain('Hello');
+    // Regression: the highlight span MUST render the raw mention string
+    // verbatim. Any shorter rendering ("📁 a · Hello", etc.) misaligns
+    // with the underlying textarea text and causes the overlap reported
+    // in the input box. text-transparent hides the overlay text; only
+    // the colored background should be visible.
+    expect(chip?.textContent).toBe(mention);
+    expect(chip?.className).toContain('text-transparent');
   });
 });

@@ -210,6 +210,7 @@ function AppContent(): JSX.Element {
     isMobile,
     isPWA,
     setSidebarOpen,
+    setSelectedProject,
     isLoadingProjects,
     setIsInputFocused,
     markSessionAsActive,

@@ -172,7 +172,7 @@ describe('useSessionMentions', () => {
     expect(ref).toBe('*[My session](/repo/a::app-1234abcd-ffff-0000-1111-222233334444)');
   });
 
-  it('addMention truncates titles longer than 60 chars to 60 + ellipsis', () => {
+  it('addMention truncates titles longer than 20 chars to 20 + ellipsis', () => {
     const { result } = renderHook(() => useSessionMentions('', 0, { currentProjectPath: '/p' }));
     const long = 'a'.repeat(120);
     const ref = result.current.addMention({
@@ -180,7 +180,7 @@ describe('useSessionMentions', () => {
       projectPath: '/repo/a',
       title: long,
     });
-    expect(ref).toBe(`*[${'a'.repeat(60)}...](/repo/a::app-1234abcd-ffff-0000-1111-222233334444)`);
+    expect(ref).toBe(`*[${'a'.repeat(20)}...](/repo/a::app-1234abcd-ffff-0000-1111-222233334444)`);
   });
 
   it('extracts existing sessionMentions from input', () => {

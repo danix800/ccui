@@ -141,8 +141,14 @@ export function useSelectionHandlers({
       textareaRefArg: React.RefObject<HTMLTextAreaElement>
     ) => {
       if (starPosition < 0) return;
-      const safeTitle = session.title.replace(/[\r\n\]]+/g, ' ').trim();
-      const label = safeTitle.length > 60 ? `${safeTitle.slice(0, 60)}...` : safeTitle;
+      // Strip CR/LF AND square brackets from the title. Brackets must be stripped
+      // in pairs (both `[` and `]`) — when a referenced session's lastUserMessage
+      // itself contains a session-ref markdown fragment, leaving `[` while
+      // removing `]` produces an unbalanced bracket in the insert, which makes
+      // CommonMark misparse the link (inner [..](..) wins, outer `[##` leaks as
+      // bare text). See regression: session-ref-bracket-balance.test.ts.
+      const safeTitle = session.title.replace(/[\r\n[\]]+/g, ' ').trim();
+      const label = safeTitle.length > 20 ? `${safeTitle.slice(0, 20)}...` : safeTitle;
       const insert = `*[${label}](${session.projectPath}::${session.id})`;
 
       // Find the end of the current query (whitespace or newline, or end of string).

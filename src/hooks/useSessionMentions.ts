@@ -122,8 +122,8 @@ export function useSessionMentions(
 
   const addMention = useCallback(
     (session: { id: string; projectPath: string; title: string }): string => {
-      const safeTitle = session.title.replace(/[\r\n\]]+/g, ' ').trim();
-      const label = safeTitle.length > 60 ? `${safeTitle.slice(0, 60)}...` : safeTitle;
+      const safeTitle = session.title.replace(/[\r\n[\]]+/g, ' ').trim();
+      const label = safeTitle.length > 20 ? `${safeTitle.slice(0, 20)}...` : safeTitle;
       return `*[${label}](${session.projectPath}::${session.id})`;
     },
     []

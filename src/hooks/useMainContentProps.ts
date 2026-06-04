@@ -57,6 +57,7 @@ interface UseMainContentPropsParams {
   isMobile: boolean;
   isPWA: boolean;
   setSidebarOpen: (open: boolean) => void;
+  setSelectedProject: (project: ProjectViewModel) => void;
   isLoadingProjects: boolean;
   setIsInputFocused: (focused: boolean) => void;
   markSessionAsActive: (
@@ -105,6 +106,7 @@ export function useMainContentProps({
   isMobile,
   isPWA,
   setSidebarOpen,
+  setSelectedProject,
   isLoadingProjects,
   setIsInputFocused,
   markSessionAsActive,
@@ -131,9 +133,20 @@ export function useMainContentProps({
   const navigate = useNavigate();
 
   const onMenuClick = useCallback(() => setSidebarOpen(true), [setSidebarOpen]);
+  // When called with a non-empty projectId (path or name), set the project context first
+  // so cross-project session refs (e.g. SessionRefBadge) land on the right project.
+  // Callers that pass '' retain the legacy behavior (just navigate by sessionId).
   const onNavigateToSession = useCallback(
-    (_projectId: string, sessionId: string) => navigate(`/session/${sessionId}`),
-    [navigate]
+    (projectId: string, sessionId: string) => {
+      if (projectId) {
+        const project = projects.find((p) => p.path === projectId || p.name === projectId);
+        if (project && project.path !== selectedProject?.path) {
+          setSelectedProject(project);
+        }
+      }
+      navigate(`/session/${sessionId}`);
+    },
+    [navigate, projects, selectedProject?.path, setSelectedProject]
   );
   const onShowSettings = useCallback(() => setShowSettings(true), [setShowSettings]);
 
