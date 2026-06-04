@@ -33,6 +33,7 @@ import {
   stopBackupService,
 } from '@server/services/backup-service';
 import { pruneOrphanedData } from '@server/services/cleanup-service';
+import { startEventCleanup, stopEventCleanup } from '@server/services/event-bus/cleanup';
 import indexer from '@server/services/indexer';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import projectService from '@server/services/project-service';
@@ -112,6 +113,9 @@ export async function startServer(PORT: number): Promise<void> {
       // Start scheduler service
       scheduler.start(PORT);
 
+      // Start S3 event-bus retention cleanup (24h interval, 90-day retention)
+      startEventCleanup();
+
       // Warm up project cache in background so first user request hits hot cache
       projectService.listProjects().catch((err) => {
         log.warn('Project cache warmup failed (non-fatal):', { err });
@@ -133,6 +137,9 @@ async function gracefulCleanup(): Promise<void> {
 
   // 1.5. Stop scheduler service
   scheduler.stop();
+
+  // 1.6. Stop S3 event-bus retention cleanup interval
+  stopEventCleanup();
 
   // 2. Stop periodic indexer
   indexer.stop();
