@@ -272,6 +272,77 @@ export async function notifyPlannerOfUnblockedItems(featureListId: string): Prom
 }
 
 /**
+ * PGE Plan C (2026-06-04 notify-deadlock fix): notify the Planner that owns
+ * `featureListId` after a Generator's `report_gen` (completion) is persisted.
+ * Modeled after `notifyPlannerOfUnblockedItems` above: it reads the FL row,
+ * looks up the Planner's `app_session.project_path`, and invokes
+ * `getSessionOrchestrator().sendMessage(plannerSid, { projectPath, message })`.
+ *
+ * Why server-side: Plans A and B fix the SDK-side root cause where a stale
+ * `activeSessions.input` Pushable left over from a reaped persistent query
+ * silently swallows the Generator's own client-side `send_msg`. This Plan C
+ * notification is the defensive outer layer — even if the Generator's
+ * `send_msg` is dropped (or its session is reaped before it fires), the
+ * harness itself advances the Planner so the PGE pipeline never deadlocks.
+ *
+ * Exported so the regression test
+ * `harness-report-gen-notifies-planner.test.ts` can drive it in-process with
+ * a mocked session-orchestrator (the test-server process is unaffected by
+ * the module mock, so direct invocation is the only meaningful contract
+ * check).
+ *
+ * Never throws — failures are logged and swallowed so the report_gen route
+ * handler's response is never rolled back.
+ */
+export async function notifyPlannerOfCompletion(input: {
+  featureListId: string;
+  generatorSessionId: string;
+  reportSummary?: string;
+}): Promise<void> {
+  const { featureListId, generatorSessionId, reportSummary } = input;
+
+  const fl = harnessDb.getFeatureList(featureListId);
+  if (!fl) {
+    log.debug('FL not found when notifying planner of completion', { featureListId });
+    return;
+  }
+
+  const plannerSession = appSessionDb.getAppSession(fl.sessionId);
+  if (!plannerSession?.project_path) {
+    log.warn('cannot notify planner of completion: no planner project_path available', {
+      featureListId,
+      plannerSessionId: fl.sessionId,
+    });
+    return;
+  }
+
+  const summaryLine =
+    reportSummary && reportSummary.trim().length > 0 ? ` — ${reportSummary.trim()}` : '';
+  const message =
+    `Generator ${generatorSessionId} submitted completion report for ${featureListId}${summaryLine}. ` +
+    `Please review (server-side notify; original Generator send_msg may have been dropped by SDK idle reap).`;
+
+  try {
+    await getSessionOrchestrator().sendMessage(fl.sessionId, {
+      projectPath: plannerSession.project_path,
+      message,
+    });
+    log.info('notified planner of generator completion', {
+      featureListId,
+      plannerSessionId: fl.sessionId,
+      generatorSessionId,
+    });
+  } catch (err) {
+    log.warn('planner completion notification failed', {
+      featureListId,
+      plannerSessionId: fl.sessionId,
+      generatorSessionId,
+      err,
+    });
+  }
+}
+
+/**
  * F-I8-2: dispatch a Generator session for an auto-dispatch eligible feature
  * item. Posts to the same `/api/internal/sessions/create` endpoint that the
  * MCP `new_generator` tool drives, with a role-tagged initial message built
@@ -1604,6 +1675,36 @@ export default function createHarnessRouter(dependencies: HarnessDependencies): 
             }
           } catch (cpErr) {
             log.warn('sub-worktree cherry-pick errored (non-fatal)', { sessionId, cpErr });
+          }
+        }
+
+        // PGE Plan C: server-driven Planner notification on completion. Runs
+        // AFTER the DB has persisted the `completion_submitted` event above
+        // (line ~1478) so the Planner sees a consistent state when it
+        // resumes. Fire-and-forget (void Promise + try/catch inside
+        // notifyPlannerOfCompletion) so a notification failure NEVER rolls
+        // back the 201 response or affects the report row. The Generator's
+        // own client-side send_msg references the same Generator session,
+        // so the Planner's read of `completion_submitted` is idempotent
+        // regardless of which message arrives first.
+        if (type === 'completion' && featureListId) {
+          const summary =
+            typeof (normalizedPayload as { taskDescription?: unknown })?.taskDescription ===
+            'string'
+              ? ((normalizedPayload as { taskDescription?: string }).taskDescription as string)
+              : undefined;
+          try {
+            void notifyPlannerOfCompletion({
+              featureListId,
+              generatorSessionId: sessionId,
+              reportSummary: summary,
+            });
+          } catch (notifyErr) {
+            log.warn('planner completion notify dispatch failed (non-fatal)', {
+              featureListId,
+              sessionId,
+              notifyErr,
+            });
           }
         }
 
