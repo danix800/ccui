@@ -152,3 +152,59 @@ describe('appSessionDb.searchSessions extended fields', () => {
     expect(rows.map((r) => r.app_session_id)).toEqual(['app-b1', 'app-a2', 'app-a1']);
   });
 });
+
+describe('appSessionDb.searchSessions extended match fields', () => {
+  beforeAll(ensureTablesExist);
+  beforeEach(seed);
+
+  it('matches by project_path last segment (project name)', () => {
+    // Add a session whose summary/title/id do NOT contain "repo" so the match
+    // must come from project_path.
+    db.prepare(
+      `INSERT INTO app_sessions (app_session_id, project_path, provider, provider_session_id, summary, message_count, last_activity)
+       VALUES ('app-pp', '/some/long/path/myunique-proj', 'claude', 'prov-pp', 'arbitrary', 0, '9999-12-05T10:00:00Z')`
+    ).run();
+
+    const rows = appSessionDb.searchSessions('myunique-proj', { limit: 10 });
+    const ids = rows.map((r) => r.app_session_id);
+    expect(ids).toContain('app-pp');
+  });
+
+  it('matches by full last_user_message content (not just the 120-char preview)', () => {
+    // Insert a long user message where the query term lives PAST char 120 — the
+    // truncated preview would not contain it, but the full content should match.
+    const filler = 'a'.repeat(200);
+    const longMsg = `${filler}--needle--tail`;
+    db.prepare(
+      `INSERT INTO message_index (session_id, project_path, message_id, role, content, created_at)
+       VALUES ('prov-a2', '/repo/a', 'm-needle', 'user', ?, '2026-06-04T11:00:00Z')`
+    ).run(longMsg);
+
+    const rows = appSessionDb.searchSessions('needle', { limit: 10 });
+    const ids = rows.map((r) => r.app_session_id);
+    expect(ids).toContain('app-a2');
+  });
+
+  it('matches by branch name resolved via getBranch()', () => {
+    // /repo/b is mocked to branch 'feature/x'. Searching 'feature/x' (which does
+    // not appear in any summary/title/id/path) must still surface app-b1.
+    const rows = appSessionDb.searchSessions('feature/x', { limit: 10 });
+    const ids = rows.map((r) => r.app_session_id);
+    expect(ids).toContain('app-b1');
+    // sanity: /repo/a → 'main', should NOT match query 'feature/x'
+    expect(ids).not.toContain('app-a1');
+    expect(ids).not.toContain('app-a2');
+  });
+
+  it('still matches legacy summary/title/app_session_id fields (no regression)', () => {
+    // Existing seed has summary 'session A newer' on app-a2 and 'session B' on app-b1.
+    // Query 'newer' should match summary; query 'app-b1' should match id.
+    const bySummary = appSessionDb
+      .searchSessions('newer', { limit: 10 })
+      .map((r) => r.app_session_id);
+    expect(bySummary).toContain('app-a2');
+
+    const byId = appSessionDb.searchSessions('app-b1', { limit: 10 }).map((r) => r.app_session_id);
+    expect(byId).toContain('app-b1');
+  });
+});

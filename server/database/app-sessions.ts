@@ -306,9 +306,17 @@ const appSessionDb = {
   },
 
   /**
-   * Search sessions across all projects by summary/title/id.
+   * Search sessions across all projects.
    * Empty query returns the most recently active sessions.
    * When preferProjectPath is set, same-project sessions sort first.
+   *
+   * Match sources (OR'd together when `query` is non-empty):
+   *   - summary / title / app_session_id (LIKE %q%)
+   *   - project_path (LIKE %q% — matches the trailing project name segment too)
+   *   - any user message body in message_index for this session's provider_session_id
+   *     (EXISTS on FULL content, NOT the 120-char preview)
+   *   - current git branch for project_path via getBranch() — resolved in JS,
+   *     then pushed down as `project_path IN (...)`
    *
    * Each row is augmented with:
    *   - last_user_message: most recent user message (truncated to 120 chars),
@@ -326,9 +334,42 @@ const appSessionDb = {
       ? `AND s.app_session_id NOT IN (${excludeIds.map(() => '?').join(',')})`
       : '';
 
-    const searchClause = query
-      ? `WHERE (s.summary LIKE ? OR s.title LIKE ? OR s.app_session_id LIKE ?) ${excludePlaceholders}`
-      : `WHERE 1=1 ${excludePlaceholders}`;
+    // Resolve branch matches up front. getBranch() is cached (10s TTL) so the
+    // per-keystroke cost is one Map lookup per distinct project path.
+    let matchedBranchPaths: string[] = [];
+    if (query) {
+      const distinctPaths = db.prepare('SELECT DISTINCT project_path FROM app_sessions').all() as {
+        project_path: string;
+      }[];
+      matchedBranchPaths = distinctPaths
+        .filter((r) => {
+          const branch = getBranch(r.project_path);
+          return branch?.includes(query);
+        })
+        .map((r) => r.project_path);
+    }
+
+    let searchClause: string;
+    if (query) {
+      const branchInClause = matchedBranchPaths.length
+        ? `OR s.project_path IN (${matchedBranchPaths.map(() => '?').join(',')})`
+        : '';
+      searchClause = `WHERE (
+          s.summary LIKE ?
+          OR s.title LIKE ?
+          OR s.app_session_id LIKE ?
+          OR s.project_path LIKE ?
+          OR EXISTS (
+            SELECT 1 FROM message_index mi
+            WHERE mi.session_id = s.provider_session_id
+              AND mi.role = 'user'
+              AND mi.content LIKE ?
+          )
+          ${branchInClause}
+        ) ${excludePlaceholders}`;
+    } else {
+      searchClause = `WHERE 1=1 ${excludePlaceholders}`;
+    }
 
     // Same-project sessions first, then by recency
     const orderClause = preferProjectPath
@@ -338,7 +379,9 @@ const appSessionDb = {
     const params: unknown[] = [];
     if (query) {
       const pattern = `%${query}%`;
-      params.push(pattern, pattern, pattern);
+      // summary, title, app_session_id, project_path, message content
+      params.push(pattern, pattern, pattern, pattern, pattern);
+      params.push(...matchedBranchPaths);
     }
     params.push(...excludeIds);
     if (preferProjectPath) params.push(preferProjectPath);
