@@ -8,6 +8,39 @@ import WebSocket from 'ws';
 const _setupFilename = fileURLToPath(import.meta.url);
 const _setupDirname = path.dirname(_setupFilename);
 
+// Point the worker process at the SAME migrated DB the test server is using.
+//
+// Why: tests that import `db` from '@server/database/connection' directly
+// (e.g. server/__tests__/regressions/fts5-delete-trigger.test.ts and
+// server/__tests__/services/session-orchestrator.test.ts) bypass the HTTP
+// layer and touch the SQLite connection in-process. Without this, the
+// connection module reads `process.env.DATABASE_PATH` (which is only set
+// inside the test-server child process spawned by jest.globalSetup.js) and
+// falls back to `server/database/auth.db` — the worktree-local dev DB,
+// whose schema may be stale or absent. The test server runs migrations on
+// its DB at startup; pointing the worker at the same file gives tests a
+// fully-migrated schema with zero schema drift between server and runner.
+//
+// Must run before any other module top-level code requires
+// '@server/database/connection' (which opens the connection eagerly at
+// module load). `setupFilesAfterEnv` runs synchronously before each test
+// file's imports, so setting the env var here is safe.
+(function ensureTestDatabasePath(): void {
+  if (process.env.DATABASE_PATH) return; // Respect explicit override.
+  try {
+    const stateFile = path.join(_setupDirname, '..', '..', '.test-server-state.json');
+    const stateData = fs.readFileSync(stateFile, 'utf8');
+    const parsed = JSON.parse(stateData) as { dbPath?: unknown };
+    if (typeof parsed.dbPath === 'string' && parsed.dbPath.length > 0) {
+      process.env.DATABASE_PATH = parsed.dbPath;
+    }
+  } catch {
+    // State file missing — globalSetup may not have run yet (e.g. typecheck).
+    // Let connection.ts surface the default-path behavior and fail loudly
+    // if a real test tries to read the DB.
+  }
+})();
+
 // Read port from server state file (written by jest.globalSetup.js)
 // NEVER falls back to a default port — if the state file is missing, tests must fail
 // rather than silently connecting to a dev server and polluting the dev database.
