@@ -161,7 +161,11 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
       }
     }
 
-    // 2. Load from project-level .mcp.json (highest priority - overrides global)
+    // 2. Load from project-level .mcp.json — ADDS entries, but must NOT
+    //    override the auto-injected `claude-code-ui` MCP. A stale
+    //    CLAUDE_CODE_UI_URL on disk (written by an aux process on the wrong
+    //    PORT) would otherwise clobber the live URL from process.env and the
+    //    next MCP child respawn would dial a dead port.
     if (cwd) {
       const projectMcpPath = path.join(cwd, '.mcp.json');
       try {
@@ -170,9 +174,11 @@ async function loadMcpConfig(cwd?: string): Promise<MCPServers | null> {
         const projectMcpConfig: ProjectMCPConfig = JSON.parse(projectMcpContent);
 
         if (projectMcpConfig.mcpServers && typeof projectMcpConfig.mcpServers === 'object') {
-          mcpServers = { ...mcpServers, ...projectMcpConfig.mcpServers };
+          // Spread project entries FIRST so already-accumulated entries
+          // (auto-injected + global) win for conflicting keys.
+          mcpServers = { ...projectMcpConfig.mcpServers, ...mcpServers };
           log.info(
-            `Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath}`
+            `Loaded ${Object.keys(projectMcpConfig.mcpServers).length} MCP servers from ${projectMcpPath} (additive; auto-injected entries preserved)`
           );
         }
       } catch (_parseError: unknown) {

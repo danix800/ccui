@@ -5,6 +5,7 @@
  */
 
 import { promises as fsPromises } from 'fs';
+import http from 'http';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -34,6 +35,38 @@ function getErrorMessage(error: unknown): string {
   } catch {
     return String(error);
   }
+}
+
+/**
+ * Probe `http://localhost:${port}/health` with a 1s timeout. Any HTTP response
+ * (2xx/3xx/4xx/5xx) counts as "the backend is listening on this port"; only
+ * connection errors (ECONNREFUSED, etc.) and timeouts mean "unreachable".
+ *
+ * Used to gate writes to the shared `.mcp.json` so an aux process bound to a
+ * different PORT can't poison the file with a port the main backend isn't on.
+ */
+async function checkPortReachable(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (reachable: boolean): void => {
+      if (settled) return;
+      settled = true;
+      resolve(reachable);
+    };
+
+    const req = http.get({ hostname: '127.0.0.1', port, path: '/health', timeout: 1000 }, (res) => {
+      // Any HTTP status from the local server means something is listening.
+      res.resume(); // drain so the socket can close
+      finish(true);
+    });
+    req.on('timeout', () => {
+      req.destroy();
+      finish(false);
+    });
+    req.on('error', () => {
+      finish(false);
+    });
+  });
 }
 
 interface MCPConfig {
@@ -173,8 +206,22 @@ When AI Master creates test sessions, it should use this directory as the projec
         },
       },
     };
-    await fsPromises.writeFile(mcpJsonPath, JSON.stringify(mcpConfig, null, 2), 'utf8');
-    log.info('AI Master .mcp.json updated');
+
+    // Defensive: only write .mcp.json if the PORT we're about to embed is
+    // actually serving /health. Any aux process (worktree backend on a
+    // different PORT, ad-hoc test script) starting in main repo cwd would
+    // otherwise poison the shared file with a port the main backend isn't on,
+    // and the next MCP child respawn would ECONNREFUSED.
+    const portReachable = await checkPortReachable(PORT);
+    if (!portReachable) {
+      log.warn(
+        `AI Master .mcp.json NOT updated: backend not reachable on port ${PORT}. ` +
+          `Likely an aux/test process — refusing to poison shared config.`
+      );
+    } else {
+      await fsPromises.writeFile(mcpJsonPath, JSON.stringify(mcpConfig, null, 2), 'utf8');
+      log.info('AI Master .mcp.json updated');
+    }
 
     log.info(`AI Master workspace ready: ${AI_MASTER_WORKSPACE}`);
     return AI_MASTER_WORKSPACE;
