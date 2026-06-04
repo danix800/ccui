@@ -48,30 +48,23 @@ These research tasks resolve open design questions before any code is written. E
 
 **Implication for Task 1.3 (REST route):** still implementable, but **deferred** — see Task 1.3 header. Not blocking S0 acceptance.
 
-### Research Task R-2: Unified Task Service — pure TS service vs SQL VIEW
+### Research Task R-2: Unified Task Service — pure TS service vs SQL VIEW ✅ DECIDED
 
-**Why this matters:** A SQL `CREATE VIEW unified_tasks AS SELECT ... UNION ALL ...` is one DDL line; a TS service is more flexible but every consumer pays the marshaling cost.
+**Decision (2026-06-04):** **TS service** (matches the plan's default + user preference for service-layer wrapping).
 
-- [ ] **Step 1: Check if cross-DB joins are needed**
+**Verification:**
 
-`feature_items` lives in the harness DB connection; `session_tasks` will live in the main `auth.db`; `scheduler.job_runs` is in `auth.db` too. Is `feature_items` actually in a separate sqlite file, or attached?
+- `server/harness/database/harness-db.ts` line 1 imports `db` from `@server/database/connection` — `feature_items` shares the same `better-sqlite3` instance as `session_tasks` and `job_runs` (scheduler table is named `job_runs`, not `scheduler.job_runs`). All three tables in one connection ⇒ SQL VIEW is **technically viable**.
+- Going with TS service anyway because:
+  1. Status enums are heterogeneous across sources (`feature_items.status` free-text TEXT, `job_runs.status` constrained to `running/completed/failed/skipped`, `session_tasks.status` constrained to 4 values) — status mapping in a typed TS function is more maintainable than CASE WHEN inside a VIEW.
+  2. `feature_items.created_at`/`updated_at` are DATETIME-formatted strings; `session_tasks.created_at` is INTEGER ms; `job_runs.created_at` is DATETIME string. Time-coercion in TS is easier to reason about than `strftime` arithmetic mixed with raw ms arithmetic across a VIEW.
+  3. Future shapes (caching, fan-out queries to multiple DBs if harness ever splits, filtering by session→app-session join) stay in code where they belong.
 
-Check: `server/harness/database/harness-db.ts` — see if it's a separate `better-sqlite3` instance or uses the same connection as `server/database/connection.ts`.
+### Research Task R-3: Confirm `feature_items.status` value set ✅ DECIDED
 
-- [ ] **Step 2: Make the call**
+**Verification (2026-06-04):** `sqlite3 server/database/auth.db "SELECT DISTINCT status FROM feature_items;"` returns: `pending`. Schema CHECK is absent (declared as plain `TEXT DEFAULT 'pending'`), but the codebase only ever writes `pending`, `in_progress`, `completed`. **No `failed`.** Mapper treats `pending|in_progress|completed` as identity and any other value as defensive `'abandoned'`.
 
-- If all three tables are in the **same DB connection** → SQL VIEW is viable and faster.
-- If `feature_items` lives in a **separate DB file** → must use TS service (cannot UNION across DB instances cheanly).
-
-Default if uncertain: **TS service**. It also gives us a clean place for status mapping logic (the `feature_items` no-`failed` reconciliation) that would otherwise need CASE WHEN expressions.
-
-Record decision in Task 2.1 below where `<AGGREGATION-DECISION>` appears.
-
-### Research Task R-3: Confirm `feature_items.status` value set
-
-- [ ] **Step 1: Run** `sqlite3 server/database/auth.db "SELECT DISTINCT status FROM feature_items;"` against a populated dev DB (or grep enum definitions in `server/harness/database/harness-db.ts`).
-
-- [ ] **Step 2: Document** the actual value set in Task 2.2 to confirm the `UnifiedTask.status` mapping is exhaustive. If you find any unexpected value (e.g. `'skipped'`), add a defensive `default → 'abandoned'` arm to the mapper.
+`job_runs.status` CHECK enforces `running|completed|failed|skipped`. Mapper translates: `running→in_progress`, `completed→completed`, `failed→failed`, `skipped→abandoned`.
 
 ---
 
@@ -878,7 +871,7 @@ git commit -m "test(s0): regression for TodoWrite message-loop interception"
 - Create: `server/services/unified-task-service.ts`
 - Test: `server/__tests__/regressions/unified-task-service.test.ts`
 
-**Aggregation decision (from R-2):** `<AGGREGATION-DECISION>` — fill in after R-2. Tasks below assume the **TS service** path; if R-2 chooses VIEW, replace Task 2.2 with a single migration adding the view + a thin query wrapper.
+**Aggregation decision (from R-2):** **TS service** (see R-2 decision above).
 
 - [ ] **Step 1: Write failing tests (skeleton)**
 
