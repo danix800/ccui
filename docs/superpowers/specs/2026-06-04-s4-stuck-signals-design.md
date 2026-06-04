@@ -312,6 +312,11 @@ Map<
         raised: boolean;
       }
     >;
+    // Sink dedup key is (sessionId, type='stuck_signal:retry_loop') — only one
+    // pending row per session per subtype. raisedTaskId tracks which task currently
+    // "owns" that row so we know when to clear (when that task's flips age out) and
+    // when a second task on the same session should be skipped vs. an UPDATE refresh.
+    raisedTaskId: string | null;
   }
 >;
 ```
@@ -350,7 +355,7 @@ Map<
 **Trigger**:
 
 - `onEvent(row)`：
-  - `source==='session' && event_type==='session_created'` → 写入 Map，`createdAtMs = now`
+  - `source==='session' && event_type==='session_created'` → 写入 Map，`createdAtMs = row.created_at`（用事件持久化时间戳，而非 detector 处理时的 wall clock；保证 replay / backfill 时计时一致）
   - `source==='session' && event_type ∈ {session_completed, session_aborted}` → `finished=true`；如果 `raised=true` → `clearSignal`；随后 `Map.delete`
 - `tick(now)`：扫 Map，对 `!finished && !raised && (now - createdAtMs) >= timeout_minutes*60_000` 的，`raiseSignal`，`raised=true`
 
@@ -395,7 +400,7 @@ Map<
 
 - `onEvent(row)`：若 `(row.source, row.event_type)` 在 failure set 内，追加到 failures。每次追加后清理 `at < (now - error_storm_window_minutes*60_000)` 的旧记录
 - 若 `failures.length >= error_storm_count` 且 `raised=false` → `raiseSignal`，`raised=true`
-- 若窗口清理后 `failures.length === 0` 且 `raised=true` → `clearSignal`，`raised=false`
+- 若窗口清理后 `failures.length < error_storm_count` 且 `raised=true` → `clearSignal`，`raised=false`（恢复条件与触发条件对称：一旦 failure 数跌回阈值以下就视为风暴平息，无需等到完全清零；保留 raise=true 直到完全归零会让小波动后长期挂着 stale pending 行）
 
 **默认阈值**: `error_storm_count = 5`, `error_storm_window_minutes = 10`
 
