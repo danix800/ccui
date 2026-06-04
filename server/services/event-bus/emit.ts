@@ -11,14 +11,25 @@ import { bus } from '@server/services/event-bus/bus';
 import { createLogger } from '@server/utils/logger';
 
 import type { EventRow, NewEvent } from '@server/services/event-bus/types';
+import type Database from 'better-sqlite3';
 
 const log = createLogger(import.meta.url);
 
-const insertStmt = db.prepare(`
-  INSERT INTO events (source, event_type, session_id, project_path, source_pk, payload)
-  VALUES (?, ?, ?, ?, ?, ?)
-  RETURNING id, source, event_type, session_id, project_path, source_pk, payload, created_at
-`);
+// Prepared statement is built lazily on first emit, not at module load.
+// emit.ts is imported transitively from many server-bootstrap modules
+// (e.g. harness-db.ts) before initializeDatabase() has run the events
+// migration, so an eager db.prepare(...) would crash at import time.
+let insertStmt: Database.Statement<unknown[]> | null = null;
+function getInsertStmt(): Database.Statement<unknown[]> {
+  if (insertStmt === null) {
+    insertStmt = db.prepare(`
+      INSERT INTO events (source, event_type, session_id, project_path, source_pk, payload)
+      VALUES (?, ?, ?, ?, ?, ?)
+      RETURNING id, source, event_type, session_id, project_path, source_pk, payload, created_at
+    `);
+  }
+  return insertStmt;
+}
 
 interface RawRow {
   id: number;
@@ -39,7 +50,7 @@ interface RawRow {
  */
 export function emitEvent(input: NewEvent): EventRow {
   const payloadJson = input.payload === undefined ? null : JSON.stringify(input.payload);
-  const raw = insertStmt.get(
+  const raw = getInsertStmt().get(
     input.source,
     input.event_type,
     input.session_id ?? null,

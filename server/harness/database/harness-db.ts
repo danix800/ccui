@@ -1,4 +1,5 @@
 import { db } from '@server/database/connection';
+import { emitEvent } from '@server/services/event-bus';
 import { createLogger } from '@server/utils/logger';
 import { normalizeKnownIssues, normalizeOutputs } from '@shared/utils/harnessOutputs';
 
@@ -1622,6 +1623,30 @@ export const harnessDb = {
       .run(featureListId, eventType, sessionId, payloadJson) as { lastInsertRowid: number };
 
     log.debug('harness event recorded', { featureListId, eventType, sessionId });
+
+    // S3 Event Bus mirror — must never break the source write.
+    try {
+      // Cheap lookup of project_path; if FL is gone (shouldn't happen — FK guards
+      // this) just emit with project_path: null.
+      const fl = db
+        .prepare('SELECT project_path FROM feature_lists WHERE id = ?')
+        .get(featureListId) as { project_path: string | null } | undefined;
+      emitEvent({
+        source: 'harness',
+        event_type: eventType,
+        session_id: sessionId ?? null,
+        project_path: fl?.project_path ?? null,
+        source_pk: featureListId,
+        // Match harness_events.payload semantics: null payload → no JSON.
+        payload: payload ?? undefined,
+      });
+    } catch (err) {
+      log.warn('event-bus emit failed for harness event (continuing)', {
+        err,
+        featureListId,
+        eventType,
+      });
+    }
 
     return {
       id: Number(result.lastInsertRowid),
