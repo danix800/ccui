@@ -14,6 +14,20 @@ export interface InjectionConfig {
   autoExtract: boolean;
 }
 
+/**
+ * Task extractor (S2) — opt-in LLM-driven extraction of ad-hoc tasks from
+ * sessions that lack TodoWrite frames. Three knobs gate behavior.
+ *
+ * Read-time clamping: even if a stale DB value or env var pushes past the cap,
+ * the runtime clamps to the hard bounds. This protects against accidental cost
+ * explosions if someone edits the config table directly.
+ */
+export interface TaskExtractorConfig {
+  enabled: boolean; // default false
+  lookback_days: number; // default 14, hard cap 30
+  max_sessions_per_tick: number; // default 20, hard cap 100
+}
+
 export interface ConfigItemDef {
   key: string;
   envVar: string | null;
@@ -97,6 +111,36 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
     step: 1,
     isBoolean: true,
   },
+  // ---------------------------------------------------------------------------
+  // S2 — Task Extractor (opt-in)
+  // ---------------------------------------------------------------------------
+  {
+    key: 'extractor.enabled',
+    envVar: 'TASK_EXTRACTOR_ENABLED',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 1,
+    step: 1,
+    isBoolean: true,
+  },
+  {
+    key: 'extractor.lookback_days',
+    envVar: 'TASK_EXTRACTOR_LOOKBACK_DAYS',
+    defaultValue: 14,
+    minBound: 0,
+    maxBound: 30,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'extractor.max_sessions_per_tick',
+    envVar: 'TASK_EXTRACTOR_MAX_SESSIONS_PER_TICK',
+    defaultValue: 20,
+    minBound: 1,
+    maxBound: 100,
+    step: 1,
+    isBoolean: false,
+  },
 ];
 
 const CONFIG_MAP = new Map(CONFIG_ITEMS.map((item) => [item.key, item]));
@@ -174,6 +218,34 @@ export function getInjectionConfig(): InjectionConfig {
   cacheTimestamp = now;
 
   log.debug('Knowledge injection config loaded', { config });
+  return config;
+}
+
+/**
+ * Read TaskExtractorConfig with hard-cap clamping at read time.
+ *
+ * Not cached separately — this is called infrequently (once per archaeology
+ * tick, not per request). Reading 3 keys directly keeps the code simple and
+ * always reflects the latest DB value without needing a second cache TTL.
+ */
+export function getTaskExtractorConfig(): TaskExtractorConfig {
+  const enabledDef = CONFIG_MAP.get('extractor.enabled')!;
+  const lookbackDef = CONFIG_MAP.get('extractor.lookback_days')!;
+  const maxPerTickDef = CONFIG_MAP.get('extractor.max_sessions_per_tick')!;
+
+  const clamp = (value: number, def: ConfigItemDef): number => {
+    if (value < def.minBound) return def.minBound;
+    if (value > def.maxBound) return def.maxBound;
+    return value;
+  };
+
+  const config: TaskExtractorConfig = {
+    enabled: readValue(enabledDef) === 1,
+    lookback_days: clamp(readValue(lookbackDef), lookbackDef),
+    max_sessions_per_tick: clamp(readValue(maxPerTickDef), maxPerTickDef),
+  };
+
+  log.debug('Task extractor config loaded', { config });
   return config;
 }
 

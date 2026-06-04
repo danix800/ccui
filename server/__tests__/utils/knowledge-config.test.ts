@@ -67,8 +67,8 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('CONFIG_ITEMS', () => {
-  it('is an array with 7 items', () => {
-    expect(CONFIG_ITEMS).toHaveLength(7);
+  it('is an array with 10 items', () => {
+    expect(CONFIG_ITEMS).toHaveLength(10);
   });
 
   it('contains injection.enabled with boolean flag', () => {
@@ -196,7 +196,7 @@ describe('getInjectionConfig', () => {
     mockGetConfig.mockReturnValue(null);
     getInjectionConfig(); // first call
     getInjectionConfig(); // second call — should use cache
-    // DB was called 7 times (once per config item) for first call only
+    // DB was called once per config item for first call only
     expect(mockGetConfig).toHaveBeenCalledTimes(7);
   });
 
