@@ -36,13 +36,27 @@ None of these requires re-opening the spec — they are reconciliations between 
 
 These come from S3 Phase 1/2/3 execution experience. Internalize before writing tests.
 
-1. **Regression test glob is `server/**tests**/regressions/**/\*.test.ts`** — putting a regression test anywhere else (e.g., `server/services/stuck-signals/**tests**/`) means jest will not pick it up via the standard `npm run test:regressions`invocation. Per-detector tests live under`server/**tests**/regressions/`.
+1. **Regression test glob.** The jest config picks up regression tests at this exact path pattern:
+
+   ```
+   server/__tests__/regressions/**/*.test.ts
+   ```
+
+   Putting a regression test anywhere else (e.g., a detector-local `__tests__` directory under `server/services/stuck-signals/`) means jest will not pick it up via the standard `npm run test:regressions` invocation. Every per-detector test in this plan lives under `server/__tests__/regressions/`.
 
 2. **jest 30 flag is `--testPathPatterns` (plural), not `--testPathPattern`** — using the singular form silently runs the entire suite. Every regression-test step in this plan uses the plural.
 
 3. **All imports use `@server/...` aliases, never relative `../../../`** — eslint rule `import/no-relative-parent-imports` will block PRs otherwise. The S3 event-bus files are exemplars.
 
-4. **Per-file regression scoping prevents jest `maxWorkers=75%` SQLite races** — every regression test in this plan uses a unique `TAG = \`stuck-${detector}-${Date.now()}-${Math.random().toString(36).slice(2,8)}\`` and only DELETEs rows scoped to `TEST_SESSION_ID = \`${TAG}-sess\``in`beforeEach`/`afterAll`. NEVER `DELETE FROM master_messages`or`DELETE FROM events`globally — multiple jest workers run in parallel against the same`server/database/auth.db` shared via better-sqlite3.
+4. **Per-file regression scoping prevents jest `maxWorkers=75%` SQLite races.** Every regression test in this plan opens with a unique tag and only deletes rows scoped to that tag's `TEST_SESSION_ID`:
+
+   ```ts
+   const TAG = `stuck-<detector>-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+   const TEST_SESSION_ID = `${TAG}-sess`;
+   // beforeEach / afterAll DELETE only rows where from_session_id = TEST_SESSION_ID
+   ```
+
+   NEVER `DELETE FROM master_messages` or `DELETE FROM events` globally — multiple jest workers run in parallel against the same `server/database/auth.db` shared via better-sqlite3, and an unscoped delete will wipe another worker's setup mid-test.
 
 5. **`jest.useFakeTimers()` does NOT advance `Date.now()` unless `{ now: <ts> }` is passed** — for `tick`-driven detectors (idle, timed_out) we either (a) use `jest.useFakeTimers({ now: baseMs })` then `jest.setSystemTime(baseMs + 31 * 60_000)` or (b) pass `now` as an explicit parameter to `tick(nowMs)` and bypass timers entirely. Plan favors option (b) — `tick(nowMs)` is the public surface specifically so tests can inject time without mocking. The 1-min `setInterval` in `index.ts` calls `tick(Date.now())` at runtime.
 
