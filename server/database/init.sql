@@ -530,3 +530,21 @@ CREATE TABLE IF NOT EXISTS session_tasks (
 CREATE INDEX IF NOT EXISTS idx_session_tasks_session_id ON session_tasks(session_id);
 CREATE INDEX IF NOT EXISTS idx_session_tasks_status ON session_tasks(status);
 CREATE INDEX IF NOT EXISTS idx_session_tasks_source_session ON session_tasks(source, session_id);
+
+-- ── S3 Event Bus ─────────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS events (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  source       TEXT    NOT NULL CHECK (source IN (
+                  'harness','scheduler','tasks','messages','session','feature_item'
+                )),
+  event_type   TEXT    NOT NULL,
+  session_id   TEXT,
+  project_path TEXT,
+  source_pk    TEXT,
+  payload      TEXT,
+  created_at   INTEGER NOT NULL DEFAULT (CAST(strftime('%s','now') AS INTEGER) * 1000)
+);
+CREATE INDEX IF NOT EXISTS idx_events_id_source  ON events(id, source);
+CREATE INDEX IF NOT EXISTS idx_events_session    ON events(session_id, id);
+CREATE INDEX IF NOT EXISTS idx_events_project    ON events(project_path, id);
+CREATE INDEX IF NOT EXISTS idx_events_created_at ON events(created_at);
