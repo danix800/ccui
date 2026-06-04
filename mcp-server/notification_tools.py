@@ -17,34 +17,48 @@ import httpx
 def get_tools(url, headers_fn, log_fn) -> dict:
     """Return {name: async_fn} without MCP registration."""
 
-    async def send_dingtalk_msg(title: str, text: str) -> str:
+    async def send_dingtalk_msg(title: str = "", text: str = "", image_path: str = "") -> str:
         """
-        Send a markdown message to the configured DingTalk group via Stream channel.
+        Send a markdown OR image message to the configured DingTalk group via Stream channel.
+
+        Two modes (mutually exclusive):
+        - Markdown: pass title + text (both required). text supports DingTalk markdown
+          (### headings, **bold**, lists, ![](url) with PUBLIC https URLs).
+        - Image: pass image_path (absolute path to a local image file ≤ 10 MB).
+          jpg/png/gif/webp are supported. When image_path is set, title/text are IGNORED
+          because DingTalk's Stream robot only accepts one msgKey per call.
 
         Prerequisites:
         - User must enable DingTalk Stream in CCUI Settings (AppKey + AppSecret).
-        - User must @mention the bot in the target group at least once so CCUI captures the conversationId.
+        - User must @mention the bot in the target group once so CCUI captures the conversationId.
 
         Args:
-            title: Short title (used as DingTalk message preview/notification text).
-            text: Markdown body (### headings, **bold**, lists, etc.).
+            title: Short title for markdown mode (required when image_path is empty).
+            text: Markdown body for markdown mode (required when image_path is empty).
+            image_path: Absolute path to a local image file (≤ 10 MB). When non-empty,
+                this is uploaded to DingTalk and posted as an image; title/text ignored.
 
         Returns JSON string: {"success": true} or {"success": false, "error": "..."}.
         """
         endpoint = f"{url}/api/internal/notifications/dingtalk/send"
-        log_fn(f"ding_send: POST {endpoint} title={title!r} text[:100]={text[:100]!r}")
+        payload: dict = {"title": title, "text": text}
+        if image_path:
+            payload["image_path"] = image_path
+            log_fn(f"ding_send: POST {endpoint} image_path={image_path!r}")
+        else:
+            log_fn(f"ding_send: POST {endpoint} title={title!r} text[:100]={text[:100]!r}")
         try:
             async with httpx.AsyncClient() as client:
                 resp = await client.post(
                     endpoint,
                     headers=headers_fn(),
-                    json={"title": title, "text": text},
-                    timeout=20.0,
+                    json=payload,
+                    timeout=60.0,
                 )
             # Pass the backend payload through verbatim when it is JSON; otherwise
             # surface the HTTP status + body as an error.
             try:
-                payload = resp.json()
+                payload_out = resp.json()
             except ValueError:
                 log_fn(f"  non-JSON backend response: {resp.status_code} {resp.text[:200]}")
                 return json.dumps({
@@ -53,9 +67,9 @@ def get_tools(url, headers_fn, log_fn) -> dict:
                 })
             log_fn(
                 f"  backend response: status={resp.status_code} "
-                f"body={json.dumps(payload, ensure_ascii=False)[:200]}"
+                f"body={json.dumps(payload_out, ensure_ascii=False)[:200]}"
             )
-            return json.dumps(payload, ensure_ascii=False)
+            return json.dumps(payload_out, ensure_ascii=False)
         except Exception as e:
             log_fn(f"  ERROR: {type(e).__name__}: {e}")
             return json.dumps({"success": False, "error": f"{type(e).__name__}: {e}"})

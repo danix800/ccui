@@ -12,9 +12,12 @@ import request from 'supertest';
 
 const mockSendDingTalkStreamMarkdown =
   jest.fn<(title: string, text: string) => Promise<{ success: boolean; error?: string }>>();
+const mockSendDingTalkStreamImage =
+  jest.fn<(imagePath: string) => Promise<{ success: boolean; error?: string }>>();
 
 jest.unstable_mockModule('@server/notifications', () => ({
   sendDingTalkStreamMarkdown: mockSendDingTalkStreamMarkdown,
+  sendDingTalkStreamImage: mockSendDingTalkStreamImage,
 }));
 
 jest.unstable_mockModule('@server/utils/logger', () => ({
@@ -47,6 +50,7 @@ function buildApp() {
 describe('POST /api/internal/notifications/dingtalk/send', () => {
   beforeEach(() => {
     mockSendDingTalkStreamMarkdown.mockReset();
+    mockSendDingTalkStreamImage.mockReset();
   });
 
   it('returns 200 + {success: true} when stream send succeeds', async () => {
@@ -105,6 +109,59 @@ describe('POST /api/internal/notifications/dingtalk/send', () => {
       .expect(400);
 
     expect(res.body).toEqual({ error: 'title and text are required' });
+    expect(mockSendDingTalkStreamMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('routes to image branch when image_path is provided (text ignored)', async () => {
+    mockSendDingTalkStreamImage.mockResolvedValueOnce({ success: true });
+
+    const res = await request(buildApp())
+      .post('/api/internal/notifications/dingtalk/send')
+      .send({ title: 'Hello', text: 'will be ignored', image_path: '/tmp/screenshot.png' })
+      .expect(200);
+
+    expect(res.body).toEqual({ success: true });
+    expect(mockSendDingTalkStreamImage).toHaveBeenCalledWith('/tmp/screenshot.png');
+    expect(mockSendDingTalkStreamMarkdown).not.toHaveBeenCalled();
+  });
+
+  it('image branch accepts request without title/text', async () => {
+    mockSendDingTalkStreamImage.mockResolvedValueOnce({ success: true });
+
+    const res = await request(buildApp())
+      .post('/api/internal/notifications/dingtalk/send')
+      .send({ image_path: '/tmp/screenshot.png' })
+      .expect(200);
+
+    expect(res.body).toEqual({ success: true });
+    expect(mockSendDingTalkStreamImage).toHaveBeenCalledWith('/tmp/screenshot.png');
+  });
+
+  it('returns 200 + {success:false,error} when image upload fails downstream', async () => {
+    mockSendDingTalkStreamImage.mockResolvedValueOnce({
+      success: false,
+      error: 'Image too large: 12345678 bytes (max 10485760)',
+    });
+
+    const res = await request(buildApp())
+      .post('/api/internal/notifications/dingtalk/send')
+      .send({ image_path: '/tmp/huge.png' })
+      .expect(200);
+
+    expect(res.body).toEqual({
+      success: false,
+      error: 'Image too large: 12345678 bytes (max 10485760)',
+    });
+  });
+
+  it('returns 400 when image_path is an empty string AND title/text are missing', async () => {
+    const res = await request(buildApp())
+      .post('/api/internal/notifications/dingtalk/send')
+      .send({ image_path: '' })
+      .expect(400);
+
+    expect(res.body).toEqual({ error: 'title and text are required' });
+    expect(mockSendDingTalkStreamImage).not.toHaveBeenCalled();
     expect(mockSendDingTalkStreamMarkdown).not.toHaveBeenCalled();
   });
 });

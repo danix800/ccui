@@ -8,6 +8,8 @@
  */
 
 import crypto from 'crypto';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 
 import {
   getAccessToken,
@@ -429,9 +431,143 @@ async function sendDingTalkStreamMarkdown(
   }
 }
 
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Send an image message via DingTalk OpenAPI (Stream robot).
+ *
+ * Pipeline: validate file → upload via oapi.dingtalk.com/media/upload (multipart) →
+ * receive media_id → post msgKey=sampleImageMsg with msgParam={photoURL: mediaId}.
+ *
+ * Note: oapi.dingtalk.com is the legacy domain but accepts the same v1.0 access token
+ * that getAccessToken() returns (DingTalk's new and old tokens are interchangeable).
+ */
+async function sendDingTalkStreamImage(
+  imagePath: string
+): Promise<{ success: boolean; error?: string }> {
+  const streamConfig = getStreamConfig();
+  const conversationId = getGroupConversationId();
+  if (!streamConfig || !conversationId) {
+    const reason = !streamConfig ? 'Stream not configured' : 'no conversationId';
+    log.debug('sendDingTalkStreamImage skipped', { reason });
+    return { success: false, error: 'Stream not configured or no conversationId' };
+  }
+
+  // File existence + size check
+  let stat;
+  try {
+    stat = await fs.stat(imagePath);
+  } catch {
+    return { success: false, error: `Image not found: ${imagePath}` };
+  }
+  if (!stat.isFile()) {
+    return { success: false, error: `Not a file: ${imagePath}` };
+  }
+  if (stat.size > MAX_IMAGE_BYTES) {
+    return {
+      success: false,
+      error: `Image too large: ${stat.size} bytes (max ${MAX_IMAGE_BYTES})`,
+    };
+  }
+  if (stat.size === 0) {
+    return { success: false, error: 'Image is empty' };
+  }
+
+  const accessToken = await getAccessToken();
+  if (!accessToken) {
+    return { success: false, error: 'Failed to get DingTalk access token' };
+  }
+
+  // Step 1: Upload to legacy media endpoint to obtain mediaId
+  let mediaId: string;
+  try {
+    const buffer = await fs.readFile(imagePath);
+    const form = new FormData();
+    form.append('media', new Blob([buffer]), path.basename(imagePath));
+    const uploadUrl = `https://oapi.dingtalk.com/media/upload?access_token=${encodeURIComponent(
+      accessToken
+    )}&type=image`;
+    log.info('sendDingTalkStreamImage uploading', {
+      sizeBytes: stat.size,
+      basename: path.basename(imagePath),
+    });
+    const uploadResp = await fetch(uploadUrl, {
+      method: 'POST',
+      body: form,
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!uploadResp.ok) {
+      const detail = await uploadResp.text().catch(() => '');
+      return {
+        success: false,
+        error: `Upload HTTP ${uploadResp.status}: ${detail.slice(0, 200)}`,
+      };
+    }
+    const uploadJson = (await uploadResp.json()) as {
+      errcode?: number;
+      errmsg?: string;
+      media_id?: string;
+    };
+    if (typeof uploadJson.errcode === 'number' && uploadJson.errcode !== 0) {
+      return {
+        success: false,
+        error: `Upload error ${uploadJson.errcode}: ${uploadJson.errmsg}`,
+      };
+    }
+    if (!uploadJson.media_id) {
+      return { success: false, error: 'Upload response missing media_id' };
+    }
+    mediaId = uploadJson.media_id;
+    log.info('sendDingTalkStreamImage uploaded', { mediaIdPrefix: mediaId.slice(0, 16) });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'upload failed';
+    log.warn('sendDingTalkStreamImage upload exception', { error: msg });
+    return { success: false, error: msg };
+  }
+
+  // Step 2: Send the image message
+  try {
+    const response = await fetch('https://api.dingtalk.com/v1.0/robot/groupMessages/send', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-acs-dingtalk-access-token': accessToken,
+      },
+      body: JSON.stringify({
+        robotCode: streamConfig.appKey,
+        openConversationId: conversationId,
+        msgKey: 'sampleImageMsg',
+        msgParam: JSON.stringify({ photoURL: mediaId }),
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      return { success: false, error: `HTTP ${response.status}: ${detail.slice(0, 200)}` };
+    }
+
+    const json = (await response.json()) as {
+      processQueryKey?: string;
+      code?: string;
+      message?: string;
+    };
+    if (json.code) {
+      return { success: false, error: `DingTalk error ${json.code}: ${json.message}` };
+    }
+
+    return { success: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'network error';
+    log.warn('sendDingTalkStreamImage send exception', { error: msg });
+    return { success: false, error: msg };
+  }
+}
+
 export {
   sendDingTalkCard,
   sendDingTalkStreamMarkdown,
+  sendDingTalkStreamImage,
   getPendingCardRequest,
   removePendingCardRequest,
 };

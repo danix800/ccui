@@ -11,6 +11,7 @@ export {
 export {
   sendDingTalkCard,
   sendDingTalkStreamMarkdown,
+  sendDingTalkStreamImage,
 } from '@server/notifications/stream-card-sender';
 export {
   startStream,
