@@ -154,7 +154,7 @@ export function getRecentHistory(limit: number): HistoryRow[] {
     .prepare(
       `
       SELECT * FROM conductor_hub_history
-      ORDER BY ran_at DESC
+      ORDER BY ran_at DESC, id DESC
       LIMIT ?
     `
     )
