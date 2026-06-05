@@ -144,4 +144,31 @@ describe('SchedulerJobRow', () => {
     );
     expect(screen.queryByRole('button', { name: /should be ignored/i })).not.toBeInTheDocument();
   });
+
+  it('renders prompt as markdown in a portalled hover card on icon hover', async () => {
+    render(
+      <SchedulerJobRow
+        job={makeJob({
+          prompt: '## Heading\n\nRun `git status` then check `npm run check`.',
+        })}
+        onPause={() => {}}
+        onResume={() => {}}
+        onTrigger={() => {}}
+        onDelete={() => {}}
+        getJobRuns={noopGetJobRuns}
+        t={t}
+      />
+    );
+
+    // Card is not in the DOM until the user hovers the trigger.
+    expect(screen.queryByRole('heading', { name: 'Heading' })).not.toBeInTheDocument();
+
+    fireEvent.mouseEnter(screen.getByLabelText('View prompt'));
+
+    // After hover the card mounts (portalled to document.body, still visible to RTL).
+    expect(await screen.findByRole('heading', { name: 'Heading' })).toBeInTheDocument();
+    // Inline code should render as <code>, proving markdown ran (not plain text).
+    expect(screen.getByText('git status').tagName).toBe('CODE');
+    expect(screen.getByText('npm run check').tagName).toBe('CODE');
+  });
 });

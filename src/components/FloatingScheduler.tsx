@@ -12,9 +12,10 @@ import {
   Zap,
 } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import Tooltip from '@/components/Tooltip';
+import Markdown from '@/features/chat/components/Markdown';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useSchedulerJobs } from '@/hooks/useSchedulerJobs';
 import { createLogger } from '@/utils/logger';
@@ -156,6 +157,124 @@ function JobRunsHistory({
   );
 }
 
+// ── PromptHoverCard ─────────────────────────────────────────
+//
+// Hover-card for the scheduler row prompt. Mirrors the InfoTooltip pattern
+// from EfficiencyMonitor.tsx: createPortal to document.body so the card can
+// overflow the floating panel, fixed-position with viewport-edge clamping,
+// and a 200ms grace period on leave so the mouse can travel from the icon
+// to the card to scroll / copy text. Content is rendered through the shared
+// Markdown component so prompts get the same code-block / heading / list
+// styling as the rest of the app.
+
+function PromptHoverCard({
+  prompt,
+  emptyLabel,
+}: {
+  prompt: string | null | undefined;
+  emptyLabel: string;
+}) {
+  const hasPrompt = !!(prompt && prompt.trim());
+  const [show, setShow] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const updatePos = useCallback(() => {
+    if (!btnRef.current) return;
+    const r = btnRef.current.getBoundingClientRect();
+    const cardW = 384; // w-96
+    // Prefer left-aligned with the icon; flip if it would overflow the right edge.
+    let left = r.left;
+    if (left + cardW > window.innerWidth - 8) {
+      left = r.right - cardW;
+    }
+    if (left < 8) left = 8;
+    setPos({ top: r.bottom + 4, left });
+  }, []);
+
+  const handleEnter = () => {
+    if (!hasPrompt) return;
+    if (hideTimer.current) {
+      clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+    updatePos();
+    setShow(true);
+  };
+
+  const handleLeave = () => {
+    hideTimer.current = setTimeout(() => setShow(false), 200);
+  };
+
+  const handleCardEnter = () => {
+    if (hideTimer.current) {
+      clearTimeout(hideTimer.current);
+      hideTimer.current = null;
+    }
+  };
+
+  useEffect(() => {
+    if (!show) return;
+    const onUpdate = () => updatePos();
+    window.addEventListener('scroll', onUpdate, true);
+    window.addEventListener('resize', onUpdate);
+    return () => {
+      window.removeEventListener('scroll', onUpdate, true);
+      window.removeEventListener('resize', onUpdate);
+    };
+  }, [show, updatePos]);
+
+  // Cleanup pending hide timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (hideTimer.current) clearTimeout(hideTimer.current);
+    };
+  }, []);
+
+  return (
+    <>
+      <button
+        ref={btnRef}
+        type="button"
+        aria-label="View prompt"
+        disabled={!hasPrompt}
+        title={hasPrompt ? undefined : emptyLabel}
+        onMouseEnter={handleEnter}
+        onMouseLeave={handleLeave}
+        onFocus={handleEnter}
+        onBlur={handleLeave}
+        className={
+          hasPrompt
+            ? 'shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
+            : 'shrink-0 text-gray-300 dark:text-gray-600 cursor-not-allowed'
+        }
+      >
+        <Info className="w-3.5 h-3.5" />
+      </button>
+      {hasPrompt &&
+        show &&
+        pos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={cardRef}
+            onMouseEnter={handleCardEnter}
+            onMouseLeave={handleLeave}
+            className="fixed z-[9999] w-96 max-h-96 overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-xl p-3 text-xs text-gray-700 dark:text-gray-300"
+            style={{ top: pos.top, left: pos.left }}
+          >
+            <Markdown className="prose prose-sm prose-gray max-w-none dark:prose-invert text-xs leading-relaxed">
+              {prompt as string}
+            </Markdown>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
+
 // ── SchedulerJobRow ─────────────────────────────────────────
 
 export function SchedulerJobRow({
@@ -211,32 +330,7 @@ export function SchedulerJobRow({
           <span className="font-medium text-sm text-gray-800 dark:text-gray-200 truncate min-w-0">
             {job.name}
           </span>
-          {job.prompt && job.prompt.trim() ? (
-            <Tooltip
-              content={job.prompt}
-              position="bottom"
-              delay={200}
-              contentClassName="left-0 translate-x-0 w-80 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-left text-xs leading-relaxed font-normal"
-            >
-              <button
-                type="button"
-                aria-label="View prompt"
-                className="shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
-              >
-                <Info className="w-3.5 h-3.5" />
-              </button>
-            </Tooltip>
-          ) : (
-            <button
-              type="button"
-              aria-label="View prompt"
-              disabled
-              title={t('scheduler.noPrompt', 'No prompt')}
-              className="shrink-0 text-gray-300 dark:text-gray-600 cursor-not-allowed"
-            >
-              <Info className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <PromptHoverCard prompt={job.prompt} emptyLabel={t('scheduler.noPrompt', 'No prompt')} />
           <span className="text-[10px] text-gray-400 shrink-0 ml-auto">
             {projectName(job.project_path)}
           </span>
