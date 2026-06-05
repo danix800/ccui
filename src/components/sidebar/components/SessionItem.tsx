@@ -1,4 +1,4 @@
-import { Clock, Trash2, Check, X, Copy, Pin, FileText, Link2, Tag } from 'lucide-react';
+import { Asterisk, Clock, Trash2, Check, X, Copy, Pin, FileText, Link2, Tag } from 'lucide-react';
 import React, { useCallback, useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +10,7 @@ import OpencodeLogo from '@/components/OpencodeLogo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { createLogger } from '@/utils/logger';
+import { formatSessionRef } from '@/utils/sessionRef';
 import { cn } from '@/utils/twUtils';
 
 import type { SessionData } from '@/types/hooks';
@@ -150,6 +151,22 @@ const SessionItem: React.FC<SessionItemProps> = ({
     }
   }, [session.id, closeContextMenu, tSidebar]);
 
+  const handleCopySessionRef = useCallback(async () => {
+    try {
+      const ref = formatSessionRef({
+        id: session.id,
+        projectPath: session.projectPath,
+        title: sessionName,
+      });
+      await navigator.clipboard.writeText(ref);
+      closeContextMenu();
+      setCopyToast(tSidebar('contextMenu.copied'));
+      setTimeout(() => setCopyToast(null), 2000);
+    } catch (_error) {
+      log.error('failed to copy session ref', { err: _error });
+    }
+  }, [session.id, session.projectPath, sessionName, closeContextMenu, tSidebar]);
+
   const handleCopyRawId = useCallback(async () => {
     if (!session.provider_session_id) return;
     try {
@@ -192,7 +209,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
     if (!contextMenu) return null;
 
     const menuX = Math.min(contextMenu.x, window.innerWidth - 200);
-    const menuHeight = isClaudeSession ? 346 : 256;
+    const menuHeight = isClaudeSession ? 380 : 290;
     const menuY = Math.min(contextMenu.y, window.innerHeight - menuHeight);
 
     return ReactDOM.createPortal(
@@ -242,6 +259,15 @@ const SessionItem: React.FC<SessionItemProps> = ({
 
         {/* Separator */}
         <div className="border-t border-border my-1" />
+
+        {/* Copy session reference — first copy item, paste into any ChatInput */}
+        <button
+          className="w-full px-3 py-2 text-sm text-left hover:bg-accent flex items-center gap-2"
+          onClick={handleCopySessionRef}
+        >
+          <Asterisk className="w-4 h-4" />
+          {tSidebar('contextMenu.copySessionRef')}
+        </button>
 
         {/* Copy App ID */}
         <button
