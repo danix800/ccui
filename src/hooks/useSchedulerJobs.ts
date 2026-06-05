@@ -22,6 +22,11 @@ export interface SchedulerJob {
   model: string;
   permission_mode: string;
   status: 'active' | 'paused' | 'completed';
+  paused_reason: 'manual' | 'consecutive_failures' | null;
+  last_resumed_at: string;
+  last_run_status: 'running' | 'completed' | 'failed' | 'skipped' | null;
+  last_run_at: string | null;
+  last_run_error: string | null;
   skip_if_running: boolean;
   expires_at: string | null;
   max_runs: number | null;
