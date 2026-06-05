@@ -51,6 +51,8 @@ const DEFAULT_STREAM_EVENTS: DingTalkStreamEvents = {
   permission_request: false,
   permission_card: true,
 };
+// NOTE: mirror this default in server/routes/settings.ts (STREAM_EVENTS_DEFAULT);
+// keep both in sync until/unless extracted to a shared constants module.
 
 /**
  * Check if a notification was already sent recently for this event.

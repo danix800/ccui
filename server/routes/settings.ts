@@ -23,6 +23,16 @@ import type { Request, Response } from 'express';
 
 const log = createLogger(import.meta.url);
 
+// Inline default; mirrors DEFAULT_STREAM_EVENTS in @server/notifications/events.
+// Keep these two in sync until/unless extracted to a shared constants module.
+const STREAM_EVENTS_DEFAULT = {
+  session_completed: true,
+  session_error: true,
+  permission_request: false,
+  permission_card: true,
+};
+type StreamEventsShape = typeof STREAM_EVENTS_DEFAULT;
+
 const router = express.Router();
 
 // Helper type to access user from request (set by auth middleware)
@@ -465,12 +475,24 @@ router.get('/dingtalk/stream', async (req: Request, res: Response): Promise<void
   try {
     const user = (req as Request & { user: UserInfo }).user;
     const config = userDb.getDingTalkStreamConfig(user.id);
+
+    let events: StreamEventsShape = { ...STREAM_EVENTS_DEFAULT };
+    if (config?.dingtalk_stream_events) {
+      try {
+        const parsed = JSON.parse(config.dingtalk_stream_events) as Partial<StreamEventsShape>;
+        events = { ...STREAM_EVENTS_DEFAULT, ...parsed };
+      } catch {
+        // Use defaults on malformed JSON
+      }
+    }
+
     res.json({
       app_key: config?.dingtalk_app_key || '',
       has_app_secret: !!config?.dingtalk_app_secret,
       stream_enabled: !!config?.dingtalk_stream_enabled,
       connected: isStreamConnected(),
       card_template_id: config?.dingtalk_card_template_id || '',
+      events,
       // Runtime diagnostics
       runtime: {
         hasConversationId: !!getGroupConversationId(),
@@ -489,10 +511,11 @@ router.get('/dingtalk/stream', async (req: Request, res: Response): Promise<void
 router.post('/dingtalk/stream', async (req: Request, res: Response): Promise<void> => {
   try {
     const user = (req as Request & { user: UserInfo }).user;
-    const { app_key, app_secret, card_template_id } = req.body as {
+    const { app_key, app_secret, card_template_id, events } = req.body as {
       app_key?: string;
       app_secret?: string | null;
       card_template_id?: string | null;
+      events?: unknown;
     };
 
     // If app_secret is undefined, preserve existing
@@ -504,7 +527,44 @@ router.post('/dingtalk/stream', async (req: Request, res: Response): Promise<voi
       secretToSave = app_secret || null;
     }
 
-    userDb.updateDingTalkStreamConfig(user.id, app_key || null, secretToSave, card_template_id);
+    // Validate the events field: undefined=preserve, null=reset, object=validate shape
+    let eventsToSave: string | null | undefined;
+    if (events === undefined) {
+      eventsToSave = undefined; // preserve existing
+    } else if (events === null) {
+      eventsToSave = null; // reset to default
+    } else if (typeof events === 'object') {
+      const e = events as Record<string, unknown>;
+      const keys: Array<keyof StreamEventsShape> = [
+        'session_completed',
+        'session_error',
+        'permission_request',
+        'permission_card',
+      ];
+      if (keys.every((k) => typeof e[k] === 'boolean')) {
+        const normalised: StreamEventsShape = {
+          session_completed: e.session_completed as boolean,
+          session_error: e.session_error as boolean,
+          permission_request: e.permission_request as boolean,
+          permission_card: e.permission_card as boolean,
+        };
+        eventsToSave = JSON.stringify(normalised);
+      } else {
+        res.status(400).json({ error: 'events must contain all four boolean keys' });
+        return;
+      }
+    } else {
+      res.status(400).json({ error: 'events must be an object or null' });
+      return;
+    }
+
+    userDb.updateDingTalkStreamConfig(
+      user.id,
+      app_key || null,
+      secretToSave,
+      card_template_id,
+      eventsToSave
+    );
 
     // If Stream is currently connected, restart it to pick up the new config (especially cardTemplateId)
     if (isStreamConnected()) {
