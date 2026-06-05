@@ -13,6 +13,13 @@ interface DingTalkEvents {
   session_error: boolean;
 }
 
+interface DingTalkStreamEvents {
+  session_completed: boolean;
+  session_error: boolean;
+  permission_request: boolean;
+  permission_card: boolean;
+}
+
 interface DingTalkConfig {
   enabled: boolean;
   webhook_url: string;
@@ -26,6 +33,7 @@ interface StreamConfig {
   stream_enabled: boolean;
   connected: boolean;
   card_template_id: string;
+  events: DingTalkStreamEvents;
 }
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -55,6 +63,12 @@ const DingTalkSettings: React.FC = () => {
   const [cardTemplateId, setCardTemplateId] = useState('');
   const [streamEnabled, setStreamEnabled] = useState(false);
   const [streamConnected, setStreamConnected] = useState(false);
+  const [streamEvents, setStreamEvents] = useState<DingTalkStreamEvents>({
+    session_completed: true,
+    session_error: true,
+    permission_request: false,
+    permission_card: true,
+  });
   const [streamSaveStatus, setStreamSaveStatus] = useState<SaveStatus>('idle');
   const [streamTestStatus, setStreamTestStatus] = useState<TestStatus>('idle');
   const [streamTestError, setStreamTestError] = useState('');
@@ -84,6 +98,9 @@ const DingTalkSettings: React.FC = () => {
         setCardTemplateId(config.card_template_id || '');
         setStreamEnabled(config.stream_enabled);
         setStreamConnected(config.connected);
+        if (config.events) {
+          setStreamEvents(config.events);
+        }
       }
     } catch {
       log.error('Failed to load DingTalk Stream config');
@@ -163,6 +180,10 @@ const DingTalkSettings: React.FC = () => {
     setEvents((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
+  const toggleStreamEvent = useCallback((key: keyof DingTalkStreamEvents) => {
+    setStreamEvents((prev) => ({ ...prev, [key]: !prev[key] }));
+  }, []);
+
   const handleWebhookToggle = useCallback(async () => {
     const newEnabled = !webhookEnabled;
     try {
@@ -186,6 +207,7 @@ const DingTalkSettings: React.FC = () => {
       const body: Record<string, unknown> = {
         app_key: appKey,
         card_template_id: cardTemplateId || null,
+        events: streamEvents,
       };
       if (appSecret) {
         body.app_secret = appSecret;
@@ -211,7 +233,7 @@ const DingTalkSettings: React.FC = () => {
       setStreamSaveStatus('error');
       setTimeout(() => setStreamSaveStatus('idle'), 3000);
     }
-  }, [appKey, appSecret, cardTemplateId]);
+  }, [appKey, appSecret, cardTemplateId, streamEvents]);
 
   const handleStreamToggle = useCallback(async () => {
     const newEnabled = !streamEnabled;
@@ -282,6 +304,31 @@ const DingTalkSettings: React.FC = () => {
         'dingtalk.events.sessionErrorDesc',
         'Notify when a session encounters an error'
       ),
+    },
+  };
+
+  const streamEventDescriptions: Record<
+    keyof DingTalkStreamEvents,
+    { label: string; description: string }
+  > = {
+    session_completed: {
+      label: t('dingtalk.stream.events.sessionCompleted', '任务完成'),
+      description: t('dingtalk.stream.events.sessionCompletedDesc', '会话完成时推送 markdown 通知'),
+    },
+    session_error: {
+      label: t('dingtalk.stream.events.sessionError', '任务出错'),
+      description: t('dingtalk.stream.events.sessionErrorDesc', '会话出错时推送 markdown 通知'),
+    },
+    permission_request: {
+      label: t('dingtalk.stream.events.permissionRequest', '权限请求（文本）'),
+      description: t(
+        'dingtalk.stream.events.permissionRequestDesc',
+        '权限请求时推送 markdown 文本通知'
+      ),
+    },
+    permission_card: {
+      label: t('dingtalk.stream.events.permissionCard', '权限请求（交互卡片）'),
+      description: t('dingtalk.stream.events.permissionCardDesc', '权限请求时推送可点击的交互卡片'),
     },
   };
 
@@ -565,6 +612,44 @@ const DingTalkSettings: React.FC = () => {
               'Create a card template in the DingTalk card platform, then paste its ID here for interactive notifications.'
             )}
           </p>
+        </div>
+
+        {/* Stream Notification Events */}
+        <div className="space-y-3 mt-4">
+          <label className="block text-sm font-medium text-foreground">
+            {t('dingtalk.stream.eventsTitle', '通知事件类型')}
+          </label>
+          {(Object.keys(streamEventDescriptions) as Array<keyof DingTalkStreamEvents>).map(
+            (key) => (
+              <label
+                key={key}
+                className="flex items-center justify-between p-3 rounded-lg bg-accent/50 hover:bg-accent transition-colors cursor-pointer"
+              >
+                <div>
+                  <span className="text-sm font-medium text-foreground">
+                    {streamEventDescriptions[key].label}
+                  </span>
+                  <p className="text-xs text-muted-foreground">
+                    {streamEventDescriptions[key].description}
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={streamEvents[key]}
+                  onChange={() => toggleStreamEvent(key)}
+                  className="h-4 w-4 rounded border-border text-blue-600 focus:ring-blue-500 focus:ring-2"
+                />
+              </label>
+            )
+          )}
+          {streamEvents.permission_request && streamEvents.permission_card && (
+            <p className="text-xs text-muted-foreground">
+              {t(
+                'dingtalk.stream.permissionDualNote',
+                '你将同时收到一条 markdown 文本和一张交互卡片（两条独立消息）。'
+              )}
+            </p>
+          )}
         </div>
 
         {/* Stream Action Buttons */}
