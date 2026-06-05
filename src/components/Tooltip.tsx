@@ -6,6 +6,7 @@ interface TooltipProps {
   children: React.ReactNode;
   className?: string;
   content?: string;
+  contentClassName?: string;
   delay?: number;
   position?: 'top' | 'bottom' | 'left' | 'right';
 }
@@ -15,6 +16,7 @@ const Tooltip: React.FC<TooltipProps> = ({
   content,
   position = 'top',
   className = '',
+  contentClassName = '',
   delay = 500,
 }: TooltipProps) => {
   const [isVisible, setIsVisible] = useState<boolean>(false);
@@ -80,10 +82,11 @@ const Tooltip: React.FC<TooltipProps> = ({
       {isVisible && (
         <div
           className={cn(
-            'absolute z-50 px-2 py-1 text-xs font-medium text-white bg-gray-900 dark:bg-gray-100 dark:text-gray-900 rounded shadow-lg whitespace-nowrap pointer-events-none',
+            'absolute z-50 px-2 py-1 text-xs font-medium text-white bg-gray-900 dark:bg-gray-100 dark:text-gray-900 rounded shadow-lg pointer-events-none',
             'animate-in fade-in-0 zoom-in-95 duration-200',
             getPositionClasses(),
-            className
+            className,
+            contentClassName || 'whitespace-nowrap'
           )}
         >
           {content}
