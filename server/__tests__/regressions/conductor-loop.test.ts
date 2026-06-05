@@ -49,8 +49,8 @@ describe('regression: conductor loop-prevention filter', () => {
     cleanupConfig();
     enableConductor();
   });
-  afterEach(() => {
-    stopConductor();
+  afterEach(async () => {
+    await stopConductor();
     cleanupConfig();
   });
 
