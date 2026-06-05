@@ -195,6 +195,8 @@ interface ConductorContext {
 
 Lookups use existing DB helpers; no new tables. Cap counts via `conductor.max_context_events`.
 
+**`chat_tail` data source (implementation choice):** the MVP loader reads from `master_messages WHERE from_session_id = ?` — i.e. the orchestration channel for the target session, projected into `ChatMessage` rows with `role='system'` and text formatted as `[<type>] <summary>`. This is **not** the raw conversation transcript. The raw transcript lives in per-session JSONL files indexed by `message_index` (FTS), which requires path resolution and is out of scope for S5. Implication: for orchestration sessions (Planner / Generator / Evaluator) the tail is rich because they communicate over `master_messages`; for ordinary chat sessions it will be sparse or empty. A future Phase can swap `loadChatTail` to read from `message_index`/JSONL without changing the `ChatMessage` shape or any caller. TODO is documented inline in `server/services/conductor/context.ts`.
+
 If `session_missing === true`, the LLM is told this explicitly in the prompt (a regression test asserts the rendered prompt contains a "session no longer exists" line for that case).
 
 ---
