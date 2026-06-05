@@ -156,7 +156,7 @@ function JobRunsHistory({
 
 // ── SchedulerJobRow ─────────────────────────────────────────
 
-function SchedulerJobRow({
+export function SchedulerJobRow({
   job,
   onPause,
   onResume,
