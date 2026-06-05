@@ -12,6 +12,7 @@ const log = createLogger(import.meta.url);
 export type ScheduleType = 'cron' | 'one_shot';
 export type ExecutionMode = 'new_session' | 'sticky_session' | 'target_session';
 export type JobStatus = 'active' | 'paused' | 'completed';
+export type PausedReason = 'manual' | 'consecutive_failures';
 export type RunStatus = 'running' | 'completed' | 'failed' | 'skipped';
 
 export interface ScheduledJob {
@@ -27,6 +28,8 @@ export interface ScheduledJob {
   model: string;
   permission_mode: string;
   status: JobStatus;
+  paused_reason: PausedReason | null;
+  last_resumed_at: string;
   skip_if_running: number;
   expires_at: string | null;
   max_runs: number | null;
@@ -242,11 +245,43 @@ export function deleteJob(id: string): boolean {
   return result.changes > 0;
 }
 
-export function setJobStatus(id: string, status: JobStatus): void {
-  db.prepare("UPDATE scheduled_jobs SET status = ?, updated_at = datetime('now') WHERE id = ?").run(
-    status,
-    id
-  );
+export function setJobStatus(
+  id: string,
+  status: JobStatus,
+  reason: PausedReason | null = null
+): void {
+  if (status === 'paused' && !reason) {
+    throw new Error(
+      `setJobStatus to 'paused' requires a reason ('manual' or 'consecutive_failures')`
+    );
+  }
+  if (status !== 'paused' && reason) {
+    throw new Error(`setJobStatus to '${status}' reason must be null, got '${reason}'`);
+  }
+
+  // Transitioning to active refreshes last_resumed_at so failure counter resets.
+  if (status === 'active') {
+    db.prepare(
+      `UPDATE scheduled_jobs
+       SET status = ?, paused_reason = NULL,
+           last_resumed_at = datetime('now'),
+           updated_at = datetime('now')
+       WHERE id = ?`
+    ).run(status, id);
+  } else if (status === 'paused') {
+    db.prepare(
+      `UPDATE scheduled_jobs
+       SET status = ?, paused_reason = ?, updated_at = datetime('now')
+       WHERE id = ?`
+    ).run(status, reason, id);
+  } else {
+    // completed
+    db.prepare(
+      `UPDATE scheduled_jobs
+       SET status = ?, paused_reason = NULL, updated_at = datetime('now')
+       WHERE id = ?`
+    ).run(status, id);
+  }
 }
 
 export function updateNextFireTime(id: string, nextFireTime: string): void {
