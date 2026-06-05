@@ -20,7 +20,8 @@ describe('regression: inbox severity mapping (vc-15)', () => {
   });
 
   it('falls back to medium for unrecognised inputs (spec §9.8 default)', () => {
-    // @ts-expect-error — exercising the runtime default path
+    // mapSeverity accepts string at runtime (defensive for JSON data) and
+    // returns medium for any value outside the known vocabulary.
     expect(mapSeverity('warning', 'normal')).toBe('medium');
   });
 
