@@ -160,11 +160,15 @@ ORDER BY created_at DESC LIMIT 1
 
 Where `?` (first param) is `source_signal_id` = `Number(row.source_pk)` (the master_messages.id of the originating `stuck_signal:*` row, chosen because it persists past the 90-day event-table cleanup).
 
-If a row exists, hash the hydrated signal's full `details` JSON (stable JSON stringify → sha1 8 chars) and compare to the prior triage's stored `source_signal_hash`. If unchanged, drop the signal from the batch.
+If a row exists, hash the **entire batch** as `sha1(stableStringify(batch.map(s => s.details).sort((a,b) => a.id - b.id)))` (sorted by `source_signal_id` for stability) and compare to the prior triage's stored `source_signal_hash`. If unchanged, drop the signal from the batch.
+
+Rationale: hashing only the last signal would miss the case where a multi-type batch was triaged, then a re-raise of an *earlier* signal type arrives alone — the alone-signal's hash would never match the multi-signal stored hash and dedup would silently never fire.
 
 If the entire batch is dropped, no spawn happens.
 
 `source_signal_hash` is stored on every `triage:*` row's `details` (computed at write time in writer.ts).
+
+SQL detail: `datetime('now', ?)` requires the second param as a literal string like `'-300 seconds'`, not a unix timestamp. Writer constructs it as `` `-${cfg.dedup_window_seconds} seconds` ``.
 
 **Race note:** the dedup SELECT and the eventual INSERT are not transactional. With per-session debounce, two parallel triages for the same source_signal_id are only possible across server restarts mid-debounce — acceptable for MVP. Documented as a known race in §13.
 
@@ -246,7 +250,7 @@ Spawning:
 - `system` = the prompt template above; `messages` = a single user turn with the JSON context blocks.
 - Tools disabled (this LLM call has no tools — pure text-in, text-out).
 - Anthropic client cached module-level (matches `task-extraction.ts` cached-Anthropic pattern around lines 554–563).
-- Each call gets a fresh `AbortController`; the controller is tracked in a module-level `Set<AbortController>` so `stopConductor()` can call `.abort()` on the survivors during shutdown grace.
+- Each call gets a fresh `AbortController`; the controller is tracked in a module-level `Set<AbortController>` so `stopConductor()` can call `.abort()` on the survivors during shutdown grace. The spawner wraps the call in `try { ... } finally { set.delete(ctrl); }` so a long-running server doesn't leak controllers.
 
 Rationale for SDK-direct over `new_session`: the user's earlier choice "Spawn short-lived session per batch" was a runtime-isolation decision, not a CCUI-session decision. A full CCUI session is heavyweight (DB row, SSE plumbing, MCP injection) and we don't need any of it — we have one prompt, one response, no tools. The SDK-direct path mirrors the existing task-extractor's design and is cheaper to test (mock `messages.create`).
 
@@ -277,7 +281,7 @@ masterMessagesDb.createMessage(
     details: {
       source: 'conductor',             // packed into details (no schema column)
       source_signal_id: payload.source_signal_id,
-      source_signal_hash: hash(stableStringify(batch[batch.length-1].details)),
+      source_signal_hash: hash(stableStringify(batch.map(s => s.details).sort((a,b) => a.source_signal_id - b.source_signal_id))),
       batch_size: batch.length,
       triaged_at: new Date().toISOString(),
       severity: payload.severity,
@@ -368,7 +372,7 @@ await stopConductor(conductorHandle);
 1. Unsubscribe from the bus.
 2. Clear all debounce timers and drop pending buckets.
 3. For each `AbortController` in the in-flight set (§9), call `.abort()` — this rejects the corresponding `messages.create` promise; its catch path is "swallow + log" so no triage row is written.
-4. Await all in-flight promises (with their rejections) with a `Promise.allSettled` capped at `cfg.shutdown_grace_seconds` (default 5s).
+4. Bound the wait for in-flight rejections: `await Promise.race([Promise.allSettled(inflight), sleep(cfg.shutdown_grace_seconds * 1000)])`. (`Promise.allSettled` alone has no timeout.) Promises that don't settle within the grace are simply abandoned; the process exits.
 
 Idempotent: second call to `startConductor` while one is already running returns the existing handle; second `stop` is a no-op.
 
@@ -396,7 +400,7 @@ Spawner is mocked in all tests (no real LLM calls). The e2e test uses `jest.unst
 
 ## 16. Out of Scope (deferred)
 
-- **Rate limiting per user / per hour.** No knob in MVP. If runaway spend observed, add `conductor.max_per_hour` later. **Until then**: writer.ts emits a `log.warn('conductor.high_volume', ...)` if it has written >20 triage rows in the trailing hour, so the operator notices runaway spend before the bill does.
+- **Rate limiting per user / per hour.** No knob in MVP. If runaway spend observed, add `conductor.max_per_hour` later. **Until then**: writer.ts hardcodes a threshold of `20` and after a successful INSERT runs `SELECT count(*) FROM master_messages WHERE type LIKE 'triage:%' AND created_at > datetime('now','-1 hour')`. If `> 20`, emit `log.warn('conductor.high_volume', { count_last_hour })`. The count query lives in the same `try/catch` as the INSERT so a failed count never blocks the write. `// TODO: promote 20 to conductor.warn_threshold when needed`.
 - **Replay / backfill of past stuck signals.** Conductor processes only events fired while it's running.
 - **Cross-signal correlation across sessions.** Each session's bucket is independent. No "two sessions stuck on the same shared resource" detection.
 - **Active intervention (abort/restart).** Roadmap §7 reserves this for v2.
@@ -407,7 +411,7 @@ Spawner is mocked in all tests (no real LLM calls). The e2e test uses `jest.unst
 ## 17. Acceptance Criteria
 
 1. `conductor.enabled=true` + S4 emits a `stuck_signal:idle` → within `debounce_seconds + spawn time` a `triage:*` row appears in `master_messages` for the target session.
-2. **Conductor-side dedup**: two stuck_signal bus events with the *same* `source_pk` (master_messages.id) arriving within `dedup_window_seconds` produce exactly one triage row. (Test must inject the second event directly into the subscriber bypassing S4's UPSERT short-circuit, since S4 normally suppresses the second emit — see §13.)
+2. **Conductor-side dedup**: two stuck_signal bus events with the *same* `source_pk` (master_messages.id) arriving in **separate drain cycles** (event #1 → wait `debounce_seconds + spawn_time` → event #2) produce exactly one triage row. Test must inject the second event directly into the subscriber bypassing S4's UPSERT short-circuit, since S4 normally suppresses the second emit — see §13. (Two events in the *same* batch produce one triage row by debouncing, not by dedup.)
 3. A high-severity signal (e.g. `timed_out`) routes to `conductor.model_high`; an `idle` signal routes to `conductor.model_normal`. Verified via spy on spawner.
 4. LLM returning malformed JSON produces a log entry and no row; the next signal still produces a row.
 5. `conductor.enabled=false` → no subscriber registered, no triage rows ever written.
