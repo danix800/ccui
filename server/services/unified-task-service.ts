@@ -31,6 +31,27 @@ export interface UnifiedTask {
   raw_ref: { table: UnifiedSourceTable; pk: string };
 }
 
+/**
+ * Canonical string encoding of a UnifiedTask for cross-module reference.
+ *
+ * Format: `<origin>:<raw_ref.table>:<raw_ref.pk>`
+ *
+ * Downstream consumers (S5b Hub Agent, S6 Triage Inbox) MUST use this
+ * helper rather than constructing the string themselves — keeping the
+ * format in one place is the only thing that lets us evolve it later
+ * without scattering string surgery across the codebase.
+ *
+ * Throws on empty `raw_ref.table` or empty `raw_ref.pk` to surface
+ * programmer errors loudly (the field is required by the UnifiedTask
+ * interface; any empty value indicates a bug in the loader).
+ */
+export function taskRefString(task: UnifiedTask): string {
+  if (!task.raw_ref || !task.raw_ref.table || !task.raw_ref.pk) {
+    throw new Error(`taskRefString: empty raw_ref on task origin=${task.origin} id=${task.id}`);
+  }
+  return `${task.origin}:${task.raw_ref.table}:${task.raw_ref.pk}`;
+}
+
 export interface ListFilters {
   project_path?: string;
   status?: UnifiedStatus;
