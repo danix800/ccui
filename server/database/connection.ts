@@ -1436,6 +1436,26 @@ const runMigrations = (): void => {
         `);
       }
     }
+
+    // Migration: Add paused_reason and last_resumed_at columns to scheduled_jobs
+    {
+      const schedulerCols = db.pragma('table_info(scheduled_jobs)') as ColumnInfo[];
+      const schedulerColNames = schedulerCols.map((col) => col.name);
+      if (!schedulerColNames.includes('paused_reason')) {
+        log.info('Running migration: Adding paused_reason and last_resumed_at to scheduled_jobs');
+        db.exec(`
+          ALTER TABLE scheduled_jobs ADD COLUMN paused_reason TEXT;
+          ALTER TABLE scheduled_jobs ADD COLUMN last_resumed_at TEXT NOT NULL DEFAULT (datetime('now'));
+        `);
+        // Backfill: existing paused rows get 'manual' reason; last_resumed_at uses updated_at
+        db.exec(`
+          UPDATE scheduled_jobs SET paused_reason = 'manual'
+            WHERE status = 'paused' AND paused_reason IS NULL;
+          UPDATE scheduled_jobs SET last_resumed_at = COALESCE(updated_at, created_at)
+            WHERE last_resumed_at IS NULL OR last_resumed_at = '';
+        `);
+      }
+    }
   } catch (error) {
     const err = error as Error;
     log.error('Error running migrations', { err });

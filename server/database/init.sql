@@ -484,6 +484,9 @@ CREATE TABLE IF NOT EXISTS scheduled_jobs (
   run_count       INTEGER NOT NULL DEFAULT 0,
   created_at      TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+  ,paused_reason    TEXT
+                    CHECK(paused_reason IS NULL OR paused_reason IN ('manual', 'consecutive_failures'))
+  ,last_resumed_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_scheduled_jobs_tick
