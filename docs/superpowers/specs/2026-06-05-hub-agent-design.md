@@ -541,6 +541,7 @@ S6 上线后，Inbox 作为独立组件挂到 Hub 页面（或独立路由），
 | 13  | 节流 3-5s 合并 + ≥5s gap         | batch-router 单测：在 100ms 内 inject 10 事件 → 只触发 1 次 agent；连续两 batch 间隔 < 5s → 第二次被推迟                  |
 | 14  | 冷启动                           | `startHubAgent()` 后 ≤ 2s 内调用一次 agent run（trigger_batch_size=0）；前端首次连接 `/ws/hub` 立即收到当前 snapshot      |
 | 15  | 次级视图 segmented control       | `Hub.tsx` 渲染包含 4 个选项的 `ViewSegment`                                                                               |
+| 16  | `history.notes` REQUIRED         | history 表 `notes` 字段 NOT NULL；agent 输出中缺失/空字符串的 `notes` 被 parser 驳回，本次 ranking 丢弃。（§18 #3 拍板）  |
 
 **额外测试**：
 
