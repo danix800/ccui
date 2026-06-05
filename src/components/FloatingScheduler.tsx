@@ -2,6 +2,7 @@ import {
   CalendarClock,
   ChevronDown,
   ChevronRight,
+  Info,
   Maximize2,
   Minimize2,
   Pause,
@@ -13,6 +14,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import Tooltip from '@/components/Tooltip';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useSchedulerJobs } from '@/hooks/useSchedulerJobs';
 import { createLogger } from '@/utils/logger';
@@ -209,6 +211,32 @@ export function SchedulerJobRow({
           <span className="font-medium text-sm text-gray-800 dark:text-gray-200 truncate flex-1">
             {job.name}
           </span>
+          {job.prompt && job.prompt.trim() ? (
+            <Tooltip
+              content={job.prompt}
+              position="bottom"
+              delay={200}
+              contentClassName="max-w-sm whitespace-pre-wrap font-mono text-xs max-h-64 overflow-y-auto break-words text-left"
+            >
+              <button
+                type="button"
+                aria-label="View prompt"
+                className="shrink-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              >
+                <Info className="w-3.5 h-3.5" />
+              </button>
+            </Tooltip>
+          ) : (
+            <button
+              type="button"
+              aria-label="View prompt"
+              disabled
+              title={t('scheduler.noPrompt', 'No prompt')}
+              className="shrink-0 text-gray-300 dark:text-gray-600 cursor-not-allowed"
+            >
+              <Info className="w-3.5 h-3.5" />
+            </button>
+          )}
           <span className="text-[10px] text-gray-400 shrink-0">
             {projectName(job.project_path)}
           </span>
