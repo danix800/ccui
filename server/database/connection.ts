@@ -759,6 +759,12 @@ const runMigrations = (): void => {
         log.info('Running migration: Adding DingTalk conversation ID column');
         db.exec(`ALTER TABLE users ADD COLUMN dingtalk_conversation_id TEXT;`);
       }
+      if (!userColNames3.includes('dingtalk_stream_events')) {
+        log.info('Running migration: Adding DingTalk Stream events column');
+        db.exec(
+          `ALTER TABLE users ADD COLUMN dingtalk_stream_events TEXT DEFAULT '{"session_completed":true,"session_error":true,"permission_request":false,"permission_card":true}';`
+        );
+      }
     }
 
     // Migration: Add provider_settings column to users table (JSON blob for permission settings)
