@@ -20,6 +20,8 @@ export function mapSeverity(
       return 'medium';
     case 'high':
       return 'high';
+    case 'critical':
+      return 'critical';
     default:
       return 'medium';
   }

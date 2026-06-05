@@ -19,6 +19,10 @@ describe('regression: inbox severity mapping (vc-15)', () => {
     expect(mapSeverity(undefined, 'urgent')).toBe('critical');
   });
 
+  it('maps severityRaw=critical to critical (spec §9.8 forward-compat)', () => {
+    expect(mapSeverity('critical', 'normal')).toBe('critical');
+  });
+
   it('falls back to medium for unrecognised inputs (spec §9.8 default)', () => {
     // mapSeverity accepts string at runtime (defensive for JSON data) and
     // returns medium for any value outside the known vocabulary.
