@@ -158,3 +158,72 @@ export function buildInboxSnapshotForUser(userId: number, version: number = 0): 
     items,
   };
 }
+
+// --- history page (status ∈ {handled,dismissed}) -----------------
+
+export interface InboxHistoryPage {
+  items: InboxItem[];
+  next_cursor: string | null;
+}
+
+const HISTORY_QUERY_FIRST = `
+  SELECT id, type, priority, summary, details, suggested_target, status,
+         handled_by, handled_at, created_at
+  FROM master_messages
+  WHERE type LIKE 'triage:%'
+    AND status IN ('handled', 'dismissed')
+  ORDER BY id DESC
+  LIMIT ?
+`;
+
+const HISTORY_QUERY_CURSOR = `
+  SELECT id, type, priority, summary, details, suggested_target, status,
+         handled_by, handled_at, created_at
+  FROM master_messages
+  WHERE type LIKE 'triage:%'
+    AND status IN ('handled', 'dismissed')
+    AND id < ?
+  ORDER BY id DESC
+  LIMIT ?
+`;
+
+export function queryInboxHistoryPage(
+  userId: number,
+  cursor: number | null,
+  limit: number
+): InboxHistoryPage {
+  const safeLimit = Math.max(1, Math.min(limit, 100));
+  const rows = (
+    cursor === null
+      ? dbRef.prepare(HISTORY_QUERY_FIRST).all(safeLimit)
+      : dbRef.prepare(HISTORY_QUERY_CURSOR).all(cursor, safeLimit)
+  ) as MmRow[];
+
+  const userRow = dbRef.prepare(USER_LAST_VISITED_QUERY).get(userId) as
+    | { inbox_last_visited_at: number | null }
+    | undefined;
+  const lastVisitedMs = userRow?.inbox_last_visited_at ?? null;
+
+  const targets = Array.from(
+    new Set(
+      rows
+        .map((r) => {
+          const d = parseDetails(r.details);
+          return d.target_session_id ?? r.suggested_target ?? '';
+        })
+        .filter((t) => t.length > 0)
+    )
+  );
+  const existing = new Set<string>();
+  if (targets.length > 0) {
+    const placeholders = targets.map(() => '?').join(', ');
+    const found = dbRef.prepare(SESSION_EXISTS_QUERY(placeholders)).all(...targets) as Array<{
+      app_session_id: string;
+    }>;
+    for (const r of found) existing.add(r.app_session_id);
+  }
+
+  const items = rows.map((r) => rowToItem(r, lastVisitedMs, existing));
+  const next_cursor = items.length < safeLimit ? null : String(items[items.length - 1]?.id ?? '');
+  return { items, next_cursor };
+}

@@ -32,6 +32,7 @@ jest.unstable_mockModule('@server/services/inbox/snapshot', () => ({
     unread_count: 0,
     items: [],
   }),
+  queryInboxHistoryPage: () => ({ items: [], next_cursor: null }),
 }));
 
 const { default: inboxRouter } = await import('@server/routes/inbox');
