@@ -160,7 +160,7 @@ ORDER BY created_at DESC LIMIT 1
 
 Where `?` (first param) is `source_signal_id` = `Number(row.source_pk)` (the master_messages.id of the originating `stuck_signal:*` row, chosen because it persists past the 90-day event-table cleanup).
 
-If a row exists, hash the **entire batch** as `sha1(stableStringify(batch.map(s => s.details).sort((a,b) => a.id - b.id)))` (sorted by `source_signal_id` for stability) and compare to the prior triage's stored `source_signal_hash`. If unchanged, drop the signal from the batch.
+If a row exists, hash the **entire batch** as `sha1(stableStringify([...batch].sort((a,b) => a.source_signal_id - b.source_signal_id).map(s => ({ source_signal_id: s.source_signal_id, payload_type: s.payload_type, details: s.details }))))` — sort by `source_signal_id` first (so member reordering is stable), then project each signal to the identity tuple that actually participates in the hash. Compare to the prior triage's stored `source_signal_hash`. If unchanged, drop the signal from the batch.
 
 Rationale: hashing only the last signal would miss the case where a multi-type batch was triaged, then a re-raise of an *earlier* signal type arrives alone — the alone-signal's hash would never match the multi-signal stored hash and dedup would silently never fire.
 
@@ -281,7 +281,7 @@ masterMessagesDb.createMessage(
     details: {
       source: 'conductor',             // packed into details (no schema column)
       source_signal_id: payload.source_signal_id,
-      source_signal_hash: hash(stableStringify(batch.map(s => s.details).sort((a,b) => a.source_signal_id - b.source_signal_id))),
+      source_signal_hash: hash(stableStringify([...batch].sort((a,b) => a.source_signal_id - b.source_signal_id).map(s => ({ source_signal_id: s.source_signal_id, payload_type: s.payload_type, details: s.details })))),
       batch_size: batch.length,
       triaged_at: new Date().toISOString(),
       severity: payload.severity,
