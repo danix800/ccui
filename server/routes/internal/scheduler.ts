@@ -106,7 +106,7 @@ export default function createSchedulerRouter(deps: SchedulerRouterDeps): Router
     if (job.status !== 'active') {
       return res.status(400).json({ error: `Cannot pause job with status '${job.status}'` });
     }
-    setJobStatus(job.id, 'paused');
+    setJobStatus(job.id, 'paused', 'manual');
     res.json({ success: true, status: 'paused' });
   });
 

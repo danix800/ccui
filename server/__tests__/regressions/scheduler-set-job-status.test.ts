@@ -1,7 +1,12 @@
 export {};
 
+import request from 'supertest';
+
 const { db } = await import('@server/database/connection');
 const { createJob, setJobStatus, getJob } = await import('@server/database/scheduler');
+
+const TEST_CONFIG = (globalThis as { testUtils: { TEST_CONFIG: { BASE_URL: string } } }).testUtils
+  .TEST_CONFIG;
 
 describe('setJobStatus with paused_reason and last_resumed_at', () => {
   beforeEach(() => {
@@ -69,5 +74,42 @@ describe('setJobStatus with paused_reason and last_resumed_at', () => {
     setJobStatus(job.id, 'paused', 'manual');
     setJobStatus(job.id, 'active');
     expect(getJob(job.id)!.paused_reason).toBeNull();
+  });
+});
+
+describe('pause/resume routes set paused_reason correctly', () => {
+  beforeEach(() => {
+    db.exec('DELETE FROM scheduled_jobs');
+  });
+
+  it('manual pause sets paused_reason="manual"', async () => {
+    const job = createJob({
+      name: 'route-test',
+      project_path: '/tmp/x',
+      prompt: 'p',
+      schedule_type: 'cron',
+      cron_expr: '0 * * * *',
+    });
+    await request(TEST_CONFIG.BASE_URL)
+      .post(`/api/internal/scheduler/jobs/${job.id}/pause`)
+      .expect(200);
+    expect(getJob(job.id)!.paused_reason).toBe('manual');
+  });
+
+  it('resume clears paused_reason', async () => {
+    const job = createJob({
+      name: 'route-test-2',
+      project_path: '/tmp/x',
+      prompt: 'p',
+      schedule_type: 'cron',
+      cron_expr: '0 * * * *',
+    });
+    setJobStatus(job.id, 'paused', 'consecutive_failures');
+    await request(TEST_CONFIG.BASE_URL)
+      .post(`/api/internal/scheduler/jobs/${job.id}/resume`)
+      .expect(200);
+    const j = getJob(job.id)!;
+    expect(j.status).toBe('active');
+    expect(j.paused_reason).toBeNull();
   });
 });
