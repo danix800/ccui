@@ -184,6 +184,26 @@ export function updateJob(id: string, params: UpdateJobParams): ScheduledJob | n
   const job = getJob(id);
   if (!job) return null;
 
+  // Resolve the effective execution_mode + target_session_id after this update
+  const effectiveMode = params.execution_mode ?? job.execution_mode;
+  const targetIdChanged =
+    params.target_session_id !== undefined && params.target_session_id !== job.target_session_id;
+  const modeChangedToTarget =
+    params.execution_mode === 'target_session' && job.execution_mode !== 'target_session';
+
+  if (effectiveMode === 'target_session' && (targetIdChanged || modeChangedToTarget)) {
+    const effectiveId = params.target_session_id ?? job.target_session_id;
+    if (!effectiveId) {
+      throw new Error('target_session_id is required for target_session execution mode');
+    }
+    const exists = db
+      .prepare('SELECT 1 FROM app_sessions WHERE app_session_id = ? AND project_path = ?')
+      .get(effectiveId, job.project_path);
+    if (!exists) {
+      throw new Error(`target_session '${effectiveId}' not found in project '${job.project_path}'`);
+    }
+  }
+
   const sets: string[] = [];
   const values: unknown[] = [];
 
