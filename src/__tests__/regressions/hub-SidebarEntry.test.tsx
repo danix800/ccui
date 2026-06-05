@@ -6,6 +6,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
+import { resetHubSidebarConfigCache } from '@/components/hub/hubSidebarConfigCache';
 import HubSidebarEntry from '@/components/hub/HubSidebarEntry';
 
 vi.mock('react-router-dom', () => ({
@@ -23,6 +24,7 @@ vi.mock('@/utils/api', () => ({
 
 beforeEach(() => {
   fetchMock.mockReset();
+  resetHubSidebarConfigCache();
 });
 
 function respondWithConfigs(items: Array<{ key: string; intValue: number }>): void {
@@ -60,5 +62,18 @@ describe('regression: HubSidebarEntry gating (vc-14)', () => {
     render(<HubSidebarEntry />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('hub-link')).toBeNull();
+  });
+
+  it('HK-3: caches the config fetch — second mount does NOT re-hit the API', async () => {
+    respondWithConfigs([{ key: 'conductor_hub.enabled', intValue: 1 }]);
+    const first = render(<HubSidebarEntry />);
+    await waitFor(() => expect(first.getByTestId('hub-link')).toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    first.unmount();
+    const second = render(<HubSidebarEntry />);
+    await waitFor(() => expect(second.getByTestId('hub-link')).toBeInTheDocument());
+    // Cache hit — still exactly one fetch.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
