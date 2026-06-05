@@ -1,6 +1,7 @@
 // server/services/scheduler.ts
 import {
   cleanupOrphanedRuns,
+  countConsecutiveFailures,
   createJobRun,
   deleteOldRuns,
   getDueJobs,
@@ -20,6 +21,7 @@ import type { ScheduledJob } from '@server/database/scheduler';
 const log = createLogger(import.meta.url);
 
 const TICK_INTERVAL_MS = 60_000; // 60 seconds
+const FAILURE_THRESHOLD = 3;
 
 /** Fire a job by creating a new session via the internal REST API. */
 async function createSession(job: ScheduledJob, port: number): Promise<string> {
@@ -248,6 +250,28 @@ class SchedulerService {
       const errorMsg = err instanceof Error ? err.message : String(err);
       updateJobRun(runId, 'failed', undefined, errorMsg);
       log.error('job fire failed', { jobId: job.id, name: job.name, error: errorMsg });
+
+      // Auto-pause after N consecutive failures. Wrap in inner try/catch so the
+      // pause-bookkeeping path can never mask the original error from callers.
+      try {
+        const failures = countConsecutiveFailures(job.id);
+        if (failures >= FAILURE_THRESHOLD) {
+          setJobStatus(job.id, 'paused', 'consecutive_failures');
+          log.warn('job auto-paused after consecutive failures', {
+            jobId: job.id,
+            name: job.name,
+            failures,
+            threshold: FAILURE_THRESHOLD,
+          });
+        }
+      } catch (pauseErr) {
+        log.error('failed to apply auto-pause after consecutive failures', {
+          jobId: job.id,
+          name: job.name,
+          error: pauseErr instanceof Error ? pauseErr.message : String(pauseErr),
+        });
+      }
+
       throw err;
     }
   }

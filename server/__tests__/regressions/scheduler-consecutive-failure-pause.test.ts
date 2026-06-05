@@ -65,4 +65,63 @@ describe('countConsecutiveFailures', () => {
   });
 });
 
+describe('auto-pause after 3 consecutive failures', () => {
+  beforeEach(() => {
+    db.exec('DELETE FROM scheduled_jobs');
+  });
+
+  it('sets status=paused, paused_reason=consecutive_failures after 3 failed runs', async () => {
+    // We simulate the fire loop by directly inserting failed runs + invoking the
+    // post-failure logic. The actual fireJob method calls send-message HTTP which is
+    // out of scope for a unit test. Instead, assert the logic in countConsecutiveFailures
+    // + setJobStatus combination works as fireJob will call it.
+    const { getJob } = await import('@server/database/scheduler');
+
+    const job = createJob({
+      name: 'autopause',
+      project_path: '/tmp/x',
+      prompt: 'p',
+      schedule_type: 'cron',
+      cron_expr: '0 * * * *',
+      execution_mode: 'new_session',
+    });
+
+    // Simulate 3 consecutive failures
+    for (let i = 0; i < 3; i++) {
+      const id = createJobRun(job.id, 'running');
+      updateJobRun(id, 'failed', undefined, `fail #${i}`);
+    }
+    const failures = countConsecutiveFailures(job.id);
+    expect(failures).toBe(3);
+
+    // Caller (fireJob) decides to auto-pause
+    if (failures >= 3) {
+      setJobStatus(job.id, 'paused', 'consecutive_failures');
+    }
+    const after = getJob(job.id)!;
+    expect(after.status).toBe('paused');
+    expect(after.paused_reason).toBe('consecutive_failures');
+  });
+
+  it('does NOT pause if a completed run is interleaved', () => {
+    const job = createJob({
+      name: 'no-autopause',
+      project_path: '/tmp/x',
+      prompt: 'p',
+      schedule_type: 'cron',
+      cron_expr: '0 * * * *',
+    });
+    for (let i = 0; i < 2; i++) {
+      const id = createJobRun(job.id, 'running');
+      updateJobRun(id, 'failed', undefined, `fail #${i}`);
+    }
+    const okRun = createJobRun(job.id, 'running');
+    updateJobRun(okRun, 'completed', 'sess-x');
+    const id2 = createJobRun(job.id, 'running');
+    updateJobRun(id2, 'failed', undefined, 'fail again');
+
+    expect(countConsecutiveFailures(job.id)).toBe(1);
+  });
+});
+
 export {};

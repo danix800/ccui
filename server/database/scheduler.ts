@@ -417,11 +417,12 @@ export function countConsecutiveFailures(jobId: string): number {
   if (!job) return 0;
 
   // Pull all relevant runs since last_resumed_at, newest first.
+  // Tie-break on rowid (insertion order) since fired_at has second precision.
   const rows = db
     .prepare(
       `SELECT status FROM job_runs
        WHERE job_id = ? AND fired_at >= ? AND status IN ('failed', 'completed')
-       ORDER BY fired_at DESC`
+       ORDER BY fired_at DESC, rowid DESC`
     )
     .all(jobId, job.last_resumed_at) as Array<{ status: 'failed' | 'completed' }>;
 
