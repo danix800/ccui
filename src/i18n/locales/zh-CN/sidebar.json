@@ -121,7 +121,8 @@
     "sessionUnpin": "取消置顶",
     "copyJsonlProjectPath": "复制 JSONL 项目路径",
     "copyJsonlFilePath": "复制 JSONL 文件路径",
-    "manageLinks": "关联会话..."
+    "manageLinks": "关联会话...",
+    "copySessionRef": "复制会话引用"
   },
   "deleteConfirmation": {
     "deleteProject": "删除项目",

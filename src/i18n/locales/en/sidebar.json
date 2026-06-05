@@ -121,7 +121,8 @@
     "sessionUnpin": "Unpin Session",
     "copyJsonlProjectPath": "Copy JSONL Project Path",
     "copyJsonlFilePath": "Copy JSONL File Path",
-    "manageLinks": "Linked sessions..."
+    "manageLinks": "Linked sessions...",
+    "copySessionRef": "Copy session reference"
   },
   "deleteConfirmation": {
     "deleteProject": "Delete Project",
