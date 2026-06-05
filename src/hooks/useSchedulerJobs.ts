@@ -18,6 +18,7 @@ export interface SchedulerJob {
   next_fire_time: string | null;
   execution_mode: 'new_session' | 'sticky_session' | 'target_session';
   target_session_id: string | null;
+  target_session_summary?: string;
   model: string;
   permission_mode: string;
   status: 'active' | 'paused' | 'completed';
