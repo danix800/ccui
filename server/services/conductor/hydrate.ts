@@ -35,9 +35,9 @@ function parseDetails(raw: string | null): Record<string, unknown> {
 export function hydrateSignal(s: BatchedSignal): HydratedSignal | null {
   let row: Row | undefined;
   try {
-    row = db
-      .prepare('SELECT details FROM master_messages WHERE id = ?')
-      .get(s.source_signal_id) as Row | undefined;
+    row = db.prepare('SELECT details FROM master_messages WHERE id = ?').get(s.source_signal_id) as
+      | Row
+      | undefined;
   } catch (err) {
     log.warn('conductor.hydrate: SELECT failed', { err, source_signal_id: s.source_signal_id });
     return null;
