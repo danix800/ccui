@@ -258,7 +258,25 @@ export function SchedulerJobRow({
 
         <div className="mt-1 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
           <span>{runsText}</span>
-          <span>{modeLabel}</span>
+          {job.execution_mode === 'target_session' && job.target_session_id ? (
+            <span className="flex items-center gap-1 min-w-0">
+              <span className="shrink-0">
+                {t('scheduler.targetSessionLabel', 'target session')}:
+              </span>
+              <button
+                type="button"
+                onClick={() => onNavigateToSession?.(job.target_session_id!)}
+                title={job.target_session_id}
+                className="text-blue-500 hover:underline truncate max-w-[180px] text-left"
+              >
+                {job.target_session_summary && job.target_session_summary.trim()
+                  ? job.target_session_summary
+                  : `${job.target_session_id.slice(0, 10)}…`}
+              </button>
+            </span>
+          ) : (
+            <span>{modeLabel}</span>
+          )}
           {job.model !== 'claude-sonnet-4-6' && <span>{job.model}</span>}
         </div>
 
