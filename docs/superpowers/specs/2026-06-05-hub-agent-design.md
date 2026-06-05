@@ -38,7 +38,7 @@ S5 仍然是 S5b 的输入源之一；S5b 不替换、不修改、不重新解�
 - Ranking writer：写 rankings（覆盖当前快照）+ 写 history（append-only audit）
 - REST：`GET /api/hub/state`、`POST /api/hub/user-signal`
 - WebSocket：`/ws/hub` 路径，新增到现有 `ws-connection-manager.ts` 的 pathname 路由
-- 前端：`Hub.tsx` 主页面 + 5 个组件 + WS client + sidebar 第一项入口
+- 前端：`Hub.tsx` 主页面 + 4 个组件 + WS client + sidebar 第一项入口（**Inbox 抽屉入 S6 范围**）
 - 冷启动：无 ranking 时按 `updated_at DESC` 展示 task，agent 增量重排
 - Feature flag：`conductor_hub.enabled`，默认 OFF
 - Boot hook：`server-lifecycle.ts` 启动 / 关闭 Hub Agent batch router
@@ -108,6 +108,8 @@ flowchart LR
   style SINK fill:#14532d,stroke:#4ade80
 ```
 
+> **NOTE — `task_ref` 编码归属 S1**：Hub **不**自己拼 `task_ref` 字符串。所有 `task_ref` 由 S1 `unified-task-service` 暴露的 `taskRefString(task: UnifiedTask): string` 生成，格式 `<origin>:<raw_ref.table>:<raw_ref.pk>`。Hub 在读 S1 task 列表时同步取这个字符串作为唯一引用键。该函数尚未实现，本 spec 配套的 plan 必须包含一个 Task 在 `server/services/unified-task-service.ts` 中加上它。后续 S6 / 其他下游也应复用同一函数，避免两套编码。
+
 ### 3.2 触发节奏
 
 ```mermaid
@@ -145,7 +147,7 @@ sequenceDiagram
 CREATE TABLE IF NOT EXISTS conductor_hub_rankings (
   id              INTEGER PRIMARY KEY AUTOINCREMENT,
   version         INTEGER NOT NULL,                                   -- 单调递增,整批共享一个 version
-  task_ref        TEXT NOT NULL,                                      -- "<origin>:<id>" 例 "session:<uuid>" 或 "pge:<feature_item_id>"
+  task_ref        TEXT NOT NULL,                                      -- 由 S1 `taskRefString()` 生成, 格式 "<origin>:<raw_ref.table>:<raw_ref.pk>"
   task_origin     TEXT NOT NULL CHECK (task_origin IN ('pge','session','scheduled')),
   task_id         TEXT NOT NULL,                                      -- raw id (feature_item.id / session_tasks.id / job_run.id)
   session_id      TEXT,                                               -- 跳转目标 (origin='scheduled' 可能为 NULL)
@@ -164,7 +166,7 @@ CREATE INDEX IF NOT EXISTS idx_hub_rankings_version ON conductor_hub_rankings (v
 
 设计要点：
 
-- `task_ref` 是 UnifiedTask 的字符串化主键。Hub Agent 不创建新 task，只引用 S1 已有的。
+- `task_ref` 是 UnifiedTask 的字符串化主键，**由 S1 `taskRefString(task)` 生成**（§3.1 NOTE）。Hub Agent 不创建新 task，只引用 S1 已有的；写入 rankings 表前必须使用 S1 函数转换，不可手动拼字符串。
 - `rationale` 给 Hot 桶用（决策 7），Warm / Cool 留空可省 token。
 - `signals_summary` 存触发本次 ranking 的 triage_id / event_id 列表，供 audit 和 history 拼接使用。
 - 整表替换可以用 `WAL + transaction()` 保证读端不会看到中间态。
@@ -188,7 +190,7 @@ CREATE TABLE IF NOT EXISTS conductor_hub_history (
   tokens_out          INTEGER,
   cache_read_tokens   INTEGER,                                       -- 决策 13 推论 - prompt cache 命中观测
   cache_write_tokens  INTEGER,
-  notes               TEXT                                           -- agent 自留笔记字段, 给下次 run 看
+  notes               TEXT NOT NULL                                   -- agent 自留笔记 (REQUIRED, 见 §8.4 校验、§18 #3 决策)
 );
 
 CREATE INDEX IF NOT EXISTS idx_hub_history_ran_at ON conductor_hub_history (ran_at DESC);
@@ -245,11 +247,10 @@ DAO 方法：`insertUserSignal`、`getActiveUserSignals(now)`（过滤 `expires_
 | 文件                                 | 职责                                                                                |
 | ------------------------------------ | ----------------------------------------------------------------------------------- |
 | `src/utils/hub-ws.ts`                | WS client: connect `/ws/hub`、重连、`onSnapshot(cb)`                                |
-| `src/components/Hub.tsx`             | 主页面：top SegmentedControl + Hub main + InboxDrawer                               |
+| `src/components/Hub.tsx`             | 主页面：top SegmentedControl + Hub main 区域（Inbox 抽屉入 S6 范围，本期不实现）    |
 | `src/components/hub/HotCard.tsx`     | 决策 7：卡片样式，rationale + actions（jump / snooze / send_msg / mark seen / pin） |
 | `src/components/hub/WarmRow.tsx`     | 决策 7：可展开行，点开看 rationale + actions                                        |
 | `src/components/hub/CoolRow.tsx`     | 决策 7：紧凑单行，只 jump 跳转                                                      |
-| `src/components/hub/InboxDrawer.tsx` | 决策 12：右侧抽屉，展示 `master_messages` 的 triage:\* 行（S6 共享数据）            |
 | `src/components/hub/ViewSegment.tsx` | 决策 15：顶部 `Smart \| Project \| DAG \| Search` segmented control                 |
 | `src/components/Sidebar.tsx`         | **修改**：决策 11，在最顶端加 "Hub" 入口                                            |
 | `src/App.tsx`                        | 路由 `/hub` → `<Hub />`                                                             |
@@ -347,7 +348,15 @@ function pickModel(batch: EventRow[], cfg: HubAgentConfig): string {
 
 ### 8.4 输出验证
 
-JSON schema（见附录 A 末尾），校验：所有 `task_ref` 必须出现在我们送进 prompt 的 task 列表里（防止 confabulation）、bucket 枚举、rank_in_bucket 桶内单调递增。校验失败 → log + 跳过本次写入，不影响下次 run。
+JSON schema（见附录 A 末尾），校验项：
+
+1. **`task_ref` 集合校验**：构造 `allowedRefs = new Set(inputTasks.map(taskRefString))`（使用 S1 函数，§3.1 NOTE）；输出中每个 `task_ref` 必须 ∈ `allowedRefs`。防止 confabulation。
+2. **bucket 枚举**：值 ∈ `{'hot','warm','cool'}`。
+3. **`rank_in_bucket`**：每桶内 0-based 且唯一连续。
+4. **`notes` 必填**：顶层 `notes` 字段必须存在且非空字符串（决策记录 §18 #3）。
+5. **`rationale`**：hot 桶 entry 必填；warm 桶可空；cool 桶忽略。
+
+任一校验失败 → log + **跳过本次写入**，前端仍看到上一份快照（cached snapshot fallback），不影响下次 run。
 
 ---
 
@@ -492,9 +501,13 @@ await stopHubAgent();
 
 `src/components/Sidebar.tsx` 顶部第一项硬编码 "Hub"，点击 `navigate('/hub')`。当 `conductor_hub.enabled === false` 时入口隐藏（前端从 `/api/system/config` 读 flag）。
 
-### 13.3 Inbox 抽屉（决策 2、12）
+### 13.3 Inbox 抽屉
 
-`InboxDrawer` 直接复用 S6 设计的 `useTriageInbox()` hook（hook 内查 `master_messages WHERE type LIKE 'triage:%'`）。S6 上线后 InboxDrawer 改用 S6 提供的组件，但本 spec 不依赖 S6 完成 —— S5b 自带最小可用版本。
+**移出 S5b 范围**：Inbox 抽屉（展示 `master_messages WHERE type LIKE 'triage:%'` 的右侧面板）列入 S6 Triage Inbox UI 范围，Hub 同期不实现。Hub 页面只提供主区（hot/warm/cool 三桶 + segmented control）。
+
+S6 上线后，Inbox 作为独立组件挂到 Hub 页面（或独立路由），二者共享 `master_messages` triage 数据，但 Hub 的入口、布局、ranking 逻辑保持不变。S5b MVP 不依赖 S6，也不阻塞 S6。
+
+（参见决策记录 §18 #2）
 
 ---
 
@@ -511,23 +524,23 @@ await stopHubAgent();
 
 ## 15. 验收标准（每条对应一个决策）
 
-| #   | 决策                            | 验收                                                                                                                      |
-| --- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 1   | 路径 b：与 S5 并行              | spec 文件名 `2026-06-05-hub-agent-design.md`；S5 spec 不被修改；本 spec §12 显式声明只读 S5 输出                          |
-| 2   | Hub + Inbox 双入口              | `/hub` 页面渲染时同时包含 `<HubMain />` 和 `<InboxDrawer />`                                                              |
-| 3   | 主要用途 = prioritization       | snapshot 必含 `bucket` 字段且按桶分组渲染                                                                                 |
-| 4   | 24/7 常驻 + WS push             | `startHubAgent()` 在 `server-lifecycle.ts` 启动；`/ws/hub` 客户端能接收 `hub.snapshot` 事件                               |
-| 5   | 行单位 = task                   | `conductor_hub_rankings.task_ref` 是必填字段；前端点击行触发 `navigate(toSessionFromTaskRef(ref))`                        |
-| 6   | 主视图 3 桶                     | rankings 表 `bucket` CHECK 约束 = `('hot','warm','cool')`；前端 3 段渲染                                                  |
-| 7   | 行密度差异化                    | HotCard / WarmRow / CoolRow 三个独立组件；HotCard 必须渲染 rationale 字段                                                 |
-| 8   | 内联操作集                      | `POST /api/hub/user-signal` 只接受 `pin / unpin / snooze / unsnooze / mark_seen`；**no `restart`/`kill` endpoints exist** |
-| 9   | Agent = stateless + DB 工作记忆 | `agent.ts` 无 module-level state 除了 `inflight` AbortController set；所有状态都从 3 张表读写                             |
-| 10  | 输入源                          | prompt-builder 单元测试断言 prompt 包含：history 段、user_signals 段、UnifiedTask 段、recent triage 段、batch events 段   |
-| 11  | Sidebar 顶部第一项              | `Sidebar.tsx` 测试断言第一项 label === "Hub"                                                                              |
-| 12  | 同页面 Hub + Inbox drawer       | `Hub.tsx` 单测断言渲染 `InboxDrawer`                                                                                      |
-| 13  | 节流 3-5s 合并 + ≥5s gap        | batch-router 单测：在 100ms 内 inject 10 事件 → 只触发 1 次 agent；连续两 batch 间隔 < 5s → 第二次被推迟                  |
-| 14  | 冷启动                          | `startHubAgent()` 后 ≤ 2s 内调用一次 agent run（trigger_batch_size=0）；前端首次连接 `/ws/hub` 立即收到当前 snapshot      |
-| 15  | 次级视图 segmented control      | `Hub.tsx` 渲染包含 4 个选项的 `ViewSegment`                                                                               |
+| #   | 决策                             | 验收                                                                                                                      |
+| --- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 路径 b：与 S5 并行               | spec 文件名 `2026-06-05-hub-agent-design.md`；S5 spec 不被修改；本 spec §12 显式声明只读 S5 输出                          |
+| 2   | Hub + Inbox 双入口 (Inbox 入 S6) | `/hub` 页面渲染 `<HubMain />`；Inbox 抽屉**移出 S5b 范围**，由 S6 落地，本期不验证（见 §13.3、§18 #2）                    |
+| 3   | 主要用途 = prioritization        | snapshot 必含 `bucket` 字段且按桶分组渲染                                                                                 |
+| 4   | 24/7 常驻 + WS push              | `startHubAgent()` 在 `server-lifecycle.ts` 启动；`/ws/hub` 客户端能接收 `hub.snapshot` 事件                               |
+| 5   | 行单位 = task                    | `conductor_hub_rankings.task_ref` 是必填字段；前端点击行触发 `navigate(toSessionFromTaskRef(ref))`                        |
+| 6   | 主视图 3 桶                      | rankings 表 `bucket` CHECK 约束 = `('hot','warm','cool')`；前端 3 段渲染                                                  |
+| 7   | 行密度差异化                     | HotCard / WarmRow / CoolRow 三个独立组件；HotCard 必须渲染 rationale 字段                                                 |
+| 8   | 内联操作集                       | `POST /api/hub/user-signal` 只接受 `pin / unpin / snooze / unsnooze / mark_seen`；**no `restart`/`kill` endpoints exist** |
+| 9   | Agent = stateless + DB 工作记忆  | `agent.ts` 无 module-level state 除了 `inflight` AbortController set；所有状态都从 3 张表读写                             |
+| 10  | 输入源                           | prompt-builder 单元测试断言 prompt 包含：history 段、user_signals 段、UnifiedTask 段、recent triage 段、batch events 段   |
+| 11  | Sidebar 顶部第一项               | `Sidebar.tsx` 测试断言第一项 label === "Hub"                                                                              |
+| 12  | 同页面 Hub + Inbox drawer        | **延后到 S6**，本期不验证（见 §13.3、§18 #2）                                                                             |
+| 13  | 节流 3-5s 合并 + ≥5s gap         | batch-router 单测：在 100ms 内 inject 10 事件 → 只触发 1 次 agent；连续两 batch 间隔 < 5s → 第二次被推迟                  |
+| 14  | 冷启动                           | `startHubAgent()` 后 ≤ 2s 内调用一次 agent run（trigger_batch_size=0）；前端首次连接 `/ws/hub` 立即收到当前 snapshot      |
+| 15  | 次级视图 segmented control       | `Hub.tsx` 渲染包含 4 个选项的 `ViewSegment`                                                                               |
 
 **额外测试**：
 
@@ -539,21 +552,23 @@ await stopHubAgent();
 
 ## 16. 风险与缓解
 
-| 风险                                                | 缓解                                                                                                                       |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Agent 误把不该 hot 的 task 推到 hot 桶              | (a) `hot_bucket_max=5` 强硬限制；(b) 用户 `snooze` 信号下次必降权；(c) `history` 表保留 audit，可手动 inspect              |
-| LLM 成本失控（每次事件触发都调用）                  | (a) batch router 强制 ≥5s gap；(b) 多数 batch 走 haiku（cool）；(c) prompt cache 复用 system + history + user_signals      |
-| Prompt 膨胀（task 太多）                            | `max_tasks_in_prompt=60`；超出按 `updated_at DESC` 截断；agent 看不到全部时仍可基于"看到的"排序                            |
-| WS 连接掉线导致 client 排序过期                     | client 用 `version` 字段比较；REST `GET /api/hub/state` 作为重连兜底                                                       |
-| 与 S5 / S6 写同一 `master_messages` 表的竞争        | Hub **不写** `master_messages`，仅读；无竞争                                                                               |
-| Agent confabulation（编造不存在的 task_ref）        | parser 校验所有 `task_ref` 必须出现在 prompt input task 列表                                                               |
-| 反复触发 ranking 形成循环（agent 写 → 触发自己）    | (a) Hub 不 emit event_bus 事件；(b) batch-router 显式过滤 `message_status_changed` 和 `details.source === 'conductor_hub'` |
-| Hub 与 S5 同时被新 stuck_signal 触发，竞争 LLM 资源 | 两者使用不同 AbortController set，独立 grace；预算冲突由模型路由化解（Hub 多用 haiku）                                     |
+| 风险                                                | 缓解                                                                                                                                                                                      |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent 误把不该 hot 的 task 推到 hot 桶              | (a) `hot_bucket_max=5` 强硬限制；(b) 用户 `snooze` 信号下次必降权；(c) `history` 表保留 audit，可手动 inspect                                                                             |
+| LLM 成本失控（每次事件触发都调用）                  | (a) batch router 强制 ≥5s gap；(b) 多数 batch 走 haiku（cool）；(c) prompt cache 复用 system + history + user_signals                                                                     |
+| Prompt 膨胀（task 太多）                            | `max_tasks_in_prompt=60`；超出按 `updated_at DESC` 截断；agent 看不到全部时仍可基于"看到的"排序                                                                                           |
+| WS 连接掉线导致 client 排序过期                     | client 用 `version` 字段比较；REST `GET /api/hub/state` 作为重连兜底                                                                                                                      |
+| 与 S5 / S6 写同一 `master_messages` 表的竞争        | Hub **不写** `master_messages`，仅读；无竞争                                                                                                                                              |
+| Agent confabulation（编造不存在的 task_ref）        | parser 校验所有 `task_ref` 必须出现在 prompt input task 列表                                                                                                                              |
+| 反复触发 ranking 形成循环（agent 写 → 触发自己）    | (a) Hub 不 emit event_bus 事件；(b) batch-router 显式过滤 `message_status_changed` 和 `details.source === 'conductor_hub'`                                                                |
+| Hub 与 S5 同时被新 stuck_signal 触发，竞争 LLM 资源 | 两者使用不同 AbortController set，独立 grace；预算冲突由模型路由化解（Hub 多用 haiku）                                                                                                    |
+| Required `notes` 字段抬升 token 成本                | 每 task ~50-100 tokens / hot 桶重排 ~200-500 tokens / batch；评估为可接受（决策 §18 #3）。监控 `tokens_out` 趋势，若失控 → fallback 把 notes 改为 top-level（已是）但允许 ≤ 50 字符短摘要 |
 
 ---
 
 ## 17. YAGNI（明确不做）
 
+- **InboxDrawer 入 S6，不在 Hub MVP 范围**（§13.3、§18 #2）
 - Agent 自动 abort/restart/send_msg 子会话（roadmap §8 已 reserve v2）
 - 跨项目 dashboard
 - Per-user 自定义桶阈值 UI
@@ -565,11 +580,15 @@ await stopHubAgent();
 
 ---
 
-## 18. Open Questions（需父会话拍板）
+## 18. 决策记录
 
-1. **`task_ref` 编码格式**：本 spec 用 `<origin>:<id>` 字符串拼接。S1 spec 里 UnifiedTask 也定义了 `raw_ref: { table, pk }` 结构；是否要把 S1 service 暴露一个 `taskRefString(task)` 辅助函数避免两边各编一套？建议是，否则维护两套。
-2. **`InboxDrawer` 在 S6 未上线前是否独立实现一份最小版本**：本 spec 假设是（§13.3），但可以选择"等 S6 再启用 Inbox 抽屉"。如果选后者，Hub 主视图先单独上线，决策 2 在第二步落地。
-3. **`conductor_hub_history.notes` 字段**：是 agent prompt 输出的"留给自己的笔记"，需要在 prompt schema 里 explicitly 要求 agent 输出吗？或者作为 optional output？默认建议 optional。
+以下 3 条 open question 已由 **parent session, 2026-06-05** 拍板：
+
+1. **`task_ref` 编码归属 S1（拍板 = "yes, S1 暴露 helper"）** — S1 `unified-task-service` 暴露 `taskRefString(task: UnifiedTask): string`，格式 `<origin>:<raw_ref.table>:<raw_ref.pk>`。Hub 不自己拼字符串。本 spec 配套 plan 必须包含一个 Task 在 `server/services/unified-task-service.ts` 中实现该函数。落到：§3.1 NOTE / §4.1 字段说明 / §8.4 输出校验。
+
+2. **InboxDrawer 不在 Hub 同期做（拍板 = "等 S6"）** — Inbox 抽屉移出 S5b 范围，列入 S6 Triage Inbox UI。Hub 页面只提供主区。S5b MVP 不依赖 S6 也不阻塞 S6。落到：§2.1 / §3.1 / §5.2 / §13.3 / §15 决策 2&12 / §17 YAGNI。
+
+3. **`history.notes` 字段 = Required（拍板 = "required"）** — `conductor_hub_history.notes` 改为 `TEXT NOT NULL`；agent 输出 JSON 中顶层 `notes` 必须存在且非空，缺失则丢弃本次排序并 fallback 到上一份快照。Token 成本（~50-100 tokens / task + ~200-500 tokens / batch）已评估为可接受。落到：§4.2 DDL / §8.4 输出校验 / §16 风险表 / §19 附录 A schema + few-shot。
 
 ---
 
@@ -628,38 +647,66 @@ ranking and stop.
     "cool": [ { "task_ref": "<echo>", "rank_in_bucket": 0 } ]
   },
   "signals_summary": [ <triage_id or event_id you cited> ],
-  "notes": "<optional short note to your next-call self>"
+  "notes": "<REQUIRED — short note to your next-call self; non-empty>"
 }
 
 Constraints:
 - Every `task_ref` MUST appear in the current task list above. Do not
-  invent tasks.
+  invent tasks. `task_ref` strings are generated by S1
+  `taskRefString(task)`; echo verbatim.
 - `rank_in_bucket` is 0-based and unique within each bucket.
 - Hot bucket size ≤ ${hot_bucket_max}; warm ≤ ${warm_bucket_max}; cool
   unbounded.
 - If you have no signal to put anything in hot, leave it empty — do NOT
   fabricate urgency.
+- `notes` is REQUIRED and MUST be a non-empty string. Use it to
+  summarize your reasoning state so the next call (which is stateless)
+  can pick up the thread. If you cannot produce a meaningful note,
+  state that explicitly (e.g. "No new signals; ranking unchanged from
+  v=N-1").
 ```
 
 ### Few-shot 占位
 
+Two short examples illustrate `notes` (always non-empty) and `task_ref` echo.
+
 ```
-Example input (cold start, empty batch):
+Example 1 — cold start (empty batch):
   past_rankings = []
   user_signals = []
   recent_triage = []
   batch_events = []
   task_list = [{ origin:'session', id:'a', content:'finish login', status:'in_progress', updated_at: t-2h }, ...]
 
-Example output:
+Output:
   {
     "buckets": {
       "hot":  [],
-      "warm": [ { "task_ref":"session:a", "rank_in_bucket":0, "rationale":"in-progress for 2h, recent activity" } ],
+      "warm": [ { "task_ref":"session:app_sessions:a", "rank_in_bucket":0, "rationale":"in-progress for 2h, recent activity" } ],
       "cool": [ ... rest ... ]
     },
     "signals_summary": [],
     "notes": "Cold start — no signals to act on; ranked by recency."
+  }
+```
+
+```
+Example 2 — hot signal arrives:
+  past_rankings = [ { v: 7, top: ["session:app_sessions:a"], notes: "Cold start..." } ]
+  user_signals = []
+  recent_triage = [ { id: 42, target_session_id:'b', recommended_action:'escalate_to_user', severity:'high' } ]
+  batch_events = [ { source:'messages', event_type:'message_status_changed', source_pk:'42' } ]
+  task_list = [ ..., { origin:'session', id:'b', content:'pay flow', status:'in_progress' } ]
+
+Output:
+  {
+    "buckets": {
+      "hot":  [ { "task_ref":"session:app_sessions:b", "rank_in_bucket":0, "rationale":"S5 escalated as high; user attention required" } ],
+      "warm": [ { "task_ref":"session:app_sessions:a", "rank_in_bucket":0, "rationale":"still in-progress, no new signal" } ],
+      "cool": [ ... rest ... ]
+    },
+    "signals_summary": [42],
+    "notes": "Promoted session b to hot due to triage_id=42 escalate_to_user; if user marks seen, demote next call."
   }
 ```
 
