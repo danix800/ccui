@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';
+import { formatSessionRef } from '@/utils/sessionRef';
 
 import type React from 'react';
 
@@ -121,11 +122,8 @@ export function useSessionMentions(
   );
 
   const addMention = useCallback(
-    (session: { id: string; projectPath: string; title: string }): string => {
-      const safeTitle = session.title.replace(/[\r\n[\]]+/g, ' ').trim();
-      const label = safeTitle.length > 20 ? `${safeTitle.slice(0, 20)}...` : safeTitle;
-      return `*[${label}](${session.projectPath}::${session.id})`;
-    },
+    (session: { id: string; projectPath: string; title: string }): string =>
+      formatSessionRef(session),
     []
   );
 
