@@ -201,4 +201,91 @@ describe('regression: Hub page', () => {
     unmount();
     expect(closeMock).toHaveBeenCalled();
   });
+
+  it('drops stale REST snapshot when newer WS frame already landed (race regression)', async () => {
+    // Stale-write race: WS frame v=5 lands first (t=100ms), REST response v=4
+    // arrives later (t=500ms). Pre-fix, the REST handler called setSnapshot
+    // unconditionally so the older v=4 snapshot would overwrite the newer v=5
+    // until the next WS frame self-healed. Post-fix, setSnapshot is
+    // version-monotonic — older snapshots are dropped silently.
+    //
+    // We hold the REST promise via a deferred we control, fire the WS frame
+    // first, then resolve REST and assert the v=5 hot task is still rendered.
+
+    let resolveRest!: (value: { ok: true; json: () => Promise<unknown> }) => void;
+    const restPromise = new Promise<{ ok: true; json: () => Promise<unknown> }>((resolve) => {
+      resolveRest = resolve;
+    });
+
+    fetchMock.mockImplementation((url: string) => {
+      if (url.startsWith('/api/hub/state')) {
+        return restPromise;
+      }
+      return Promise.resolve({ ok: false, status: 404 });
+    });
+
+    render(<Hub />);
+
+    // Wait until the WS subscription is wired (the WS useEffect fires
+    // independently of REST, so this resolves immediately after mount).
+    await waitFor(() => expect(wsCallbacks.length).toBe(1));
+
+    // Newer WS frame lands first: v=5 with task "pge:ws-v5".
+    const v5: HubSnapshot = {
+      version: 5,
+      ranked_at: Date.now(),
+      buckets: {
+        hot: [
+          {
+            task_ref: 'pge:ws-v5',
+            task_origin: 'pge',
+            task_id: 'fl-ws-v5',
+            session_id: null,
+            project_path: null,
+            bucket: 'hot',
+            rank_in_bucket: 1,
+            rationale: 'Newer WS frame',
+          },
+        ],
+        warm: [],
+        cool: [],
+      },
+    };
+    wsCallbacks[0](v5);
+
+    // v=5 visible.
+    await waitFor(() => expect(screen.getByText('pge:ws-v5')).toBeInTheDocument());
+
+    // Now the slow REST response lands with an older v=4.
+    const v4: HubSnapshot = {
+      version: 4,
+      ranked_at: Date.now() - 1000,
+      buckets: {
+        hot: [
+          {
+            task_ref: 'pge:rest-v4',
+            task_origin: 'pge',
+            task_id: 'fl-rest-v4',
+            session_id: null,
+            project_path: null,
+            bucket: 'hot',
+            rank_in_bucket: 1,
+            rationale: 'Older REST snapshot',
+          },
+        ],
+        warm: [],
+        cool: [],
+      },
+    };
+    resolveRest({ ok: true, json: async () => ({ snapshot: v4 }) });
+
+    // Flush promise queue so the REST .then handlers run and setSnapshot
+    // is called (or, post-fix, called-but-rejected by the version guard).
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+
+    // v=5 must STILL be the rendered snapshot; the older v=4 was dropped.
+    expect(screen.getByText('pge:ws-v5')).toBeInTheDocument();
+    expect(screen.queryByText('pge:rest-v4')).toBeNull();
+  });
 });

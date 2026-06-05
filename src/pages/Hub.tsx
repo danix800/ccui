@@ -44,6 +44,17 @@ function isHubSnapshot(value: unknown): value is HubSnapshot {
   return Array.isArray(b.hot) && Array.isArray(b.warm) && Array.isArray(b.cool);
 }
 
+// Version-monotonic merge: keep the snapshot with the strictly higher
+// `version`. The REST first-paint and WS subscription effects race
+// intentionally (see HK-2 below); without this guard a slow REST response
+// can land after a newer WS frame and silently overwrite it with stale
+// state. We accept any incoming snapshot when `prev === null` (first paint)
+// and otherwise require `incoming.version > prev.version`.
+function mergeSnapshot(prev: HubSnapshot | null, incoming: HubSnapshot): HubSnapshot {
+  if (prev === null) return incoming;
+  return incoming.version > prev.version ? incoming : prev;
+}
+
 const Hub: React.FC = () => {
   const [snapshot, setSnapshot] = useState<HubSnapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -63,7 +74,8 @@ const Hub: React.FC = () => {
         const data = (await res.json()) as { snapshot?: unknown };
         if (cancelled) return;
         if (data.snapshot && isHubSnapshot(data.snapshot)) {
-          setSnapshot(data.snapshot);
+          const incoming = data.snapshot;
+          setSnapshot((prev) => mergeSnapshot(prev, incoming));
         }
         setLoaded(true);
       } catch (err) {
@@ -80,9 +92,12 @@ const Hub: React.FC = () => {
   //
   // HK-2: the REST GET above and this WS open intentionally race; the REST
   // call provides a guaranteed first paint while the WS handshake (which can
-  // take longer due to upgrade) lands. Either snapshot is valid — WS frames
-  // monotonically replace the visible state by `version`. We do NOT gate the
-  // WS open on REST completion because:
+  // take longer due to upgrade) lands. Either snapshot is valid — both
+  // effects funnel through `mergeSnapshot`, which keeps only the strictly
+  // higher `version`. So whichever effect lands later only wins if its
+  // snapshot is actually newer; an older REST response arriving after a
+  // newer WS frame is dropped silently (no UI flicker, no self-heal wait).
+  // We do NOT gate the WS open on REST completion because:
   //   1. REST may fail (offline, 5xx) but WS can still deliver fresh data
   //   2. Gating would add latency for users whose REST is slow
   // Test harnesses should expect both effects to fire independently on mount.
@@ -93,7 +108,7 @@ const Hub: React.FC = () => {
         return;
       }
       log.debug('hub.page: ws snapshot received', { version: snap.version });
-      setSnapshot(snap);
+      setSnapshot((prev) => mergeSnapshot(prev, snap));
     });
     return (): void => handle.close();
   }, []);
