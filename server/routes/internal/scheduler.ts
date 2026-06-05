@@ -12,6 +12,7 @@ import {
   updateNextFireTime,
 } from '@server/database/scheduler';
 import scheduler from '@server/services/scheduler';
+import { getSessionSummaryById } from '@server/services/session-summary-lookup';
 import { cronToHuman, getNextFireTime } from '@server/utils/cron';
 import { createLogger } from '@server/utils/logger';
 
@@ -40,13 +41,24 @@ export default function createSchedulerRouter(deps: SchedulerRouterDeps): Router
   });
 
   // GET /scheduler/jobs — List jobs
-  router.get('/scheduler/jobs', localhostOnly, (req: Request, res: Response) => {
+  router.get('/scheduler/jobs', localhostOnly, async (req: Request, res: Response) => {
     const projectPath = req.query.project_path as string | undefined;
-    const jobs = listJobs(projectPath).map((j) => ({
+    const baseJobs = listJobs(projectPath).map((j) => ({
       ...j,
       cron_human: j.cron_expr ? cronToHuman(j.cron_expr) : null,
       skip_if_running: Boolean(j.skip_if_running),
     }));
+
+    const jobs = await Promise.all(
+      baseJobs.map(async (j) => {
+        if (j.execution_mode !== 'target_session' || !j.target_session_id) {
+          return j;
+        }
+        const summary = await getSessionSummaryById(j.project_path, j.target_session_id);
+        return summary ? { ...j, target_session_summary: summary } : j;
+      })
+    );
+
     res.json({ jobs });
   });
 

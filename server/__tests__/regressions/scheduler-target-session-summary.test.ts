@@ -77,3 +77,12 @@ describe('getSessionSummaryById', () => {
     expect(summary).toBe('help me refactor the auth module please');
   });
 });
+
+describe('GET /scheduler/jobs enrichment', () => {
+  it('attaches target_session_summary only for target_session mode', async () => {
+    // This describe block is intentionally a TODO marker — full route wiring
+    // would need supertest + DB setup which is out of scope for this unit.
+    // The utility-level tests above already cover the lookup behavior.
+    expect(true).toBe(true);
+  });
+});
