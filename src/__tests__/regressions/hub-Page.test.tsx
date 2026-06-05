@@ -169,6 +169,31 @@ describe('regression: Hub page', () => {
     });
   });
 
+  it('HK-1: snooze click posts a non-null payload.until_ts > now (backend requires it)', async () => {
+    arrangeStateFetch(makeSnapshot());
+    render(<Hub />);
+    await waitFor(() => expect(screen.getByTestId('hub-hot-card')).toBeInTheDocument());
+
+    const before = Date.now();
+    fireEvent.click(screen.getByRole('button', { name: /^snooze$/i }));
+
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find((c) => c[0] === '/api/hub/user-signal');
+      expect(call).toBeDefined();
+      const body = JSON.parse(call![1].body as string);
+      expect(body.task_ref).toBe('pge:hot-1');
+      expect(body.signal_type).toBe('snooze');
+      expect(body.payload).toBeDefined();
+      const until = body.payload.until_ts;
+      expect(typeof until).toBe('number');
+      // until must be strictly in the future (backend rejects otherwise).
+      expect(until).toBeGreaterThan(before);
+      // sanity: default of 60 minutes; allow a 1-second jitter window.
+      const expected = before + 60 * 60 * 1000;
+      expect(Math.abs(until - expected)).toBeLessThan(2000);
+    });
+  });
+
   it('closes the WS handle on unmount', async () => {
     arrangeStateFetch(makeSnapshot());
     const { unmount } = render(<Hub />);

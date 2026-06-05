@@ -31,6 +31,10 @@ import type { HubSnapshot, UserSignalType } from '@/types/hub';
 
 const log = createLogger('Hub.Page');
 
+// HK-1: snooze without an explicit until_ts defaults to this many minutes.
+// Backend POST /api/hub/user-signal rejects snooze unless payload.until_ts > now.
+const SNOOZE_DEFAULT_MINUTES = 60;
+
 function isHubSnapshot(value: unknown): value is HubSnapshot {
   if (!value || typeof value !== 'object') return false;
   const rec = value as Record<string, unknown>;
@@ -73,6 +77,15 @@ const Hub: React.FC = () => {
   }, []);
 
   // Live WS subscription
+  //
+  // HK-2: the REST GET above and this WS open intentionally race; the REST
+  // call provides a guaranteed first paint while the WS handshake (which can
+  // take longer due to upgrade) lands. Either snapshot is valid — WS frames
+  // monotonically replace the visible state by `version`. We do NOT gate the
+  // WS open on REST completion because:
+  //   1. REST may fail (offline, 5xx) but WS can still deliver fresh data
+  //   2. Gating would add latency for users whose REST is slow
+  // Test harnesses should expect both effects to fire independently on mount.
   useEffect(() => {
     const handle: HubWsHandle = connectHubWs((snap: unknown) => {
       if (!isHubSnapshot(snap)) {
@@ -85,24 +98,43 @@ const Hub: React.FC = () => {
     return (): void => handle.close();
   }, []);
 
-  const sendSignal = useCallback(async (taskRef: string, signal: UserSignalType): Promise<void> => {
-    log.info('hub.page: sending user-signal', { taskRef, signal });
-    try {
-      const res = await authenticatedFetch('/api/hub/user-signal', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ task_ref: taskRef, signal_type: signal }),
-      });
-      if (!res.ok) {
-        log.warn('hub.page: user-signal failed', { status: res.status, taskRef, signal });
+  const sendSignal = useCallback(
+    async (
+      taskRef: string,
+      signal: UserSignalType,
+      payload?: Record<string, unknown>
+    ): Promise<void> => {
+      log.info('hub.page: sending user-signal', { taskRef, signal });
+      try {
+        const body: Record<string, unknown> = { task_ref: taskRef, signal_type: signal };
+        if (payload) body.payload = payload;
+        const res = await authenticatedFetch('/api/hub/user-signal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) {
+          log.warn('hub.page: user-signal failed', { status: res.status, taskRef, signal });
+        }
+      } catch (err) {
+        log.warn('hub.page: user-signal threw', { err, taskRef, signal });
       }
-    } catch (err) {
-      log.warn('hub.page: user-signal threw', { err, taskRef, signal });
-    }
-  }, []);
+    },
+    []
+  );
 
   const onPin = useCallback((tr: string) => void sendSignal(tr, 'pin'), [sendSignal]);
-  const onSnooze = useCallback((tr: string) => void sendSignal(tr, 'snooze'), [sendSignal]);
+  // HK-1: backend rejects snooze without payload.until_ts > now. Default to
+  // SNOOZE_DEFAULT_MINUTES from now so the button is operative without a UI
+  // picker. A future duration picker can override this by calling sendSignal
+  // directly with an explicit until_ts.
+  const onSnooze = useCallback(
+    (tr: string) =>
+      void sendSignal(tr, 'snooze', {
+        until_ts: Date.now() + SNOOZE_DEFAULT_MINUTES * 60 * 1000,
+      }),
+    [sendSignal]
+  );
   const onMarkSeen = useCallback((tr: string) => void sendSignal(tr, 'mark_seen'), [sendSignal]);
 
   const rankedAt = snapshot?.ranked_at;
