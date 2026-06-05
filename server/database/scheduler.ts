@@ -51,12 +51,30 @@ export interface JobRun {
 
 export interface ScheduledJobWithHuman extends ScheduledJob {
   cron_human: string | null;
+  last_run_status: RunStatus | null;
+  last_run_at: string | null;
+  last_run_error: string | null;
 }
 
-function enrichJob(job: ScheduledJob): ScheduledJobWithHuman {
+type JobRowWithRuntime = ScheduledJob & {
+  last_run_status: RunStatus | null;
+  last_run_at: string | null;
+  last_run_error: string | null;
+};
+
+const SELECT_JOB_WITH_RUNTIME = `
+  SELECT
+    j.*,
+    (SELECT status   FROM job_runs WHERE job_id = j.id ORDER BY fired_at DESC, rowid DESC LIMIT 1) AS last_run_status,
+    (SELECT fired_at FROM job_runs WHERE job_id = j.id ORDER BY fired_at DESC, rowid DESC LIMIT 1) AS last_run_at,
+    (SELECT error    FROM job_runs WHERE job_id = j.id ORDER BY fired_at DESC, rowid DESC LIMIT 1) AS last_run_error
+  FROM scheduled_jobs j
+`;
+
+function enrichJob(row: JobRowWithRuntime): ScheduledJobWithHuman {
   return {
-    ...job,
-    cron_human: job.cron_expr ? cronToHuman(job.cron_expr) : null,
+    ...row,
+    cron_human: row.cron_expr ? cronToHuman(row.cron_expr) : null,
   };
 }
 
@@ -152,8 +170,8 @@ export function createJob(params: CreateJobParams): ScheduledJob {
 }
 
 export function getJob(id: string): ScheduledJobWithHuman | null {
-  const row = db.prepare('SELECT * FROM scheduled_jobs WHERE id = ?').get(id) as
-    | ScheduledJob
+  const row = db.prepare(`${SELECT_JOB_WITH_RUNTIME} WHERE j.id = ?`).get(id) as
+    | JobRowWithRuntime
     | undefined;
   return row ? enrichJob(row) : null;
 }
@@ -161,9 +179,11 @@ export function getJob(id: string): ScheduledJobWithHuman | null {
 export function listJobs(projectPath?: string): ScheduledJobWithHuman[] {
   const rows = projectPath
     ? (db
-        .prepare('SELECT * FROM scheduled_jobs WHERE project_path = ? ORDER BY created_at DESC')
-        .all(projectPath) as ScheduledJob[])
-    : (db.prepare('SELECT * FROM scheduled_jobs ORDER BY created_at DESC').all() as ScheduledJob[]);
+        .prepare(`${SELECT_JOB_WITH_RUNTIME} WHERE j.project_path = ? ORDER BY j.created_at DESC`)
+        .all(projectPath) as JobRowWithRuntime[])
+    : (db
+        .prepare(`${SELECT_JOB_WITH_RUNTIME} ORDER BY j.created_at DESC`)
+        .all() as JobRowWithRuntime[]);
   return rows.map(enrichJob);
 }
 
