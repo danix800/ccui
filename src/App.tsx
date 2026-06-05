@@ -30,6 +30,7 @@ import { WebSocketProvider } from '@/contexts/WebSocketContext';
 import { TaskMasterProvider } from '@/features/taskmaster/contexts/TaskMasterContext';
 import { TasksSettingsProvider } from '@/features/taskmaster/contexts/TasksSettingsContext';
 import i18n from '@/i18n/config';
+import Hub from '@/pages/Hub';
 import { TTSProvider } from '@/tts/TTSContext';
 
 // Global interface extensions
@@ -60,6 +61,8 @@ function App(): JSX.Element {
                         }}
                       >
                         <Routes>
+                          {/* S5b — Conductor Hub stands outside the chat layout. */}
+                          <Route path="/hub" element={<Hub />} />
                           {/* Use a layout route so AppContent does not unmount between "/" and "/session/:sessionId". */}
                           <Route path="/" element={<AppContent />}>
                             <Route index element={<></>} />
