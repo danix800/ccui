@@ -337,6 +337,13 @@ The subscriber drops everything else — including the bus events for its own `t
 
 **No source-based defense:** there is no `source='conductor'` or `source='triage'` because the S3 hook on master_messages always emits `source='messages'` regardless of writer (`server/database/master-messages.ts:122`). Any future migration that adds source differentiation would simplify this, but the payload predicate remains correct even then.
 
+**Layering (impl note):** the filter implemented in `handleBusRow` is defense-in-depth — two checks fire on every bus row:
+
+1. **Primary guard — `payload.type.startsWith('stuck_signal:')`.** This is what actually prevents loops today. Our own `triage:*` writes echo back with `payload.type='triage:<action>'`, which fails this check and is dropped before the debouncer.
+2. **Forward-compat guard — `details.source === 'conductor'`.** Today's `master-messages.createMessage` does *not* include `details` in its S3 bus payload (`server/database/master-messages.ts:122` only emits `{ type, priority, summary, status }`), so this check is currently inert. If/when `createMessage` starts emitting `details` in its bus payload, this guard activates without further code change — any conductor-authored row will short-circuit even if a future signal type happens to share the `triage:` prefix or vice versa.
+
+Either guard alone is sufficient for the present schema. Keeping both is cheap and survives schema evolution.
+
 ---
 
 ## 13. Concurrency
