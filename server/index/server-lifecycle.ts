@@ -35,6 +35,7 @@ import {
 import { pruneOrphanedData } from '@server/services/cleanup-service';
 import { startConductor, stopConductor } from '@server/services/conductor';
 import { startEventCleanup, stopEventCleanup } from '@server/services/event-bus/cleanup';
+import { startHubAgent, stopHubAgent } from '@server/services/hub-agent';
 import indexer from '@server/services/indexer';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
 import projectService from '@server/services/project-service';
@@ -124,6 +125,11 @@ export async function startServer(PORT: number): Promise<void> {
       // Start S5 conductor (passive triage subscriber; no-op when disabled)
       startConductor();
 
+      // Start S5b Conductor Hub agent (active prioritization workbench;
+      // no-op when disabled). Runs after S5 so cold-start can already see
+      // any triage rows that boot-time S5 produced.
+      startHubAgent();
+
       // Warm up project cache in background so first user request hits hot cache
       projectService.listProjects().catch((err) => {
         log.warn('Project cache warmup failed (non-fatal):', { err });
@@ -151,6 +157,11 @@ async function gracefulCleanup(): Promise<void> {
 
   // 1.7. Stop S4 stuck-signals detector
   stopStuckSignals();
+
+  // 1.75. Stop S5b conductor hub (idempotent; awaits in-flight LLM calls
+  // up to grace). Must drain before S5 stops so any in-flight Hub
+  // requests can still write through the underlying conductor surface.
+  await stopHubAgent();
 
   // 1.8. Stop S5 conductor (idempotent; awaits in-flight SDK calls up to grace)
   await stopConductor();
