@@ -240,22 +240,26 @@ const Markdown: React.FC<MarkdownProps> = React.memo(
       };
     }, [onNavigateToSession, componentOverrides]);
 
-    return (
-      <div className={className}>
-        <ReactMarkdown
-          remarkPlugins={remarkPlugins}
-          rehypePlugins={rehypePlugins}
-          components={components}
-          urlTransform={(url) =>
-            typeof url === 'string' && url.startsWith(SESSION_REF_SCHEME)
-              ? url
-              : defaultUrlTransform(url)
-          }
-        >
-          {content}
-        </ReactMarkdown>
-      </div>
+    const rendered = (
+      <ReactMarkdown
+        remarkPlugins={remarkPlugins}
+        rehypePlugins={rehypePlugins}
+        components={components}
+        urlTransform={(url) =>
+          typeof url === 'string' && url.startsWith(SESSION_REF_SCHEME)
+            ? url
+            : defaultUrlTransform(url)
+        }
+      >
+        {content}
+      </ReactMarkdown>
     );
+    // Only wrap in a div when the caller actually supplied a className —
+    // otherwise the unconditional wrapper demotes every markdown block to a
+    // grandchild of proseRef and breaks the TOC reflow loop in
+    // useMessageContentRenderer.tsx (which iterates proseRef.children to
+    // apply per-block `margin-right`).
+    return className ? <div className={className}>{rendered}</div> : rendered;
   }
 );
 Markdown.displayName = 'Markdown';
