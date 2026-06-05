@@ -341,7 +341,7 @@ function notifyPermissionRequest(
   // Do NOT fall back to webhook here — webhook already got a text notification from trySendEvent above.
   if (requestId && toolName !== 'AskUserQuestion') {
     const streamConfig = resolveStreamConfig();
-    if (streamConfig) {
+    if (streamConfig && streamConfig.events.permission_card) {
       sendDingTalkCard(null, {
         requestId,
         sessionTitle: event.sessionTitle,
