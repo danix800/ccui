@@ -22,19 +22,25 @@ When S4 detects a stuck signal, automatically spawn a short-lived Claude session
 
 ## 2. Event-Driven Flow
 
+S4 does **not** emit bus events directly. The S3 hook on `masterMessagesDb.createMessage` re-emits *every* master_messages write as a bus row with `source='messages'`, `event_type='message_created'`, `payload={ type, priority, summary, status }`. Conductor identifies stuck signals by inspecting `payload.type` (which carries `stuck_signal:<sub>`), and identifies its own triage writes by `payload.type` starting with `triage:`.
+
 ```mermaid
 %%{init: {'theme': 'dark'}}%%
 flowchart LR
-  S4["S4 detector"] -->|"emit stuck_signal:idle|retry_loop|timed_out|error_storm"| BUS["S3 event bus"]
-  BUS -->|"subscribe: source=stuck_signals"| SUB["Conductor subscriber"]
-  SUB --> DEB["debouncer Map<session_id>"]
+  S4["S4 raiseSignal()"] -->|"createMessage(type='stuck_signal:<sub>', ...)"| MM["master_messages"]
+  MM -->|"S3 hook emits source='messages'<br/>event_type='message_created'"| BUS["S3 event bus"]
+  BUS -->|"subscribe sources=['messages']"| SUB["Conductor subscriber"]
+  SUB -->|"payload.type startsWith 'stuck_signal:'?"| FILTER{"payload<br/>filter"}
+  FILTER -->|"no (incl. triage:*)"| DROP["drop"]
+  FILTER -->|"yes"| DEB["debouncer<br/>Map<row.session_id>"]
   DEB -->|"timer fires after debounce_seconds"| DRAIN["drain batch"]
-  DRAIN --> DEDUP["pre-LLM dedup<br/>(query latest triage:* by source_signal_id)"]
+  DRAIN --> HYDRATE["hydrate: fetch master_messages<br/>by row.source_pk for full details"]
+  HYDRATE --> DEDUP["pre-LLM dedup<br/>(query latest triage:* by source_signal_id)"]
   DEDUP -->|"new or changed"| CTX["context builder"]
   DEDUP -->|"duplicate"| SKIP["skip"]
-  CTX --> SPAWN["spawn Claude session<br/>(model = severity-routed)"]
+  CTX --> SPAWN["spawn Claude SDK call<br/>(model = severity-routed)"]
   SPAWN --> PARSE["validate JSON"]
-  PARSE -->|"valid"| WRITE["INSERT master_messages<br/>type='triage:<action>'"]
+  PARSE -->|"valid"| WRITE["createMessage(type='triage:<action>')<br/>details.source='conductor'"]
   PARSE -->|"invalid"| SWALLOW["log + skip (no row)"]
 ```
 
@@ -46,13 +52,17 @@ flowchart LR
 server/services/conductor/
   index.ts          subscriber + lifecycle (start/stop)
   config.ts         knowledge-config reader (typed snapshot)
-  severity.ts       subtype → severity mapping (table + config override)
-  debouncer.ts      per-session Map<session_id, {timer, signals[]}>
+  severity.ts       payload.type → severity mapping
+  debouncer.ts      per-session Map<sessionId, {timer, signals[]}>
+  hydrate.ts        fetch master_messages row by source_pk to recover full details
   dedup.ts          query latest triage:* by source_signal_id, hash compare
   context.ts        gather: signal + recent events + FL/PGE + chat tail
-  spawner.ts        build prompt, pick model by severity, call new_session
-  parser.ts         JSON schema validate → INSERT triage row
-  types.ts          TriagePayload, TriageRow, BatchedSignal interfaces
+  spawner.ts        build prompt, pick model by severity, call anthropic.messages.create
+  parser.ts         JSON schema validate
+  writer.ts         createMessage(type='triage:<action>', details.source='conductor', ...)
+  prompts/
+    triage.md       prompt template
+  types.ts          TriagePayload, BatchedSignal, HydratedSignal interfaces
 ```
 
 Tests mirror the layout under `server/__tests__/regressions/conductor-*.test.ts`.
@@ -72,18 +82,19 @@ Mirrors the S4 pattern (CONFIG_ITEMS array). All keys live under the `conductor.
 | `conductor.model_normal` | `claude-sonnet-4-6` | string | Model for severity=normal/low batches. |
 | `conductor.max_context_events` | `30` | int | Cap on events injected into prompt. |
 | `conductor.max_context_chat_messages` | `20` | int | Cap on chat tail of target session. |
+| `conductor.shutdown_grace_seconds` | `5` | int | Max wait on in-flight `messages.create` aborts during shutdown. |
 
 Validation: all ints `>= 0`; model strings non-empty; bool strict.
 
-`ConductorConfig` interface exported from `server/utils/knowledge-config.ts` (analog to `StuckSignalsConfig`).
+`ConductorConfig` interface exported from `server/utils/knowledge-config.ts` (analog to `StuckSignalsConfig`). Enabled via the same settings surface the user already uses for S4's `stuck_signals.*` keys.
 
 ---
 
 ## 5. Severity Routing
 
-Hardcoded subtype → severity table in `severity.ts`:
+Hardcoded `payload.type` → severity table in `severity.ts`:
 
-| Stuck signal subtype | Severity |
+| `payload.type` | Severity |
 | --- | --- |
 | `stuck_signal:idle` | normal |
 | `stuck_signal:retry_loop` | normal |
@@ -98,6 +109,8 @@ No `low` severity is produced by S4 detectors today; reserved for future detecto
 
 ## 6. Debouncer
 
+The subscriber receives `EventRow` objects (see S3 spec). For events that pass the payload filter (`payload.type.startsWith('stuck_signal:')`), the bucket key is `row.session_id` (the `from_session_id` of the originating master_messages write, set by `master-messages.ts:124`).
+
 In-process `Map<sessionId: string, Bucket>` where:
 
 ```typescript
@@ -106,57 +119,79 @@ interface Bucket {
   signals: BatchedSignal[];     // accumulated since first signal in window
   firstReceivedAt: number;      // epoch ms
 }
+
+interface BatchedSignal {
+  source_signal_id: number;     // Number(row.source_pk) — master_messages.id
+  session_id: string;           // row.session_id
+  project_path: string;         // row.project_path
+  payload_type: string;         // payload.type, e.g. 'stuck_signal:idle'
+  priority: string;             // payload.priority
+  summary: string;              // payload.summary
+  received_at: number;          // epoch ms
+}
 ```
 
 Behavior:
 
-- On incoming `stuck_signal:*`: push to bucket, reset timer to `debounce_seconds`.
-- On timer fire: drain bucket atomically (remove from Map, then process the drained array).
+- On incoming event passing the payload filter: build a `BatchedSignal` from the bus row, push to bucket, reset timer to `debounce_seconds`.
+- On timer fire: drain bucket atomically (remove from Map, then process the drained array). Hydrate each signal via `hydrate.ts` (see §6.1) before passing to dedup.
 - On `stopConductor()`: clear all timers; in-flight drains complete naturally (no forced abort).
-- The bucket key is the `target_session_id` extracted from the signal payload (`details.session_id`). Signals without a target session (none today) fall through a `__no_session__` bucket.
+- Signals with no `session_id` (theoretically possible but not produced by today's S4) fall into a `__no_session__` bucket; processed identically.
+
+### 6.1 Hydration
+
+`hydrate.ts` exports `hydrateSignal(s: BatchedSignal): HydratedSignal | null` which runs `SELECT * FROM master_messages WHERE id = ?` to recover the full `details` JSON that S4's sink wrote (signal-type-specific fields like `idle_seconds`, `retry_window_seconds`, `failure_types`, etc.). The bus `payload` only carries `{ type, priority, summary, status }`; the rich details live in the master_messages row.
+
+Returns `null` if the row was deleted between bus emit and drain (race window: debounce_seconds). The signal is silently dropped from the batch in that case.
 
 ---
 
 ## 7. Pre-LLM Dedup
 
-For each signal in a drained batch, query:
+For each hydrated signal in a drained batch, query:
 
 ```sql
 SELECT details FROM master_messages
 WHERE type LIKE 'triage:%'
   AND json_extract(details, '$.source_signal_id') = ?
-  AND created_at > ?  -- now() - dedup_window_seconds
+  AND created_at > datetime('now', ?)  -- '-<dedup_window_seconds> seconds'
 ORDER BY created_at DESC LIMIT 1
 ```
 
-If a row exists, hash the new signal's `details` (stable JSON stringify → sha1 8 chars) and compare to the prior triage's stored `source_signal_hash`. If unchanged, drop the signal from the batch.
+Where `?` (first param) is `source_signal_id` = `Number(row.source_pk)` (the master_messages.id of the originating `stuck_signal:*` row, chosen because it persists past the 90-day event-table cleanup).
+
+If a row exists, hash the hydrated signal's full `details` JSON (stable JSON stringify → sha1 8 chars) and compare to the prior triage's stored `source_signal_hash`. If unchanged, drop the signal from the batch.
 
 If the entire batch is dropped, no spawn happens.
 
-`source_signal_hash` is stored on every `triage:*` row's `details` (computed at write time in parser.ts).
+`source_signal_hash` is stored on every `triage:*` row's `details` (computed at write time in writer.ts).
+
+**Race note:** the dedup SELECT and the eventual INSERT are not transactional. With per-session debounce, two parallel triages for the same source_signal_id are only possible across server restarts mid-debounce — acceptable for MVP. Documented as a known race in §13.
 
 ---
 
 ## 8. Context Builder
 
-Inputs: drained batch (1..N signals, all for same session_id).
+Inputs: drained + hydrated batch (1..N `HydratedSignal`s, all sharing `session_id`).
 
 Outputs a `ConductorContext` object:
 
 ```typescript
 interface ConductorContext {
-  batch: BatchedSignal[];           // the signals themselves
-  target_session_id: string | null;
+  batch: HydratedSignal[];          // signals with full details
+  target_session_id: string;        // row.session_id (bucket key)
+  target_project_path: string;      // from any hydrated row
   recent_events: EventRow[];        // last N from events table for target_session
   fl_snapshot: FLSnapshot | null;   // if target_session has an active feature_list
   chat_tail: ChatMessage[];         // last M messages from target_session
-  bus_snapshot: { subscriber_count, recent_events_count };  // small health hint
+  bus_snapshot: { subscriber_count: number; recent_events_count: number };
+  session_missing: boolean;         // true if target session has been deleted
 }
 ```
 
-Lookups use existing DB helpers; no new tables. Cap counts via config keys.
+Lookups use existing DB helpers; no new tables. Cap counts via `conductor.max_context_events`.
 
-If `target_session_id` is null or session has been deleted, `recent_events / fl_snapshot / chat_tail` are empty arrays; the LLM is told this explicitly in the prompt.
+If `session_missing === true`, the LLM is told this explicitly in the prompt (a regression test asserts the rendered prompt contains a "session no longer exists" line for that case).
 
 ---
 
@@ -210,7 +245,8 @@ Spawning:
 - `max_tokens` capped (default 2048 — JSON payload is small).
 - `system` = the prompt template above; `messages` = a single user turn with the JSON context blocks.
 - Tools disabled (this LLM call has no tools — pure text-in, text-out).
-- Anthropic client cached module-level (like `task-extraction.ts` line 561).
+- Anthropic client cached module-level (matches `task-extraction.ts` cached-Anthropic pattern around lines 554–563).
+- Each call gets a fresh `AbortController`; the controller is tracked in a module-level `Set<AbortController>` so `stopConductor()` can call `.abort()` on the survivors during shutdown grace.
 
 Rationale for SDK-direct over `new_session`: the user's earlier choice "Spawn short-lived session per batch" was a runtime-isolation decision, not a CCUI-session decision. A full CCUI session is heavyweight (DB row, SSE plumbing, MCP injection) and we don't need any of it — we have one prompt, one response, no tools. The SDK-direct path mirrors the existing task-extractor's design and is cheaper to test (mock `messages.create`).
 
@@ -227,23 +263,36 @@ The response's first text block is the JSON payload. Parser extracts it (strip c
 - `target_session_id` and `source_signal_id` match what we sent (anti-confabulation).
 - `next_steps` is a non-empty array, each item well-formed.
 
-On success: INSERT into `master_messages`:
+On success, `writer.ts` calls the existing `masterMessagesDb.createMessage` helper (no schema migration needed — we pack provenance into `details`):
 
 ```typescript
-{
-  type: `triage:${payload.recommended_action}`,
-  source: 'conductor',
-  priority: payload.severity,         // reuse existing priority col
-  suggested_target: payload.target_session_id,
-  status: 'unread',
-  details: {
-    ...payload,
-    source_signal_hash: hash(batch[batch.length-1].details),
-    batch_size: batch.length,
-    triaged_at: new Date().toISOString(),
+masterMessagesDb.createMessage(
+  '__conductor__',                                       // fromSessionId sentinel
+  '/Users/dingfei/Sources/claudecodeui/.claude-code-ui/ai-master',  // fromProjectPath
+  `triage:${payload.recommended_action}`,                // type
+  payload.rationale.slice(0, 200),                       // summary (first sentence-ish)
+  {
+    priority: payload.severity,        // 'low' | 'normal' | 'high' — overlaps with master_messages enum
+    suggestedTarget: payload.target_session_id,
+    details: {
+      source: 'conductor',             // packed into details (no schema column)
+      source_signal_id: payload.source_signal_id,
+      source_signal_hash: hash(stableStringify(batch[batch.length-1].details)),
+      batch_size: batch.length,
+      triaged_at: new Date().toISOString(),
+      severity: payload.severity,
+      recommended_action: payload.recommended_action,
+      target_session_id: payload.target_session_id,
+      rationale: payload.rationale,
+      next_steps: payload.next_steps,
+    },
   }
-}
+);
 ```
+
+Status defaults to `pending` (per init.sql:65); the S6 inbox UI will query by `type LIKE 'triage:%'` and respect the existing status enum (`pending | processing | handled | dismissed`). No new status value is introduced.
+
+Note: writing through `createMessage` causes the S3 hook to emit a `source='messages'` bus event for this row with `payload.type='triage:<action>'`. The Conductor subscriber filter at §12 explicitly drops these.
 
 On validation failure: log via `createLogger`, no row written. The next signal for the same session will retry on a fresh batch.
 
@@ -265,11 +314,22 @@ No retries on any failure. The system is self-healing: the next stuck_signal for
 
 ## 12. Loop Prevention
 
-**Primary defense:** subscriber filter accepts only `source='stuck_signals'`. Triage writes go to `master_messages` (not the event bus), so there is no echo path by construction.
+Both stuck-signal writes *and* triage writes hit `master_messages` and therefore both emit bus events with `source='messages'`. A `source`-based filter alone would loop. The defense is a **payload-predicate filter inside the subscriber callback**:
 
-**Defense in depth:** even if the master_messages writer ever started emitting bus events for `triage:*` rows, the source would be `'conductor'` or `'master_messages'`, neither of which the Conductor subscribes to.
+```typescript
+function isStuckSignalEvent(row: EventRow): boolean {
+  if (row.source !== 'messages') return false;
+  if (row.event_type !== 'message_created') return false;
+  const t = (row.payload as { type?: string } | null)?.type;
+  return typeof t === 'string' && t.startsWith('stuck_signal:');
+}
+```
 
-**Audit:** unit test asserts that subscribing only to `stuck_signals` source means Conductor never receives its own writes, even when fed a synthetic `triage:*` event.
+The subscriber drops everything else — including the bus events for its own `triage:*` writes (which would have `payload.type` starting with `triage:`).
+
+**Audit test (§15 `conductor-loop.test.ts`):** synthesize a bus row with `source='messages'`, `event_type='message_created'`, `payload.type='triage:investigate'` and assert the subscriber callback short-circuits before reaching the debouncer (no bucket created, no spawner invoked).
+
+**No source-based defense:** there is no `source='conductor'` or `source='triage'` because the S3 hook on master_messages always emits `source='messages'` regardless of writer (`server/database/master-messages.ts:122`). Any future migration that adds source differentiation would simplify this, but the payload predicate remains correct even then.
 
 ---
 
@@ -277,38 +337,40 @@ No retries on any failure. The system is self-healing: the next stuck_signal for
 
 No locks. Multiple Conductor LLM calls may run in parallel:
 
-- Per-session debounce already collapses signals from the same session.
+- Per-session debounce already collapses signals from the same session into one bucket → one spawn per drained batch.
 - Across-session parallelism is the *desired* behavior (different stuck sessions need triage simultaneously).
-- Dedup query in §7 catches the "two debounce buckets for same session race" edge case — only one of the two writes will produce a new triage row; the second will see the first's row in the dedup window and skip.
+- The dedup query in §7 catches S4 *re-raises* of the same `source_signal_id` (S4 sink UPSERTs by `(from_session_id, type, status='pending')` and skips the S3 emit on update, so re-raises are rare anyway — see `server/services/stuck-signals/sink.ts:43-58`).
+- **Known race (accepted for MVP):** if the server restarts mid-debounce and an old batch + a new batch land within `dedup_window_seconds`, two triage rows for the same `source_signal_id` may be written. Acceptable because (a) UI can dedupe on display, (b) the second row is informationally redundant, not corrupting. Documented as TODO for v2.
 
 ---
 
 ## 14. Lifecycle
 
-In `server/index/server-lifecycle.ts`:
+In `server/index/server-lifecycle.ts`, wired immediately after `startStuckSignals()` in startup and just before `stopStuckSignals()` in shutdown (reference by function name, not line number, since lines drift across sprints):
 
 ```typescript
-// after startStuckSignals(...) at line ~145 (post-S4-merge)
+// startup: after startStuckSignals()
 const conductorHandle = await startConductor();
 
-// in shutdown
+// shutdown: before stopStuckSignals()
 await stopConductor(conductorHandle);
 ```
 
 `startConductor()`:
 
-1. Read `conductor.enabled`. If false, return a no-op handle.
-2. Read full `ConductorConfig` snapshot.
-3. Register subscriber on event bus with filter `source === 'stuck_signals'`.
+1. Read `conductor.enabled`. If false, return a no-op handle (no subscriber registered).
+2. Read full `ConductorConfig` snapshot via `config.ts`.
+3. Register subscriber on event bus with `subscribe({ sources: ['messages'] }, callback)`. The callback runs the §12 payload predicate before doing anything else.
 4. Return `{ stop, getState }` handle.
 
-`stopConductor()`:
+`stopConductor(handle)`:
 
-1. Unsubscribe from bus.
-2. Clear all debounce timers.
-3. Wait for in-flight LLM calls to settle (max 30s grace, then abandon).
+1. Unsubscribe from the bus.
+2. Clear all debounce timers and drop pending buckets.
+3. For each `AbortController` in the in-flight set (§9), call `.abort()` — this rejects the corresponding `messages.create` promise; its catch path is "swallow + log" so no triage row is written.
+4. Await all in-flight promises (with their rejections) with a `Promise.allSettled` capped at `cfg.shutdown_grace_seconds` (default 5s).
 
-Idempotent: second call to `startConductor` returns the same handle; second `stop` is a no-op.
+Idempotent: second call to `startConductor` while one is already running returns the existing handle; second `stop` is a no-op.
 
 ---
 
@@ -318,22 +380,23 @@ Regression tests in `server/__tests__/regressions/`:
 
 | File | Coverage |
 | --- | --- |
-| `conductor-boot.test.ts` | start/stop idempotent; disabled → no subscriber registered |
-| `conductor-config.test.ts` | all 7 keys validated; bad values rejected |
-| `conductor-severity.test.ts` | subtype → severity mapping table |
-| `conductor-debouncer.test.ts` | bucket key by session_id; timer reset on new signal; drain atomic |
-| `conductor-dedup.test.ts` | query by source_signal_id; hash compare; skip duplicate; allow change |
+| `conductor-boot.test.ts` | start/stop idempotent; disabled → no subscriber registered; AbortControllers aborted on stop |
+| `conductor-config.test.ts` | all 8 keys validated; bad values rejected |
+| `conductor-severity.test.ts` | `payload.type` → severity mapping table; batch max severity |
+| `conductor-debouncer.test.ts` | bucket key = `row.session_id`; timer reset on new signal; drain atomic; hydration race (deleted row returns null and is dropped) |
+| `conductor-dedup.test.ts` | query by `source_signal_id` (master_messages.id); hash compare; skip duplicate; allow change after window |
 | `conductor-parser.test.ts` | JSON validation; schema enums; echo-field anti-confabulation |
-| `conductor-loop.test.ts` | synthetic triage:* event does not re-enter subscriber |
-| `conductor-e2e.test.ts` | mock event → mock spawn → assert master_messages row written |
+| `conductor-loop.test.ts` | bus row `source='messages'` + `payload.type='triage:investigate'` short-circuits before debouncer; assert spawner mock NEVER invoked |
+| `conductor-context.test.ts` | `session_missing=true` produces prompt containing "session no longer exists"; max_context_events cap honored |
+| `conductor-e2e.test.ts` | synthetic stuck_signal bus event → debounce → hydrate → mock spawn → assert `createMessage('triage:investigate', ...)` called with correct details payload |
 
-Spawner is mocked in all tests (no real LLM calls). E2E uses an injectable `spawnTriageSession` fake.
+Spawner is mocked in all tests (no real LLM calls). The e2e test uses `jest.unstable_mockModule` on `@server/services/conductor/spawner.ts` to inject a fake `spawnTriageSession`.
 
 ---
 
 ## 16. Out of Scope (deferred)
 
-- **Rate limiting per user / per hour.** No knob in MVP. If runaway spend observed, add `conductor.max_per_hour` later.
+- **Rate limiting per user / per hour.** No knob in MVP. If runaway spend observed, add `conductor.max_per_hour` later. **Until then**: writer.ts emits a `log.warn('conductor.high_volume', ...)` if it has written >20 triage rows in the trailing hour, so the operator notices runaway spend before the bill does.
 - **Replay / backfill of past stuck signals.** Conductor processes only events fired while it's running.
 - **Cross-signal correlation across sessions.** Each session's bucket is independent. No "two sessions stuck on the same shared resource" detection.
 - **Active intervention (abort/restart).** Roadmap §7 reserves this for v2.
@@ -344,11 +407,12 @@ Spawner is mocked in all tests (no real LLM calls). E2E uses an injectable `spaw
 ## 17. Acceptance Criteria
 
 1. `conductor.enabled=true` + S4 emits a `stuck_signal:idle` → within `debounce_seconds + spawn time` a `triage:*` row appears in `master_messages` for the target session.
-2. Two identical signals for the same session within `dedup_window_seconds` produce exactly one triage row.
-3. A high-severity signal (e.g. `timed_out`) routes to `conductor.model_high`; a `idle` signal routes to `conductor.model_normal`. Verified via spy on spawner.
+2. **Conductor-side dedup**: two stuck_signal bus events with the *same* `source_pk` (master_messages.id) arriving within `dedup_window_seconds` produce exactly one triage row. (Test must inject the second event directly into the subscriber bypassing S4's UPSERT short-circuit, since S4 normally suppresses the second emit — see §13.)
+3. A high-severity signal (e.g. `timed_out`) routes to `conductor.model_high`; an `idle` signal routes to `conductor.model_normal`. Verified via spy on spawner.
 4. LLM returning malformed JSON produces a log entry and no row; the next signal still produces a row.
 5. `conductor.enabled=false` → no subscriber registered, no triage rows ever written.
-6. `npm run check` clean; all 8 regression test files pass.
+6. Loop prevention: a synthetic bus event with `source='messages'` + `payload.type='triage:investigate'` does NOT cause the subscriber to spawn (asserted via spawner mock call count = 0).
+7. `npm run check` clean; all 9 regression test files pass under `node --experimental-vm-modules`.
 
 ---
 
