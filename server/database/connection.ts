@@ -767,6 +767,16 @@ const runMigrations = (): void => {
       }
     }
 
+    // Migration: Add inbox_last_visited_at column to users (S6 §3.3)
+    {
+      const userColsInbox = db.pragma('table_info(users)') as ColumnInfo[];
+      const userColNamesInbox = userColsInbox.map((col) => col.name);
+      if (!userColNamesInbox.includes('inbox_last_visited_at')) {
+        log.info('Running migration: Adding inbox_last_visited_at column to users');
+        db.exec(`ALTER TABLE users ADD COLUMN inbox_last_visited_at INTEGER DEFAULT NULL`);
+      }
+    }
+
     // Migration: Add provider_settings column to users table (JSON blob for permission settings)
     {
       const userCols4 = db.pragma('table_info(users)') as ColumnInfo[];
