@@ -33,6 +33,7 @@ import {
   stopBackupService,
 } from '@server/services/backup-service';
 import { pruneOrphanedData } from '@server/services/cleanup-service';
+import { startConductor, stopConductor } from '@server/services/conductor';
 import { startEventCleanup, stopEventCleanup } from '@server/services/event-bus/cleanup';
 import indexer from '@server/services/indexer';
 import knowledgeLifecycle from '@server/services/knowledge-lifecycle';
@@ -120,6 +121,9 @@ export async function startServer(PORT: number): Promise<void> {
       // Start S4 stuck-signals detector (subscribe + 1min tick)
       startStuckSignals();
 
+      // Start S5 conductor (passive triage subscriber; no-op when disabled)
+      startConductor();
+
       // Warm up project cache in background so first user request hits hot cache
       projectService.listProjects().catch((err) => {
         log.warn('Project cache warmup failed (non-fatal):', { err });
@@ -147,6 +151,9 @@ async function gracefulCleanup(): Promise<void> {
 
   // 1.7. Stop S4 stuck-signals detector
   stopStuckSignals();
+
+  // 1.8. Stop S5 conductor (idempotent; awaits in-flight SDK calls up to grace)
+  await stopConductor();
 
   // 2. Stop periodic indexer
   indexer.stop();
