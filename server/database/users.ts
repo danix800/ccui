@@ -294,6 +294,14 @@ const userDb = {
     const res = stmt.run(ms, userId) as RunResult;
     return res.changes > 0;
   },
+
+  // S6 §5 — list all active users for WS fan-out (id-only is enough but we
+  // also surface username for logging).
+  listAllUsers: (): Array<{ id: number; username: string }> => {
+    return db
+      .prepare(`SELECT id, username FROM users WHERE is_active = 1 OR is_active IS NULL`)
+      .all() as Array<{ id: number; username: string }>;
+  },
 };
 
 export { userDb };
