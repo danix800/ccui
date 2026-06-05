@@ -66,6 +66,7 @@ import debugRoutes from '@server/routes/debug';
 import editorRoutes from '@server/routes/editor';
 import eventsRoutes from '@server/routes/events';
 import gitRoutes from '@server/routes/git';
+import hubRoutes from '@server/routes/hub';
 import internalApiRoutes from '@server/routes/internal-api';
 import mcpRoutes from '@server/routes/mcp';
 import mcpUtilsRoutes from '@server/routes/mcp-utils';
@@ -608,6 +609,9 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Bookmark Routes (protected)
   app.use('/api/bookmarks', authenticateToken, bookmarksRoutes);
+
+  // Conductor Hub API Routes (protected) — S5b §11
+  app.use('/api/hub', authenticateToken, hubRoutes);
 
   // Codex API Routes (protected)
   app.use('/api/codex', authenticateToken, codexRoutes);

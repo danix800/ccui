@@ -19,6 +19,7 @@ import { subscribe } from '@server/services/event-bus';
 import { abortAllInflight, inflightSettled, runAgentOnce } from '@server/services/hub-agent/agent';
 import { BatchRouter } from '@server/services/hub-agent/batch-router';
 import { writeAndBroadcast } from '@server/services/hub-agent/ranking-writer';
+import { bindInjector, unbindInjector } from '@server/services/hub-agent/router-bridge';
 import { getHubAgentConfig } from '@server/utils/knowledge-config';
 import { createLogger } from '@server/utils/logger';
 
@@ -55,6 +56,9 @@ export function startHubAgent(): void {
   );
   router.attachSubscription(sub);
 
+  // Wire router-bridge so /api/hub/user-signal can inject virtual events.
+  bindInjector((task_ref, signal_id) => router?.injectVirtualEvent(task_ref, signal_id));
+
   // Cold start: immediately fire one empty-batch run so /ws/hub clients
   // connecting in the first few seconds receive a non-null snapshot.
   router.triggerColdStart();
@@ -72,6 +76,7 @@ export async function stopHubAgent(): Promise<void> {
 
   router?.stop();
   router = null;
+  unbindInjector();
 
   abortAllInflight();
   const graceMs = Math.max(0, cfg.shutdown_grace_seconds * 1000);
@@ -126,5 +131,6 @@ export function getCurrentSnapshot(): HubSnapshot | null {
 export function __test_reset(): void {
   router?.stop();
   router = null;
+  unbindInjector();
   started = false;
 }
