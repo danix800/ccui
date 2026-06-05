@@ -57,7 +57,10 @@ const InboxSidebarEntry: React.FC = () => {
   };
 
   return (
-    <div className="relative border-b border-border px-3 py-2 md:px-2">
+    <div
+      className="relative border-b border-border px-3 py-2 md:px-2"
+      data-testid="inbox-sidebar-entry"
+    >
       <div className="flex items-center gap-2">
         <Link
           to="/inbox"

@@ -16,7 +16,10 @@ interface Props {
 const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSession }) => {
   const isTerminal = item.status === 'handled' || item.status === 'dismissed';
   return (
-    <div className="border-t border-border bg-muted/30 px-4 py-3">
+    <div
+      className="border-t border-border bg-muted/30 px-4 py-3"
+      data-testid={`inbox-row-expanded-${item.id}`}
+    >
       <p className="text-sm text-foreground whitespace-pre-line">{item.rationale}</p>
 
       {item.next_steps.length > 0 && (
@@ -49,6 +52,7 @@ const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSe
           <button
             type="button"
             onClick={() => onHandle(item.id)}
+            data-testid={`inbox-row-action-handle-${item.id}`}
             className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500"
           >
             Mark handled
@@ -56,6 +60,7 @@ const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSe
           <button
             type="button"
             onClick={() => onDismiss(item.id)}
+            data-testid={`inbox-row-action-dismiss-${item.id}`}
             className="rounded-md bg-muted px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent"
           >
             Dismiss

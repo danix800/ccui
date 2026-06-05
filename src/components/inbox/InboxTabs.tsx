@@ -20,6 +20,7 @@ const InboxTabs: React.FC<Props> = ({ value, onChange, activeCount }) => {
         role="tab"
         aria-selected={value === 'active'}
         onClick={() => onChange('active')}
+        data-testid="inbox-tabs-active"
         className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
           value === 'active'
             ? 'border-foreground text-foreground'
@@ -33,6 +34,7 @@ const InboxTabs: React.FC<Props> = ({ value, onChange, activeCount }) => {
         role="tab"
         aria-selected={value === 'history'}
         onClick={() => onChange('history')}
+        data-testid="inbox-tabs-history"
         className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${
           value === 'history'
             ? 'border-foreground text-foreground'

@@ -31,6 +31,7 @@ const InboxToastHost: React.FC<InboxToastHostProps> = ({ onClickItem }) => {
           <button
             key={item.id}
             type="button"
+            data-testid="inbox-toast"
             onClick={() => {
               onClickItem(item);
               dismissToast(item.id);

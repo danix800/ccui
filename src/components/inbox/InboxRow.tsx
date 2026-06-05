@@ -32,7 +32,11 @@ const InboxRow: React.FC<Props> = ({
 }) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
   return (
-    <div className="rounded-md border border-border" id={`item-${item.id}`}>
+    <div
+      className="rounded-md border border-border"
+      id={`item-${item.id}`}
+      data-testid={`inbox-row-${item.id}`}
+    >
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
