@@ -9,8 +9,10 @@ import { WebSocketServer, WebSocket } from 'ws';
 
 import { SESSION_STATUS } from '@server/index/config';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from '@server/index/shared-state';
+import { handleHubConnection } from '@server/index/ws-hub-handler';
 import { authenticateWebSocket } from '@server/middleware/auth';
 import appSessionRepository from '@server/repositories/app-session';
+import { getCurrentSnapshot } from '@server/services/hub-agent';
 import { createLogger } from '@server/utils/logger';
 import { transformToContractEvents } from '@server/ws/adapters/index';
 import { isPlainRecord as isRecord } from '@shared/utils/record';
@@ -466,17 +468,48 @@ export function createWebSocketServer(
     const urlObj = new URL(url!, 'http://localhost');
     const pathname = urlObj.pathname;
 
-    if (pathname === '/shell') {
-      handleShellConnection(ws);
-    } else if (pathname === '/ws') {
-      handleChatConnection(ws);
-    } else if (pathname === '/asr') {
-      handleAsrConnection(ws);
-    } else {
-      log.warn(`Unknown WebSocket path: ${pathname}`);
-      ws.close();
-    }
+    routeWsConnection(ws, pathname, {
+      handleChatConnection,
+      handleShellConnection,
+      handleAsrConnection,
+    });
   });
 
   return wss;
+}
+
+interface WsRouteHandlers {
+  handleChatConnection: (ws: WebSocket) => void;
+  handleShellConnection: (ws: WebSocket) => void;
+  handleAsrConnection: (ws: WebSocket) => void;
+}
+
+function routeWsConnection(ws: WebSocket, pathname: string, handlers: WsRouteHandlers): void {
+  if (pathname === '/shell') {
+    handlers.handleShellConnection(ws);
+  } else if (pathname === '/ws') {
+    handlers.handleChatConnection(ws);
+  } else if (pathname === '/asr') {
+    handlers.handleAsrConnection(ws);
+  } else if (pathname === '/ws/hub') {
+    // S5b §10.1 — Conductor Hub broadcaster. Pass current snapshot so the
+    // client gets a first frame immediately instead of waiting for the next
+    // rerank cycle.
+    handleHubConnection(ws as never, getCurrentSnapshot());
+  } else {
+    log.warn(`Unknown WebSocket path: ${pathname}`);
+    ws.close();
+  }
+}
+
+/**
+ * TEST-ONLY: re-invoke the same pathname switch the wss 'connection'
+ * handler uses, so dispatch can be exercised without a real server.
+ */
+export function __test_routeConnection(
+  ws: WebSocket,
+  pathname: string,
+  handlers: WsRouteHandlers
+): void {
+  routeWsConnection(ws, pathname, handlers);
 }
