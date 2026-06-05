@@ -67,8 +67,9 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('CONFIG_ITEMS', () => {
-  it('is an array with 16 items', () => {
-    expect(CONFIG_ITEMS).toHaveLength(16);
+  it('is an array with 36 items', () => {
+    // 16 original + 8 conductor.* (S5) + 12 conductor_hub.* (S5b)
+    expect(CONFIG_ITEMS).toHaveLength(36);
   });
 
   it('contains injection.enabled with boolean flag', () => {

@@ -30,6 +30,26 @@ export interface ConductorConfig {
 }
 
 /**
+ * S5b Conductor Hub — 12 knobs read on every batch-router fire. DB row >
+ * env var > in-code default; numeric values are clamped at read time. The
+ * three model_* keys route by batch severity (hot/warm/cool → opus/sonnet/haiku).
+ */
+export interface HubAgentConfig {
+  enabled: boolean;
+  merge_window_seconds: number;
+  min_gap_seconds: number;
+  history_lookback_n: number;
+  max_tasks_in_prompt: number;
+  hot_bucket_max: number;
+  warm_bucket_max: number;
+  mark_seen_ttl_minutes: number;
+  shutdown_grace_seconds: number;
+  model_hot: string;
+  model_warm: string;
+  model_cool: string;
+}
+
+/**
  * Task extractor (S2) — opt-in LLM-driven extraction of ad-hoc tasks from
  * sessions that lack TodoWrite frames. Three knobs gate behavior.
  *
@@ -315,6 +335,138 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
     step: 1,
     isBoolean: false,
   },
+  // ---------------------------------------------------------------------------
+  // S5b — Conductor Hub Agent (active prioritization; opt-in)
+  // ---------------------------------------------------------------------------
+  {
+    key: 'conductor_hub.enabled',
+    envVar: 'CONDUCTOR_HUB_ENABLED',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 1,
+    step: 1,
+    isBoolean: true,
+  },
+  {
+    key: 'conductor_hub.merge_window_seconds',
+    envVar: 'CONDUCTOR_HUB_MERGE_WINDOW_SECONDS',
+    defaultValue: 4,
+    minBound: 1,
+    maxBound: 30,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor_hub.min_gap_seconds',
+    envVar: 'CONDUCTOR_HUB_MIN_GAP_SECONDS',
+    defaultValue: 5,
+    minBound: 1,
+    maxBound: 60,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor_hub.history_lookback_n',
+    envVar: 'CONDUCTOR_HUB_HISTORY_LOOKBACK_N',
+    defaultValue: 5,
+    minBound: 0,
+    maxBound: 50,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor_hub.max_tasks_in_prompt',
+    envVar: 'CONDUCTOR_HUB_MAX_TASKS_IN_PROMPT',
+    defaultValue: 60,
+    minBound: 10,
+    maxBound: 500,
+    step: 10,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor_hub.hot_bucket_max',
+    envVar: 'CONDUCTOR_HUB_HOT_BUCKET_MAX',
+    defaultValue: 5,
+    minBound: 1,
+    maxBound: 20,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor_hub.warm_bucket_max',
+    envVar: 'CONDUCTOR_HUB_WARM_BUCKET_MAX',
+    defaultValue: 15,
+    minBound: 1,
+    maxBound: 100,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor_hub.mark_seen_ttl_minutes',
+    envVar: 'CONDUCTOR_HUB_MARK_SEEN_TTL_MINUTES',
+    defaultValue: 240,
+    minBound: 5,
+    maxBound: 10080,
+    step: 5,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor_hub.shutdown_grace_seconds',
+    envVar: 'CONDUCTOR_HUB_SHUTDOWN_GRACE_SECONDS',
+    defaultValue: 5,
+    minBound: 1,
+    maxBound: 60,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor_hub.model_hot',
+    envVar: 'CONDUCTOR_HUB_MODEL_HOT',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 0,
+    step: 0,
+    isBoolean: false,
+    type: 'enum',
+    enumOptions: [
+      { value: 'claude-opus-4-7', label: 'Claude Opus 4.6' },
+      { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+    ],
+    defaultStringValue: 'claude-opus-4-7',
+  },
+  {
+    key: 'conductor_hub.model_warm',
+    envVar: 'CONDUCTOR_HUB_MODEL_WARM',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 0,
+    step: 0,
+    isBoolean: false,
+    type: 'enum',
+    enumOptions: [
+      { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+      { value: 'claude-opus-4-7', label: 'Claude Opus 4.6' },
+      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+    ],
+    defaultStringValue: 'claude-sonnet-4-6',
+  },
+  {
+    key: 'conductor_hub.model_cool',
+    envVar: 'CONDUCTOR_HUB_MODEL_COOL',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 0,
+    step: 0,
+    isBoolean: false,
+    type: 'enum',
+    enumOptions: [
+      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+      { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+      { value: 'claude-opus-4-7', label: 'Claude Opus 4.6' },
+    ],
+    defaultStringValue: 'claude-haiku-4-5-20251001',
+  },
 ];
 
 const CONFIG_MAP = new Map(CONFIG_ITEMS.map((item) => [item.key, item]));
@@ -583,5 +735,51 @@ export function getConductorConfig(): ConductorConfig {
   };
 
   log.debug('Conductor config loaded', { cfg });
+  return cfg;
+}
+
+/**
+ * S5b Conductor Hub — read 12 knobs with clamping. Called on every batch
+ * fire (typically every 4-5 s when events are arriving). DB row > env var
+ * > in-code default.
+ */
+export function getHubAgentConfig(): HubAgentConfig {
+  const defs = {
+    enabled: CONFIG_MAP.get('conductor_hub.enabled')!,
+    mergeWindow: CONFIG_MAP.get('conductor_hub.merge_window_seconds')!,
+    minGap: CONFIG_MAP.get('conductor_hub.min_gap_seconds')!,
+    historyN: CONFIG_MAP.get('conductor_hub.history_lookback_n')!,
+    maxTasks: CONFIG_MAP.get('conductor_hub.max_tasks_in_prompt')!,
+    hotMax: CONFIG_MAP.get('conductor_hub.hot_bucket_max')!,
+    warmMax: CONFIG_MAP.get('conductor_hub.warm_bucket_max')!,
+    markSeenTtl: CONFIG_MAP.get('conductor_hub.mark_seen_ttl_minutes')!,
+    grace: CONFIG_MAP.get('conductor_hub.shutdown_grace_seconds')!,
+    modelHot: CONFIG_MAP.get('conductor_hub.model_hot')!,
+    modelWarm: CONFIG_MAP.get('conductor_hub.model_warm')!,
+    modelCool: CONFIG_MAP.get('conductor_hub.model_cool')!,
+  };
+
+  const clamp = (value: number, def: ConfigItemDef): number => {
+    if (value < def.minBound) return def.minBound;
+    if (value > def.maxBound) return def.maxBound;
+    return value;
+  };
+
+  const cfg: HubAgentConfig = {
+    enabled: readValue(defs.enabled) === 1,
+    merge_window_seconds: clamp(readValue(defs.mergeWindow), defs.mergeWindow),
+    min_gap_seconds: clamp(readValue(defs.minGap), defs.minGap),
+    history_lookback_n: clamp(readValue(defs.historyN), defs.historyN),
+    max_tasks_in_prompt: clamp(readValue(defs.maxTasks), defs.maxTasks),
+    hot_bucket_max: clamp(readValue(defs.hotMax), defs.hotMax),
+    warm_bucket_max: clamp(readValue(defs.warmMax), defs.warmMax),
+    mark_seen_ttl_minutes: clamp(readValue(defs.markSeenTtl), defs.markSeenTtl),
+    shutdown_grace_seconds: clamp(readValue(defs.grace), defs.grace),
+    model_hot: readStringValue(defs.modelHot),
+    model_warm: readStringValue(defs.modelWarm),
+    model_cool: readStringValue(defs.modelCool),
+  };
+
+  log.debug('Hub agent config loaded', { cfg });
   return cfg;
 }
