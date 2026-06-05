@@ -208,15 +208,12 @@ export function SchedulerJobRow({
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${statusDot[job.status] ?? 'bg-gray-400'}`}
           />
-          <span className="font-medium text-sm text-gray-800 dark:text-gray-200 truncate flex-1">
-            {job.name}
-          </span>
           {job.prompt && job.prompt.trim() ? (
             <Tooltip
               content={job.prompt}
               position="bottom"
               delay={200}
-              contentClassName="max-w-sm whitespace-pre-wrap font-mono text-xs max-h-64 overflow-y-auto break-words text-left"
+              contentClassName="left-0 translate-x-0 w-80 max-h-64 overflow-y-auto whitespace-pre-wrap break-words text-left text-xs leading-relaxed font-normal"
             >
               <button
                 type="button"
@@ -237,6 +234,9 @@ export function SchedulerJobRow({
               <Info className="w-3.5 h-3.5" />
             </button>
           )}
+          <span className="font-medium text-sm text-gray-800 dark:text-gray-200 truncate flex-1">
+            {job.name}
+          </span>
           <span className="text-[10px] text-gray-400 shrink-0">
             {projectName(job.project_path)}
           </span>
