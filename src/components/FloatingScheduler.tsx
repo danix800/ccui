@@ -63,18 +63,24 @@ function projectName(path: string): string {
   return parts[parts.length - 1] || path;
 }
 
-const statusDot: Record<string, string> = {
-  active: 'bg-green-500',
-  paused: 'bg-yellow-500',
-  completed: 'bg-gray-400',
-};
-
 const runStatusIcon: Record<string, { icon: string; color: string }> = {
   completed: { icon: '✓', color: 'text-green-500' },
   failed: { icon: '✗', color: 'text-red-500' },
   skipped: { icon: '⊘', color: 'text-gray-400' },
   running: { icon: '◎', color: 'text-blue-500 animate-pulse' },
 };
+
+function getStatusDotClass(job: SchedulerJob): string {
+  if (job.status === 'paused' && job.paused_reason === 'consecutive_failures') {
+    return 'bg-red-500';
+  }
+  if (job.status === 'active' && job.last_run_status === 'failed') {
+    return 'bg-orange-500';
+  }
+  if (job.status === 'paused') return 'bg-yellow-500';
+  if (job.status === 'completed') return 'bg-gray-400';
+  return 'bg-green-500'; // active + healthy
+}
 
 // ── JobRunsHistory ──────────────────────────────────────────
 
@@ -324,9 +330,25 @@ export function SchedulerJobRow({
       {/* Main row */}
       <div className="px-3 py-2.5">
         <div className="flex items-center gap-2">
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${statusDot[job.status] ?? 'bg-gray-400'}`}
-          />
+          {(() => {
+            const dotClass = `w-2 h-2 rounded-full shrink-0 ${getStatusDotClass(job)}`;
+            const tip =
+              job.status === 'paused' && job.paused_reason === 'consecutive_failures'
+                ? t(
+                    'scheduler.autoPausedTip',
+                    'Auto-paused after 3 consecutive failures. Resume to retry.'
+                  )
+                : job.status === 'active' && job.last_run_status === 'failed'
+                  ? `${t('scheduler.lastRunFailed', 'Last run failed')}: ${job.last_run_error?.slice(0, 200) ?? ''}`
+                  : '';
+            return tip ? (
+              <Tooltip content={tip} position="bottom" delay={200}>
+                <span className={dotClass} />
+              </Tooltip>
+            ) : (
+              <span className={dotClass} />
+            );
+          })()}
           <span className="font-medium text-sm text-gray-800 dark:text-gray-200 truncate min-w-0">
             {job.name}
           </span>
@@ -348,6 +370,16 @@ export function SchedulerJobRow({
             </span>
           )}
           {job.status === 'completed' && <span>{t('scheduler.completed', 'Completed')}</span>}
+          {job.status === 'paused' && job.paused_reason === 'consecutive_failures' && (
+            <span className="text-red-500 font-medium">
+              ⚠ {t('scheduler.autoPaused', 'Auto-paused (failures)')}
+            </span>
+          )}
+          {job.status === 'active' && job.last_run_status === 'failed' && (
+            <span className="text-orange-500" title={job.last_run_error ?? ''}>
+              {t('scheduler.lastRunFailed', 'Last run failed')}
+            </span>
+          )}
         </div>
 
         <div className="mt-1 flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400">
