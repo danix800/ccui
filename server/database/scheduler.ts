@@ -109,6 +109,21 @@ export function createJob(params: CreateJobParams): ScheduledJob {
     nextFireTime = fireDate.toISOString();
   }
 
+  // Validate target_session_id when in target_session mode (D5 from spec)
+  if (params.execution_mode === 'target_session') {
+    if (!params.target_session_id) {
+      throw new Error('target_session_id is required for target_session execution mode');
+    }
+    const exists = db
+      .prepare('SELECT 1 FROM app_sessions WHERE app_session_id = ? AND project_path = ?')
+      .get(params.target_session_id, params.project_path);
+    if (!exists) {
+      throw new Error(
+        `target_session '${params.target_session_id}' not found in project '${params.project_path}'`
+      );
+    }
+  }
+
   db.prepare(
     `INSERT INTO scheduled_jobs
       (id, name, project_path, prompt, schedule_type, cron_expr, next_fire_time,
