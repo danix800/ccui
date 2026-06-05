@@ -350,6 +350,34 @@ export function getJobRuns(jobId: string, limit = 20, offset = 0): JobRun[] {
     .all(jobId, limit, offset) as JobRun[];
 }
 
+/**
+ * Count the number of failed runs since the most recent reset point.
+ * Reset points: last successful (completed) run, or last_resumed_at.
+ * 'skipped' runs are neutral — they neither count nor reset.
+ */
+export function countConsecutiveFailures(jobId: string): number {
+  const job = db.prepare('SELECT last_resumed_at FROM scheduled_jobs WHERE id = ?').get(jobId) as
+    | { last_resumed_at: string }
+    | undefined;
+  if (!job) return 0;
+
+  // Pull all relevant runs since last_resumed_at, newest first.
+  const rows = db
+    .prepare(
+      `SELECT status FROM job_runs
+       WHERE job_id = ? AND fired_at >= ? AND status IN ('failed', 'completed')
+       ORDER BY fired_at DESC`
+    )
+    .all(jobId, job.last_resumed_at) as Array<{ status: 'failed' | 'completed' }>;
+
+  let count = 0;
+  for (const r of rows) {
+    if (r.status === 'completed') break;
+    count++;
+  }
+  return count;
+}
+
 export function hasRunningRun(jobId: string): boolean {
   const row = db
     .prepare(
