@@ -314,10 +314,15 @@ interface BatchState {
 [CACHED 1] system: 角色 + 三桶定义 + 输出 schema (附录 A)
 [CACHED 2] 最近 N=5 行 history.ranking_summary (agent 自学习上下文)
 [CACHED 3] 当前所有 active user_signals (pin/snooze/mark_seen)
+[FRESH]    最近 24h 的 triage:* 行摘要 (source_signal_id, type, summary, status)
 [FRESH]    本次 batch 的事件清单 + 时间戳
 [FRESH]    UnifiedTask 列表 (S1 service 取 max 60 个, sorted by updated_at DESC)
-[FRESH]    最近 24h 的 triage:* 行摘要 (source_signal_id, type, summary, status)
 ```
+
+> HK-7: FRESH 顺序与附录 A（line 634-640）和 prompt-builder.ts 实现保持一致：
+> `recent_triage → batch_events → tasks`。早期 §8.1 草稿曾按 `batch_events →
+tasks → triage` 排序，但实现优先把最近 24h 的 triage 上下文放最前以便
+> 模型先建立 "最近发生了什么" 的基线，再处理本批 events 与全量 tasks。
 
 Prompt cache 的命中由 `cache_read_tokens` / `cache_write_tokens` 写入 `conductor_hub_history`，运维肉眼可见。
 
@@ -367,7 +372,12 @@ JSON schema（见附录 A 末尾），校验项：
 ```sql
 BEGIN;
   -- 1. allocate version
-  SELECT COALESCE(MAX(version), 0) + 1 FROM conductor_hub_rankings;
+  --    HK-6: version is allocated from conductor_hub_history (the append-only
+  --    audit log), NOT from conductor_hub_rankings. The rankings table is
+  --    wiped on every write, so MAX(version) FROM rankings would always come
+  --    back as the previous version's value. History monotonically grows, so
+  --    MAX(version) FROM history is the only correct source.
+  SELECT COALESCE(MAX(version), 0) + 1 FROM conductor_hub_history;
   -- 2. wipe + insert
   DELETE FROM conductor_hub_rankings;
   INSERT INTO conductor_hub_rankings (...) VALUES (...);
@@ -375,6 +385,10 @@ BEGIN;
   INSERT INTO conductor_hub_history (...) VALUES (...);
 COMMIT;
 ```
+
+`getRecentHistory(n)` tiebreaks `ORDER BY ran_at DESC, id DESC` so the
+last row in a same-millisecond burst is returned first (DAO commit
+fe21271e).
 
 事务后调用 `wsHubHandler.broadcastSnapshot(buildSnapshotPayload(version))`，把当前 snapshot 推给所有 `/ws/hub` client。失败（DB error）→ 完整 throw，agent.ts 的 try/catch 捕获后 log，本次 ranking 丢弃，下次重做。
 
