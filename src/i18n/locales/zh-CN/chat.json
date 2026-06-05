@@ -295,6 +295,8 @@
     "newSession": "新会话",
     "stickySession": "复用会话",
     "targetSession": "指定会话",
+    "targetSessionLabel": "指定会话",
+    "noPrompt": "无 prompt",
     "history": "执行历史",
     "historyEmpty": "暂无执行记录",
     "completed": "已完成",

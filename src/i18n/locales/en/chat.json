@@ -295,6 +295,8 @@
     "newSession": "new session",
     "stickySession": "sticky",
     "targetSession": "target",
+    "targetSessionLabel": "target session",
+    "noPrompt": "No prompt",
     "history": "History",
     "historyEmpty": "No runs yet",
     "completed": "Completed",
