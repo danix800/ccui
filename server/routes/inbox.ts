@@ -4,6 +4,8 @@
 
 import express from 'express';
 
+import { masterMessagesDb } from '@server/database/master-messages';
+import { broadcastInboxToAll } from '@server/index/ws-inbox-handler';
 import { authenticateToken } from '@server/middleware/auth';
 import { buildInboxSnapshotForUser, queryInboxHistoryPage } from '@server/services/inbox/snapshot';
 import { createLogger } from '@server/utils/logger';
@@ -56,6 +58,52 @@ router.get('/history', (req, res) => {
     log.error('inbox.rest: GET /history failed', { err });
     res.status(500).json({ error: 'internal_error', message: 'history_failed' });
   }
+});
+
+// §4.3 — handle.
+router.post('/:id/handle', (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'bad_request', message: 'id must be a positive integer' });
+    return;
+  }
+  const row = masterMessagesDb.getMessage(id);
+  if (!row) {
+    res.status(404).json({ error: 'not_found', message: `no message id=${id}` });
+    return;
+  }
+  if (row.status !== 'handled' && row.status !== 'dismissed') {
+    masterMessagesDb.markHandled(id, 'inbox-ui', null);
+    try {
+      broadcastInboxToAll();
+    } catch (err) {
+      log.warn('inbox.rest: broadcast after handle failed', { err });
+    }
+  }
+  res.json({ ok: true, new_status: 'handled' });
+});
+
+// §4.4 — dismiss.
+router.post('/:id/dismiss', (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'bad_request', message: 'id must be a positive integer' });
+    return;
+  }
+  const row = masterMessagesDb.getMessage(id);
+  if (!row) {
+    res.status(404).json({ error: 'not_found', message: `no message id=${id}` });
+    return;
+  }
+  if (row.status !== 'handled' && row.status !== 'dismissed') {
+    masterMessagesDb.dismissMessage(id, 'inbox-ui', null);
+    try {
+      broadcastInboxToAll();
+    } catch (err) {
+      log.warn('inbox.rest: broadcast after dismiss failed', { err });
+    }
+  }
+  res.json({ ok: true, new_status: 'dismissed' });
 });
 
 export default router;
