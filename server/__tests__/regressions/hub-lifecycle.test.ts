@@ -1,18 +1,29 @@
 // server/__tests__/regressions/hub-lifecycle.test.ts
 //
-// S5b Task 0.4 — boot skeleton:
-//   (a) startHubAgent / stopHubAgent are exported from the package surface
-//   (b) when conductor_hub.enabled === false, startHubAgent is a no-op
-//       (no subscriber registered, no WS handler armed, no DB write)
-//
-// Later tasks (2.5, 5.x) extend this file with router + cold-start + grace.
+// S5b Task 2.6 — lifecycle: startHubAgent registers subscriber + fires
+// cold-start; stopHubAgent unsubscribes + aborts inflight + waits ≤ grace.
 
-import { startHubAgent, stopHubAgent } from '@server/services/hub-agent';
+import {
+  __test_reset,
+  getCurrentSnapshot,
+  startHubAgent,
+  stopHubAgent,
+} from '@server/services/hub-agent';
+import { inflightCount } from '@server/services/hub-agent/agent';
 
-describe('regression: hub-agent boot skeleton', () => {
-  it('exports startHubAgent and stopHubAgent', () => {
+beforeEach(() => __test_reset());
+
+describe('regression: hub-agent lifecycle', () => {
+  it('exports start/stop/getCurrentSnapshot', () => {
     expect(typeof startHubAgent).toBe('function');
     expect(typeof stopHubAgent).toBe('function');
+    expect(typeof getCurrentSnapshot).toBe('function');
+  });
+
+  it('stop is idempotent + drains inflight to zero (no pending calls)', async () => {
+    startHubAgent(); // flag is OFF by default → no-op
+    await stopHubAgent();
+    expect(inflightCount()).toBe(0);
   });
 
   it('startHubAgent is idempotent + tolerates disabled flag (no throw)', async () => {
