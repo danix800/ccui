@@ -1514,6 +1514,73 @@ const runMigrations = (): void => {
         `);
       }
     }
+
+    // Migration: Create S5b Conductor Hub tables (rankings snapshot,
+    // append-only history, user signals). All 3 are idempotent and
+    // additive — safe to run on any existing DB.
+    {
+      const tables = db
+        .prepare(
+          "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('conductor_hub_rankings','conductor_hub_history','conductor_hub_user_signals')"
+        )
+        .all() as TableInfo[];
+      if (tables.length < 3) {
+        log.info('Running migration: Creating conductor_hub_* tables');
+        db.exec(`
+          CREATE TABLE IF NOT EXISTS conductor_hub_rankings (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            version         INTEGER NOT NULL,
+            task_ref        TEXT NOT NULL,
+            task_origin     TEXT NOT NULL CHECK (task_origin IN ('pge','session','scheduled')),
+            task_id         TEXT NOT NULL,
+            session_id      TEXT,
+            project_path    TEXT,
+            bucket          TEXT NOT NULL CHECK (bucket IN ('hot','warm','cool')),
+            rank_in_bucket  INTEGER NOT NULL,
+            rationale       TEXT,
+            signals_summary TEXT,
+            ranked_at       INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+            UNIQUE (version, task_ref)
+          );
+          CREATE INDEX IF NOT EXISTS idx_hub_rankings_bucket
+            ON conductor_hub_rankings (bucket, rank_in_bucket);
+          CREATE INDEX IF NOT EXISTS idx_hub_rankings_version
+            ON conductor_hub_rankings (version DESC);
+
+          CREATE TABLE IF NOT EXISTS conductor_hub_history (
+            id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+            version             INTEGER NOT NULL,
+            ran_at              INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+            model_used          TEXT NOT NULL,
+            trigger_batch_size  INTEGER NOT NULL,
+            trigger_event_ids   TEXT,
+            input_signal_ids    TEXT,
+            ranking_summary     TEXT NOT NULL,
+            duration_ms         INTEGER,
+            tokens_in           INTEGER,
+            tokens_out          INTEGER,
+            cache_read_tokens   INTEGER,
+            cache_write_tokens  INTEGER,
+            notes               TEXT NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_hub_history_ran_at
+            ON conductor_hub_history (ran_at DESC);
+
+          CREATE TABLE IF NOT EXISTS conductor_hub_user_signals (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_ref        TEXT NOT NULL,
+            signal_type     TEXT NOT NULL CHECK (signal_type IN ('pin','snooze','mark_seen','unpin','unsnooze')),
+            payload         TEXT,
+            created_at      INTEGER NOT NULL DEFAULT (unixepoch() * 1000),
+            expires_at      INTEGER
+          );
+          CREATE INDEX IF NOT EXISTS idx_hub_user_signals_task
+            ON conductor_hub_user_signals (task_ref, created_at DESC);
+          CREATE INDEX IF NOT EXISTS idx_hub_user_signals_active
+            ON conductor_hub_user_signals (expires_at);
+        `);
+      }
+    }
   } catch (error) {
     const err = error as Error;
     log.error('Error running migrations', { err });
