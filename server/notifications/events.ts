@@ -194,7 +194,13 @@ async function trySendEvent(
   // At least one channel must be active
   const ntfyActive = ntfyConfig && ntfyConfig.events[event.type];
   const webhookActive = dingTalkConfig && dingTalkConfig.events[event.type];
-  if (!ntfyActive && !webhookActive && !streamConfig) return;
+  const streamMarkdownActive =
+    streamConfig &&
+    (event.type === 'permission_request' ||
+      event.type === 'session_completed' ||
+      event.type === 'session_error') &&
+    streamConfig.events[event.type];
+  if (!ntfyActive && !webhookActive && !streamMarkdownActive) return;
 
   if (!skipDedup) markSent(event.type, sessionId);
 
@@ -225,8 +231,8 @@ async function trySendEvent(
     ).catch(() => {});
   }
 
-  // Stream robot (markdown via OpenAPI) — skip permission_request since it gets an interactive card instead
-  if (streamConfig && event.type !== 'permission_request') {
+  // Stream robot (markdown via OpenAPI) — per-event opt-in via streamConfig.events
+  if (streamMarkdownActive) {
     const formatted = formatDingTalk(event);
     sendDingTalkStreamMarkdown(formatted.title, formatted.text).catch(() => {});
   }
