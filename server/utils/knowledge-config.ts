@@ -15,6 +15,21 @@ export interface InjectionConfig {
 }
 
 /**
+ * S5 Conductor — 8 knobs read once per drain. DB row > env var > in-code
+ * default; numeric values are clamped at read time.
+ */
+export interface ConductorConfig {
+  enabled: boolean;
+  debounce_seconds: number;
+  dedup_window_seconds: number;
+  model_high: string;
+  model_normal: string;
+  max_context_events: number;
+  max_context_chat_messages: number;
+  shutdown_grace_seconds: number;
+}
+
+/**
  * Task extractor (S2) — opt-in LLM-driven extraction of ad-hoc tasks from
  * sessions that lack TodoWrite frames. Three knobs gate behavior.
  *
@@ -208,6 +223,95 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
     defaultValue: 10,
     minBound: 1,
     maxBound: 120,
+    step: 1,
+    isBoolean: false,
+  },
+  // ---------------------------------------------------------------------------
+  // S5 — Conductor (passive triage; opt-in)
+  // ---------------------------------------------------------------------------
+  {
+    key: 'conductor.enabled',
+    envVar: 'CONDUCTOR_ENABLED',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 1,
+    step: 1,
+    isBoolean: true,
+  },
+  {
+    key: 'conductor.debounce_seconds',
+    envVar: 'CONDUCTOR_DEBOUNCE_SECONDS',
+    defaultValue: 10,
+    minBound: 1,
+    maxBound: 120,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor.dedup_window_seconds',
+    envVar: 'CONDUCTOR_DEDUP_WINDOW_SECONDS',
+    defaultValue: 300,
+    minBound: 30,
+    maxBound: 3600,
+    step: 30,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor.model_high',
+    envVar: 'CONDUCTOR_MODEL_HIGH',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 0,
+    step: 0,
+    isBoolean: false,
+    type: 'enum',
+    enumOptions: [
+      { value: 'claude-opus-4-7', label: 'Claude Opus 4.6' },
+      { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+    ],
+    defaultStringValue: 'claude-opus-4-7',
+  },
+  {
+    key: 'conductor.model_normal',
+    envVar: 'CONDUCTOR_MODEL_NORMAL',
+    defaultValue: 0,
+    minBound: 0,
+    maxBound: 0,
+    step: 0,
+    isBoolean: false,
+    type: 'enum',
+    enumOptions: [
+      { value: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
+      { value: 'claude-opus-4-7', label: 'Claude Opus 4.6' },
+      { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5' },
+    ],
+    defaultStringValue: 'claude-sonnet-4-6',
+  },
+  {
+    key: 'conductor.max_context_events',
+    envVar: 'CONDUCTOR_MAX_CONTEXT_EVENTS',
+    defaultValue: 30,
+    minBound: 5,
+    maxBound: 200,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor.max_context_chat_messages',
+    envVar: 'CONDUCTOR_MAX_CONTEXT_CHAT_MESSAGES',
+    defaultValue: 20,
+    minBound: 5,
+    maxBound: 100,
+    step: 1,
+    isBoolean: false,
+  },
+  {
+    key: 'conductor.shutdown_grace_seconds',
+    envVar: 'CONDUCTOR_SHUTDOWN_GRACE_SECONDS',
+    defaultValue: 5,
+    minBound: 1,
+    maxBound: 60,
     step: 1,
     isBoolean: false,
   },
@@ -441,5 +545,43 @@ export function getStuckSignalsConfig(): StuckSignalsConfig {
   };
 
   log.debug('Stuck signals config loaded', { cfg });
+  return cfg;
+}
+
+/**
+ * S5 Conductor — read 8 knobs with hard-cap clamping. Not cached; called once
+ * per drain (every `debounce_seconds`, typically every 10 s when signals exist).
+ * DB row > env var > in-code default.
+ */
+export function getConductorConfig(): ConductorConfig {
+  const defs = {
+    enabled: CONFIG_MAP.get('conductor.enabled')!,
+    debounce: CONFIG_MAP.get('conductor.debounce_seconds')!,
+    dedup: CONFIG_MAP.get('conductor.dedup_window_seconds')!,
+    modelHigh: CONFIG_MAP.get('conductor.model_high')!,
+    modelNormal: CONFIG_MAP.get('conductor.model_normal')!,
+    maxEvents: CONFIG_MAP.get('conductor.max_context_events')!,
+    maxChat: CONFIG_MAP.get('conductor.max_context_chat_messages')!,
+    grace: CONFIG_MAP.get('conductor.shutdown_grace_seconds')!,
+  };
+
+  const clamp = (value: number, def: ConfigItemDef): number => {
+    if (value < def.minBound) return def.minBound;
+    if (value > def.maxBound) return def.maxBound;
+    return value;
+  };
+
+  const cfg: ConductorConfig = {
+    enabled: readValue(defs.enabled) === 1,
+    debounce_seconds: clamp(readValue(defs.debounce), defs.debounce),
+    dedup_window_seconds: clamp(readValue(defs.dedup), defs.dedup),
+    model_high: readStringValue(defs.modelHigh),
+    model_normal: readStringValue(defs.modelNormal),
+    max_context_events: clamp(readValue(defs.maxEvents), defs.maxEvents),
+    max_context_chat_messages: clamp(readValue(defs.maxChat), defs.maxChat),
+    shutdown_grace_seconds: clamp(readValue(defs.grace), defs.grace),
+  };
+
+  log.debug('Conductor config loaded', { cfg });
   return cfg;
 }
