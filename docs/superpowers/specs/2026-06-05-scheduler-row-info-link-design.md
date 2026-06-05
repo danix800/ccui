@@ -9,7 +9,7 @@
 Users opening the "调度任务" floating panel can't tell two important things about each row:
 
 1. **What will the job actually send?** The `prompt` field exists in the data model but is not rendered anywhere in the row, so the row's purpose is opaque.
-2. **Which session does it target?** When `execution_mode === 'sticky_session'`, the row only shows a static label "指定会话" — the target session ID is neither shown nor clickable.
+2. **Which session does it target?** When `execution_mode === 'target_session'`, the row only shows a static label "指定会话" — the target session ID is neither shown nor clickable.
 
 This spec adds the minimum surface area to address both.
 
@@ -48,7 +48,7 @@ The `i` icon sits inline with the title, before `projectName` on the right side.
 
 **Empty prompt fallback**: If `job.prompt` is empty/whitespace, render the icon disabled (gray-300, no hover state) with tooltip content `t('scheduler.noPrompt', 'No prompt')`.
 
-### Change 2 — Sticky session link with summary
+### Change 2 — Target session link with summary
 
 Today, the mode line at L231-235 renders:
 
@@ -58,7 +58,7 @@ Today, the mode line at L231-235 renders:
 
 …with `modeLabel` being a plain `<span>`.
 
-After: when `execution_mode === 'sticky_session'` AND `job.target_session_id` is set, replace the plain span with:
+After: when `execution_mode === 'target_session'` AND `job.target_session_id` is set, replace the plain span with:
 
 ```
 0 次   指定会话: <blue link>{summary or truncated id}</blue link>   [model]
@@ -70,7 +70,7 @@ After: when `execution_mode === 'sticky_session'` AND `job.target_session_id` is
 
 **Summary source**:
 
-- Backend enrichment: when the scheduler list endpoint returns jobs, look up the target session summary for any job with `target_session_id` AND `execution_mode === 'sticky_session'`. Return a new optional field `target_session_summary?: string`.
+- Backend enrichment: when the scheduler list endpoint returns jobs, look up the target session summary for any job with `target_session_id` AND `execution_mode === 'target_session'`. Return a new optional field `target_session_summary?: string`.
 - Look up via `server/projects/claude-sessions.ts` — load sessions for `job.project_path` and find the one whose `id === target_session_id`. Use existing in-process cache if available; otherwise read project's session index. Performance: O(N) over the project's sessions list, called only when scheduler list is fetched (rare). Acceptable.
 - If lookup fails (session deleted, project_path stale): omit `target_session_summary` from the response.
 
@@ -79,14 +79,14 @@ After: when `execution_mode === 'sticky_session'` AND `job.target_session_id` is
 1. `job.target_session_summary` if present and non-empty
 2. `job.target_session_id.slice(0, 10) + '…'` as last resort
 
-**Non-sticky modes** (`new_session`, `reuse_session`): unchanged — keep the plain modeLabel span. No link, no summary.
+**Other modes** (`new_session`, `sticky_session`): unchanged — keep the plain modeLabel span. No link, no summary. `sticky_session` is intentionally excluded because its `target_session_id` reflects the _last spawned_ session and changes over time; linking it would imply a stable target the user can rely on.
 
 ## Data Flow
 
 ```
 GET /scheduler/jobs
   ↓
-For each job with target_session_id + sticky_session:
+For each job with target_session_id + target_session:
   lookup summary via claude-sessions.getSessionsForProject(job.project_path)
   attach target_session_summary
   ↓
@@ -99,43 +99,45 @@ onNavigateToSession(target_session_id) — existing callback
 
 ## Files Touched
 
-| File                                                                 | Change                                                                                                                                                                                                                                                            |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `src/components/Tooltip.tsx`                                         | Add `contentClassName` prop; remove `whitespace-nowrap` from base panel and let callers opt in (single choice — no `nowrap` toggle). Existing call sites already pass single-line content, so visual regressions are unlikely; verify them during implementation. |
-| `src/components/FloatingScheduler.tsx`                               | Add `Info` icon + Tooltip in title row; conditionally render sticky session link in mode row; extend `SchedulerJob` type with `target_session_summary?: string`                                                                                                   |
-| `server/routes/internal/scheduler.ts`                                | Enrich list response with `target_session_summary` (lookup via `server/projects/claude-sessions.ts`)                                                                                                                                                              |
-| `server/services/scheduler.ts` and/or `server/database/scheduler.ts` | If `SchedulerJob` type is defined here, add `target_session_summary?: string` to the DTO shape returned to clients                                                                                                                                                |
-| `src/i18n/locales/en/chat.json`                                      | Add `scheduler.noPrompt`, `scheduler.targetSessionLabel`                                                                                                                                                                                                          |
-| `src/i18n/locales/zh-CN/chat.json`                                   | Same keys, Chinese translations                                                                                                                                                                                                                                   |
+| File                                   | Change                                                                                                                                                                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/components/Tooltip.tsx`           | Add `contentClassName` prop; remove `whitespace-nowrap` from base panel and let callers opt in (single choice — no `nowrap` toggle). Existing call sites already pass single-line content, so visual regressions are unlikely; verify them during implementation. |
+| `src/components/FloatingScheduler.tsx` | Add `Info` icon + Tooltip in title row; conditionally render target session link in mode row; extend `SchedulerJob` type with `target_session_summary?: string`                                                                                                   |
+| `server/routes/internal/scheduler.ts`  | Enrich list response with `target_session_summary` (lookup via `server/projects/claude-sessions.ts`)                                                                                                                                                              |
+| `server/database/scheduler.ts`         | Extend `ScheduledJobWithHuman` (or add a `ScheduledJobForList` shape) with `target_session_summary?: string` so the route handler can return it without `any`                                                                                                     |
+| `src/i18n/locales/en/chat.json`        | Add `scheduler.noPrompt`, `scheduler.targetSessionLabel`                                                                                                                                                                                                          |
+| `src/i18n/locales/zh-CN/chat.json`     | Same keys, Chinese translations                                                                                                                                                                                                                                   |
 
 ## Error Handling
 
 - **Tooltip with missing prompt**: render disabled icon, "No prompt" tooltip content. Never throw.
 - **Backend summary lookup failure**: log at `debug` level, omit field from response. Frontend falls back to truncated session ID. Never block the jobs list response.
 - **Stale `target_session_id` (session no longer exists)**: same fallback — render truncated ID, link still clickable (downstream navigation will handle the 404 with its own UX).
-- **Empty target_session_id with sticky mode**: shouldn't happen by data invariant, but if it does, render plain "指定会话" with no link (current behavior).
+- **Empty target_session_id with target mode**: data invariant violation; if it happens, render plain "指定会话" with no link (current behavior).
 
 ## Testing
 
 **Frontend regression test**: `src/__tests__/regressions/floating-scheduler-row-display.test.tsx`
 
-- Renders a `SchedulerJobRow` for a sticky-session job with `target_session_summary` set → asserts blue link is rendered with summary text and click triggers `onNavigateToSession` with the session ID.
+- Renders a `SchedulerJobRow` for a target-session job with `target_session_summary` set → asserts blue link is rendered with summary text and click triggers `onNavigateToSession` with the session ID.
 - Renders a `new_session` job → asserts modeLabel is plain text, no link.
+- Renders a `sticky_session` job → asserts modeLabel is plain text, no link (sticky is intentionally excluded).
 - Asserts `Info` icon is present and the title row has the icon as sibling.
 
 **Backend test**: `server/__tests__/regressions/scheduler-target-session-summary.test.ts`
 
-- Creates a job with sticky_session + valid target_session_id pointing at a fixture session with known summary → asserts response includes `target_session_summary` equal to the fixture's summary.
+- Creates a job with `execution_mode: 'target_session'` + valid `target_session_id` pointing at a fixture session with known summary → asserts response includes `target_session_summary` equal to the fixture's summary.
 - Same setup with non-existent session_id → asserts `target_session_summary` is absent.
+- A `sticky_session` job with a `target_session_id` set → asserts `target_session_summary` is absent (only enriched for `target_session` mode).
 
 **Manual verification**:
 
 - Open scheduler panel, hover `i` on a job → prompt appears, scrollable if long.
-- Job with sticky session → session title shown, click jumps to that session.
-- Job without sticky session → no link, no regression in other rows.
+- Job with `target_session` mode → session title shown, click jumps to that session.
+- Job without `target_session` mode → no link, no regression in other rows.
 
 ## Out of Scope (Future Work)
 
 - Polling for live session updates (if user opens scheduler after target session is deleted, will see stale label until next list fetch — acceptable).
 - Editing the prompt inline.
-- Showing session metadata for `reuse_session` mode (no fixed target ID to look up).
+- Showing session metadata for `sticky_session` mode (target ID changes per run).
