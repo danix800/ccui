@@ -75,8 +75,11 @@ export async function stopHubAgent(): Promise<void> {
   const cfg = getHubAgentConfig();
 
   router?.stop();
-  router = null;
+  // HK-5: unbind the injector BEFORE clearing router. Symmetric with the
+  // start() ordering (bindInjector after router is created) and prevents
+  // a stray virtual event from racing against a half-torn-down router.
   unbindInjector();
+  router = null;
 
   abortAllInflight();
   const graceMs = Math.max(0, cfg.shutdown_grace_seconds * 1000);
@@ -130,7 +133,7 @@ export function getCurrentSnapshot(): HubSnapshot | null {
 /** TEST-ONLY: reset internal state between assertions. */
 export function __test_reset(): void {
   router?.stop();
-  router = null;
   unbindInjector();
+  router = null;
   started = false;
 }
