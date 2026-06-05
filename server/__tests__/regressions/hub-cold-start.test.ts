@@ -5,7 +5,7 @@
 // We exercise the batch-router directly with a spy runFn so we don't
 // need ANTHROPIC_API_KEY.
 //
-// T5.1 (spec §15 vc-14, architectural budget §14): cold-start must
+// T5.1 (spec §15 vc-06, architectural budget §14): cold-start must
 // invoke runFn well under 2 s. The router's triggerColdStart() path
 // goes straight to runWith([]) with no setTimeout / merge-window /
 // min-gap. We assert the latency at the router level — that is the
