@@ -5,7 +5,8 @@
 import express from 'express';
 
 import { masterMessagesDb } from '@server/database/master-messages';
-import { broadcastInboxToAll } from '@server/index/ws-inbox-handler';
+import { userDb } from '@server/database/users';
+import { broadcastInboxToAll, notifyUserMarkedSeen } from '@server/index/ws-inbox-handler';
 import { authenticateToken } from '@server/middleware/auth';
 import { buildInboxSnapshotForUser, queryInboxHistoryPage } from '@server/services/inbox/snapshot';
 import { createLogger } from '@server/utils/logger';
@@ -104,6 +105,23 @@ router.post('/:id/dismiss', (req, res) => {
     }
   }
   res.json({ ok: true, new_status: 'dismissed' });
+});
+
+// §4.5 — mark-seen.
+router.post('/mark-seen', (req, res) => {
+  const userId = (req as express.Request & { user?: { id?: number } }).user?.id;
+  if (typeof userId !== 'number') {
+    res.status(401).json({ error: 'unauthorized', message: 'No user on request' });
+    return;
+  }
+  const nowMs = Date.now();
+  userDb.updateInboxLastVisited(userId, nowMs);
+  try {
+    notifyUserMarkedSeen(userId);
+  } catch (err) {
+    log.warn('inbox.rest: notify after mark-seen failed', { err });
+  }
+  res.json({ ok: true, last_visited_at: nowMs });
 });
 
 export default router;

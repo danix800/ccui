@@ -288,6 +288,12 @@ const userDb = {
       userId
     );
   },
+
+  updateInboxLastVisited: (userId: number, ms: number): boolean => {
+    const stmt = db.prepare(`UPDATE users SET inbox_last_visited_at = ? WHERE id = ?`);
+    const res = stmt.run(ms, userId) as RunResult;
+    return res.changes > 0;
+  },
 };
 
 export { userDb };
