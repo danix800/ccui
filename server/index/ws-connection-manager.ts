@@ -10,6 +10,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { SESSION_STATUS } from '@server/index/config';
 import { getConnectedClients, getPtySessionsMap, getWss, setWss } from '@server/index/shared-state';
 import { handleHubConnection } from '@server/index/ws-hub-handler';
+import { handleInboxConnection } from '@server/index/ws-inbox-handler';
 import { authenticateWebSocket } from '@server/middleware/auth';
 import appSessionRepository from '@server/repositories/app-session';
 import { getCurrentSnapshot } from '@server/services/hub-agent';
@@ -468,11 +469,17 @@ export function createWebSocketServer(
     const urlObj = new URL(url!, 'http://localhost');
     const pathname = urlObj.pathname;
 
-    routeWsConnection(ws, pathname, {
-      handleChatConnection,
-      handleShellConnection,
-      handleAsrConnection,
-    });
+    const userId = Number(request.user?.id ?? 0) || 0;
+    routeWsConnection(
+      ws,
+      pathname,
+      {
+        handleChatConnection,
+        handleShellConnection,
+        handleAsrConnection,
+      },
+      { userId }
+    );
   });
 
   return wss;
@@ -484,7 +491,16 @@ interface WsRouteHandlers {
   handleAsrConnection: (ws: WebSocket) => void;
 }
 
-function routeWsConnection(ws: WebSocket, pathname: string, handlers: WsRouteHandlers): void {
+interface WsRouteContext {
+  userId: number;
+}
+
+function routeWsConnection(
+  ws: WebSocket,
+  pathname: string,
+  handlers: WsRouteHandlers,
+  ctx: WsRouteContext
+): void {
   if (pathname === '/shell') {
     handlers.handleShellConnection(ws);
   } else if (pathname === '/ws') {
@@ -496,6 +512,9 @@ function routeWsConnection(ws: WebSocket, pathname: string, handlers: WsRouteHan
     // client gets a first frame immediately instead of waiting for the next
     // rerank cycle.
     handleHubConnection(ws as never, getCurrentSnapshot());
+  } else if (pathname === '/ws/inbox') {
+    // S6 §5.1 — per-user fan-out.
+    handleInboxConnection(ws as never, ctx.userId);
   } else {
     log.warn(`Unknown WebSocket path: ${pathname}`);
     ws.close();
@@ -509,7 +528,8 @@ function routeWsConnection(ws: WebSocket, pathname: string, handlers: WsRouteHan
 export function __test_routeConnection(
   ws: WebSocket,
   pathname: string,
-  handlers: WsRouteHandlers
+  handlers: WsRouteHandlers,
+  ctx: WsRouteContext = { userId: 0 }
 ): void {
-  routeWsConnection(ws, pathname, handlers);
+  routeWsConnection(ws, pathname, handlers, ctx);
 }
