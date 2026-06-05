@@ -1569,7 +1569,7 @@ const PROJECT = `/tmp/${TAG}`;
 
 function cleanup(): void {
   db.prepare('DELETE FROM events WHERE session_id IN (?, ?)').run(SID, MISSING_SID);
-  db.prepare('DELETE FROM sessions WHERE id = ?').run(SID);
+  db.prepare('DELETE FROM app_sessions WHERE app_session_id = ?').run(SID);
 }
 
 const CFG: ConductorConfig = {
@@ -1695,7 +1695,7 @@ function safeJson(s: string): unknown {
 
 function sessionExists(session_id: string): boolean {
   try {
-    const row = db.prepare('SELECT 1 AS x FROM sessions WHERE id = ? LIMIT 1').get(session_id) as
+    const row = db.prepare('SELECT 1 AS x FROM app_sessions WHERE app_session_id = ? LIMIT 1').get(session_id) as
       | { x: number }
       | undefined;
     return !!row;
@@ -1710,7 +1710,7 @@ function loadFLSnapshot(session_id: string): FLSnapshot | null {
     const fl = db
       .prepare(
         `SELECT id, status FROM feature_lists
-         WHERE owner_session_id = ? AND deleted_at IS NULL
+         WHERE session_id = ? AND deleted_at IS NULL
          ORDER BY created_at DESC LIMIT 1`
       )
       .get(session_id) as { id: string; status: string } | undefined;
