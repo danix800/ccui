@@ -38,6 +38,20 @@ interface DingTalkEvents {
   system_info?: boolean;
 }
 
+interface DingTalkStreamEvents {
+  session_completed: boolean;
+  session_error: boolean;
+  permission_request: boolean;
+  permission_card: boolean;
+}
+
+const DEFAULT_STREAM_EVENTS: DingTalkStreamEvents = {
+  session_completed: true,
+  session_error: true,
+  permission_request: false,
+  permission_card: true,
+};
+
 /**
  * Check if a notification was already sent recently for this event.
  */
@@ -135,13 +149,29 @@ function resolveDingTalkConfig(): {
  * Resolve the first user's DingTalk Stream config.
  * Returns null if Stream is not configured or not enabled.
  */
-function resolveStreamConfig(): { appKey: string; appSecret: string } | null {
+function resolveStreamConfig(): {
+  appKey: string;
+  appSecret: string;
+  events: DingTalkStreamEvents;
+} | null {
   const config = userDb.getFirstDingTalkStreamConfig();
   if (!config?.dingtalk_app_key || !config?.dingtalk_app_secret) return null;
   if (!config.dingtalk_stream_enabled) return null;
+
+  let events: DingTalkStreamEvents = { ...DEFAULT_STREAM_EVENTS };
+  if (config.dingtalk_stream_events) {
+    try {
+      const parsed = JSON.parse(config.dingtalk_stream_events) as Partial<DingTalkStreamEvents>;
+      events = { ...DEFAULT_STREAM_EVENTS, ...parsed };
+    } catch {
+      // Use defaults on malformed JSON
+    }
+  }
+
   return {
     appKey: config.dingtalk_app_key,
     appSecret: config.dingtalk_app_secret,
+    events,
   };
 }
 
