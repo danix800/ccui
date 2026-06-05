@@ -157,6 +157,10 @@ vi.mock('@/components/sidebar/SidebarSettings', () => ({
   default: () => <div data-testid="sidebar-settings" />,
 }));
 
+vi.mock('@/components/inbox/InboxSidebarEntry', () => ({
+  default: () => null,
+}));
+
 const defaultProps = {
   projects: [],
   additionalSessions: {},
