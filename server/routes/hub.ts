@@ -66,6 +66,13 @@ router.post('/user-signal', (req, res) => {
     res.status(400).json({ error: 'task_ref required' });
     return;
   }
+  // HK-4: defence-in-depth bound. task_ref is opaque to this layer but
+  // unbounded length would balloon DB rows + WS frames; 256 is well above
+  // any legitimate `<origin>:<id>` shape S1 emits today.
+  if (task_ref.length > 256) {
+    res.status(400).json({ error: 'task_ref too long (max 256 chars)' });
+    return;
+  }
 
   const signal_type_in = body.signal_type ?? 'pin';
   if (!isUserSignalType(signal_type_in)) {
