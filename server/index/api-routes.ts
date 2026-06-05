@@ -83,6 +83,7 @@ import turnReviewsRoutes from '@server/routes/turn-reviews';
 import userRoutes from '@server/routes/user';
 import appSessionService from '@server/services/app-session-service';
 import { cleanupSessionData, cleanupProjectSessions } from '@server/services/cleanup-service';
+import { startInboxConductorHook } from '@server/services/inbox/conductor-hook';
 import messageService from '@server/services/message-service';
 import projectService from '@server/services/project-service';
 import sessionService from '@server/services/session-service';
@@ -616,6 +617,13 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Inbox API Routes (protected) — S6 §4
   app.use('/api/inbox', inboxRoutes);
+
+  // S6 §5.5 — start the bus subscriber once per process.
+  try {
+    startInboxConductorHook();
+  } catch (err) {
+    log.warn('inbox: conductor-hook start failed', { err });
+  }
 
   // Codex API Routes (protected)
   app.use('/api/codex', authenticateToken, codexRoutes);
