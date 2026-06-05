@@ -2165,8 +2165,12 @@ describe('regression: mergeInboxSnapshot (vc-12 mirror)', () => {
     expect(merged.version).toBe(5);
   });
 
-  it('accepts an equal-or-newer incoming snapshot', () => {
-    expect(mergeInboxSnapshot(snap(5), snap(5)).version).toBe(5);
+  it('drops a tie (equal version) and keeps prev — matches Hub.tsx:53', () => {
+    const prev = snap(5);
+    expect(mergeInboxSnapshot(prev, snap(5))).toBe(prev);
+  });
+
+  it('accepts a strictly-newer incoming snapshot', () => {
     expect(mergeInboxSnapshot(snap(5), snap(6)).version).toBe(6);
   });
 });
@@ -2183,8 +2187,8 @@ Expected: FAIL — `Failed to resolve "@/utils/inbox-merge-snapshot"`.
 // src/utils/inbox-merge-snapshot.ts
 //
 // S6 spec §5.3 — monotonic merge mirroring Hub.tsx:50-56. Strictly
-// keeps the higher version; ties keep the incoming so back-to-back
-// equal-version writes still observe the latest payload.
+// keeps the higher version; equal-version frames are dropped (prev
+// wins) to match the S5b HK-2 race-fix pattern verbatim.
 
 import type { InboxSnapshot } from '@/types/inbox';
 
@@ -2193,7 +2197,7 @@ export function mergeInboxSnapshot(
   incoming: InboxSnapshot
 ): InboxSnapshot {
   if (prev === null) return incoming;
-  return incoming.version >= prev.version ? incoming : prev;
+  return incoming.version > prev.version ? incoming : prev;
 }
 ```
 
@@ -4081,62 +4085,64 @@ S6 implementation complete.
 
 This table maps every spec vc-NN and every §15 decision to the task(s) that satisfy it. Used in self-review.
 
-### vc-NN coverage
+### vc-NN coverage (spec §10 verbatim)
 
-| Criterion | Topic                                               | Task(s)       |
-| --------- | --------------------------------------------------- | ------------- |
-| vc-01     | Snapshot shape (version monotonic)                  | 2.1, 3.1, 4.1 |
-| vc-02     | REST `/api/inbox/active`                            | 2.2           |
-| vc-03     | REST `/api/inbox/history` (paginated)               | 2.3           |
-| vc-04     | REST `/api/inbox/handle` + `/dismiss` + route mount | 2.4, 6.2, 6.3 |
-| vc-05     | REST `/api/inbox/mark-seen`                         | 2.5           |
-| vc-06     | WS `/ws/inbox` per-user fan-out                     | 3.1, 3.4      |
-| vc-07     | WS connection-manager wiring                        | 3.4           |
-| vc-08     | Conductor hook subscribes to `messages` source      | 3.3           |
-| vc-09     | Severity mapping (raw → effective)                  | 1.2, 2.1      |
-| vc-10     | Toast singleton queue (3-cap, 4s)                   | 5.3, 6.1      |
-| vc-11     | Toast suppressed on `/inbox`                        | 5.3, 6.1      |
-| vc-12     | Migration additive + idempotent                     | 1.3           |
-| vc-13     | mark-seen on `/inbox` mount                         | 2.5, 6.1      |
-| vc-14     | Active list paint + empty                           | 5.1, 5.2, 6.1 |
-| vc-15     | Toast appears off `/inbox`                          | 5.3, 6.1, 7.3 |
-| vc-16     | Row expand + actions                                | 5.2, 7.2      |
-| vc-17     | Sidebar badge                                       | 5.7, 6.3      |
-| vc-18     | History tab pagination                              | 5.5, 6.1      |
-| vc-19     | E2E — sidebar badge ↔ unread_count                  | 7.1           |
-| vc-20     | E2E — row expand + handle/dismiss                   | 7.2           |
-| vc-21     | E2E — toast severity + suppression                  | 7.3           |
-| vc-22     | Final `npm run check` clean                         | 7.4           |
+Each row reproduces the spec's vc-NN one-liner (`docs/superpowers/specs/2026-06-05-s6-triage-inbox-design.md` §10) followed by the implementing task(s).
+
+| Criterion | Spec §10 one-liner (verbatim)                                                                                                            | Test file (spec §10)                    | Task(s)  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | -------- |
+| vc-01     | Migration adds `users.inbox_last_visited_at` and is idempotent.                                                                          | `inbox-migration.test.ts`               | 1.3      |
+| vc-02     | `buildInboxSnapshotForUser` returns only rows with `type LIKE 'triage:%'` and `status IN ('pending','processing')` in the `items` array. | `inbox-snapshot-builder.test.ts`        | 2.1      |
+| vc-03     | `is_unread` flag is true iff `created_at > users.inbox_last_visited_at`.                                                                 | `inbox-snapshot-builder.test.ts`        | 2.1      |
+| vc-04     | `unread_count` matches the count of `is_unread=true` items.                                                                              | `inbox-snapshot-builder.test.ts`        | 2.1      |
+| vc-05     | `GET /api/inbox/active` requires auth. Unauthenticated → `401` with `{ error: 'unauthorized' }`.                                         | `inbox-rest-active.test.ts`             | 2.2      |
+| vc-06     | `GET /api/inbox/history?cursor=&limit=` paginates correctly (73 rows → 50 + cursor, then 23 + null).                                     | `inbox-rest-history-pagination.test.ts` | 2.3      |
+| vc-07     | `POST /api/inbox/:id/handle` updates status to `handled` and is idempotent.                                                              | `inbox-rest-handle-dismiss.test.ts`     | 2.4      |
+| vc-08     | `POST /api/inbox/:id/dismiss` symmetric to vc-07.                                                                                        | `inbox-rest-handle-dismiss.test.ts`     | 2.4      |
+| vc-09     | `POST /api/inbox/mark-seen` updates `users.inbox_last_visited_at` to a value within 5s of server now.                                    | `inbox-rest-mark-seen.test.ts`          | 2.5      |
+| vc-10     | A new triage write triggers a `/ws/inbox` broadcast with snapshot containing the new row.                                                | `inbox-ws-broadcast.test.ts`            | 3.2      |
+| vc-11     | A status change (handle/dismiss) triggers a `/ws/inbox` broadcast with the row absent (because it left the active set).                  | `inbox-ws-broadcast.test.ts`            | 3.2      |
+| vc-12     | `mergeSnapshot` drops older versions.                                                                                                    | `inbox-ws-monotonic-version.test.ts`    | 3.1, 4.1 |
+| vc-13     | `notifyUserMarkedSeen` emits an `inbox.unread` frame (not a full snapshot) to all sockets owned by that user.                            | `inbox-ws-broadcast.test.ts`            | 3.1      |
+| vc-14     | The conductor-hook subscriber filters bus rows: only `payload.type?.startsWith('triage:')` triggers a broadcast.                         | `inbox-conductor-hook.test.ts`          | 3.3      |
+| vc-15     | Severity mapping table is exhaustive and `'normal' → 'medium'`.                                                                          | `inbox-severity-mapping.test.ts`        | 1.2      |
+| vc-16     | Toast trigger predicate fires only for `severity_effective ∈ {'high', 'critical'}`.                                                      | `inbox-toast-trigger.test.tsx`          | 1.2, 5.3 |
+| vc-17     | `InboxRow` expands on click and shows full rationale + next_steps.                                                                       | `inbox-row-expand.test.tsx`             | 5.2      |
+| vc-18     | Empty state renders the literal copy `✓ No active triages — conductor is watching`.                                                      | `inbox-empty-state.test.tsx`            | 5.1      |
+| vc-19     | Badge increments on new triage arrival via WS (both tabs within 2s).                                                                     | `nl-tests/inbox-badge.spec.md`          | 5.7, 7.1 |
+| vc-20     | Accordion expand displays `next_steps`; second click collapses.                                                                          | `nl-tests/inbox-accordion.spec.md`      | 5.2, 7.2 |
+| vc-21     | High-severity triage fires a toast; low-severity does not. (Sidebar badge increments in both cases.)                                     | `nl-tests/inbox-toast-severity.spec.md` | 5.3, 7.3 |
+| vc-22     | `npm run check` passes (typecheck + lint + format) with zero errors; new files comply with structured-logger requirement.                | (no test file — gate)                   | 7.4      |
 
 ### §15 decision coverage
 
-| #   | Decision                                                                                                                                  | Task(s)       |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| 1   | Severity vocab: `{low, medium, high, critical}` (S6 internal)                                                                             | 1.2           |
-| 2   | Severity mapping: `urgent`→`critical`                                                                                                     | 1.2           |
-| 3   | Snapshot version monotonic on backend (per-user counter)                                                                                  | 3.1           |
-| 4   | Frontend `mergeInboxSnapshot` uses `>=` to accept equal version (S6 backend never re-emits same version w/ different content)             | 4.1           |
-| 5   | REST `/active` always returns a snapshot (version may be 0)                                                                               | 2.2           |
-| 6   | History page size = 50 default, max 100                                                                                                   | 2.3           |
-| 7   | Handle/dismiss are POST-only, return 204                                                                                                  | 2.4           |
-| 8   | mark-seen is POST-only, returns `{ ok, marked_at }`                                                                                       | 2.5           |
-| 9   | WS frame types: `inbox.snapshot`, `inbox.unread` (unread count only)                                                                      | 3.1           |
-| 10  | WS auth via `request.user.id` (extend `routeWsConnection` w/ ctx)                                                                         | 3.4           |
-| 11  | Conductor hook subscribes to S3 bus `sources:['messages']`                                                                                | 3.3           |
-| 12  | Hook re-broadcasts only when message matches triage filter                                                                                | 3.3           |
-| 13  | Sidebar entry: ungated in MVP (no config gate)                                                                                            | 5.7           |
-| 14  | Sidebar badge caps at 99+                                                                                                                 | 5.7           |
-| 15  | Toast click → navigate to `/inbox` (not the specific row)                                                                                 | 5.3           |
-| 16  | Toast bottom-right, dismissable                                                                                                           | 5.3           |
-| 17  | Custom InboxRow accordion (no library)                                                                                                    | 5.2           |
-| 18  | Tabs: Active / History only (no Filters in MVP)                                                                                           | 5.4           |
-| 19  | History rows are read-only (no Handle/Dismiss actions)                                                                                    | 5.5           |
-| 20  | Sidebar popover: top-5 + "Open inbox" link                                                                                                | 5.6, 5.7      |
-| 21  | Optimistic-remove on Handle/Dismiss; WS re-broadcast reconciles                                                                           | 6.1           |
-| 22  | Toast lib: **custom** (Planner decision — sonner would add 10kb, custom matches CopyToast.tsx precedent and satisfies the exact spec API) | 5.3           |
-| 23  | History join `users.inbox_last_visited_at` for is_unread on rare unread-handled rows                                                      | 2.3           |
-| 24  | Snapshot dedup: backend tracks per-user version + frame content hash                                                                      | 3.1           |
-| 25  | Test isolation: `__test_reset*` exports for module-level state                                                                            | 3.1, 3.3, 5.3 |
+| #   | Decision                                                                                                                                        | Task(s)       |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| 1   | Severity vocab: `{low, medium, high, critical}` (S6 internal)                                                                                   | 1.2           |
+| 2   | Severity mapping: `urgent`→`critical`                                                                                                           | 1.2           |
+| 3   | Snapshot version monotonic on backend (per-user counter)                                                                                        | 3.1           |
+| 4   | Frontend `mergeInboxSnapshot` uses strict `>` (matches S5b `Hub.tsx:53` `mergeSnapshot` verbatim — equal-version frames are dropped, prev wins) | 4.1           |
+| 5   | REST `/active` always returns a snapshot (version may be 0)                                                                                     | 2.2           |
+| 6   | History page size = 50 default, max 100                                                                                                         | 2.3           |
+| 7   | Handle/dismiss are POST-only, return 204                                                                                                        | 2.4           |
+| 8   | mark-seen is POST-only, returns `{ ok, marked_at }`                                                                                             | 2.5           |
+| 9   | WS frame types: `inbox.snapshot`, `inbox.unread` (unread count only)                                                                            | 3.1           |
+| 10  | WS auth via `request.user.id` (extend `routeWsConnection` w/ ctx)                                                                               | 3.4           |
+| 11  | Conductor hook subscribes to S3 bus `sources:['messages']`                                                                                      | 3.3           |
+| 12  | Hook re-broadcasts only when message matches triage filter                                                                                      | 3.3           |
+| 13  | Sidebar entry: ungated in MVP (no config gate)                                                                                                  | 5.7           |
+| 14  | Sidebar badge caps at 99+                                                                                                                       | 5.7           |
+| 15  | Toast click → navigate to `/inbox` (not the specific row)                                                                                       | 5.3           |
+| 16  | Toast bottom-right, dismissable                                                                                                                 | 5.3           |
+| 17  | Custom InboxRow accordion (no library)                                                                                                          | 5.2           |
+| 18  | Tabs: Active / History only (no Filters in MVP)                                                                                                 | 5.4           |
+| 19  | History rows are read-only (no Handle/Dismiss actions)                                                                                          | 5.5           |
+| 20  | Sidebar popover: top-5 + "Open inbox" link                                                                                                      | 5.6, 5.7      |
+| 21  | Optimistic-remove on Handle/Dismiss; WS re-broadcast reconciles                                                                                 | 6.1           |
+| 22  | Toast lib: **custom** (Planner decision — sonner would add 10kb, custom matches CopyToast.tsx precedent and satisfies the exact spec API)       | 5.3           |
+| 23  | History join `users.inbox_last_visited_at` for is_unread on rare unread-handled rows                                                            | 2.3           |
+| 24  | Snapshot dedup: backend tracks per-user version + frame content hash                                                                            | 3.1           |
+| 25  | Test isolation: `__test_reset*` exports for module-level state                                                                                  | 3.1, 3.3, 5.3 |
 
 ---
 
@@ -4169,7 +4175,7 @@ Cross-checked the following names across all tasks:
 - `mapSeverity(raw, priority)` — 1.2 / 2.1 / 5.2 agree.
 - Backend `handleInboxConnection(ws, userId)` — 3.1 / 3.4 agree.
 
-**One intentional divergence noted:** `mergeInboxSnapshot` uses `>=` (S6) vs Hub's `>` (S5b §3.1). Reason documented in 4.1: S6 backend never emits the same version twice with different content (per-user counter is strictly incremented), so `>=` accepts both first-paint races and the (impossible) tie without flicker. This is intentional and the test in 4.1 verifies the tie case.
+**S5b patterns followed verbatim.** `mergeInboxSnapshot` uses strict `>` matching `Hub.tsx:53` `mergeSnapshot` (the HK-2 race-fix the parent supervised); equal-version frames are dropped (prev wins). The M4.1 test covers the tie case explicitly.
 
 ### 4. Bite-sized verification
 
