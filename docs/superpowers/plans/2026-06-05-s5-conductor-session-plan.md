@@ -2668,3 +2668,19 @@ After writing this plan I walked the spec end-to-end and re-checked types/method
 
 Validate items 1–4 on the implementer's first hour. Items 5–8 are document-and-monitor; do not block on them.
 
+---
+
+## Retrospective (G6 final-gate)
+
+**Delivered**: 15/15 items, ~16 commits, 18 conductor+stuck-signals suites / 78 tests, npm run check clean.
+
+**Spec patches landed**: §7/§10 batchHash signature reconciled; §8 chat_tail source documented; §12 loop-prevention layering clarified.
+
+**Plan patches landed**: §2.4 SQL pseudo-code updated to actual schema (app_sessions, feature_lists.session_id).
+
+**Deferred to future Phase** (NOT done in S5):
+- chat_tail loader switching to message_index/JSONL when ordinary sessions need richer triage context
+- If/when masterMessagesDb.createMessage starts emitting `details` in S3 bus payload, the existing forward-compat guard in filterBusRow becomes active without code change
+
+**Per-Generator landing commits**: G1 18a253b2..dbe4b128 (6), G2 1532f712..abe9bcf8 (4), G3 ce0de2bf..9067cc35 (3), G4 b923ae80 (1), G5 4f659238..f9b368be (2), G6 1aa0ec61..&lt;this commit&gt; (6: 4 doc patches + 1 test-nit + this retrospective).
+
