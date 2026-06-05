@@ -4,9 +4,28 @@
 // defaults, types, bounds, and that getConductorConfig() clamps + falls
 // back as designed.
 
+import { knowledgeDb } from '@server/database/knowledge';
 import { getConductorConfig, CONFIG_ITEMS } from '@server/utils/knowledge-config';
 
+const KEYS = [
+  'conductor.enabled',
+  'conductor.debounce_seconds',
+  'conductor.dedup_window_seconds',
+  'conductor.model_high',
+  'conductor.model_normal',
+  'conductor.max_context_events',
+  'conductor.max_context_chat_messages',
+  'conductor.shutdown_grace_seconds',
+];
+
+function cleanup(): void {
+  knowledgeDb.deleteConfigKeys(KEYS);
+}
+
 describe('regression: conductor config keys', () => {
+  beforeEach(cleanup);
+  afterAll(cleanup);
+
   it('all 8 conductor.* keys are registered', () => {
     const keys = CONFIG_ITEMS.filter((c) => c.key.startsWith('conductor.'))
       .map((c) => c.key)
@@ -35,5 +54,14 @@ describe('regression: conductor config keys', () => {
     expect(cfg.max_context_events).toBe(30);
     expect(cfg.max_context_chat_messages).toBe(20);
     expect(cfg.shutdown_grace_seconds).toBe(5);
+  });
+
+  it('clamps numeric DB values that exceed hard bounds', () => {
+    // debounce_seconds bound 1..120; dedup_window_seconds 30..3600
+    knowledgeDb.setConfig('conductor.debounce_seconds', 9999, 'human');
+    knowledgeDb.setConfig('conductor.dedup_window_seconds', 0, 'human');
+    const cfg = getConductorConfig();
+    expect(cfg.debounce_seconds).toBe(120);
+    expect(cfg.dedup_window_seconds).toBe(30);
   });
 });
