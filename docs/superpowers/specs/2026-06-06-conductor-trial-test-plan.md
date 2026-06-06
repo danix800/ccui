@@ -185,7 +185,7 @@ No new selectors are required; all are already present per memory entry `407966c
 
 - **vc-11 — `GET /api/events` auth + filter + pagination.**
   Spec ref: `s3-event-bus-design.md` §14 item 4 + §7.5.
-  Trigger: 3 curl calls: (1) no auth header → expect 401; (2) `?source=session&limit=10` → expect ≤ 10 rows, all `source='session'`; (3) `?cursor=<id>&limit=10` → expect next page contains no ids overlapping page 1.
+  Trigger: 3 curl calls: (1) no auth header → expect 401; (2) `?sources=session&limit=10` → expect ≤ 10 rows, all `source='session'`; (3) `?sources=session&since=<id>&limit=10` → expect next page contains no ids overlapping page 1.
   Assert: each curl exits with expected status code and `jq` assertions pass.
 
 ### 5.4 S4 Stuck Signals (4)
