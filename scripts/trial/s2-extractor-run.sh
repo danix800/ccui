@@ -25,7 +25,7 @@ export TE_SID=$SID TE_PROJ=$PROJ
 npx tsx -e "
 import('./server/jobs/task-extraction.ts').then(async ({runTaskExtractionTick}) => {
   const sid = process.env.TE_SID, proj = process.env.TE_PROJ;
-  const anthropic = { messages: { create: async () => ({ content: [{ type: 'text', text: '{\"tasks\":[{\"ordinal\":0,\"content\":\"trial-llm\",\"status\":\"pending\"}]}' }] }) } };
+  const anthropic = { messages: { create: async () => ({ content: [{ type: 'text', text: '{\"tasks\":[{\"ordinal\":0,\"content\":\"trial-llm\",\"active_form\":\"trial-llm-running\",\"status\":\"pending\",\"confidence\":0.9}]}' }] }) } };
   const r = await runTaskExtractionTick({
     now: Date.now(),
     anthropic,
