@@ -338,7 +338,7 @@ src/utils/
   inbox-severity.ts               mapping per §3.1; toast-trigger predicate
 
 src/types/
-  inbox.ts                        InboxItem, InboxSnapshot, InboxNotificationFrame
+  inbox.ts                        InboxItem, InboxSnapshot, InboxWsFrame
 
 src/__tests__/regressions/
   inbox-merge-snapshot.test.ts
