@@ -1437,21 +1437,44 @@ const runMigrations = (): void => {
       }
     }
 
-    // Migration: Add paused_reason and last_resumed_at columns to scheduled_jobs
+    // Migration: Add paused_reason and last_resumed_at columns to scheduled_jobs.
+    //
+    // SQLite forbids non-constant DEFAULT in ALTER TABLE ADD COLUMN on a
+    // non-empty table — `DEFAULT (datetime('now'))` throws
+    // "Cannot add a column with non-constant default". The first ALTER would
+    // commit before the second failed (db.exec auto-commits per statement),
+    // leaving the DB half-migrated (paused_reason present, last_resumed_at
+    // missing). The old gate `if (!includes('paused_reason'))` then skipped
+    // the migration forever on next boot — masking the missing column.
+    //
+    // Fix: add each column as nullable (constant default = NULL is allowed),
+    // then backfill via UPDATE. Gate per-column so a half-migrated DB heals
+    // on next startup. Regression:
+    //   server/__tests__/regressions/scheduler-paused-reason-migration-nonconstant-default.test.ts
     {
       const schedulerCols = db.pragma('table_info(scheduled_jobs)') as ColumnInfo[];
       const schedulerColNames = schedulerCols.map((col) => col.name);
-      if (!schedulerColNames.includes('paused_reason')) {
-        log.info('Running migration: Adding paused_reason and last_resumed_at to scheduled_jobs');
-        db.exec(`
-          ALTER TABLE scheduled_jobs ADD COLUMN paused_reason TEXT;
-          ALTER TABLE scheduled_jobs ADD COLUMN last_resumed_at TEXT NOT NULL DEFAULT (datetime('now'));
-        `);
-        // Backfill: existing paused rows get 'manual' reason; last_resumed_at uses updated_at
+      const needsPausedReason = !schedulerColNames.includes('paused_reason');
+      const needsLastResumedAt = !schedulerColNames.includes('last_resumed_at');
+      if (needsPausedReason || needsLastResumedAt) {
+        log.info('Running migration: scheduled_jobs paused_reason/last_resumed_at', {
+          needsPausedReason,
+          needsLastResumedAt,
+        });
+        if (needsPausedReason) {
+          db.exec(`ALTER TABLE scheduled_jobs ADD COLUMN paused_reason TEXT;`);
+        }
+        if (needsLastResumedAt) {
+          // Nullable add — backfilled by the UPDATE below. New rows inserted
+          // by app code always supply last_resumed_at, so effective non-null
+          // is preserved without the structural NOT NULL (which init.sql
+          // still applies for fresh DBs).
+          db.exec(`ALTER TABLE scheduled_jobs ADD COLUMN last_resumed_at TEXT;`);
+        }
         db.exec(`
           UPDATE scheduled_jobs SET paused_reason = 'manual'
             WHERE status = 'paused' AND paused_reason IS NULL;
-          UPDATE scheduled_jobs SET last_resumed_at = COALESCE(updated_at, created_at)
+          UPDATE scheduled_jobs SET last_resumed_at = COALESCE(updated_at, created_at, datetime('now'))
             WHERE last_resumed_at IS NULL OR last_resumed_at = '';
         `);
       }
