@@ -373,19 +373,29 @@ describe('Files API', () => {
       const binaryContent = Buffer.from([0x48, 0x65, 0x6c, 0x6c, 0x6f]); // "Hello" in hex
       await fsPromises.writeFile(binaryPath, binaryContent);
 
+      // Pass the ABSOLUTE binary path. With a relative path like 'binary.bin',
+      // the route's `path.resolve(filePath)` resolves against the SERVER cwd
+      // (not the project root). When the test server cwd is in /tmp/ or
+      // /private/tmp/, that resolved path matches `isInAllowedTemp` and
+      // bypasses the 403 path, then `fs.access` fails → 404, breaking the
+      // test in a way that depends on where the worktree happens to live.
+      // Using an absolute path under projectRoot makes the test exercise
+      // the actual binary-serving code path deterministically.
       const response = await request(TEST_CONFIG.BASE_URL)
         .get(`/api/projects/${encodedProjectName || testProjectName}/files/content`)
-        .query({ path: 'binary.bin' })
-        .set('Authorization', `Bearer ${token}`);
+        .query({ path: binaryPath })
+        .set('Authorization', `Bearer ${token}`)
+        .buffer(true)
+        .parse((res, callback) => {
+          const chunks: Buffer[] = [];
+          res.on('data', (chunk: Buffer) => chunks.push(chunk));
+          res.on('end', () => callback(null, Buffer.concat(chunks)));
+        });
 
-      // Binary content API might not be implemented or have different requirements
-      expect([200, 403]).toContain(response.status);
-
-      if (response.status === 200) {
-        expect(response.body.length).toBeGreaterThan(0);
-      } else {
-        expect(response.body).toHaveProperty('error');
-      }
+      expect(response.status).toBe(200);
+      const body = response.body as Buffer;
+      expect(Buffer.isBuffer(body)).toBe(true);
+      expect(body.equals(binaryContent)).toBe(true);
 
       // Cleanup
       await fsPromises.unlink(binaryPath);

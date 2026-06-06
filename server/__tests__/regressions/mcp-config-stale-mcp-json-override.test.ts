@@ -25,6 +25,51 @@ const STALE_URL = 'http://localhost:9999';
 let tmpDir: string;
 let savedEnvUrl: string | undefined;
 
+// Hermeticity: `getClaudeCodeUIMcpConfig` (called inside `loadMcpConfig`) only
+// auto-injects the `claude-code-ui` entry when `mcp-server/.venv/bin/python`
+// exists at process.cwd(). In fresh worktrees (e.g. a rebase-exec worktree at
+// `/private/tmp/...`) the venv is missing because it's gitignored — built only
+// by `npm run worktree:create`. Without auto-injection, the regression-target
+// behavior (project .mcp.json overriding live URL) never gets exercised: the
+// project entry becomes the only `claude-code-ui` entry and the assertions
+// silently fail with `9999` / `undefined`. We create stub files to guarantee
+// the auto-injection path runs, and clean up only what we created.
+const venvPythonPath = path.join(process.cwd(), 'mcp-server', '.venv', 'bin', 'python');
+const stubArtifacts: string[] = []; // leaf-first, for reverse-order cleanup
+
+beforeAll(() => {
+  if (fs.existsSync(venvPythonPath)) return;
+  const venvBinDir = path.dirname(venvPythonPath);
+  const venvDir = path.dirname(venvBinDir);
+  const mcpServerDir = path.dirname(venvDir);
+  for (const dir of [mcpServerDir, venvDir, venvBinDir]) {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir);
+      stubArtifacts.push(dir);
+    }
+  }
+  fs.writeFileSync(venvPythonPath, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  stubArtifacts.push(venvPythonPath);
+  // server.py is tracked in git so always present; no stub needed for it.
+});
+
+afterAll(() => {
+  // Remove what we created in reverse order (file first, then dirs leaf→root).
+  for (const artifact of [...stubArtifacts].reverse()) {
+    try {
+      const stat = fs.lstatSync(artifact);
+      if (stat.isDirectory()) {
+        fs.rmdirSync(artifact);
+      } else {
+        fs.unlinkSync(artifact);
+      }
+    } catch {
+      // Best-effort cleanup; another test may have created the path too.
+    }
+  }
+  stubArtifacts.length = 0;
+});
+
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ccui-mcp-cfg-'));
   savedEnvUrl = process.env.CLAUDE_CODE_UI_URL;
