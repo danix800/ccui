@@ -11,13 +11,13 @@ upsert stuck_signals.retry_loop_window_minutes 1
 upsert stuck_signals.timeout_minutes 1
 upsert stuck_signals.error_storm_window_minutes 1
 upsert stuck_signals.error_storm_count 5
-upsert conductor.enabled true
+upsert conductor.enabled 1
 upsert conductor.debounce_seconds 2
 upsert conductor.dedup_window_seconds 30
-upsert conductor_hub.enabled true
-upsert conductor_hub.batch_min_gap_seconds 2
-upsert tasks_extractor.enabled false
-upsert tasks_extractor.lookback_days 1
+upsert conductor_hub.enabled 1
+upsert conductor_hub.min_gap_seconds 2
+upsert extractor.enabled 0
+upsert extractor.lookback_days 1
 npm run dev:stop >/dev/null 2>&1 || true
 npm run dev:start >/dev/null 2>&1
 sleep 3
@@ -26,5 +26,5 @@ TOKEN=${TOKEN:-$(scripts/trial/common/login.sh)}
 printf 'applied 12 keys; reading back via /api/settings/knowledge + sqlite:\n'
 # /api/settings/knowledge exposes a curated catalog; hub.* keys not in catalog → fall back to sqlite3
 API_JSON=$(curl -sf -H "Authorization: Bearer $TOKEN" "$BASE/api/settings/knowledge")
-HUB_GAP=$(sqlite3 "$DB" "SELECT value FROM knowledge_config WHERE key='conductor_hub.batch_min_gap_seconds';")
+HUB_GAP=$(sqlite3 "$DB" "SELECT value FROM knowledge_config WHERE key='conductor_hub.min_gap_seconds';")
 printf '%s' "$API_JSON" | jq --arg gap "$HUB_GAP" '{idle:(.configs[]|select(.key=="stuck_signals.idle_minutes").value), conductor_enabled:(.configs[]|select(.key=="conductor.enabled").value), hub_gap:$gap}'

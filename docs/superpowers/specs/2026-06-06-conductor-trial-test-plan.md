@@ -45,9 +45,9 @@ Applied via a single shell snippet (`scripts/trial/common/apply-trial-config.sh`
 | `conductor.debounce_seconds`               | `2`                 | trial loop                                                   |
 | `conductor.dedup_window_seconds`           | `30`                | trial loop                                                   |
 | `conductor_hub.enabled`                    | `true`              | S5b master switch                                            |
-| `conductor_hub.batch_min_gap_seconds`      | `2`                 | trial loop (default ≥ 5s)                                    |
-| `tasks_extractor.enabled`                  | `true` (vc-08 only) | otherwise `false` (vc-07)                                    |
-| `tasks_extractor.lookback_days`            | `1`                 | trial loop                                                   |
+| `conductor_hub.min_gap_seconds`            | `2`                 | trial loop (default ≥ 5s)                                    |
+| `extractor.enabled`                        | `true` (vc-08 only) | otherwise `false` (vc-07)                                    |
+| `extractor.lookback_days`                  | `1`                 | trial loop                                                   |
 
 `vc-34` deletes all of the above rows from `knowledge_config` and verifies the fallback path still functions for the **sink → conductor → inbox** loop (see vc-34 note: detector default-threshold ignition is NOT verified; that path is covered by S4 PGE).
 
@@ -137,7 +137,7 @@ No new selectors are required; all are already present per memory entry `407966c
 - **vc-02 — Trial config applied.**
   Spec ref: §2 of this spec.
   Trigger: `scripts/trial/common/apply-trial-config.sh`.
-  Assert: `curl -sf -H "Authorization: Bearer $TOKEN" $BASE/api/settings/knowledge | jq '.["stuck_signals.idle_minutes"].value'` returns `1`; same for all 11 other trial keys (loop).
+  Assert: `curl -sf -H "Authorization: Bearer $TOKEN" $BASE/api/settings/knowledge | jq '.configs[]|select(.key=="stuck_signals.idle_minutes").value'` returns `1`; same for all 11 other trial keys (loop the same `.configs[]|select(.key==…).value` shape — the endpoint returns `{configs:[{key,value,…},…]}`, not a flat dict).
 
 - **vc-03 — Reset protocol works.**
   Spec ref: §1 rule 6.
@@ -163,12 +163,12 @@ No new selectors are required; all are already present per memory entry `407966c
 
 - **vc-07 — S2 extractor flag-off is silent.**
   Spec ref: `unified-task-layer-design.md` §7 S2 item 1.
-  Trigger: set `tasks_extractor.enabled=false`, run `scripts/trial/s2-extractor-run.sh --session $SID_NO_TODOS`.
+  Trigger: set `extractor.enabled=false`, run `scripts/trial/s2-extractor-run.sh --session $SID_NO_TODOS`.
   Assert: no new row appears in `session_tasks` for `$SID_NO_TODOS` AND log file contains zero `taskExtractor` invocation lines (grep -c = 0).
 
 - **vc-08 — S2 extractor flag-on + throttle.**
   Spec ref: `unified-task-layer-design.md` §7 S2 items 2 + 4.
-  Trigger: set `tasks_extractor.enabled=true`; first invocation; wait 1s; second invocation within 30 min.
+  Trigger: set `extractor.enabled=true`; first invocation; wait 1s; second invocation within 30 min.
   Assert: after first invocation `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND source='llm' AND created_at >= $RUN_START` ≥ `1`; after second invocation the count is unchanged AND log file contains exactly one line matching `taskExtractor.short_circuit`.
 
 ### 5.3 S3 Event Bus (3)
@@ -193,7 +193,7 @@ No new selectors are required; all are already present per memory entry `407966c
 - **vc-12 — `idle` detector fires + clears.**
   Spec ref: `s4-stuck-signals-design.md` §6.1 + §14 item 6.
   Trigger: `scripts/trial/s4-idle.sh` (creates session, marks 1 todo `in_progress`, waits 70 s).
-  Assert: within 70 s `sqlite3 $DB "SELECT type FROM master_messages WHERE session_id='$SID' AND created_at >= $RUN_START"` contains `stuck_signal:idle`; after script then writes a synthetic activity event, `SELECT status FROM master_messages WHERE id=$ROW` is `handled` OR a new `clear_signal` row exists.
+  Assert: within 70 s `sqlite3 $DB "SELECT type FROM master_messages WHERE from_session_id='$SID' AND created_at >= datetime(${RUN_START}/1000,'unixepoch')"` contains `stuck_signal:idle`; after script then writes a synthetic activity event, `SELECT status FROM master_messages WHERE id=$ROW` is `handled` OR a new `clear_signal` row exists.
 
 - **vc-13 — `retry_loop` detector fires.**
   Spec ref: `s4-stuck-signals-design.md` §6.2 + §14 item 6.
@@ -203,12 +203,12 @@ No new selectors are required; all are already present per memory entry `407966c
 - **vc-14 — `timed_out` detector fires.**
   Spec ref: `s4-stuck-signals-design.md` §6.3 + §14 item 6.
   Trigger: `scripts/trial/s4-timeout.sh` creates session, does not finish, waits 70 s.
-  Assert: `SELECT details FROM master_messages WHERE type='stuck_signal:timed_out' AND session_id='$SID' AND created_at >= $RUN_START` returns 1 row; `jq -r .created_at` on details matches the session's `created_at` (±1000 ms).
+  Assert: `SELECT details FROM master_messages WHERE type='stuck_signal:timed_out' AND from_session_id='$SID' AND created_at >= datetime(${RUN_START}/1000,'unixepoch')` returns 1 row; `jq -r .created_at` on details matches the session's `created_at` (±1000 ms).
 
 - **vc-15 — `error_storm` detector fires.**
   Spec ref: `s4-stuck-signals-design.md` §6.4 + §14 item 6.
   Trigger: `scripts/trial/s4-error-storm.sh` injects 6 `scheduler.job_failed` events within 60 s on one session.
-  Assert: `SELECT details FROM master_messages WHERE type='stuck_signal:error_storm' AND session_id='$SID' AND created_at >= $RUN_START` returns 1 row; `jq -r .failure_count` ≥ `5`.
+  Assert: `SELECT details FROM master_messages WHERE type='stuck_signal:error_storm' AND from_session_id='$SID' AND created_at >= datetime(${RUN_START}/1000,'unixepoch')` returns 1 row; `jq -r .failure_count` ≥ `5`.
 
 ### 5.5 S5 Conductor Session (5)
 
@@ -256,10 +256,10 @@ No new selectors are required; all are already present per memory entry `407966c
   Trigger: POST `{action:'pin', task_ref:'session_tasks:<id>'}` then POST `{action:'kill', task_ref:'session_tasks:<id>'}`.
   Assert: first POST returns 200, `sqlite3 $DB "SELECT action FROM conductor_hub_user_signals WHERE task_ref=? AND created_at >= $RUN_START"` returns `pin`; second POST returns `400` AND no new row inserted.
 
-- **vc-36 — batch router throttle ≥ `batch_min_gap_seconds`.**
+- **vc-36 — batch router throttle ≥ `min_gap_seconds`.**
   Spec ref: `hub-agent-design.md` §15 item 13.
   Trigger: `scripts/trial/s5b-batch-throttle.sh` injects 10 `stuck_signal:idle` events within 100 ms (via `force-emit-stuck.sh` loop) with `HUB_AGENT_SPY=/tmp/hub-spy-$$.log`; then injects an 11th event 1 s later.
-  Assert: (a) `grep -c invoke $HUB_AGENT_SPY` after first burst = `1`; (b) second invocation timestamp - first invocation timestamp ≥ `2000` ms (the configured `batch_min_gap_seconds`).
+  Assert: (a) `grep -c invoke $HUB_AGENT_SPY` after first burst = `1`; (b) second invocation timestamp - first invocation timestamp ≥ `2000` ms (the configured `conductor_hub.min_gap_seconds`).
 
 ### 5.7 S6 Triage Inbox (6)
 
@@ -319,7 +319,7 @@ No new selectors are required; all are already present per memory entry `407966c
 
 - **vc-34 — Config default fallback (sink → conductor → inbox).**
   > **Note:** This vc verifies the system survives with zero `knowledge_config` rows. It deliberately does **not** verify detector default-threshold ignition (idle=30 min) — that path is covered by S4 PGE acceptance; trial uses `force-emit-stuck.sh` to inject the stuck row directly, bypassing detectors.
-  > Trigger: `DELETE FROM knowledge_config WHERE key LIKE 'conductor.%' OR key LIKE 'conductor_hub.%' OR key LIKE 'stuck_signals.%' OR key LIKE 'tasks_extractor.%'`; restart; run `force-emit-stuck.sh --type=stuck_signal:idle`.
+  > Trigger: `DELETE FROM knowledge_config WHERE key LIKE 'conductor.%' OR key LIKE 'conductor_hub.%' OR key LIKE 'stuck_signals.%' OR key LIKE 'extractor.%'`; restart; run `force-emit-stuck.sh --type=stuck_signal:idle`.
   > Assert: within 60 s, a `triage:*` row appears in `master_messages` AND `GET /api/inbox/active` exposes it.
 
 ---

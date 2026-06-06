@@ -126,16 +126,16 @@ upsert conductor.enabled true
 upsert conductor.debounce_seconds 2
 upsert conductor.dedup_window_seconds 30
 upsert conductor_hub.enabled true
-upsert conductor_hub.batch_min_gap_seconds 2
-upsert tasks_extractor.enabled false
-upsert tasks_extractor.lookback_days 1
+upsert conductor_hub.min_gap_seconds 2
+upsert extractor.enabled false
+upsert extractor.lookback_days 1
 npm run dev:stop
 npm run dev:start
 sleep 3
 echo "applied; current config:"
 TOKEN=$(scripts/trial/common/login.sh)
 curl -sf -H "Authorization: Bearer $TOKEN" "${BASE:-http://localhost:5174}/api/settings/knowledge" \
-  | jq '.["stuck_signals.idle_minutes"], .["conductor.enabled"], .["conductor_hub.batch_min_gap_seconds"]'
+  | jq '.configs[]|select(.key=="stuck_signals.idle_minutes").value, .configs[]|select(.key=="conductor.enabled").value, .configs[]|select(.key=="conductor_hub.min_gap_seconds").value'
 ```
 
 - [ ] **Step 2:** `chmod +x` and run; verify `npm run dev:status` returns `running` after script finishes.
@@ -301,7 +301,7 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 
 ### Task M1.8: vc-07 S2 extractor flag-off silent
 
-- [ ] Set `tasks_extractor.enabled=false` via SQL; restart dev server.
+- [ ] Set `extractor.enabled=false` via SQL; restart dev server.
 - [ ] Pick a session id with no TodoWrite rows (or create one).
 - [ ] Run `scripts/trial/s2-extractor-run.sh --session $SID_NO_TODOS`.
 - [ ] Assert `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND created_at >= $RUN_START` = 0.
@@ -310,7 +310,7 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 
 ### Task M1.9: vc-08 S2 extractor flag-on + throttle
 
-- [ ] Set `tasks_extractor.enabled=true`; restart.
+- [ ] Set `extractor.enabled=true`; restart.
 - [ ] Run `scripts/trial/s2-extractor-run.sh --session $SID_NO_TODOS` twice within 30 s.
 - [ ] After first: `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND source='llm'` ≥ 1.
 - [ ] After second: same count (no growth) AND `grep -c "taskExtractor.short_circuit" $LOG` since RUN_START = 1.
@@ -522,7 +522,7 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 
 ### Task M6.6: vc-34 config default fallback
 
-- [ ] `sqlite3 $DB "DELETE FROM knowledge_config WHERE key LIKE 'conductor.%' OR key LIKE 'conductor_hub.%' OR key LIKE 'stuck_signals.%' OR key LIKE 'tasks_extractor.%'"`.
+- [ ] `sqlite3 $DB "DELETE FROM knowledge_config WHERE key LIKE 'conductor.%' OR key LIKE 'conductor_hub.%' OR key LIKE 'stuck_signals.%' OR key LIKE 'extractor.%'"`.
 - [ ] `npm run dev:stop && npm run dev:start`; wait 5 s.
 - [ ] `force-emit-stuck.sh --type=stuck_signal:idle`.
 - [ ] Within 60 s, `SELECT COUNT(*) FROM master_messages WHERE type LIKE 'triage:%' AND created_at >= $RUN_START` ≥ 1 AND `GET /api/inbox/active` exposes it.

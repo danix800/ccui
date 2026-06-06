@@ -18,13 +18,22 @@ done
 [ -n "$SID" ] || { echo "--session=<sid> required" >&2; exit 2; }
 PROJ=$(pwd)
 export TE_SID=$SID TE_PROJ=$PROJ
-# Invoke extractor service directly. Module-level enabled flag is read from knowledge_config.
+# Invoke runTaskExtractionTick directly. Module-level enabled flag is read from
+# knowledge_config (key=`extractor.enabled`). Anthropic + loadMessageTail are
+# stubbed so the tick is hermetic; selectCandidates pins the target session.
+# Wrapped in async IIFE because tsx -e defaults to cjs (no top-level await).
 npx tsx -e "
-import('./server/services/task-extraction.ts').then(async (m)=>{
-  const fn = m.runTaskExtraction || m.extractTasks || m.taskExtractor;
-  if(!fn){ console.error('taskExtractor.entry_missing'); process.exit(0); }
-  try{ await fn({session_id:process.env.TE_SID, project_path:process.env.TE_PROJ}); }
-  catch(err){ console.error('taskExtractor.invocation_error', err && err.message); }
+import('./server/jobs/task-extraction.ts').then(async ({runTaskExtractionTick}) => {
+  const sid = process.env.TE_SID, proj = process.env.TE_PROJ;
+  const anthropic = { messages: { create: async () => ({ content: [{ type: 'text', text: '{\"tasks\":[{\"ordinal\":0,\"content\":\"trial-llm\",\"status\":\"pending\"}]}' }] }) } };
+  const r = await runTaskExtractionTick({
+    now: Date.now(),
+    anthropic,
+    loadMessageTail: async () => [{ role: 'user', content: [{ type: 'text', text: 'x' }] }],
+    selectCandidates: () => [{ session_id: sid, project_path: proj }],
+    project_path: proj,
+  });
+  console.log('TICK_RESULT', JSON.stringify(r));
 });
 " 2>&1
 echo "extractor invoked for session=$SID"

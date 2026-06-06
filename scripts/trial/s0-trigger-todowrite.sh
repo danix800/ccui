@@ -22,20 +22,20 @@ export S0_SID=$SID S0_PROJ=$PROJ
 if [ "$MODE" = "create" ]; then
   npx tsx -e "
 import {sessionTasksDb} from './server/database/session-tasks.ts';
-sessionTasksDb.upsertFromTodoWrite(process.env.S0_SID,process.env.S0_PROJ,[
+sessionTasksDb.upsertFrame({session_id:process.env.S0_SID,project_path:process.env.S0_PROJ,frame_id:'trial-s0-frame',items:[
   {ordinal:0,content:'trial todo 1',status:'pending'},
   {ordinal:1,content:'trial todo 2',status:'pending'},
   {ordinal:2,content:'trial todo 3',status:'pending'},
-],'todowrite');
+]});
 "
 else
   npx tsx -e "
 import {sessionTasksDb} from './server/database/session-tasks.ts';
-sessionTasksDb.upsertFromTodoWrite(process.env.S0_SID,process.env.S0_PROJ,[
+sessionTasksDb.upsertFrame({session_id:process.env.S0_SID,project_path:process.env.S0_PROJ,frame_id:'trial-s0-frame',items:[
   {ordinal:0,content:'trial todo 1',status:'in_progress'},
   {ordinal:1,content:'trial todo 2',status:'pending'},
   {ordinal:2,content:'trial todo 3',status:'pending'},
-],'todowrite');
+]});
 "
 fi
 printf 'SID=%s\n' "$SID"
