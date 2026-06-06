@@ -65,6 +65,23 @@ export interface HarnessReport {
 
 // ── Payload Types (stored as JSON in harness_reports.payload) ──
 
+/**
+ * A single output entry in a Generator's CompletionPayload.
+ * Historically a plain string (e.g. a file path or human-readable line).
+ * Newer Generators (e.g. muleteam-orval) emit structured file→commit(s)
+ * mappings so the report can carry traceability info. Both forms must be
+ * accepted by the normalizer and rendered safely by the UI.
+ */
+export type OutputItem = string | OutputFileRef;
+
+export interface OutputFileRef {
+  file: string;
+  /** Single commit SHA the file landed in (full or short). */
+  commit?: string;
+  /** When the file was touched by multiple commits, list them all. */
+  commits?: string[];
+}
+
 export interface CompletionPayload {
   taskDescription: string;
   acceptanceCriteria: string[];
@@ -74,7 +91,12 @@ export interface CompletionPayload {
     typecheck: 'pass' | 'fail' | 'skip';
     test: 'pass' | 'fail' | 'skip';
   };
-  outputs: string[];
+  outputs: OutputItem[];
+  /**
+   * Free-form known-issues notes. Always strings after normalization; the
+   * normalizer coerces non-string entries via JSON.stringify so the UI can
+   * render them without crashing (React #31 regression guard).
+   */
   knownIssues: string[];
   handoff?: HandoffReport;
 }

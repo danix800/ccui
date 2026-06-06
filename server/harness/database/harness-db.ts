@@ -1,5 +1,6 @@
 import { db } from '@server/database/connection';
 import { createLogger } from '@server/utils/logger';
+import { normalizeKnownIssues, normalizeOutputs } from '@shared/utils/harnessOutputs';
 
 import type {
   CompletionPayload,
@@ -438,6 +439,11 @@ export function normalizeCompletionPayload(raw: Record<string, unknown>): Comple
     test: 'skip',
   };
 
+  const rawOutputs = Array.isArray(raw.outputs)
+    ? raw.outputs
+    : Array.isArray(raw.changedFiles)
+      ? raw.changedFiles
+      : [];
   const normalized: CompletionPayload = {
     taskDescription: String(raw.taskDescription ?? ''),
     acceptanceCriteria: Array.isArray(raw.acceptanceCriteria)
@@ -450,16 +456,8 @@ export function normalizeCompletionPayload(raw: Record<string, unknown>): Comple
       raw.selfEvaluation && typeof raw.selfEvaluation === 'object'
         ? (raw.selfEvaluation as CompletionPayload['selfEvaluation'])
         : selfEvalDefault,
-    outputs: Array.isArray(raw.outputs)
-      ? (raw.outputs as string[])
-      : Array.isArray(raw.changedFiles)
-        ? (raw.changedFiles as string[])
-        : [],
-    knownIssues: Array.isArray(raw.knownIssues)
-      ? (raw.knownIssues as string[])
-      : typeof raw.knownIssues === 'string'
-        ? [raw.knownIssues]
-        : [],
+    outputs: normalizeOutputs(rawOutputs),
+    knownIssues: normalizeKnownIssues(raw.knownIssues),
     ...(raw.handoff && typeof raw.handoff === 'object'
       ? { handoff: raw.handoff as CompletionPayload['handoff'] }
       : {}),

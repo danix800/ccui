@@ -22,6 +22,7 @@ import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useFeatureLists } from '@/hooks/useFeatureLists';
 import { useHarnessData } from '@/hooks/useHarnessData';
 import { bringToFront } from '@/utils/windowZIndex';
+import { formatOutputItem } from '@shared/utils/harnessOutputs';
 
 import type { TFn } from '@/components/FloatingHarness.utils';
 import type {
@@ -37,6 +38,7 @@ import type {
   HarnessMetrics,
   HarnessReport,
   HarnessSession,
+  OutputItem,
   ValidationPayload,
 } from '@shared/types/harness';
 import type { CSSProperties } from 'react';
@@ -514,7 +516,7 @@ function CompletionReportSection({
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Outputs</span>
           <ul className="text-xs text-gray-500 dark:text-gray-400 list-disc list-inside">
             {payload.outputs.map((o, i) => (
-              <li key={i}>{o}</li>
+              <li key={i}>{formatOutputItem(o)}</li>
             ))}
           </ul>
         </div>
@@ -527,9 +529,9 @@ function CompletionReportSection({
               Changed Files
             </span>
             <ul className="text-xs text-gray-500 dark:text-gray-400 list-disc list-inside">
-              {((payload as unknown as Record<string, unknown>).changedFiles as string[]).map(
+              {((payload as unknown as Record<string, unknown>).changedFiles as unknown[]).map(
                 (f, i) => (
-                  <li key={i}>{f}</li>
+                  <li key={i}>{formatOutputItem(f as OutputItem)}</li>
                 )
               )}
             </ul>
@@ -541,7 +543,7 @@ function CompletionReportSection({
           <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Known Issues</span>
           <ul className="text-xs text-red-400 list-disc list-inside">
             {payload.knownIssues.map((issue, i) => (
-              <li key={i}>{issue}</li>
+              <li key={i}>{typeof issue === 'string' ? issue : JSON.stringify(issue)}</li>
             ))}
           </ul>
         </div>
