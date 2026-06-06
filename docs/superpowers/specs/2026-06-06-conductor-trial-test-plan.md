@@ -81,7 +81,9 @@ scripts/trial/
 └── s5b-batch-throttle.sh         # vc-36
 ```
 
-Total: 18 scripts (including 4 helpers under `common/`).
+Total: 19 scripts (15 top-level + 4 helpers under `common/`).
+
+> **vc-02 caveat (post-G0 drift)** — `apply-trial-config.sh` ends with `npm run dev:stop && npm run dev:start` so that the cached config reloads. **Do not invoke this script from inside a Claude Code UI session** (it would kill the session running it). M1+ Generators MUST run vc-02 from an external shell (a separate terminal, a `Bash` tool call that survives session death is **not** acceptable). The CCUI-side smoke (vc-02 itself) only validates the DB-write + readback portion; the restart is exercised by M1+ runs.
 
 Every script is **POSIX sh + curl + sqlite3 + node one-liners**, no extra runtime deps. Each script begins with:
 
@@ -128,7 +130,7 @@ No new selectors are required; all are already present per memory entry `407966c
 - **vc-01 — Login token issued.**
   Spec ref: AGENT.md "Test credentials".
   Trigger: `scripts/trial/common/login.sh`.
-  Assert: stdout matches `eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+` (JWT) AND `curl -sf -H "Authorization: Bearer $TOKEN" $BASE/api/auth/me | jq -r .user.username` returns `test`.
+  Assert: stdout matches `eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+` (JWT) AND `curl -sf -H "Authorization: Bearer $TOKEN" $BASE/api/auth/user | jq -r .user.username` returns `test`.
 
 - **vc-02 — Trial config applied.**
   Spec ref: §2 of this spec.

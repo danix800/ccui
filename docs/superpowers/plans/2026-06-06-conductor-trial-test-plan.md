@@ -4,7 +4,7 @@
 
 **Goal:** Deliver 37 binary trial-mode vcs over the shipped S0–S6 stack on `feature/s6-triage-inbox`, with fully scripted triggers, machine-checkable assertions, and a DAG that prevents pollution between vcs.
 
-**Architecture:** Three artefact layers — (1) `scripts/trial/*.sh` POSIX fixtures shared by every Generator, (2) per-vc trigger+assert recipes encoded in the FL `criteria` field, (3) light test-mode shims added to `spawner.ts` and `hub-agent` to enable spy-style assertions (vc-17, vc-35, vc-36). No production code change beyond those test-mode shims and the missing `data-testid` selectors (none expected — see spec §4).
+**Architecture:** Three artefact layers — (1) `scripts/trial/*.sh` POSIX fixtures shared by every Generator, (2) per-vc trigger+assert recipes encoded in the FL `criteria` field, (3) light test-mode shims added to `spawner.ts` and `hub-agent/agent.ts` to enable spy-style assertions (vc-17, vc-35, vc-36). No production code change beyond those test-mode shims and the missing `data-testid` selectors (none expected — see spec §4).
 
 **Tech Stack:** POSIX sh, curl, sqlite3 (`server/database/auth.db`), Node one-liners for WS probes (`ws` package already in repo), `agent-browser` skill for UI vcs, harness FL for orchestration.
 
@@ -46,10 +46,10 @@ The 6 source specs (S0–S6) are **frozen**. This plan only adds trial scripts +
 
 **Modify (production code — light test-mode shims only):**
 
-| File                                     | Change                                                                                                                                                                                                                                                  | vcs served   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `server/services/conductor/spawner.ts`   | If `CONDUCTOR_SPAWNER_SPY` env set → append `{ts, model, ctx_hash}` JSONL to file before SDK call. If `CONDUCTOR_LLM_STUB` env set → return file contents as SDK reply instead of calling SDK. Guard both with `process.env.NODE_ENV !== 'production'`. | vc-17, vc-35 |
-| `server/services/conductor-hub/agent.ts` | If `HUB_AGENT_SPY` env set → append `{ts, batch_size}` JSONL before invoke. Same NODE_ENV guard.                                                                                                                                                        | vc-36        |
+| File                                   | Change                                                                                                                                                                                                                                                  | vcs served   |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `server/services/conductor/spawner.ts` | If `CONDUCTOR_SPAWNER_SPY` env set → append `{ts, model, ctx_hash}` JSONL to file before SDK call. If `CONDUCTOR_LLM_STUB` env set → return file contents as SDK reply instead of calling SDK. Guard both with `process.env.NODE_ENV !== 'production'`. | vc-17, vc-35 |
+| `server/services/hub-agent/agent.ts`   | If `HUB_AGENT_SPY` env set → append `{ts, batch_size}` JSONL before invoke. Same NODE_ENV guard.                                                                                                                                                        | vc-36        |
 
 **Create (under `docs/superpowers/specs/`):** spec already created at M0.
 
@@ -61,7 +61,7 @@ The 6 source specs (S0–S6) are **frozen**. This plan only adds trial scripts +
 
 | ID  | Name               | Scope                                      | Validates               |
 | --- | ------------------ | ------------------------------------------ | ----------------------- |
-| M0  | Fixtures + spies   | 18 scripts + 3 spy shims                   | (gates everything else) |
+| M0  | Fixtures + spies   | 19 scripts + 3 spy shims                   | (gates everything else) |
 | M1  | S0–S2 vcs          | vc-04..08 + pre-flight                     | G1a                     |
 | M2  | S3–S4 vcs          | vc-09..15                                  | G1a / G1b               |
 | M3  | S5 vcs             | vc-16..19, vc-35                           | G1b                     |
@@ -223,13 +223,13 @@ curl -sf -H "Authorization: Bearer $TOKEN" "${BASE:-http://localhost:5174}/api/s
 **Files:**
 
 - Create: `scripts/trial/s5b-batch-throttle.sh`
-- Modify: `server/services/conductor-hub/agent.ts` (≤ 12 lines added for spy)
+- Modify: `server/services/hub-agent/agent.ts` (≤ 12 lines added for spy)
 
 **LOC budget:** 40 lines (script) + 12 lines (shim).
 
 - [ ] **Step 1:** Add `if (process.env.NODE_ENV !== 'production' && process.env.HUB_AGENT_SPY) appendFileSync(process.env.HUB_AGENT_SPY, JSON.stringify({ts: Date.now(), batch_size: batch.length}) + '\n');` at the top of the hub agent invocation function.
 - [ ] **Step 2:** Script: `export HUB_AGENT_SPY=/tmp/hub-spy-$$.log && npm run dev:stop && npm run dev:start && sleep 3`. Loop: 10 × `force-emit-stuck.sh --type=stuck_signal:idle --session_id=$NEW_SID` in 100 ms (`for i in 1..10; do ... & done; wait`). Wait 3 s. Inspect `$HUB_AGENT_SPY`: line count = 1, batch_size = 10. Sleep 1 s. Force-emit one more. Inspect again: line count = 2, second-first ts ≥ 2000 ms.
-- [ ] **Step 3:** Commit: `git add server/services/conductor-hub/agent.ts scripts/trial/s5b-batch-throttle.sh && git commit -m "test(trial): hub batch-throttle probe + agent spy [vc-36]"`
+- [ ] **Step 3:** Commit: `git add server/services/hub-agent/agent.ts scripts/trial/s5b-batch-throttle.sh && git commit -m "test(trial): hub batch-throttle probe + agent spy [vc-36]"`
 
 ### Task M0.10: `s0-trigger-todowrite.sh` and `s2-extractor-run.sh`
 
@@ -265,7 +265,7 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 ### Task M1.2: vc-01 login token
 
 - [ ] `TOKEN=$(scripts/trial/common/login.sh)`; assert non-empty + matches JWT regex.
-- [ ] `curl -sf -H "Authorization: Bearer $TOKEN" $BASE/api/auth/me | jq -e '.user.username=="test"'`.
+- [ ] `curl -sf -H "Authorization: Bearer $TOKEN" $BASE/api/auth/user | jq -e '.user.username=="test"'`.
 - [ ] `fl_update vc-01 status=approved`.
 
 ### Task M1.3: vc-02 trial config applied
