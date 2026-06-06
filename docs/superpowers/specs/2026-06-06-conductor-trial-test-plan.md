@@ -83,7 +83,7 @@ scripts/trial/
 
 Total: 19 scripts (15 top-level + 4 helpers under `common/`).
 
-> **vc-02 caveat (post-G0 drift)** — `apply-trial-config.sh` ends with `npm run dev:stop && npm run dev:start` so that the cached config reloads. **Do not invoke this script from inside a Claude Code UI session** (it would kill the session running it). M1+ Generators MUST run vc-02 from an external shell (a separate terminal, a `Bash` tool call that survives session death is **not** acceptable). The CCUI-side smoke (vc-02 itself) only validates the DB-write + readback portion; the restart is exercised by M1+ runs.
+> **External-shell-only scripts (post-G0 drift)** — Any script that calls `npm run dev:stop && npm run dev:start` will kill the CCUI session running it. M1+ Generators MUST run these from an external shell (a separate terminal; a `Bash` tool call that survives session death is **not** acceptable). Affected scripts: `apply-trial-config.sh` (vc-02), `s5-malformed-json.sh` (vc-35), `s5b-batch-throttle.sh` (vc-36). The CCUI-side smoke for vc-02 only validates the DB-write + readback portion; the restart is exercised by M1+ runs. Each of these scripts must carry a header comment cross-referencing this caveat.
 
 Every script is **POSIX sh + curl + sqlite3 + node one-liners**, no extra runtime deps. Each script begins with:
 
@@ -125,7 +125,7 @@ No new selectors are required; all are already present per memory entry `407966c
 - **vc-00 — Dev server healthy.**
   Spec ref: AGENT.md "Process Management Rules".
   Trigger: `npm run dev:status`.
-  Assert: stdout includes `status: running` AND `curl -sf $BASE/health | jq .ok` returns `true` AND `test -f server/database/auth.db`.
+  Assert: stdout includes `status: running` AND `curl -sf $BASE/health | jq -r .status` returns `ok` AND `test -f server/database/auth.db`.
 
 - **vc-01 — Login token issued.**
   Spec ref: AGENT.md "Test credentials".
