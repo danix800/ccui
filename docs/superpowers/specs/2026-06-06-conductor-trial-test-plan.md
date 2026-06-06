@@ -99,6 +99,8 @@ trap 'scripts/trial/common/reset.sh "$RUN_START"' EXIT
 
 `common/reset.sh` takes a `$RUN_START` arg and runs targeted `DELETE` statements on tables touched by the script type (parameterised via second arg `--scope=s4|s5|...`).
 
+> **vc-03 fixture precision caveat (post-G0-fix audit)** — `events`, `session_tasks`, and other INT-timestamped tables have a column `DEFAULT (CAST(strftime('%s','now') AS INTEGER)*1000)` — **second-precision floored to ms**. `RUN_START` is captured via `Date.now()` at **ms precision**. If a vc-03 fixture INSERTs a row WITHOUT explicit `created_at`, the row's auto-default may be < `RUN_START` and escape the `reset.sh` `>=` predicate. Mitigations (use one): (a) always provide explicit `created_at=$RUN_START` in INSERTs, (b) `sleep 1` after capturing `RUN_START`, or (c) align `RUN_START` to a second boundary. Surfaced by Evaluator rpt-e365f5dceb8f.
+
 ---
 
 ## 4. Additional `data-testid` selectors required (for vc-23..28)
