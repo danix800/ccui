@@ -15,6 +15,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import Tooltip from '@/components/Tooltip';
 import Markdown from '@/features/chat/components/Markdown';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
 import { useSchedulerJobs } from '@/hooks/useSchedulerJobs';

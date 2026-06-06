@@ -7,8 +7,11 @@ describe('createJob target_session validation', () => {
   const OTHER_PROJECT = '/tmp/scheduler-validation-other';
 
   beforeEach(() => {
-    db.exec('DELETE FROM scheduled_jobs');
-    db.exec('DELETE FROM app_sessions');
+    db.prepare('DELETE FROM scheduled_jobs WHERE project_path IN (?, ?)').run(
+      PROJECT,
+      OTHER_PROJECT
+    );
+    db.prepare('DELETE FROM app_sessions WHERE app_session_id = ?').run(APP_SESSION);
     // Seed app_sessions: real provider columns — only app_session_id + project_path matter for validation
     db.prepare(
       `INSERT INTO app_sessions (app_session_id, project_path, provider, status)
@@ -104,8 +107,11 @@ describe('updateJob target_session validation', () => {
   const APP_SESSION_2 = 'ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee';
 
   beforeEach(() => {
-    db.exec('DELETE FROM scheduled_jobs');
-    db.exec('DELETE FROM app_sessions');
+    db.prepare('DELETE FROM scheduled_jobs WHERE project_path = ?').run(PROJECT);
+    db.prepare('DELETE FROM app_sessions WHERE app_session_id IN (?, ?)').run(
+      APP_SESSION,
+      APP_SESSION_2
+    );
     db.prepare(
       `INSERT INTO app_sessions (app_session_id, project_path, provider, status)
        VALUES (?, ?, 'claude', 'active'), (?, ?, 'claude', 'active')`
@@ -168,7 +174,7 @@ describe('updateJob target_session validation', () => {
       target_session_id: APP_SESSION,
     });
     // Even if we later delete the session, updating other fields should still work
-    db.exec('DELETE FROM app_sessions');
+    db.prepare('DELETE FROM app_sessions WHERE app_session_id = ?').run(APP_SESSION);
     const updated = updateJob(job.id, { name: 'new-name' });
     expect(updated!.name).toBe('new-name');
   });
