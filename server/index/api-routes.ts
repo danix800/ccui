@@ -55,6 +55,7 @@ import {
   getOpencodeSessionRawEntries,
 } from '@server/projects/opencode-outline';
 import appSessionRepository from '@server/repositories/app-session';
+import debugEventsRoutes from '@server/routes/_debug-events';
 import agentRoutes from '@server/routes/agent';
 import authRoutes from '@server/routes/auth';
 import bookmarksRoutes from '@server/routes/bookmarks';
@@ -557,6 +558,12 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Debug routes (development only, no auth)
   app.use('/api/debug', debugRoutes);
+
+  // Dev-only event-emit bridge — NODE_ENV gate at registration time means
+  // the route is invisible (true 404) in production. See _debug-events.ts.
+  if (process.env.NODE_ENV !== 'production') {
+    app.use('/api/_debug', debugEventsRoutes);
+  }
 
   // Optional API key validation (if configured)
   app.use('/api', validateApiKey);
