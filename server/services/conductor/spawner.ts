@@ -10,6 +10,7 @@
 // iterates the survivors and calls .abort() on each, then races settlement
 // against cfg.shutdown_grace_seconds via inflightSettled().
 
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -113,16 +114,51 @@ export async function spawnTriageSession(
   ctx: ConductorContext,
   cfg: ConductorConfig
 ): Promise<TriagePayload | null> {
+  // Trial test-mode shims (vc-17, vc-35). NEVER active in production.
+  const spyPath =
+    process.env.NODE_ENV !== 'production' ? process.env.CONDUCTOR_SPAWNER_SPY : undefined;
+  const stubPath =
+    process.env.NODE_ENV !== 'production' ? process.env.CONDUCTOR_LLM_STUB : undefined;
+
+  const severity = batchSeverity(ctx.batch);
+  const model = severity === 'high' ? cfg.model_high : cfg.model_normal;
+  const latest = ctx.batch.length > 0 ? ctx.batch[ctx.batch.length - 1].source_signal_id : 0;
+  const lastSignalType = ctx.batch.length > 0 ? ctx.batch[ctx.batch.length - 1].payload_type : '';
+  const prompt = renderPrompt(ctx, latest);
+
+  if (spyPath) {
+    try {
+      const ctxHash = crypto.createHash('sha1').update(prompt).digest('hex').slice(0, 12);
+      fs.appendFileSync(
+        spyPath,
+        JSON.stringify({ ts: Date.now(), model, ctx_hash: ctxHash, signal_type: lastSignalType }) +
+          '\n'
+      );
+      log.info('conductor.spawner.spy_activated', { spyPath, model });
+    } catch (err) {
+      log.warn('conductor.spawner.spy_write_failed', { err: (err as Error).message });
+    }
+  }
+
+  if (stubPath) {
+    try {
+      const stubText = fs.readFileSync(stubPath, 'utf8');
+      log.info('conductor.spawner.stub_activated', { stubPath });
+      return parseTriagePayload(stubText, {
+        target_session_id: ctx.target_session_id,
+        source_signal_id: latest,
+      });
+    } catch (err) {
+      log.warn('conductor.spawner.stub_read_failed', { err: (err as Error).message });
+      return null;
+    }
+  }
+
   const anthropic = await getOrCreateAnthropic();
   if (!anthropic) {
     log.warn('conductor.spawner: ANTHROPIC_API_KEY missing, skipping triage');
     return null;
   }
-
-  const severity = batchSeverity(ctx.batch);
-  const model = severity === 'high' ? cfg.model_high : cfg.model_normal;
-  const latest = ctx.batch.length > 0 ? ctx.batch[ctx.batch.length - 1].source_signal_id : 0;
-  const prompt = renderPrompt(ctx, latest);
 
   const ctrl = new AbortController();
   inflight.add(ctrl);

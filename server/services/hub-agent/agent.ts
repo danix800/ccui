@@ -19,6 +19,8 @@
 //
 // On null, ranking-writer is NOT called and the previous snapshot remains.
 
+import fs from 'node:fs';
+
 import { getActiveUserSignals, getRecentHistory } from '@server/database/conductor-hub-memory';
 import { db } from '@server/database/connection';
 import { pickModel } from '@server/services/hub-agent/model-router';
@@ -190,6 +192,21 @@ export async function runAgentOnce(
   batch: EventRow[],
   now = Date.now()
 ): Promise<AgentOutcome | null> {
+  // Trial test-mode spy shim (vc-36). NEVER active in production.
+  const spyPath = process.env.NODE_ENV !== 'production' ? process.env.HUB_AGENT_SPY : undefined;
+  if (spyPath) {
+    try {
+      fs.appendFileSync(
+        spyPath,
+        JSON.stringify({ ts: Date.now(), batch_size: batch.length, trigger_count: batch.length }) +
+          '\n'
+      );
+      log.info('hub.agent.spy_activated', { spyPath, batch_size: batch.length });
+    } catch (err) {
+      log.warn('hub.agent.spy_write_failed', { err: (err as Error).message });
+    }
+  }
+
   const anthropic = await getOrCreateAnthropic();
   if (!anthropic) {
     log.warn('hub.agent: ANTHROPIC_API_KEY missing — skipping run');
