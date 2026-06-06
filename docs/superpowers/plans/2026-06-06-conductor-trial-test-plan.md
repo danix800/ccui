@@ -312,7 +312,7 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 
 - [ ] Set `extractor.enabled=true`; restart.
 - [ ] Run `scripts/trial/s2-extractor-run.sh --session $SID_NO_TODOS` twice within 30 s.
-- [ ] After first: `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND source='llm'` ≥ 1.
+- [ ] After first: `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND source='archaeology'` ≥ 1.
 - [ ] After second: same count (no growth) AND `grep -c "taskExtractor.short_circuit" $LOG` since RUN_START = 1.
 - [ ] `fl_update vc-08 status=approved`.
 
