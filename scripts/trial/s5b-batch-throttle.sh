@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
+# WARNING: runs `npm run dev:stop && dev:start`; MUST be invoked from an external shell (see spec §3 external-shell caveat).
 # vc-36: hub batch-throttle. 10 stuck signals in <100ms then 1 more after 1s.
 set -eu
 RUN_START=$(node -e 'console.log(Date.now())')

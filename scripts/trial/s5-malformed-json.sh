@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
+# WARNING: runs `npm run dev:stop && dev:start`; MUST be invoked from an external shell (see spec §3 external-shell caveat).
 # vc-35: malformed JSON via CONDUCTOR_LLM_STUB. Verifies subscriber survives parse error.
 set -eu
 RUN_START=$(node -e 'console.log(Date.now())')
