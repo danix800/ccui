@@ -241,7 +241,7 @@ curl -sf -H "Authorization: Bearer $TOKEN" "${BASE:-http://localhost:5174}/api/s
 **LOC budget:** 50 lines + 40 lines.
 
 - [ ] **Step 1 (s0):** Use `@anthropic-ai/claude-agent-sdk` to spawn a one-shot session with a prompt that calls TodoWrite with 3 todos. Accept `--mode=create|update` flag; in `update` mode use the existing session and flip todo[0] to `in_progress`. Print the session id.
-- [ ] **Step 2 (s2):** POST to the harness extractor invocation endpoint (or call the extractor service function via Node import) for the given `--session $SID`. Print `taskExtractor.short_circuit` log line if throttled.
+- [ ] **Step 2 (s2):** POST to the harness extractor invocation endpoint (or call the extractor service function via Node import) for the given `--session $SID`. (Log-grep sub-assertion dropped 2026-06-06 — TICK_RESULT.throttled counter is the authoritative signal.)
 - [ ] **Step 3:** Commit: `git add scripts/trial/s0-trigger-todowrite.sh scripts/trial/s2-extractor-run.sh && git commit -m "test(trial): s0 todowrite + s2 extractor helpers [vc-04..08]"`
 
 ### Task M0.11: M0 acceptance gate
@@ -305,7 +305,7 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 - [ ] Pick a session id with no TodoWrite rows (or create one).
 - [ ] Run `scripts/trial/s2-extractor-run.sh --session $SID_NO_TODOS`.
 - [ ] Assert `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND created_at >= $RUN_START` = 0.
-- [ ] Assert `grep -c "taskExtractor" .claude-code-ui/logs/dev-server.log` (since RUN_START) = 0. (Use `tail -n +$LOG_OFFSET`.)
+- [ ] (Log-grep sub-assertion dropped 2026-06-06 — SQL row absence in line above is the authoritative signal. Drift findings: `docs/superpowers/backlog/2026-06-06-event-bus-cross-process-gap.md`.)
 - [ ] `fl_update vc-07 status=approved`.
 
 ### Task M1.9: vc-08 S2 extractor flag-on + throttle
@@ -313,7 +313,7 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 - [ ] Set `extractor.enabled=true`; restart.
 - [ ] Run `scripts/trial/s2-extractor-run.sh --session $SID_NO_TODOS` twice within 30 s.
 - [ ] After first: `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND source='archaeology'` ≥ 1.
-- [ ] After second: same count (no growth) AND `grep -c "taskExtractor.short_circuit" $LOG` since RUN_START = 1.
+- [ ] After second: same count (no growth). TICK_RESULT.throttled = 1 (replaces dropped log-grep sub-assertion; drift findings in backlog).
 - [ ] `fl_update vc-08 status=approved`.
 
 ---
@@ -544,6 +544,6 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 
 - **Spec coverage:** Each of the 6 source specs' acceptance items is either covered by a trial vc OR explicitly deferred to source-spec PGE (e.g., S5b items 1, 7, 11, 15, 16 which are internal UI/Sidebar contracts). The trial spec §1 hardening rules apply uniformly.
 - **Placeholder scan:** None. All asserts are explicit SQL/curl/jq snippets; all triggers are named scripts in M0.
-- **Type consistency:** Selector names `inbox-row`, `inbox-row-expanded`, `inbox-toast` match the S6 spec §10 and the existing G7 commit `2eb93170`. Log identifiers `conductor.parse_error`, `taskExtractor.short_circuit` match the spec source documents.
+- **Type consistency:** Selector names `inbox-row`, `inbox-row-expanded`, `inbox-toast` match the S6 spec §10 and the existing G7 commit `2eb93170`. Log identifier `conductor.parse_error` matches the spec source documents. (Note: prior reference to `taskExtractor.short_circuit` removed 2026-06-06 — drift found, log-grep sub-assertions dropped; see backlog `2026-06-06-event-bus-cross-process-gap.md`.)
 - **Generator boundaries:** G1a = M1+M2 (vc-00..11), G1b = M2.4..M3 (vc-12..19, 35), G2 = M4+M5, G3 = M6. G3 strictly serial via `add_dep`.
 - **Pre-dispatch gate:** No Generator starts until Planner pings main session with commit hash + `fl_stats` + dispatch payload, per user constraint.

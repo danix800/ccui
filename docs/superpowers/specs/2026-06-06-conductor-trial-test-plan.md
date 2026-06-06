@@ -164,12 +164,12 @@ No new selectors are required; all are already present per memory entry `407966c
 - **vc-07 — S2 extractor flag-off is silent.**
   Spec ref: `unified-task-layer-design.md` §7 S2 item 1.
   Trigger: set `extractor.enabled=false`, run `scripts/trial/s2-extractor-run.sh --session $SID_NO_TODOS`.
-  Assert: no new row appears in `session_tasks` for `$SID_NO_TODOS` AND log file contains zero `taskExtractor` invocation lines (grep -c = 0).
+  Assert: no new row appears in `session_tasks` for `$SID_NO_TODOS` (SQL count = 0). (Log-grep sub-assertion dropped 2026-06-06 — symbol/level drift findings rolled into `docs/superpowers/backlog/2026-06-06-event-bus-cross-process-gap.md`; SQL row absence is the authoritative signal.)
 
 - **vc-08 — S2 extractor flag-on + throttle.**
   Spec ref: `unified-task-layer-design.md` §7 S2 items 2 + 4.
   Trigger: set `extractor.enabled=true`; first invocation; wait 1s; second invocation within 30 min.
-  Assert: after first invocation `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND source='archaeology' AND created_at >= $RUN_START` ≥ `1`; after second invocation the count is unchanged AND log file contains exactly one line matching `taskExtractor.short_circuit`. (Note: source enum is `'archaeology'` — production `insertExtracted` writes all LLM-extracted tasks under this label; `session_tasks.source` CHECK only permits `('todowrite','archaeology','manual')`.)
+  Assert: after first invocation `SELECT COUNT(*) FROM session_tasks WHERE session_id='$SID_NO_TODOS' AND source='archaeology' AND created_at >= $RUN_START` ≥ `1`; after second invocation the count is unchanged. (Note: source enum is `'archaeology'` — production `insertExtracted` writes all LLM-extracted tasks under this label; `session_tasks.source` CHECK only permits `('todowrite','archaeology','manual')`. Log-grep sub-assertion dropped 2026-06-06 — symbol/level drift findings rolled into `docs/superpowers/backlog/2026-06-06-event-bus-cross-process-gap.md`; SQL count + TICK_RESULT throttle counter are the authoritative signals.)
 
 ### 5.3 S3 Event Bus (3)
 
