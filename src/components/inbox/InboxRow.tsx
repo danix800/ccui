@@ -32,14 +32,20 @@ const InboxRow: React.FC<Props> = ({
 }) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
   return (
-    <div
-      className="rounded-md border border-border"
-      id={`item-${item.id}`}
-      data-testid={`inbox-row-${item.id}`}
-    >
+    <div className="rounded-md border border-border" id={`item-${item.id}`}>
+      {/* finding (d): data-testid moved from the outer container <div> down
+          onto the clickable <button> so `agent-browser click
+          [data-testid=inbox-row-<id>]` toggles the accordion directly,
+          without callers needing to drill into a nested `… button` selector.
+          The id={`item-<id>`} stays on the outer div for hash-anchor
+          scrolling and to keep the expanded panel inside the same row
+          container. */}
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
+        data-testid={`inbox-row-${item.id}`}
+        aria-expanded={expanded}
+        aria-controls={`item-${item.id}-expanded`}
         className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-accent/50"
       >
         <span

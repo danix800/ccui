@@ -18,6 +18,7 @@ const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSe
   return (
     <div
       className="border-t border-border bg-muted/30 px-4 py-3"
+      id={`item-${item.id}-expanded`}
       data-testid={`inbox-row-expanded-${item.id}`}
     >
       <p className="text-sm text-foreground whitespace-pre-line">{item.rationale}</p>
