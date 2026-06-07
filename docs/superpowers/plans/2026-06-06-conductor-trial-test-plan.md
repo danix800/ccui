@@ -417,7 +417,7 @@ Each task wraps a single vc: trigger via the M0 script, assert via SQL/curl/jq, 
 ### Task M4.2: vc-21 stuck → hub ranking E2E
 
 - [ ] Run vc-16 (writes triage row); wait 5 s.
-- [ ] `sqlite3 $DB "SELECT task_ref FROM conductor_hub_rankings WHERE bucket='hot' AND created_at >= $RUN_START"` → assert ≥1 row; verify `task_ref` references vc-12's session id.
+- [ ] `sqlite3 $DB "SELECT task_ref FROM conductor_hub_rankings WHERE bucket='hot' AND created_at >= $RUN_START"` → assert ≥1 row. Each `task_ref` MUST be a member of `unifiedTaskService.listAll({})` (i.e. one of `feature_items` / `session_tasks` / `job_runs` — see `server/services/hub-agent/agent.ts:227` `allowedRefs`). **Note**: synthetic `session_id`s emitted by `scripts/trial/common/force-emit-stuck.sh` exist only in `master_messages` and therefore CANNOT appear as `task_ref` (rejected by `validateAgentOutput`). The new-row assertion verifies the E2E pipeline (stuck signal → batch-router → Claude → writeRankingsTx → broadcast); per-session provenance is intentionally not checked. See `docs/superpowers/trial/followup-d1-finding-a-*.md` for full rationale.
 - [ ] `fl_update vc-21 status=approved`.
 
 ### Task M4.3: vc-22 user-signal whitelist
