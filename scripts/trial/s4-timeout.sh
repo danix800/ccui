@@ -9,10 +9,10 @@ trap 'scripts/trial/common/reset.sh "$RUN_START" --scope=s4' EXIT
 SID="trial-to-$(node -e 'process.stdout.write(Date.now().toString(36))')"
 PROJ=$(pwd)
 # Mark session as started; never finish.
-npx tsx -e "
-import {emitEvent} from './server/services/event-bus/emit.ts';
-emitEvent({source:'session',event_type:'session_started',session_id:'$SID',project_path:'$PROJ',source_pk:'$SID',payload:{started_at:new Date().toISOString()}});
-"
+# Cross-process bridge: POST to dev-server so the in-process timeout detector
+# sees the session_started event (sibling tsx emit wouldn't reach it).
+BODY=$(SID=$SID PROJ=$PROJ node -e "process.stdout.write(JSON.stringify({source:'session',event_type:'session_started',session_id:process.env.SID,project_path:process.env.PROJ,source_pk:process.env.SID,payload:{started_at:new Date().toISOString()}}))")
+curl -sf -X POST "$BASE/api/_debug/events:emit" -H 'Content-Type: application/json' -d "$BODY" >/dev/null
 echo "session=$SID started; waiting 70s for timeout detector…"
 sleep 70
 ROW=$(sqlite3 "$DB" "SELECT id FROM master_messages WHERE type='stuck_signal:timed_out' AND from_session_id='$SID' AND created_at >= datetime($RUN_START/1000,'unixepoch') LIMIT 1;")

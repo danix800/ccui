@@ -9,9 +9,12 @@ trap 'scripts/trial/common/reset.sh "$RUN_START" --scope=s4' EXIT
 SID="trial-rl-$(node -e 'process.stdout.write(Date.now().toString(36))')"
 PROJ=$(pwd)
 for s in pending in_progress pending in_progress; do
+  # Production renamed upsertFromTodoWrite -> upsertFrame (object args + frame_id);
+  # constant frame_id is intentional — same (session_id, ordinal, content) stableId
+  # across calls so the detector sees a single task_id flipping status.
   npx tsx -e "
 import {sessionTasksDb} from './server/database/session-tasks.ts';
-sessionTasksDb.upsertFromTodoWrite('$SID','$PROJ',[{ordinal:0,content:'rl',status:'$s'}],'todowrite');
+sessionTasksDb.upsertFrame({session_id:'$SID',project_path:'$PROJ',frame_id:'trial-rl-frame',items:[{ordinal:0,content:'rl',status:'$s'}]});
 "
   sleep 5
 done

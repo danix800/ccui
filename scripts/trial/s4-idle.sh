@@ -8,10 +8,12 @@ TOKEN=${TOKEN:-$(scripts/trial/common/login.sh)}
 trap 'scripts/trial/common/reset.sh "$RUN_START" --scope=s4' EXIT
 SID="trial-idle-$(node -e 'process.stdout.write(Date.now().toString(36))')"
 PROJ=$(pwd)
-# Seed: 1 in_progress task via session_tasks UPSERT (S0 ingestion path mirror)
+# Seed: 1 in_progress task via session_tasks UPSERT (S0 ingestion path mirror).
+# Production renamed upsertFromTodoWrite -> upsertFrame (object args + frame_id);
+# matches the pattern already used in s0-trigger-todowrite.sh.
 npx tsx -e "
 import {sessionTasksDb} from './server/database/session-tasks.ts';
-sessionTasksDb.upsertFromTodoWrite('$SID','$PROJ',[{ordinal:0,content:'trial idle',status:'in_progress'}],'todowrite');
+sessionTasksDb.upsertFrame({session_id:'$SID',project_path:'$PROJ',frame_id:'trial-idle-frame',items:[{ordinal:0,content:'trial idle',status:'in_progress'}]});
 "
 echo "session=$SID seeded; waiting 70s for idle detector…"
 sleep 70

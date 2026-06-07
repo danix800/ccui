@@ -9,10 +9,11 @@ trap 'scripts/trial/common/reset.sh "$RUN_START" --scope=s4' EXIT
 SID="trial-es-$(node -e 'process.stdout.write(Date.now().toString(36))')"
 PROJ=$(pwd)
 for i in 1 2 3 4 5 6; do
-  npx tsx -e "
-import {emitEvent} from './server/services/event-bus/emit.ts';
-emitEvent({source:'scheduler',event_type:'job_failed',session_id:'$SID',project_path:'$PROJ',source_pk:'es-$i-'+Date.now(),payload:{trial:true,attempt:$i,error:'synthetic'}});
-"
+  # Cross-process bridge: POST to dev-server's /api/_debug/events:emit so the
+  # in-process stuck_signals detector sees the burst (sibling npx tsx processes
+  # would emit to their own EventEmitter and never reach the detector).
+  BODY=$(I=$i SID=$SID PROJ=$PROJ node -e "process.stdout.write(JSON.stringify({source:'scheduler',event_type:'job_failed',session_id:process.env.SID,project_path:process.env.PROJ,source_pk:'es-'+process.env.I+'-'+Date.now(),payload:{trial:true,attempt:Number(process.env.I),error:'synthetic'}}))")
+  curl -sf -X POST "$BASE/api/_debug/events:emit" -H 'Content-Type: application/json' -d "$BODY" >/dev/null
   sleep 1
 done
 sleep 5
