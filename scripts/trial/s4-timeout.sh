@@ -10,8 +10,11 @@ SID="trial-to-$(node -e 'process.stdout.write(Date.now().toString(36))')"
 PROJ=$(pwd)
 # Mark session as started; never finish.
 # Cross-process bridge: POST to dev-server so the in-process timeout detector
-# sees the session_started event (sibling tsx emit wouldn't reach it).
-BODY=$(SID=$SID PROJ=$PROJ node -e "process.stdout.write(JSON.stringify({source:'session',event_type:'session_started',session_id:process.env.SID,project_path:process.env.PROJ,source_pk:process.env.SID,payload:{started_at:new Date().toISOString()}}))")
+# sees the session_created event (sibling tsx emit wouldn't reach it).
+# Production literal is 'session_created' — see server/services/session-events.ts:47
+# and server/services/stuck-signals/timed-out.ts:27 (the only event_type that
+# arms the timeout state machine).
+BODY=$(SID=$SID PROJ=$PROJ node -e "process.stdout.write(JSON.stringify({source:'session',event_type:'session_created',session_id:process.env.SID,project_path:process.env.PROJ,source_pk:process.env.SID,payload:{started_at:new Date().toISOString()}}))")
 curl -sf -X POST "$BASE/api/_debug/events:emit" -H 'Content-Type: application/json' -d "$BODY" >/dev/null
 echo "session=$SID started; waiting 70s for timeout detector…"
 sleep 70
