@@ -192,17 +192,17 @@ No new selectors are required; all are already present per memory entry `407966c
 
 - **vc-12 — `idle` detector fires + clears.**
   Spec ref: `s4-stuck-signals-design.md` §6.1 + §14 item 6.
-  Trigger: `scripts/trial/s4-idle.sh` (creates session, marks 1 todo `in_progress`, waits 70 s).
-  Assert: within 70 s `sqlite3 $DB "SELECT type FROM master_messages WHERE from_session_id='$SID' AND created_at >= datetime(${RUN_START}/1000,'unixepoch')"` contains `stuck_signal:idle`; after script then writes a synthetic activity event, `SELECT status FROM master_messages WHERE id=$ROW` is `handled` OR a new `clear_signal` row exists.
+  Trigger: `scripts/trial/s4-idle.sh` (creates session, marks 1 todo `in_progress`, waits ≥ `idle_threshold_seconds + TICK_INTERVAL_MS/1000` ≈ 130 s — TICK_INTERVAL_MS=60_000 means time-based detectors only re-check on the 60 s cadence; bare-threshold waits race the tick. Surfaced during M2 Step 5a, fixture bumped 2026-06-07).
+  Assert: within the wait window `sqlite3 $DB "SELECT type FROM master_messages WHERE from_session_id='$SID' AND created_at >= datetime(${RUN_START}/1000,'unixepoch')"` contains `stuck_signal:idle`; after script then writes a synthetic activity event, `SELECT status FROM master_messages WHERE id=$ROW` is `handled` OR a new `clear_signal` row exists.
 
 - **vc-13 — `retry_loop` detector fires.**
   Spec ref: `s4-stuck-signals-design.md` §6.2 + §14 item 6.
-  Trigger: `scripts/trial/s4-retry-loop.sh` writes 4 status flips on a single `task_id` within 30 s.
+  Trigger: `scripts/trial/s4-retry-loop.sh` cycles 5 status transitions (`pending in_progress completed in_progress completed`) yielding 4 FLIP_TYPES events on a single `task_id` within 30 s. Note: `todo_created` (emitted for first sighting AND for any back-to-pending transition per todo-write-recorder.ts:60) is excluded from `FLIP_TYPES` at retry-loop.ts:29, so a naive 4-transition cycle through `pending` would only yield 2 flips and never reach `retry_loop_k=3`. Surfaced during M2 Step 5a 2026-06-07.
   Assert: `SELECT details FROM master_messages WHERE type='stuck_signal:retry_loop' AND created_at >= $RUN_START` returns 1 row; `jq -r .task_id` on details matches the trigger task_id.
 
 - **vc-14 — `timed_out` detector fires.**
   Spec ref: `s4-stuck-signals-design.md` §6.3 + §14 item 6.
-  Trigger: `scripts/trial/s4-timeout.sh` creates session, does not finish, waits 70 s.
+  Trigger: `scripts/trial/s4-timeout.sh` creates session, does not finish, waits ≥ `timed_out_threshold_seconds + TICK_INTERVAL_MS/1000` ≈ 130 s (TICK_INTERVAL_MS=60_000; bare-threshold wait races the tick — surfaced during M2 Step 5a, fixture bumped 2026-06-07).
   Assert: `SELECT details FROM master_messages WHERE type='stuck_signal:timed_out' AND from_session_id='$SID' AND created_at >= datetime(${RUN_START}/1000,'unixepoch')` returns 1 row; `jq -r .created_at` on details matches the session's `created_at` (±1000 ms).
 
 - **vc-15 — `error_storm` detector fires.**

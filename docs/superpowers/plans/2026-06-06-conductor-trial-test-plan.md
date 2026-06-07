@@ -198,9 +198,9 @@ curl -sf -H "Authorization: Bearer $TOKEN" "${BASE:-http://localhost:5174}/api/s
 
 **LOC budget:** 40 lines each (≈160 total). Each script creates a fresh test session, performs the minimal sequence to trip the detector, waits the trial threshold (70s for idle/timeout, ~30s for retry/error-storm), polls `master_messages` for the expected row.
 
-- [ ] **Step 1 (idle):** Create session via `POST /api/sessions`, write 1 `in_progress` todo via TodoWrite, sleep 70, SELECT `stuck_signal:idle` row.
-- [ ] **Step 2 (retry-loop):** Create session, write 4 flips on same task_id in 30s window (sleep 5s between flips).
-- [ ] **Step 3 (timeout):** Create session, do not send any messages, sleep 70.
+- [ ] **Step 1 (idle):** Create session via `POST /api/sessions`, write 1 `in_progress` todo via TodoWrite, sleep ≥ threshold + TICK_INTERVAL_MS/1000 (≈130s — TICK_INTERVAL_MS=60_000, time-based detectors race bare-threshold waits; surfaced M2 Step 5a 2026-06-07), SELECT `stuck_signal:idle` row.
+- [ ] **Step 2 (retry-loop):** Create session, cycle 5 transitions yielding 4 FLIP_TYPES events on same task_id in 30s window (sleep 5s between transitions). `todo_created` is excluded from FLIP_TYPES (recorder line 60 + retry-loop.ts:29) so naive cycles through `pending` undercount flips; surfaced M2 Step 5a 2026-06-07.
+- [ ] **Step 3 (timeout):** Create session, do not send any messages, sleep ≥ threshold + TICK_INTERVAL_MS/1000 (≈130s — tick-interval race, same as Step 1).
 - [ ] **Step 4 (error-storm):** Inject 6 `scheduler.job_failed` events via direct masterMessagesDb writes within 60 s.
 - [ ] **Step 5:** Each script logs the detected stuck row id to stdout so downstream vcs (vc-16/17/19) can consume it.
 - [ ] **Step 6:** Commit: `git add scripts/trial/s4-*.sh && git commit -m "test(trial): 4 stuck-signal triggers [vc-12..15]"`
