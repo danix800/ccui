@@ -158,11 +158,11 @@ function safeParse(s: string): Record<string, unknown> | undefined {
   }
 }
 
-function loadRecentTriage(): TriageDigest[] {
+export function loadRecentTriage(): TriageDigest[] {
   const rows = db
     .prepare(
       `
-      SELECT id, type, content, details
+      SELECT id, type, summary AS content, details
       FROM master_messages
       WHERE type LIKE 'triage:%'
         AND created_at > datetime('now','-1 day')
