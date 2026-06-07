@@ -164,11 +164,31 @@ const Inbox: React.FC = () => {
   );
 
   const activeItems = useMemo<InboxItem[]>(() => snapshot?.items ?? [], [snapshot]);
+  const unreadCount = snapshot?.unread_count ?? 0;
 
   return (
     <main className="mx-auto h-full max-w-3xl overflow-y-auto p-4">
       <header className="mb-4">
-        <h1 className="text-xl font-semibold">Triage Inbox</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-xl font-semibold">Triage Inbox</h1>
+          {/* finding (c): canonical badge so agent-browser can assert unread
+              count on the standalone /inbox route (sidebar entry is not
+              mounted here). Updates on WS `inbox.unread` and snapshot frames
+              via the same `snapshot.unread_count` field that drives the
+              sidebar badge. */}
+          <span
+            data-testid="inbox-unread-count"
+            data-unread-count={unreadCount}
+            className={`inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full px-1.5 text-xs font-bold ${
+              unreadCount > 0
+                ? 'bg-rose-600 text-white'
+                : 'border border-border text-muted-foreground'
+            }`}
+            aria-label={`${unreadCount} unread inbox items`}
+          >
+            {unreadCount > 99 ? '99+' : unreadCount}
+          </span>
+        </div>
         <p className="text-xs text-muted-foreground">
           Conductor-flagged items needing your judgment.
         </p>
