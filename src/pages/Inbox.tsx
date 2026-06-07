@@ -20,6 +20,7 @@ import InboxRow from '@/components/inbox/InboxRow';
 import InboxTabs, { type InboxTab } from '@/components/inbox/InboxTabs';
 import { authenticatedFetch } from '@/utils/api';
 import { mergeInboxSnapshot } from '@/utils/inbox-merge-snapshot';
+import { loadSeenIds, recordSeenIds } from '@/utils/inbox-toast-seen';
 import { getOrCreateInboxConnection } from '@/utils/inbox-ws';
 import { createLogger } from '@/utils/logger';
 
@@ -61,6 +62,10 @@ const Inbox: React.FC = () => {
   // REST first paint (vc-17)
   useEffect(() => {
     let cancelled = false;
+    // finding (e) fix: hydrate from sessionStorage BEFORE the REST/WS race
+    // so reload/route-change cannot regress the toast diff (parallel to
+    // InboxSidebarEntry; see src/utils/inbox-toast-seen.ts).
+    prevIdsRef.current = loadSeenIds();
     void (async (): Promise<void> => {
       try {
         const res = await authenticatedFetch('/api/inbox/active');
@@ -73,7 +78,12 @@ const Inbox: React.FC = () => {
         if (cancelled) return;
         if (isInboxSnapshot(data)) {
           setSnapshot((prev) => mergeInboxSnapshot(prev, data));
-          prevIdsRef.current = new Set(data.items.map((i) => i.id));
+          // Union with the persisted seen-ids so REST-only items also get
+          // recorded as "the user has seen this listing".
+          const nextIds = new Set<number>(prevIdsRef.current);
+          for (const i of data.items) nextIds.add(i.id);
+          prevIdsRef.current = nextIds;
+          recordSeenIds(nextIds);
         }
         setLoaded(true);
       } catch (err) {
@@ -116,7 +126,12 @@ const Inbox: React.FC = () => {
         // Dispatch toast comparison only when snapshot actually advanced.
         if (merged === incoming) {
           dispatchInboxSnapshotForToast(prevIdsRef.current, incoming.items, onInboxPage());
-          prevIdsRef.current = new Set(incoming.items.map((i) => i.id));
+          // finding (e): union into the persisted seen-ids so subsequent
+          // mounts / reconnects don't re-toast already-shown items.
+          const nextIds = new Set<number>(prevIdsRef.current);
+          for (const i of incoming.items) nextIds.add(i.id);
+          prevIdsRef.current = nextIds;
+          recordSeenIds(nextIds);
         }
         return merged;
       });

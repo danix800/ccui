@@ -12,6 +12,7 @@ import { dispatchInboxSnapshotForToast } from '@/components/inbox/inbox-toast-qu
 import InboxPopover from '@/components/inbox/InboxPopover';
 import { authenticatedFetch } from '@/utils/api';
 import { mergeInboxSnapshot } from '@/utils/inbox-merge-snapshot';
+import { loadSeenIds, recordSeenIds } from '@/utils/inbox-toast-seen';
 import { getOrCreateInboxConnection } from '@/utils/inbox-ws';
 
 import type { InboxItem, InboxSnapshot } from '@/types/inbox';
@@ -28,6 +29,13 @@ const InboxSidebarEntry: React.FC = () => {
   const prevIdsRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
+    // finding (e) fix: hydrate prevIdsRef from sessionStorage so the toast
+    // diff is resilient to WS reconnects, route changes, and full page
+    // reloads. Without hydration, every mount re-fires toasts for every
+    // currently-unread high-severity item (noisy reload), and the vc-28
+    // race where the just-emitted item appears in the initial snapshot
+    // can suppress the very toast it should produce.
+    prevIdsRef.current = loadSeenIds();
     const handle = getOrCreateInboxConnection((frame) => {
       if (frame.type === 'inbox.unread') {
         setSnapshot((prev) =>
@@ -39,7 +47,10 @@ const InboxSidebarEntry: React.FC = () => {
         const merged = mergeInboxSnapshot(prev, frame.snapshot);
         const onInboxPage = window.location.pathname === '/inbox';
         dispatchInboxSnapshotForToast(prevIdsRef.current, merged.items, onInboxPage);
-        prevIdsRef.current = new Set(merged.items.map((i) => i.id));
+        const nextIds = new Set<number>(prevIdsRef.current);
+        for (const i of merged.items) nextIds.add(i.id);
+        prevIdsRef.current = nextIds;
+        recordSeenIds(nextIds);
         return merged;
       });
     });
