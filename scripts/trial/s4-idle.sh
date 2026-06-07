@@ -24,8 +24,8 @@ sessionTasksDb.upsertFrame({session_id:'$SID',project_path:'$PROJ',frame_id:'tri
 TID=$(SID=$SID node -e "const c=require('crypto');process.stdout.write(c.createHash('sha1').update(process.env.SID+'|0|trial idle').digest('hex').slice(0,24))")
 BODY=$(SID=$SID PROJ=$PROJ TID=$TID node -e "process.stdout.write(JSON.stringify({source:'tasks',event_type:'todo_in_progress',session_id:process.env.SID,project_path:process.env.PROJ,source_pk:process.env.TID,payload:{task_id:process.env.TID,content:'trial idle',from_status:null,to_status:'in_progress'}}))")
 curl -sf -X POST "$BASE/api/_debug/events:emit" -H 'Content-Type: application/json' -d "$BODY" >/dev/null
-echo "session=$SID seeded; waiting 70s for idle detector…"
-sleep 70
+echo "session=$SID seeded; waiting 130s (idle threshold 60s + TICK_INTERVAL 60s + 10s margin)…"
+sleep 130
 ROW=$(sqlite3 "$DB" "SELECT id FROM master_messages WHERE type='stuck_signal:idle' AND from_session_id='$SID' AND created_at >= datetime($RUN_START/1000,'unixepoch') LIMIT 1;")
 [ -n "$ROW" ] || { echo "stuck_signal:idle NOT emitted for $SID" >&2; exit 1; }
 printf 'STUCK_ID=%s SID=%s\n' "$ROW" "$SID"

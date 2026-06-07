@@ -16,8 +16,8 @@ PROJ=$(pwd)
 # arms the timeout state machine).
 BODY=$(SID=$SID PROJ=$PROJ node -e "process.stdout.write(JSON.stringify({source:'session',event_type:'session_created',session_id:process.env.SID,project_path:process.env.PROJ,source_pk:process.env.SID,payload:{started_at:new Date().toISOString()}}))")
 curl -sf -X POST "$BASE/api/_debug/events:emit" -H 'Content-Type: application/json' -d "$BODY" >/dev/null
-echo "session=$SID started; waiting 70s for timeout detector…"
-sleep 70
+echo "session=$SID started; waiting 130s (timeout 60s + TICK_INTERVAL 60s + 10s margin)…"
+sleep 130
 ROW=$(sqlite3 "$DB" "SELECT id FROM master_messages WHERE type='stuck_signal:timed_out' AND from_session_id='$SID' AND created_at >= datetime($RUN_START/1000,'unixepoch') LIMIT 1;")
 [ -n "$ROW" ] || { echo "stuck_signal:timed_out NOT emitted for $SID" >&2; exit 1; }
 printf 'STUCK_ID=%s SID=%s\n' "$ROW" "$SID"
