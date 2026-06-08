@@ -5,6 +5,7 @@
 // snapshot (per spec §6.3).
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import InboxRow from '@/components/inbox/InboxRow';
 import { authenticatedFetch } from '@/utils/api';
@@ -33,6 +34,7 @@ function isPage(value: unknown): value is PageResponse {
 }
 
 const InboxHistoryList: React.FC<Props> = ({ onGotoSession }) => {
+  const { t } = useTranslation('conductor');
   const [items, setItems] = useState<InboxItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [done, setDone] = useState(false);
@@ -93,11 +95,13 @@ const InboxHistoryList: React.FC<Props> = ({ onGotoSession }) => {
           disabled={loading}
           className="self-center rounded-md border border-border px-3 py-1.5 text-sm hover:bg-accent disabled:opacity-50"
         >
-          {loading ? 'Loading…' : 'Load more'}
+          {loading ? t('inbox.history.loading') : t('inbox.history.loadMore')}
         </button>
       )}
       {done && items.length === 0 && (
-        <div className="py-6 text-center text-sm text-muted-foreground">No history yet.</div>
+        <div className="py-6 text-center text-sm text-muted-foreground">
+          {t('inbox.history.empty')}
+        </div>
       )}
     </div>
   );

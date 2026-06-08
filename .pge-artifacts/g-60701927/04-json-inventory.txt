@@ -1,0 +1,9 @@
+=== conductor.json line + key counts ===
+      78 src/i18n/locales/en/conductor.json
+      78 src/i18n/locales/zh-CN/conductor.json
+     156 total
+
+=== en key paths ===
+en keys: 46
+zh keys: 46
+match: true

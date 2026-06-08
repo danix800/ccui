@@ -1,0 +1,17 @@
+=== useTranslation imports (must have one per conductor frontend file) ===
+  OK   src/components/hub/HubBoard.tsx
+  OK   src/components/hub/ViewSegment.tsx
+  OK   src/components/hub/HotCard.tsx
+  OK   src/components/hub/WarmRow.tsx
+  OK   src/components/hub/CoolRow.tsx
+  OK   src/components/FloatingHub.tsx
+  OK   src/pages/Inbox.tsx
+  OK   src/components/inbox/InboxTabs.tsx
+  OK   src/components/inbox/InboxEmpty.tsx
+  OK   src/components/inbox/InboxHeaderEntry.tsx
+  OK   src/components/inbox/InboxPopover.tsx
+  OK   src/components/inbox/InboxRow.tsx
+  OK   src/components/inbox/InboxRowExpanded.tsx
+  OK   src/components/inbox/InboxHistoryList.tsx
+
+=== Search for residual English literals in JSX (informational) ===

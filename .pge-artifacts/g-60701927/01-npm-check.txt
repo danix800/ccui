@@ -1,0 +1,19 @@
+
+> @siteboon/claude-code-ui@1.16.3 check
+> npm run typecheck && npm run lint && npm run format:check
+
+
+> @siteboon/claude-code-ui@1.16.3 typecheck
+> tsc --noEmit -p tsconfig.json
+
+
+> @siteboon/claude-code-ui@1.16.3 lint
+> eslint src server --max-warnings 0
+
+
+> @siteboon/claude-code-ui@1.16.3 format:check
+> prettier --check "src/**/*.{ts,tsx}" "server/**/*.ts"
+
+Checking formatting...
+All matched files use Prettier code style!
+EXIT=0
