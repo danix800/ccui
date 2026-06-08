@@ -3,6 +3,7 @@
 // S6 spec §6.1 — the inner content shown when an InboxRow expands.
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { InboxItem } from '@/types/inbox';
 
@@ -14,6 +15,7 @@ interface Props {
 }
 
 const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSession }) => {
+  const { t } = useTranslation('conductor');
   const isTerminal = item.status === 'handled' || item.status === 'dismissed';
   return (
     <div
@@ -25,7 +27,9 @@ const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSe
 
       {item.next_steps.length > 0 && (
         <div className="mt-3">
-          <div className="text-xs font-semibold uppercase text-muted-foreground">Next steps</div>
+          <div className="text-xs font-semibold uppercase text-muted-foreground">
+            {t('inbox.row.nextSteps')}
+          </div>
           <ul className="mt-1 list-disc pl-5 text-sm">
             {item.next_steps.map((s, i) => (
               <li key={i}>
@@ -40,10 +44,10 @@ const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSe
       )}
 
       <div className="mt-3 text-xs text-muted-foreground">
-        Source: sig_{item.source_signal_id} (batch of {item.batch_size})
+        {t('inbox.row.source', { sigId: item.source_signal_id, batchSize: item.batch_size })}
         {!item.target_session_exists && (
           <span className="ml-2 rounded bg-rose-500/15 px-2 py-0.5 text-rose-600">
-            Session removed
+            {t('inbox.row.sessionRemoved')}
           </span>
         )}
       </div>
@@ -56,7 +60,7 @@ const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSe
             data-testid={`inbox-row-action-handle-${item.id}`}
             className="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500"
           >
-            Mark handled
+            {t('inbox.row.actions.handle')}
           </button>
           <button
             type="button"
@@ -64,7 +68,7 @@ const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSe
             data-testid={`inbox-row-action-dismiss-${item.id}`}
             className="rounded-md bg-muted px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent"
           >
-            Dismiss
+            {t('inbox.row.actions.dismiss')}
           </button>
           <button
             type="button"
@@ -72,7 +76,7 @@ const InboxRowExpanded: React.FC<Props> = ({ item, onHandle, onDismiss, onGotoSe
             onClick={() => onGotoSession(item.target_session_id)}
             className="ml-auto rounded-md border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-accent disabled:opacity-50"
           >
-            Go to session →
+            {t('inbox.row.actions.goto')}
           </button>
         </div>
       )}

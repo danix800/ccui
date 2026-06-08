@@ -3,6 +3,7 @@
 // S6 spec §6.1 — accordion row. Click toggles expansion.
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import InboxRowExpanded from '@/components/inbox/InboxRowExpanded';
 
@@ -30,6 +31,7 @@ const InboxRow: React.FC<Props> = ({
   onGotoSession,
   defaultExpanded = false,
 }) => {
+  const { t } = useTranslation('conductor');
   const [expanded, setExpanded] = useState(defaultExpanded);
   return (
     <div className="rounded-md border border-border" id={`item-${item.id}`}>
@@ -55,7 +57,7 @@ const InboxRow: React.FC<Props> = ({
         <span className="grow truncate text-sm font-medium text-foreground">{item.summary}</span>
         {item.is_unread && (
           <span className="shrink-0 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-700">
-            new
+            {t('inbox.row.isNew')}
           </span>
         )}
         <span className="shrink-0 text-xs text-muted-foreground">{item.recommended_action}</span>
