@@ -6,6 +6,7 @@
 // density called for in the spec — most vertical space, no hover-to-reveal.
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { formatAgo } from '@/components/hub/relativeTime';
 import { createLogger } from '@/utils/logger';
@@ -27,6 +28,7 @@ const ORIGIN_PILL_CLASS: Record<HubTaskCard['task_origin'], string> = {
 };
 
 const HotCard: React.FC<HotCardProps> = ({ card, rankedAt, onPin, onSnooze, onMarkSeen }) => {
+  const { t } = useTranslation('conductor');
   const agoLabel = formatAgo(rankedAt);
   const handlePin = (): void => {
     log.debug('hot.pin', { task_ref: card.task_ref });
@@ -87,7 +89,9 @@ const HotCard: React.FC<HotCardProps> = ({ card, rankedAt, onPin, onSnooze, onMa
         data-testid="hub-hot-rationale"
         className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground"
       >
-        {card.rationale ?? <span className="italic text-muted-foreground">No rationale</span>}
+        {card.rationale ?? (
+          <span className="italic text-muted-foreground">{t('hub.noRationale')}</span>
+        )}
       </p>
 
       <footer className="mt-3 flex flex-wrap gap-2">
@@ -96,21 +100,21 @@ const HotCard: React.FC<HotCardProps> = ({ card, rankedAt, onPin, onSnooze, onMa
           onClick={handlePin}
           className="rounded border border-rose-300 bg-white px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-700 dark:bg-transparent dark:text-rose-300 dark:hover:bg-rose-900/30"
         >
-          Pin
+          {t('hub.actions.pin')}
         </button>
         <button
           type="button"
           onClick={handleSnooze}
           className="rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-300 dark:hover:bg-zinc-800"
         >
-          Snooze
+          {t('hub.actions.snooze')}
         </button>
         <button
           type="button"
           onClick={handleMarkSeen}
           className="rounded border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-300 dark:hover:bg-zinc-800"
         >
-          Mark seen
+          {t('hub.actions.markSeen')}
         </button>
       </footer>
     </article>
