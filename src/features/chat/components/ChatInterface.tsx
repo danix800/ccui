@@ -2267,7 +2267,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                           title="Toggle Conductor Hub"
                         >
                           <span className="text-xs font-medium whitespace-nowrap min-w-[3.5rem]">
-                            {t('fab.hub', 'Hub')}
+                            {t('common:fab.hub', 'Hub')}
                           </span>
                           <svg
                             className="w-4 h-4 flex-shrink-0"
