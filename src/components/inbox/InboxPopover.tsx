@@ -4,6 +4,7 @@
 // never expands an accordion.
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 
 import type { InboxItem } from '@/types/inbox';
@@ -20,6 +21,7 @@ function targetRouteFor(item: InboxItem): string {
 }
 
 const InboxPopover: React.FC<Props> = ({ items, onClose }) => {
+  const { t } = useTranslation('conductor');
   const navigate = useNavigate();
   const visible = items.slice(0, 5);
 
@@ -27,7 +29,7 @@ const InboxPopover: React.FC<Props> = ({ items, onClose }) => {
     <div className="absolute z-40 mt-2 w-80 rounded-md border border-border bg-background p-2 shadow-lg">
       {visible.length === 0 ? (
         <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-          No active triages.
+          {t('inbox.popover.empty')}
         </div>
       ) : (
         <ul className="flex flex-col">
@@ -56,7 +58,7 @@ const InboxPopover: React.FC<Props> = ({ items, onClose }) => {
           onClick={onClose}
           className="text-sm font-medium text-foreground hover:underline"
         >
-          View all
+          {t('inbox.popover.viewAll')}
         </Link>
       </div>
     </div>

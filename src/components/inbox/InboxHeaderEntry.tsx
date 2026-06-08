@@ -7,6 +7,7 @@
 
 import { Inbox as InboxIcon } from 'lucide-react';
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import InboxPopover from '@/components/inbox/InboxPopover';
 import { useInboxSnapshot } from '@/hooks/useInboxSnapshot';
@@ -22,6 +23,7 @@ function displayBadge(n: number): string {
 }
 
 const InboxHeaderEntry: React.FC = () => {
+  const { t } = useTranslation('conductor');
   const { items, unreadCount } = useInboxSnapshot();
   const [open, setOpen] = useState(false);
 
@@ -46,8 +48,8 @@ const InboxHeaderEntry: React.FC = () => {
         type="button"
         data-testid="inbox-header-button"
         onClick={handleClick}
-        aria-label="Open inbox"
-        title="Inbox"
+        aria-label={t('inbox.header.aria')}
+        title={t('inbox.header.title')}
         className="relative p-2 rounded-md text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
       >
         <InboxIcon className="w-4 h-4" />
