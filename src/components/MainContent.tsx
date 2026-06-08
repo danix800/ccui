@@ -15,6 +15,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 
 import ContentPanels from '@/components/ContentPanels';
 import EmptyProjectScreen from '@/components/EmptyProjectScreen';
+import InboxHeaderEntry from '@/components/inbox/InboxHeaderEntry';
 import LoadingScreen from '@/components/LoadingScreen';
 import ModalsAndOverlays from '@/components/ModalsAndOverlays';
 import TabNavigation from '@/components/TabNavigation';
@@ -198,7 +199,7 @@ const MainContent: React.FC<MainContentProps> = ({
             isMobile={isMobile}
             onMenuClick={onMenuClick}
             bookmarkState={bookmarkState}
-            inboxSlot={null}
+            inboxSlot={<InboxHeaderEntry />}
           />
         </div>
       )}
