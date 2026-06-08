@@ -1,8 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 
-import HubSidebarEntry from '@/components/hub/HubSidebarEntry';
-import InboxSidebarEntry from '@/components/inbox/InboxSidebarEntry';
 import ActionButtons from '@/components/sidebar/ActionButtons';
 import ProjectsList from '@/components/sidebar/ProjectsList';
 import SearchFilter from '@/components/sidebar/SearchFilter';
@@ -299,12 +297,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           isRefreshing={sidebarState.isRefreshing}
           setIsRefreshing={sidebarState.setIsRefreshing}
         />
-
-        {/* Conductor Hub entry — gated on conductor_hub.enabled config (S5b vc-14) */}
-        <HubSidebarEntry />
-
-        {/* S6 Triage Inbox entry — unread badge + popover */}
-        <InboxSidebarEntry />
 
         {/* Search Filter - Only show when there are projects */}
         {(projects?.length || 0) > 0 && !isLoading && (

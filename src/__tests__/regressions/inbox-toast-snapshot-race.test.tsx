@@ -25,7 +25,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { __test_inspectQueue, __test_resetToasts } from '@/components/inbox/inbox-toast-queue';
-import InboxSidebarEntry from '@/components/inbox/InboxSidebarEntry';
+import InboxHeaderEntry from '@/components/inbox/InboxHeaderEntry';
 import {
   __test_clearSeenIds,
   loadSeenIds,
@@ -121,7 +121,7 @@ describe('regression: inbox toast seen-id hydration (finding e)', () => {
 
     render(
       <MemoryRouter>
-        <InboxSidebarEntry />
+        <InboxHeaderEntry />
       </MemoryRouter>
     );
 
@@ -141,7 +141,7 @@ describe('regression: inbox toast seen-id hydration (finding e)', () => {
 
     render(
       <MemoryRouter>
-        <InboxSidebarEntry />
+        <InboxHeaderEntry />
       </MemoryRouter>
     );
 
@@ -159,7 +159,7 @@ describe('regression: inbox toast seen-id hydration (finding e)', () => {
     // Fresh tab — no prior seen IDs.
     render(
       <MemoryRouter>
-        <InboxSidebarEntry />
+        <InboxHeaderEntry />
       </MemoryRouter>
     );
     capturedListener?.(makeSnapshotFrame([makeItem(70, 'high')]));
@@ -175,7 +175,7 @@ describe('regression: inbox toast seen-id hydration (finding e)', () => {
     capturedListener = null;
     render(
       <MemoryRouter>
-        <InboxSidebarEntry />
+        <InboxHeaderEntry />
       </MemoryRouter>
     );
     const second = capturedListener as ((frame: InboxWsFrame) => void) | null;
