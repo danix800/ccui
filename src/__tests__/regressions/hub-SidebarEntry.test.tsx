@@ -27,7 +27,7 @@ beforeEach(() => {
   resetHubSidebarConfigCache();
 });
 
-function respondWithConfigs(items: Array<{ key: string; intValue: number }>): void {
+function respondWithConfigs(items: Array<{ key: string; value: number }>): void {
   fetchMock.mockResolvedValue({
     ok: true,
     json: async () => ({ configs: items }),
@@ -36,14 +36,14 @@ function respondWithConfigs(items: Array<{ key: string; intValue: number }>): vo
 
 describe('regression: HubSidebarEntry gating (vc-14)', () => {
   it('does NOT render the entry when conductor_hub.enabled = 0', async () => {
-    respondWithConfigs([{ key: 'conductor_hub.enabled', intValue: 0 }]);
+    respondWithConfigs([{ key: 'conductor_hub.enabled', value: 0 }]);
     render(<HubSidebarEntry />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(screen.queryByTestId('hub-link')).toBeNull();
   });
 
   it('renders the entry when conductor_hub.enabled = 1', async () => {
-    respondWithConfigs([{ key: 'conductor_hub.enabled', intValue: 1 }]);
+    respondWithConfigs([{ key: 'conductor_hub.enabled', value: 1 }]);
     render(<HubSidebarEntry />);
     await waitFor(() => {
       expect(screen.getByTestId('hub-link')).toBeInTheDocument();
@@ -65,7 +65,7 @@ describe('regression: HubSidebarEntry gating (vc-14)', () => {
   });
 
   it('HK-3: caches the config fetch — second mount does NOT re-hit the API', async () => {
-    respondWithConfigs([{ key: 'conductor_hub.enabled', intValue: 1 }]);
+    respondWithConfigs([{ key: 'conductor_hub.enabled', value: 1 }]);
     const first = render(<HubSidebarEntry />);
     await waitFor(() => expect(first.getByTestId('hub-link')).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledTimes(1);

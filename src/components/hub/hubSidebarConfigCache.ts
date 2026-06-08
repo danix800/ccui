@@ -13,7 +13,7 @@ const log = createLogger('Hub.SidebarConfigCache');
 
 interface ConfigItem {
   key: string;
-  intValue?: number;
+  value?: number;
   stringValue?: string;
 }
 
@@ -44,7 +44,7 @@ export function fetchConductorHubEnabled(): Promise<boolean> {
         return false;
       }
       const entry = data.configs.find((c) => c.key === 'conductor_hub.enabled');
-      return (entry?.intValue ?? 0) === 1;
+      return (entry?.value ?? 0) === 1;
     } catch (err) {
       log.warn('hub.sidebar: config fetch threw', { err });
       return false;
