@@ -7,6 +7,7 @@
 // drop into the row only when triaging.
 
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { createLogger } from '@/utils/logger';
 
@@ -25,6 +26,7 @@ const ORIGIN_BADGE_CLASS: Record<HubTaskCard['task_origin'], string> = {
 };
 
 const WarmRow: React.FC<WarmRowProps> = ({ card, onPin, onSnooze, onMarkSeen }) => {
+  const { t } = useTranslation('conductor');
   const [expanded, setExpanded] = useState(false);
 
   const toggle = (): void => {
@@ -33,7 +35,9 @@ const WarmRow: React.FC<WarmRowProps> = ({ card, onPin, onSnooze, onMarkSeen }) 
   };
 
   const rationaleText = card.rationale ?? '';
-  const placeholder = <span className="italic text-muted-foreground">No rationale</span>;
+  const placeholder = (
+    <span className="italic text-muted-foreground">{t('hub.noRationale')}</span>
+  );
 
   return (
     <div
@@ -69,7 +73,7 @@ const WarmRow: React.FC<WarmRowProps> = ({ card, onPin, onSnooze, onMarkSeen }) 
         <button
           type="button"
           onClick={toggle}
-          aria-label={expanded ? 'Collapse row' : 'Expand row'}
+          aria-label={expanded ? t('hub.aria.collapseRow') : t('hub.aria.expandRow')}
           className="ml-auto rounded px-1.5 py-0.5 text-xs text-muted-foreground hover:bg-amber-100 dark:hover:bg-amber-900/30"
         >
           {expanded ? '▾' : '▸'}
@@ -96,21 +100,21 @@ const WarmRow: React.FC<WarmRowProps> = ({ card, onPin, onSnooze, onMarkSeen }) 
               onClick={() => onPin(card.task_ref)}
               className="rounded border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-700 hover:bg-amber-50 dark:border-amber-700 dark:bg-transparent dark:text-amber-300 dark:hover:bg-amber-900/30"
             >
-              Pin
+              {t('hub.actions.pin')}
             </button>
             <button
               type="button"
               onClick={() => onSnooze(card.task_ref)}
               className="rounded border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-              Snooze
+              {t('hub.actions.snooze')}
             </button>
             <button
               type="button"
               onClick={() => onMarkSeen(card.task_ref)}
               className="rounded border border-zinc-300 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-transparent dark:text-zinc-300 dark:hover:bg-zinc-800"
             >
-              Mark seen
+              {t('hub.actions.markSeen')}
             </button>
           </div>
         </div>

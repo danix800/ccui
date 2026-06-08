@@ -7,6 +7,7 @@
 // and are not expandable.
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { createLogger } from '@/utils/logger';
 
@@ -26,6 +27,7 @@ const ORIGIN_DOT_CLASS: Record<TaskOrigin, string> = {
 };
 
 const CoolRow: React.FC<CoolRowProps> = ({ card, onMarkSeen }) => {
+  const { t } = useTranslation('conductor');
   const handleMarkSeen = (): void => {
     log.debug('cool.markSeen', { task_ref: card.task_ref });
     onMarkSeen(card.task_ref);
@@ -43,7 +45,7 @@ const CoolRow: React.FC<CoolRowProps> = ({ card, onMarkSeen }) => {
         #{card.rank_in_bucket}
       </span>
       <span
-        aria-label={`origin ${card.task_origin}`}
+        aria-label={t('hub.aria.origin', { name: card.task_origin })}
         className={`h-2 w-2 rounded-full ${ORIGIN_DOT_CLASS[card.task_origin]}`}
       />
       <span
@@ -58,7 +60,7 @@ const CoolRow: React.FC<CoolRowProps> = ({ card, onMarkSeen }) => {
         onClick={handleMarkSeen}
         className="ml-auto rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800"
       >
-        Mark seen
+        {t('hub.actions.markSeen')}
       </button>
     </div>
   );
