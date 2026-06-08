@@ -12,6 +12,7 @@
 // renders <HubBoard /> for the /hub route.
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import CoolRow from '@/components/hub/CoolRow';
 import HotCard from '@/components/hub/HotCard';
@@ -50,6 +51,7 @@ function mergeSnapshot(prev: HubSnapshot | null, incoming: HubSnapshot): HubSnap
 }
 
 const HubBoard: React.FC = () => {
+  const { t } = useTranslation('conductor');
   const [snapshot, setSnapshot] = useState<HubSnapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState<HubView>('today');
@@ -152,10 +154,8 @@ const HubBoard: React.FC = () => {
     <main className="mx-auto h-full max-w-3xl overflow-y-auto p-4">
       <header className="mb-4 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Conductor Hub</h1>
-          <p className="text-xs text-muted-foreground">
-            Ranked tasks across all sessions, projects, and schedules.
-          </p>
+          <h1 className="text-xl font-semibold">{t('hub.title')}</h1>
+          <p className="text-xs text-muted-foreground">{t('hub.subtitle')}</p>
         </div>
         <ViewSegment value={view} onChange={setView} />
       </header>
@@ -165,7 +165,7 @@ const HubBoard: React.FC = () => {
           data-testid="hub-empty"
           className="rounded border border-dashed border-zinc-300 p-8 text-center text-sm text-muted-foreground dark:border-zinc-700"
         >
-          No ranked tasks yet. The hub agent will run after the next ranking trigger.
+          {t('hub.empty')}
         </div>
       ) : null}
 
@@ -173,7 +173,7 @@ const HubBoard: React.FC = () => {
         <div className="space-y-6">
           <section data-testid="hub-section-hot">
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-              Hot ({snapshot.buckets.hot.length})
+              {t('hub.buckets.hot')} ({snapshot.buckets.hot.length})
             </h2>
             <div className="space-y-2">
               {snapshot.buckets.hot.map((card) => (
@@ -187,14 +187,14 @@ const HubBoard: React.FC = () => {
                 />
               ))}
               {snapshot.buckets.hot.length === 0 ? (
-                <p className="text-xs text-muted-foreground">(empty)</p>
+                <p className="text-xs text-muted-foreground">{t('hub.bucketEmpty')}</p>
               ) : null}
             </div>
           </section>
 
           <section data-testid="hub-section-warm">
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              Warm ({snapshot.buckets.warm.length})
+              {t('hub.buckets.warm')} ({snapshot.buckets.warm.length})
             </h2>
             <div className="space-y-1.5">
               {snapshot.buckets.warm.map((card) => (
@@ -207,21 +207,21 @@ const HubBoard: React.FC = () => {
                 />
               ))}
               {snapshot.buckets.warm.length === 0 ? (
-                <p className="text-xs text-muted-foreground">(empty)</p>
+                <p className="text-xs text-muted-foreground">{t('hub.bucketEmpty')}</p>
               ) : null}
             </div>
           </section>
 
           <section data-testid="hub-section-cool">
             <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Cool ({snapshot.buckets.cool.length})
+              {t('hub.buckets.cool')} ({snapshot.buckets.cool.length})
             </h2>
             <div className="space-y-1">
               {snapshot.buckets.cool.map((card) => (
                 <CoolRow key={card.task_ref} card={card} onMarkSeen={onMarkSeen} />
               ))}
               {snapshot.buckets.cool.length === 0 ? (
-                <p className="text-xs text-muted-foreground">(empty)</p>
+                <p className="text-xs text-muted-foreground">{t('hub.bucketEmpty')}</p>
               ) : null}
             </div>
           </section>

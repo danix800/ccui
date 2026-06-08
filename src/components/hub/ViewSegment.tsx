@@ -5,6 +5,7 @@
 // reflects active state, click on the active segment is a no-op.
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { createLogger } from '@/utils/logger';
 
@@ -14,18 +15,24 @@ export type HubView = 'today' | 'week' | 'all';
 
 export const HUB_VIEWS: readonly HubView[] = ['today', 'week', 'all'] as const;
 
-const LABEL: Record<HubView, string> = {
-  today: 'Today',
-  week: 'Week',
-  all: 'All',
-};
-
 export interface ViewSegmentProps {
   value: HubView;
   onChange: (next: HubView) => void;
 }
 
 const ViewSegment: React.FC<ViewSegmentProps> = ({ value, onChange }) => {
+  const { t } = useTranslation('conductor');
+  const labelFor = (view: HubView): string => {
+    switch (view) {
+      case 'today':
+        return t('hub.view.today');
+      case 'week':
+        return t('hub.view.week');
+      case 'all':
+        return t('hub.view.all');
+    }
+  };
+
   const click = (next: HubView): void => {
     if (next === value) return; // no-op when already active
     log.debug('view.change', { from: value, to: next });
@@ -35,7 +42,7 @@ const ViewSegment: React.FC<ViewSegmentProps> = ({ value, onChange }) => {
   return (
     <div
       role="group"
-      aria-label="View window"
+      aria-label={t('hub.view.groupLabel')}
       className="inline-flex rounded-md border border-zinc-300 bg-white p-0.5 text-xs dark:border-zinc-700 dark:bg-zinc-900"
     >
       {HUB_VIEWS.map((view) => {
@@ -52,7 +59,7 @@ const ViewSegment: React.FC<ViewSegmentProps> = ({ value, onChange }) => {
                 : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'
             }`}
           >
-            {LABEL[view]}
+            {labelFor(view)}
           </button>
         );
       })}
