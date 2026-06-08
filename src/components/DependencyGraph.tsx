@@ -13,7 +13,7 @@ import {
   type NodeProps,
   ReactFlowProvider,
 } from '@xyflow/react';
-import dagre from 'dagre';
+import ELK, { type ElkNode, type LayoutOptions } from 'elkjs/lib/elk.bundled.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useTheme } from '@/contexts/useTheme';
@@ -65,56 +65,92 @@ interface FeatureNodeData {
 
 function FeatureNode({ data }: NodeProps<Node<FeatureNodeData>>) {
   const colors = statusColors[data.status] ?? statusColors.pending;
+  // Render all 4 handles (hidden) so edges can connect from any side regardless
+  // of ELK layout direction (DOWN vs RIGHT). ReactFlow picks the right one via
+  // each node's sourcePosition/targetPosition.
   return (
     <div
       className={`rounded-md border-2 px-3 py-1.5 text-xs font-medium shadow-sm ${colors.bg} ${colors.border} ${colors.text}`}
       style={{ minWidth: 160, maxWidth: 220 }}
     >
       <Handle type="target" position={Position.Top} style={{ visibility: 'hidden' }} />
+      <Handle type="target" position={Position.Left} style={{ visibility: 'hidden' }} />
       <div className="truncate">{data.label}</div>
       <Handle type="source" position={Position.Bottom} style={{ visibility: 'hidden' }} />
+      <Handle type="source" position={Position.Right} style={{ visibility: 'hidden' }} />
     </div>
   );
 }
 
 const nodeTypes = { feature: FeatureNode };
 
-// --- Layout with dagre ---
+// --- Layout with ELK ---
 
 const NODE_WIDTH = 220;
 const NODE_HEIGHT = 44;
+const LAYOUT_DIRECTION: 'DOWN' | 'RIGHT' = 'DOWN';
 
-function layoutGraph(nodes: Node[], edges: Edge[]): { nodes: Node[]; edges: Edge[] } {
-  const g = new dagre.graphlib.Graph();
-  g.setDefaultEdgeLabel(() => ({}));
-  g.setGraph({ rankdir: 'TB', ranksep: 50, nodesep: 50 });
+const elk = new ELK();
 
-  for (const node of nodes) {
-    g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
+const elkLayoutOptions: LayoutOptions = {
+  'elk.algorithm': 'layered',
+  'elk.direction': LAYOUT_DIRECTION,
+  // BRANDES_KOEPF gives compact, well-aligned node placement
+  'elk.layered.nodePlacement.strategy': 'BRANDES_KOEPF',
+  // LAYER_SWEEP (the default) is the strongest crossing-minimization heuristic
+  'elk.layered.crossingMinimization.strategy': 'LAYER_SWEEP',
+  'elk.spacing.nodeNode': '40',
+  'elk.layered.spacing.nodeNodeBetweenLayers': '80',
+  'elk.layered.spacing.edgeNodeBetweenLayers': '20',
+};
+
+// For DOWN, edges flow top→bottom: source handle is Bottom, target is Top.
+// For RIGHT, edges flow left→right: source handle is Right, target is Left.
+const sourcePos = LAYOUT_DIRECTION === 'DOWN' ? Position.Bottom : Position.Right;
+const targetPos = LAYOUT_DIRECTION === 'DOWN' ? Position.Top : Position.Left;
+
+async function layoutGraph(
+  nodes: Node[],
+  edges: Edge[]
+): Promise<{ nodes: Node[]; edges: Edge[] }> {
+  if (nodes.length === 0) {
+    return { nodes, edges };
   }
-  for (const edge of edges) {
-    g.setEdge(edge.source, edge.target);
+
+  const elkGraph: ElkNode = {
+    id: 'root',
+    layoutOptions: elkLayoutOptions,
+    children: nodes.map((n) => ({
+      id: n.id,
+      width: NODE_WIDTH,
+      height: NODE_HEIGHT,
+    })),
+    edges: edges.map((e) => ({
+      id: e.id,
+      sources: [e.source],
+      targets: [e.target],
+    })),
+  };
+
+  const layouted = await elk.layout(elkGraph);
+  const positionMap = new Map<string, { x: number; y: number }>();
+  for (const child of layouted.children ?? []) {
+    positionMap.set(child.id, { x: child.x ?? 0, y: child.y ?? 0 });
   }
 
-  dagre.layout(g);
-
-  const layoutedNodes = nodes.map((node) => {
-    const pos = g.node(node.id);
-    return {
-      ...node,
-      position: {
-        x: pos.x - NODE_WIDTH / 2,
-        y: pos.y - NODE_HEIGHT / 2,
-      },
-    };
-  });
+  const layoutedNodes = nodes.map((node) => ({
+    ...node,
+    position: positionMap.get(node.id) ?? { x: 0, y: 0 },
+    sourcePosition: sourcePos,
+    targetPosition: targetPos,
+  }));
 
   return { nodes: layoutedNodes, edges };
 }
 
-// --- Build graph data ---
+// --- Build raw graph data (no positions yet) ---
 
-function buildGraphData(
+function buildRawGraphData(
   items: FeatureItem[],
   dependencies: HarnessDependency[]
 ): { nodes: Node[]; edges: Edge[] } {
@@ -126,7 +162,7 @@ function buildGraphData(
   const nodes: Node[] = itemsToShow.map((item) => ({
     id: item.id,
     type: 'feature',
-    position: { x: 0, y: 0 }, // dagre will set this
+    position: { x: 0, y: 0 }, // ELK will set this after async layout
     data: {
       label: item.name,
       status: item.status,
@@ -161,7 +197,7 @@ function buildGraphData(
       },
     }));
 
-  return layoutGraph(nodes, edges);
+  return { nodes, edges };
 }
 
 // --- Inner component (needs ReactFlowProvider) ---
@@ -181,19 +217,40 @@ function DependencyGraphInner({
 }: DependencyGraphInnerProps) {
   const { fitView } = useReactFlow();
   const { isDarkMode } = useTheme();
-  const graphData = useMemo(() => buildGraphData(items, dependencies), [items, dependencies]);
+  const rawGraph = useMemo(() => buildRawGraphData(items, dependencies), [items, dependencies]);
 
-  const [nodes, setNodes, onNodesChange] = useNodesState(graphData.nodes);
-  const [edges, setEdges, onEdgesChange] = useEdgesState(graphData.edges);
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [isLayouting, setIsLayouting] = useState(false);
 
-  // Update when data changes
+  // Run async ELK layout whenever the raw graph changes
   useEffect(() => {
-    setNodes(graphData.nodes);
-    setEdges(graphData.edges);
-    // Fit view after layout
-    setTimeout(() => fitView({ padding: 0.2 }), 50);
-  }, [graphData, setNodes, setEdges, fitView]);
+    let cancelled = false;
+    setIsLayouting(true);
+
+    layoutGraph(rawGraph.nodes, rawGraph.edges)
+      .then((laidOut) => {
+        if (cancelled) return;
+        setNodes(laidOut.nodes);
+        setEdges(laidOut.edges);
+        setIsLayouting(false);
+        // Fit view after layout settles
+        setTimeout(() => fitView({ padding: 0.2 }), 50);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        log.error('ELK layout failed', { error: err });
+        // Fallback: render with zero positions so the user still sees something
+        setNodes(rawGraph.nodes);
+        setEdges(rawGraph.edges);
+        setIsLayouting(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rawGraph, setNodes, setEdges, fitView]);
 
   // Highlight upstream/downstream on click
   const onNodeClick = useCallback(
@@ -227,7 +284,7 @@ function DependencyGraphInner({
 
       // Walk upstream (find all ancestors)
       const walkUp = (id: string) => {
-        for (const e of graphData.edges) {
+        for (const e of rawGraph.edges) {
           if (e.target === id && !connectedIds.has(e.source)) {
             connectedIds.add(e.source);
             connectedEdgeIds.add(e.id);
@@ -238,7 +295,7 @@ function DependencyGraphInner({
 
       // Walk downstream (find all dependents)
       const walkDown = (id: string) => {
-        for (const e of graphData.edges) {
+        for (const e of rawGraph.edges) {
           if (e.source === id && !connectedIds.has(e.target)) {
             connectedIds.add(e.target);
             connectedEdgeIds.add(e.id);
@@ -251,7 +308,7 @@ function DependencyGraphInner({
       walkDown(node.id);
 
       // Also include edges directly connected to node
-      for (const e of graphData.edges) {
+      for (const e of rawGraph.edges) {
         if (connectedIds.has(e.source) && connectedIds.has(e.target)) {
           connectedEdgeIds.add(e.id);
         }
@@ -276,7 +333,7 @@ function DependencyGraphInner({
         }))
       );
     },
-    [selectedNodeId, graphData.edges, setNodes, setEdges]
+    [selectedNodeId, rawGraph.edges, setNodes, setEdges]
   );
 
   if (dependencies.length === 0) {
@@ -284,6 +341,16 @@ function DependencyGraphInner({
       <div className="flex h-full flex-col items-center justify-center text-sm text-muted-foreground">
         <p>{emptyMessage}</p>
         <p className="mt-1 text-xs opacity-70">{emptyHint}</p>
+      </div>
+    );
+  }
+
+  // While ELK is computing the initial layout, show a placeholder rather
+  // than flashing nodes piled on top of each other at (0,0).
+  if (isLayouting && nodes.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+        <p>Computing graph layout…</p>
       </div>
     );
   }
