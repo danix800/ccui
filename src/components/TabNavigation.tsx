@@ -34,6 +34,7 @@ interface TabNavigationProps {
     onNavigate: (messageId: string, messageIndex?: number) => void;
     onRemove: (messageId: string) => void;
   } | null;
+  inboxSlot?: React.ReactNode;
   isMobile?: boolean;
   onMenuClick?: () => void;
   selectedProject?: SelectedProject;
@@ -51,6 +52,7 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
   shouldShowTasksTab,
   isMobile,
   onMenuClick,
+  inboxSlot,
 }) => {
   const { t } = useTranslation();
   const [showBookmarks, setShowBookmarks] = useState(false);
@@ -185,6 +187,13 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Inbox slot — visible on all viewport widths */}
+      {inboxSlot && (
+        <div className="flex-shrink-0 mr-2" data-testid="inbox-slot">
+          {inboxSlot}
+        </div>
+      )}
 
       {/* Modern Tab Navigation - Right Side */}
       <div className="flex-shrink-0 hidden sm:block">

@@ -198,6 +198,7 @@ const MainContent: React.FC<MainContentProps> = ({
             isMobile={isMobile}
             onMenuClick={onMenuClick}
             bookmarkState={bookmarkState}
+            inboxSlot={null}
           />
         </div>
       )}
