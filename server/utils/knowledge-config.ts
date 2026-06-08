@@ -252,7 +252,7 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
   {
     key: 'conductor.enabled',
     envVar: 'CONDUCTOR_ENABLED',
-    defaultValue: 0,
+    defaultValue: 1,
     minBound: 0,
     maxBound: 1,
     step: 1,
@@ -341,7 +341,7 @@ export const CONFIG_ITEMS: ConfigItemDef[] = [
   {
     key: 'conductor_hub.enabled',
     envVar: 'CONDUCTOR_HUB_ENABLED',
-    defaultValue: 0,
+    defaultValue: 1,
     minBound: 0,
     maxBound: 1,
     step: 1,

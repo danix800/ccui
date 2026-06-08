@@ -9,9 +9,12 @@
 //   - no router-bridge injector is bound
 //   - no in-flight SDK call is created
 //   - no DB writes (rankings table stays empty)
-// The default flag value is OFF (knowledge-config DB seed), so these
-// assertions hold without flipping the flag in this test.
+// As of the conductor i18n + default-on plan F1, the default flag value
+// is ON; this suite explicitly forces conductor_hub.enabled = 0 in the
+// T5.2 describe-block so the disabled-state assertions still hold.
 
+import { db } from '@server/database/db';
+import { knowledgeDb } from '@server/database/knowledge';
 import { bus } from '@server/services/event-bus/bus';
 import {
   __test_reset,
@@ -19,7 +22,7 @@ import {
   startHubAgent,
   stopHubAgent,
 } from '@server/services/hub-agent';
-import { inflightCount } from '@server/services/hub-agent/agent';
+import { inflightCount, abortAllInflight, inflightSettled } from '@server/services/hub-agent/agent';
 import { injectVirtualUserSignal } from '@server/services/hub-agent/router-bridge';
 
 beforeEach(() => __test_reset());
@@ -32,7 +35,7 @@ describe('regression: hub-agent lifecycle', () => {
   });
 
   it('stop is idempotent + drains inflight to zero (no pending calls)', async () => {
-    startHubAgent(); // flag is OFF by default → no-op
+    startHubAgent(); // default is ON (since F1); still safe to start/stop
     await stopHubAgent();
     expect(inflightCount()).toBe(0);
   });
@@ -45,6 +48,24 @@ describe('regression: hub-agent lifecycle', () => {
   });
 
   describe('T5.2: flag-off hard no-op', () => {
+    beforeEach(async () => {
+      // F1 flipped the default to ON; earlier tests in this suite (which
+      // run with the default-ON flag) may leave abort-pending inflight
+      // SDK calls that have not yet hit their finally-cleanup. Drain
+      // those before each disabled-state assertion so inflightCount() is
+      // a clean 0 baseline.
+      abortAllInflight();
+      await inflightSettled();
+      // Same reason: cold-start runs in other suites (or earlier tests in
+      // this suite, now default-ON) populate the rankings table. Clear it
+      // so the "does NOT write a snapshot" assertion observes a clean DB.
+      db.prepare('DELETE FROM conductor_hub_rankings').run();
+      knowledgeDb.setConfig('conductor_hub.enabled', 0, 'human');
+    });
+    afterEach(() => {
+      knowledgeDb.deleteConfigKeys(['conductor_hub.enabled']);
+    });
+
     it('startHubAgent with flag=OFF does NOT register an event_bus listener', () => {
       const before = bus.listenerCount('event');
       startHubAgent();

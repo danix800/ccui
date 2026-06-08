@@ -30,7 +30,7 @@ describe('regression: conductor_hub config keys', () => {
 
   it('getHubAgentConfig returns defaults from spec §6 + §8.2', () => {
     const cfg = getHubAgentConfig();
-    expect(cfg.enabled).toBe(false);
+    expect(cfg.enabled).toBe(true);
     expect(cfg.merge_window_seconds).toBe(4);
     expect(cfg.min_gap_seconds).toBe(5);
     expect(cfg.history_lookback_n).toBe(5);

@@ -46,7 +46,7 @@ describe('regression: conductor config keys', () => {
 
   it('getConductorConfig returns defaults from spec §4', () => {
     const cfg = getConductorConfig();
-    expect(cfg.enabled).toBe(false);
+    expect(cfg.enabled).toBe(true);
     expect(cfg.debounce_seconds).toBe(10);
     expect(cfg.dedup_window_seconds).toBe(300);
     expect(cfg.model_high).toBe('claude-opus-4-7');
