@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 import CoolRow from '@/components/hub/CoolRow';
 import WarmRow from '@/components/hub/WarmRow';
+
 import type { HubTaskCard } from '@/types/hub';
 
 const card: HubTaskCard = {

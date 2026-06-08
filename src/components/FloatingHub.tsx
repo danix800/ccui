@@ -7,6 +7,7 @@
 
 import { ExternalLink, Flame, Maximize2, Minimize2, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import HubBoard from '@/components/hub/HubBoard';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
@@ -29,6 +30,7 @@ interface FloatingHubProps {
 }
 
 const FloatingHub: React.FC<FloatingHubProps> = ({ onClose, visible = true }) => {
+  const { t } = useTranslation('conductor');
   const [isMinimized, setIsMinimized] = useState(
     () => localStorage.getItem('floatingHubMinimized') === 'true'
   );
@@ -138,21 +140,21 @@ const FloatingHub: React.FC<FloatingHubProps> = ({ onClose, visible = true }) =>
             <button
               onClick={onClose}
               className="w-3 h-3 bg-red-500 hover:bg-red-600 rounded-full transition-colors flex items-center justify-center group"
-              title="Close"
+              title={t('floatingHub.close')}
             >
               <X size={8} className="text-red-900 opacity-0 group-hover:opacity-100" />
             </button>
             <button
               onClick={toggleMinimize}
               className="w-3 h-3 bg-yellow-500 hover:bg-yellow-600 rounded-full transition-colors flex items-center justify-center group"
-              title={isMinimized ? 'Restore' : 'Minimize'}
+              title={isMinimized ? t('floatingHub.restore') : t('floatingHub.minimize')}
             >
               <Minimize2 size={8} className="text-yellow-900 opacity-0 group-hover:opacity-100" />
             </button>
             <button
               onClick={toggleMaximize}
               className="w-3 h-3 bg-green-500 hover:bg-green-600 rounded-full transition-colors flex items-center justify-center group"
-              title={isMaximized ? 'Restore' : 'Maximize'}
+              title={isMaximized ? t('floatingHub.restore') : t('floatingHub.maximize')}
             >
               <Maximize2 size={8} className="text-green-900 opacity-0 group-hover:opacity-100" />
             </button>
@@ -160,7 +162,7 @@ const FloatingHub: React.FC<FloatingHubProps> = ({ onClose, visible = true }) =>
           <div className="flex items-center space-x-2">
             <Flame size={14} className="text-rose-500" />
             <span className="text-sm font-medium text-gray-700 dark:text-gray-200">
-              Conductor Hub
+              {t('floatingHub.title')}
             </span>
           </div>
         </div>
@@ -172,7 +174,7 @@ const FloatingHub: React.FC<FloatingHubProps> = ({ onClose, visible = true }) =>
             target="_blank"
             rel="noreferrer"
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-            title="Open Hub in a new tab"
+            title={t('floatingHub.openInNewTab')}
           >
             <ExternalLink size={14} />
           </a>
@@ -180,7 +182,7 @@ const FloatingHub: React.FC<FloatingHubProps> = ({ onClose, visible = true }) =>
             data-testid="floating-hub-minimize"
             onClick={toggleMinimize}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-            title={isMinimized ? 'Restore' : 'Minimize'}
+            title={isMinimized ? t('floatingHub.restore') : t('floatingHub.minimize')}
           >
             <Minimize2 size={14} />
           </button>
@@ -188,7 +190,7 @@ const FloatingHub: React.FC<FloatingHubProps> = ({ onClose, visible = true }) =>
             data-testid="floating-hub-maximize"
             onClick={toggleMaximize}
             className="p-1.5 hover:bg-gray-200 dark:hover:bg-gray-700 rounded text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-white transition-colors"
-            title={isMaximized ? 'Restore' : 'Maximize'}
+            title={isMaximized ? t('floatingHub.restore') : t('floatingHub.maximize')}
           >
             <Maximize2 size={14} />
           </button>
@@ -196,7 +198,7 @@ const FloatingHub: React.FC<FloatingHubProps> = ({ onClose, visible = true }) =>
             data-testid="floating-hub-close"
             onClick={onClose}
             className="p-1.5 hover:bg-red-600 rounded text-gray-500 dark:text-gray-400 hover:text-white transition-colors"
-            title="Close"
+            title={t('floatingHub.close')}
           >
             <X size={14} />
           </button>

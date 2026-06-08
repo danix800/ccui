@@ -35,9 +35,7 @@ const WarmRow: React.FC<WarmRowProps> = ({ card, onPin, onSnooze, onMarkSeen }) 
   };
 
   const rationaleText = card.rationale ?? '';
-  const placeholder = (
-    <span className="italic text-muted-foreground">{t('hub.noRationale')}</span>
-  );
+  const placeholder = <span className="italic text-muted-foreground">{t('hub.noRationale')}</span>;
 
   return (
     <div
