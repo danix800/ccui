@@ -11,6 +11,7 @@
 //     navigates to /session/:id (vc-04, vc-17)
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { dispatchInboxSnapshotForToast } from '@/components/inbox/inbox-toast-queue';
@@ -52,6 +53,7 @@ function isUnreadFrame(v: unknown): v is Extract<InboxWsFrame, { type: 'inbox.un
 }
 
 const Inbox: React.FC = () => {
+  const { t } = useTranslation('conductor');
   const [snapshot, setSnapshot] = useState<InboxSnapshot | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<InboxTab>('active');
@@ -185,7 +187,7 @@ const Inbox: React.FC = () => {
     <main className="mx-auto h-full max-w-3xl overflow-y-auto p-4">
       <header className="mb-4">
         <div className="flex items-center gap-2">
-          <h1 className="text-xl font-semibold">Triage Inbox</h1>
+          <h1 className="text-xl font-semibold">{t('inbox.title')}</h1>
           {/* finding (c): canonical badge so agent-browser can assert unread
               count on the standalone /inbox route (sidebar entry is not
               mounted here). Updates on WS `inbox.unread` and snapshot frames
@@ -199,14 +201,12 @@ const Inbox: React.FC = () => {
                 ? 'bg-rose-600 text-white'
                 : 'border border-border text-muted-foreground'
             }`}
-            aria-label={`${unreadCount} unread inbox items`}
+            aria-label={t('inbox.unreadAria', { count: unreadCount })}
           >
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Conductor-flagged items needing your judgment.
-        </p>
+        <p className="text-xs text-muted-foreground">{t('inbox.subtitle')}</p>
       </header>
       <InboxTabs value={tab} onChange={setTab} activeCount={activeItems.length} />
 

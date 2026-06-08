@@ -3,6 +3,7 @@
 // S6 spec §2 + §15 #5 — Active | History tab switcher.
 
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 
 export type InboxTab = 'active' | 'history';
 
@@ -13,6 +14,7 @@ interface Props {
 }
 
 const InboxTabs: React.FC<Props> = ({ value, onChange, activeCount }) => {
+  const { t } = useTranslation('conductor');
   return (
     <div className="flex gap-1 border-b border-border" role="tablist">
       <button
@@ -27,7 +29,8 @@ const InboxTabs: React.FC<Props> = ({ value, onChange, activeCount }) => {
             : 'border-transparent text-muted-foreground'
         }`}
       >
-        Active{activeCount > 0 ? ` (${activeCount})` : ''}
+        {t('inbox.tabs.active')}
+        {activeCount > 0 ? ` (${activeCount})` : ''}
       </button>
       <button
         type="button"
@@ -41,7 +44,7 @@ const InboxTabs: React.FC<Props> = ({ value, onChange, activeCount }) => {
             : 'border-transparent text-muted-foreground'
         }`}
       >
-        History
+        {t('inbox.tabs.history')}
       </button>
     </div>
   );
