@@ -38,7 +38,7 @@ function isInboxSnapshot(v: unknown): v is InboxSnapshot {
 
 // Override-2: real `InboxWsFrame` is a discriminated wrapper. Plan's
 // isInboxSnapshot would silently drop every frame because the snapshot
-// payload is nested under `.snapshot`. Mirror InboxSidebarEntry.tsx:30-49.
+// payload is nested under `.snapshot`. Mirror InboxHeaderEntry/useInboxSnapshot.
 function isSnapshotFrame(v: unknown): v is Extract<InboxWsFrame, { type: 'inbox.snapshot' }> {
   if (!v || typeof v !== 'object') return false;
   const r = v as Record<string, unknown>;
@@ -64,7 +64,7 @@ const Inbox: React.FC = () => {
     let cancelled = false;
     // finding (e) fix: hydrate from sessionStorage BEFORE the REST/WS race
     // so reload/route-change cannot regress the toast diff (parallel to
-    // InboxSidebarEntry; see src/utils/inbox-toast-seen.ts).
+    // InboxHeaderEntry; see src/utils/inbox-toast-seen.ts).
     prevIdsRef.current = loadSeenIds();
     void (async (): Promise<void> => {
       try {

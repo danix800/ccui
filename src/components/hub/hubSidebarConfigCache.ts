@@ -1,10 +1,10 @@
 // src/components/hub/hubSidebarConfigCache.ts
 //
-// HK-3: module-level cache for the `conductor_hub.enabled` flag. The
-// HubSidebarEntry mounts on every Sidebar render, so caching the
-// fetch promise prevents redundant /api/settings/knowledge round-trips
-// on app navigation. Lives in a separate file (not in HubSidebarEntry.tsx)
-// so the React fast-refresh boundary stays clean.
+// HK-3: module-level cache for the `conductor_hub.enabled` flag.
+// useHubEnabled is consumed on every render that gates Hub UI (FAB
+// button, etc.), so caching the fetch promise prevents redundant
+// /api/settings/knowledge round-trips on app navigation. Lives in a
+// separate file so the React fast-refresh boundary stays clean.
 
 import { authenticatedFetch } from '@/utils/api';
 import { createLogger } from '@/utils/logger';

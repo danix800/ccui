@@ -1,8 +1,9 @@
 // src/components/inbox/InboxHeaderEntry.tsx
 //
-// Header-bar inbox icon + unread badge + popover (replaces InboxSidebarEntry).
-// Snapshot logic lives in useInboxSnapshot (shared singleton WS); this file
-// is pure UI + popover toggle + mark-seen POST on open.
+// Header-bar inbox icon + unread badge + popover (replaces the former
+// sidebar entry). Snapshot logic lives in useInboxSnapshot (shared
+// singleton WS); this file is pure UI + popover toggle + mark-seen POST
+// on open.
 
 import { Inbox as InboxIcon } from 'lucide-react';
 import React, { useState } from 'react';

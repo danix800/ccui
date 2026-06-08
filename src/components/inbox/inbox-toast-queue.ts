@@ -66,7 +66,7 @@ export function showInboxToast(item: InboxItem): void {
   notify();
 }
 
-/** Snapshot diff helper — invoked by Inbox.tsx and InboxSidebarEntry.tsx
+/** Snapshot diff helper — invoked by Inbox.tsx and useInboxSnapshot
  *  on every WS frame. New items with severity_effective ∈ {high, critical}
  *  fire a toast, unless the user is currently on /inbox. */
 export function dispatchInboxSnapshotForToast(

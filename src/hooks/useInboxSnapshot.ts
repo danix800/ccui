@@ -5,8 +5,8 @@
 // inbox.unread fast-path, sessionStorage seen-id hydration, and the
 // toast-queue dispatch.
 //
-// Lifted verbatim from src/components/inbox/InboxSidebarEntry.tsx so
-// the snapshot race fix (finding (e), vc-28) survives the relocation.
+// Lifted from the former sidebar inbox component so the snapshot race
+// fix (finding (e), vc-28) survives the relocation to InboxHeaderEntry.
 
 import { useEffect, useRef, useState } from 'react';
 
