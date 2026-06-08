@@ -19,12 +19,14 @@ import enAuth from '@/i18n/locales/en/auth.json';
 import enChat from '@/i18n/locales/en/chat.json';
 import enCodeEditor from '@/i18n/locales/en/codeEditor.json';
 import enCommon from '@/i18n/locales/en/common.json';
+import enConductor from '@/i18n/locales/en/conductor.json';
 import enSettings from '@/i18n/locales/en/settings.json';
 import enSidebar from '@/i18n/locales/en/sidebar.json';
 import zhAuth from '@/i18n/locales/zh-CN/auth.json';
 import zhChat from '@/i18n/locales/zh-CN/chat.json';
 import zhCodeEditor from '@/i18n/locales/zh-CN/codeEditor.json';
 import zhCommon from '@/i18n/locales/zh-CN/common.json';
+import zhConductor from '@/i18n/locales/zh-CN/conductor.json';
 import zhSettings from '@/i18n/locales/zh-CN/settings.json';
 import zhSidebar from '@/i18n/locales/zh-CN/sidebar.json';
 import { createLogger } from '@/utils/logger';
@@ -61,6 +63,7 @@ i18n
         sidebar: enSidebar,
         chat: enChat,
         codeEditor: enCodeEditor,
+        conductor: enConductor,
       },
       'zh-CN': {
         common: zhCommon,
@@ -69,6 +72,7 @@ i18n
         sidebar: zhSidebar,
         chat: zhChat,
         codeEditor: zhCodeEditor,
+        conductor: zhConductor,
       },
     },
 
@@ -82,7 +86,7 @@ i18n
     debug: import.meta.env.DEV,
 
     // Namespaces - load only what's needed
-    ns: ['common', 'settings', 'auth', 'sidebar', 'chat', 'codeEditor'],
+    ns: ['common', 'settings', 'auth', 'sidebar', 'chat', 'codeEditor', 'conductor'],
     defaultNS: 'common',
 
     // Key separator for nested keys (default: '.')

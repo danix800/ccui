@@ -88,6 +88,9 @@
     "copyPath": "复制路径",
     "openInEditor": "在编辑器中打开"
   },
+  "fab": {
+    "hub": "Hub"
+  },
   "mainContent": {
     "loading": "正在加载 Claude Code UI",
     "settingUpWorkspace": "正在设置您的工作空间...",

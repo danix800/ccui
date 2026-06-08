@@ -1,0 +1,78 @@
+{
+  "fab": {
+    "hub": "Hub"
+  },
+  "floatingHub": {
+    "title": "Conductor Hub",
+    "openInNewTab": "Open Hub in a new tab",
+    "close": "Close",
+    "minimize": "Minimize",
+    "restore": "Restore",
+    "maximize": "Maximize"
+  },
+  "hub": {
+    "title": "Conductor Hub",
+    "subtitle": "Ranked tasks across all sessions, projects, and schedules.",
+    "empty": "No ranked tasks yet. The hub agent will run after the next ranking trigger.",
+    "bucketEmpty": "(empty)",
+    "noRationale": "No rationale",
+    "buckets": {
+      "hot": "Hot",
+      "warm": "Warm",
+      "cool": "Cool"
+    },
+    "view": {
+      "groupLabel": "View window",
+      "today": "Today",
+      "week": "Week",
+      "all": "All"
+    },
+    "actions": {
+      "pin": "Pin",
+      "snooze": "Snooze",
+      "markSeen": "Mark seen"
+    },
+    "aria": {
+      "collapseRow": "Collapse row",
+      "expandRow": "Expand row",
+      "origin": "origin {{name}}"
+    }
+  },
+  "inbox": {
+    "title": "Triage Inbox",
+    "subtitle": "Conductor-flagged items needing your judgment.",
+    "unreadAria": "{{count}} unread inbox items",
+    "tabs": {
+      "active": "Active",
+      "history": "History"
+    },
+    "empty": {
+      "title": "✓ No active triages — conductor is watching",
+      "subtitle": "New triages will appear here."
+    },
+    "popover": {
+      "empty": "No active triages.",
+      "viewAll": "View all"
+    },
+    "header": {
+      "aria": "Open inbox",
+      "title": "Inbox"
+    },
+    "history": {
+      "loading": "Loading…",
+      "loadMore": "Load more",
+      "empty": "No history yet."
+    },
+    "row": {
+      "isNew": "new",
+      "nextSteps": "Next steps",
+      "source": "Source: sig_{{sigId}} (batch of {{batchSize}})",
+      "sessionRemoved": "Session removed",
+      "actions": {
+        "handle": "Mark handled",
+        "dismiss": "Dismiss",
+        "goto": "Go to session →"
+      }
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "fab": {
+    "hub": "Hub"
+  },
+  "floatingHub": {
+    "title": "Conductor Hub",
+    "openInNewTab": "在新标签页中打开 Hub",
+    "close": "关闭",
+    "minimize": "最小化",
+    "restore": "还原",
+    "maximize": "最大化"
+  },
+  "hub": {
+    "title": "Conductor Hub",
+    "subtitle": "跨会话、项目与定时任务的排序看板。",
+    "empty": "暂无已排序任务。下一次排序触发后 Hub agent 会运行。",
+    "bucketEmpty": "（空）",
+    "noRationale": "无理由说明",
+    "buckets": {
+      "hot": "Hot",
+      "warm": "Warm",
+      "cool": "Cool"
+    },
+    "view": {
+      "groupLabel": "时间窗口",
+      "today": "今天",
+      "week": "本周",
+      "all": "全部"
+    },
+    "actions": {
+      "pin": "置顶",
+      "snooze": "暂缓",
+      "markSeen": "标记已读"
+    },
+    "aria": {
+      "collapseRow": "收起行",
+      "expandRow": "展开行",
+      "origin": "来源 {{name}}"
+    }
+  },
+  "inbox": {
+    "title": "待处理收件箱",
+    "subtitle": "Conductor 标记需要你判断的项。",
+    "unreadAria": "{{count}} 条未读收件",
+    "tabs": {
+      "active": "进行中",
+      "history": "历史"
+    },
+    "empty": {
+      "title": "✓ 暂无待处理 — Conductor 正在监听",
+      "subtitle": "新的待处理项会在此出现。"
+    },
+    "popover": {
+      "empty": "暂无待处理。",
+      "viewAll": "查看全部"
+    },
+    "header": {
+      "aria": "打开收件箱",
+      "title": "收件箱"
+    },
+    "history": {
+      "loading": "加载中…",
+      "loadMore": "加载更多",
+      "empty": "暂无历史。"
+    },
+    "row": {
+      "isNew": "新",
+      "nextSteps": "下一步",
+      "source": "来源：sig_{{sigId}}（批次 {{batchSize}}）",
+      "sessionRemoved": "会话已删除",
+      "actions": {
+        "handle": "标记已处理",
+        "dismiss": "忽略",
+        "goto": "前往会话 →"
+      }
+    }
+  }
+}

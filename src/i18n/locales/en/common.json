@@ -88,6 +88,9 @@
     "copyPath": "Copy Path",
     "openInEditor": "Open in Editor"
   },
+  "fab": {
+    "hub": "Hub"
+  },
   "mainContent": {
     "loading": "Loading Claude Code UI",
     "settingUpWorkspace": "Setting up your workspace...",
