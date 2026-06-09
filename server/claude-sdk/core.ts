@@ -523,7 +523,9 @@ async function queryClaudeSDK(
           'Append a `<session_knowledge>` block at the END of every response.',
           'Format: `category|title|tags|content` (content is last, may contain `|`).',
           'Categories: fact / decision / gotcha / pattern / preference.',
+          "(NOTE: 'reference' is for the auto-memory system, NOT a valid session_knowledge category — never use it here.)",
           'Tags: comma-separated or empty. One entry per line. No newlines in content.',
+          "Do NOT join multiple entries with ',' on the same line — each entry must occupy its own line.",
           'Empty block if nothing new: `<session_knowledge>\\n</session_knowledge>`',
           '</session-knowledge-prompt>',
         ].join('\n')

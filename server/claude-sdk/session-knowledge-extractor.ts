@@ -73,6 +73,7 @@ function parseSessionKnowledgeBlock(block: string): ParsedEntry[] {
     if (!VALID_CATEGORIES.has(category)) {
       log.warn('Session knowledge: skipping line with invalid category', {
         category,
+        partsLen: parts.length,
         line: line.slice(0, 120),
       });
       continue;
