@@ -15,12 +15,28 @@ import { broadcastSnapshot } from '@server/index/ws-hub-handler';
 import { createLogger } from '@server/utils/logger';
 
 import type { AgentOutcome } from '@server/services/hub-agent/agent';
+import type { RankingRow } from '@server/services/hub-agent/types';
 
 const log = createLogger(import.meta.url);
 
 export function writeAndBroadcast(outcome: AgentOutcome): number | null {
   try {
-    const version = writeRankingsTx(outcome.rankingRows, outcome.audit);
+    // Dedup ranking rows by task_ref before writing: the rankings table has
+    // UNIQUE(version, task_ref), and an upstream bug (or model output that
+    // repeats the same task) would otherwise blow up the whole transaction.
+    // Last write wins — by the time we're here the agent has already made
+    // its final ordering decision, and the later row reflects it.
+    const dedup = new Map<string, RankingRow>();
+    for (const r of outcome.rankingRows) dedup.set(r.task_ref, r);
+    const finalRows = [...dedup.values()];
+    if (finalRows.length !== outcome.rankingRows.length) {
+      log.warn('hub.writer: duplicate task_ref in rankings input; deduped', {
+        original: outcome.rankingRows.length,
+        deduped: finalRows.length,
+      });
+    }
+
+    const version = writeRankingsTx(finalRows, outcome.audit);
     const payload = {
       ...outcome.snapshot,
       version,
