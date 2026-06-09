@@ -51,7 +51,6 @@ export interface HydratedSignal extends BatchedSignal {
 
 export interface FLSnapshot {
   feature_list_id: string;
-  status: string;
   total_items: number;
   pending: number;
   in_progress: number;

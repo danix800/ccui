@@ -59,7 +59,6 @@ interface RawEventRow {
 
 interface FLRow {
   id: string;
-  status: string;
 }
 
 interface FLStatRow {
@@ -118,7 +117,7 @@ function loadFLSnapshot(session_id: string): FLSnapshot | null {
   try {
     const fl = db
       .prepare(
-        `SELECT id, COALESCE(status, '') AS status
+        `SELECT id
            FROM feature_lists
           WHERE session_id = ?
             AND deleted_at IS NULL
@@ -144,7 +143,6 @@ function loadFLSnapshot(session_id: string): FLSnapshot | null {
 
     return {
       feature_list_id: fl.id,
-      status: fl.status,
       total_items: Number(stats?.total ?? 0),
       pending: Number(stats?.pending ?? 0),
       in_progress: Number(stats?.in_progress ?? 0),
