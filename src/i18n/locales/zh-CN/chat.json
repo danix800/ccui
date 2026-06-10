@@ -272,7 +272,16 @@
     "dependenciesEmpty": "暂无依赖关系",
     "dependenciesEmptyHint": "依赖关系由 Planner 在 PGE 编排时创建",
     "dependencyPending": "待解决",
-    "dependencyResolved": "已解决"
+    "dependencyResolved": "已解决",
+    "matrix": "矩阵图",
+    "matrixLegendPending": "pending 依赖",
+    "matrixLegendResolved": "resolved 依赖",
+    "matrixLegendDiagonal": "对角线（自身）",
+    "matrixLegendCycle": "⚠️ 循环依赖 {{count}} 条（上三角）",
+    "matrixHint": "行 = \"我\"，列 = \"我依赖谁\"，按拓扑序排列",
+    "matrixTooLarge": "矩阵视图不适合 {{count}} 节点（{{count}}×{{count}} = {{cells}} 格）",
+    "matrixTooLargeHint": "请切回图视图查看",
+    "matrixCycleTitle": "⚠️ 循环依赖于"
   },
   "scheduler": {
     "title": "调度任务",

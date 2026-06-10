@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 
 import { DependencyGraph } from '@/components/DependencyGraph';
+import { DependencyMatrix } from '@/components/DependencyMatrix';
 import {
   FeaturesTab,
   ReportsTab,
@@ -1140,6 +1141,10 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                         key: 'dependencies' as HarnessTab,
                         label: t('harness.dependencies', 'Dependencies'),
                       },
+                      {
+                        key: 'matrix' as HarnessTab,
+                        label: t('harness.matrix', 'Matrix'),
+                      },
                       { key: 'reports' as HarnessTab, label: t('harness.reports', 'Reports') },
                       {
                         key: 'timeline' as HarnessTab,
@@ -1195,6 +1200,19 @@ const SessionOutlinePanelInner: React.FC<SessionOutlinePanelProps> = ({
                       {harnessTab === 'dependencies' && (
                         <div className="h-full min-h-[300px]">
                           <DependencyGraph
+                            items={selectedFL?.items ?? []}
+                            dependencies={dependencies}
+                            emptyMessage={t('harness.dependenciesEmpty', 'No dependencies defined')}
+                            emptyHint={t(
+                              'harness.dependenciesEmptyHint',
+                              'Dependencies are created by the Planner during PGE orchestration'
+                            )}
+                          />
+                        </div>
+                      )}
+                      {harnessTab === 'matrix' && (
+                        <div className="h-full min-h-[300px]">
+                          <DependencyMatrix
                             items={selectedFL?.items ?? []}
                             dependencies={dependencies}
                             emptyMessage={t('harness.dependenciesEmpty', 'No dependencies defined')}

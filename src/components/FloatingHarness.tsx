@@ -16,6 +16,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DependencyGraph } from '@/components/DependencyGraph';
+import { DependencyMatrix } from '@/components/DependencyMatrix';
 import { statusBadgeVariant, statusLabel } from '@/components/FloatingHarness.utils';
 import { Badge } from '@/components/ui/badge';
 import { useDraggable, useResizable } from '@/hooks/useDraggable';
@@ -48,6 +49,7 @@ export type HarnessTab =
   | 'reports'
   | 'timeline'
   | 'dependencies'
+  | 'matrix'
   | 'sessions'
   | 'metrics';
 type ListFilter = 'all' | 'active' | 'completed';
@@ -1328,6 +1330,7 @@ function DetailPanel({
   const tabs: { key: HarnessTab; label: string }[] = [
     { key: 'features', label: t('harness.features', 'Features') },
     { key: 'dependencies', label: t('harness.dependencies', 'Dependencies') },
+    { key: 'matrix', label: t('harness.matrix', 'Matrix') },
     { key: 'reports', label: t('harness.reports', 'Reports') },
     { key: 'timeline', label: t('harness.timeline', 'Timeline') },
     { key: 'sessions', label: t('harness.sessions', 'Sessions') },
@@ -1407,6 +1410,19 @@ function DetailPanel({
             {activeTab === 'dependencies' && (
               <div className="h-full" style={{ minHeight: 300 }}>
                 <DependencyGraph
+                  items={featureList?.items ?? []}
+                  dependencies={dependencies}
+                  emptyMessage={t('harness.dependenciesEmpty', 'No dependencies defined')}
+                  emptyHint={t(
+                    'harness.dependenciesEmptyHint',
+                    'Dependencies are created by the Planner during PGE orchestration'
+                  )}
+                />
+              </div>
+            )}
+            {activeTab === 'matrix' && (
+              <div className="h-full" style={{ minHeight: 300 }}>
+                <DependencyMatrix
                   items={featureList?.items ?? []}
                   dependencies={dependencies}
                   emptyMessage={t('harness.dependenciesEmpty', 'No dependencies defined')}

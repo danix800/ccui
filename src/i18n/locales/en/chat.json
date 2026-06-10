@@ -272,7 +272,16 @@
     "dependenciesEmpty": "No dependencies defined",
     "dependenciesEmptyHint": "Dependencies are created by the Planner during PGE orchestration",
     "dependencyPending": "Pending",
-    "dependencyResolved": "Resolved"
+    "dependencyResolved": "Resolved",
+    "matrix": "Matrix",
+    "matrixLegendPending": "pending dep",
+    "matrixLegendResolved": "resolved dep",
+    "matrixLegendDiagonal": "diagonal (self)",
+    "matrixLegendCycle": "⚠️ {{count}} cycle(s) (upper triangle)",
+    "matrixHint": "row = \"me\", col = \"who I depend on\", topological order",
+    "matrixTooLarge": "Matrix view doesn't suit {{count}} nodes ({{count}}×{{count}} = {{cells}} cells)",
+    "matrixTooLargeHint": "Switch back to graph view",
+    "matrixCycleTitle": "⚠️ cycles depends on"
   },
   "scheduler": {
     "title": "Scheduled Jobs",
