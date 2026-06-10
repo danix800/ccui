@@ -182,7 +182,7 @@ function buildRawGraphData(
       id: dep.id,
       source: dep.dependsOnId,
       target: dep.sourceId,
-      type: 'smoothstep',
+      type: 'default',
       style: {
         stroke: dep.status === 'pending' ? '#f97316' : '#6b7280',
         strokeDasharray: dep.status === 'pending' ? '5 5' : undefined,
