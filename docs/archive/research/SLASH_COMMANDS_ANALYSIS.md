@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-03-18
+updated: 2026-03-18
+archived_from: SLASH_COMMANDS_ANALYSIS.md
+---
+
 # CCUI Slash Commands - Comprehensive Analysis Report
 
 ## Executive Summary

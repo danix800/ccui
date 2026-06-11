@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-07
+updated: 2026-02-07
+archived_from: REFACTORING-GUIDE.md
+---
+
 # Refactoring Project Guide
 
 ## Project Architecture
