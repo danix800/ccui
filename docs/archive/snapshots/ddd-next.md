@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-02-27
+updated: 2026-03-06
+archived_from: docs/ddd/next.md
+---
+
 # Message 模型清理 Next（单一类型宇宙专项）
 
 更新时间：2026-03-06

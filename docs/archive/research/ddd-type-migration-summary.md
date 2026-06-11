@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-13
+updated: 2026-02-13
+archived_from: docs/ddd/type-migration-summary.md
+---
+
 # Type Migration Summary
 
 ## Overview

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-13
+updated: 2026-04-01
+archived_from: docs/ddd/WS-CONTRACT.md
+---
+
 # Provider-Agnostic WebSocket Contract (Continuous Improvement)
 
 **Created**: 2026-02-12  

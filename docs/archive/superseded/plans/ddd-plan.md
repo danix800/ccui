@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-02-13
+updated: 2026-02-25
+archived_from: docs/ddd/PLAN.md
+---
+
 # DDD / Type System Consolidation Plan (Executable)
 
 **Created**: 2026-02-12  

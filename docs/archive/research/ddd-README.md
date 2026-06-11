@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-11
+updated: 2026-02-13
+archived_from: docs/ddd/README.md
+---
+
 # Domain-Driven Design (DDD) Recommendations
 
 ## Overview

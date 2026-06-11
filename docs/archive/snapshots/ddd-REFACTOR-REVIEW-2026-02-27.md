@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-02-27
+updated: 2026-02-27
+archived_from: docs/ddd/REFACTOR-REVIEW-2026-02-27.md
+---
+
 # CCUI DDD（Project/Session）重构复盘与分析报告（2026-02-27）
 
 > 范围：本报告聚焦 Claude Code UI 在 `feature/refactoring` 分支上围绕 **Project / Session / ProviderSession / Message** 的 DDD-lite 与类型系统整合工作，特别是 WebSocket 合约落地、类型源统一与 `no-explicit-any` 清理的全过程复盘。

@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-03-05
+updated: 2026-03-05
+archived_from: docs/ddd/next-archive-2026-03-05.md
+---
+
 # ARCHIVE（2026-03-05）
 
 说明：这是 `docs/ddd/next.md` 在 2026-03-05 清理前的历史快照，包含大量已完成/已迁移/可能已被后续收敛覆盖的明细记录。

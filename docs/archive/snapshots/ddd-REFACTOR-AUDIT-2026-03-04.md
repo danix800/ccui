@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-03-05
+updated: 2026-03-05
+archived_from: docs/ddd/REFACTOR-AUDIT-2026-03-04.md
+---
+
 # CCUI DDD 重构后续审计（Type Universe / Duplication / 万能类型）
 
 日期：2026-03-04  

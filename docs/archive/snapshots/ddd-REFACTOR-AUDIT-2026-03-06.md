@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-03-06
+updated: 2026-03-06
+archived_from: docs/ddd/REFACTOR-AUDIT-2026-03-06.md
+---
+
 # Message 模型治理审计（2026-03-06）
 
 日期：2026-03-06  

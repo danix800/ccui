@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-03-05
+updated: 2026-03-05
+archived_from: docs/ddd/REFACTOR-AUDIT-2026-02-27.md
+---
+
 # CCUI DDD-lite 重构效果审计（Type Universe / Duplication / “万能类型”）
 
 日期：2026-02-27  
