@@ -1,3 +1,11 @@
+---
+kind: convention
+status: accepted
+owner: dingfei
+created: 2026-04-23
+updated: 2026-04-23
+---
+
 # Testing Infrastructure Analysis
 
 > **Date:** 2026-04-23 | **Scope:** Claude Code UI 全项目

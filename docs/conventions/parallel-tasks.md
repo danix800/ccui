@@ -1,3 +1,11 @@
+---
+kind: convention
+status: accepted
+owner: dingfei
+created: 2026-02-10
+updated: 2026-02-10
+---
+
 # Parallel Task Breakdown for Code Quality Fixes
 
 ## Overview

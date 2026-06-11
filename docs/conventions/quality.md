@@ -1,3 +1,11 @@
+---
+kind: convention
+status: accepted
+owner: dingfei
+created: 2026-02-10
+updated: 2026-04-23
+---
+
 # TypeScript & Code Quality Improvement Plan
 
 ## Overview
