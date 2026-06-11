@@ -1,3 +1,11 @@
+---
+kind: convention
+status: accepted
+owner: dingfei
+created: 2026-04-16
+updated: 2026-05-01
+---
+
 # Superpowers 技能驱动的开发工作流
 
 本文档描述使用 Claude Code superpowers 系列技能进行功能开发的推荐工作流。

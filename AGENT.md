@@ -31,7 +31,7 @@ npm run worktree:remove <name>    # Remove a worktree
 
 **The only exception** is research/exploration tasks (reading files, running queries, no writes).
 
-See `docs/superpowers-dev-workflow.md` for the full workflow: brainstorming → design (conversational, no files) → worktree → writing-plans → executing-plans → merge.
+See `docs/conventions/dev-workflow.md` for the full workflow: brainstorming → design (conversational, no files) → worktree → writing-plans → executing-plans → merge.
 
 ### Steps
 
