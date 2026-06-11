@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-03-11
+updated: 2026-03-11
+archived_from: docs/deps-upgrade/analysis-2026-03-11.md
+---
+
 # 依赖升级分析报告
 
 **项目**: Claude Code UI (fork from siteboon/claudecodeui)

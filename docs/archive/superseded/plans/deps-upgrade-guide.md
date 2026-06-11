@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-03-11
+updated: 2026-03-11
+archived_from: docs/deps-upgrade/guide.md
+---
+
 # Node.js 依赖管理指南
 
 本文档为 Claude Code UI 项目的依赖管理提供标准化流程和最佳实践。
