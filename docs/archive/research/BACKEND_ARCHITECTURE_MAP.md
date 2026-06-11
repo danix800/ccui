@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-12
+updated: 2026-02-12
+archived_from: docs/BACKEND_ARCHITECTURE_MAP.md
+---
+
 # Backend Architecture Map
 
 This document outlines the architecture of the Claude Code UI backend server. It complements the frontend architecture described in `ARCHITECTURE_MAP.md`.

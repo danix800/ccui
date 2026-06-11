@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-03-31
+updated: 2026-03-31
+archived_from: docs/review-persistent-query.md
+---
+
 # Code Review: `feature/persistent-query-for-all`
 
 **Reviewer**: Claude Opus 4.6

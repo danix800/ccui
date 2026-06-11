@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-01
+updated: 2026-02-09
+archived_from: docs/BUGFIX-INVESTIGATION.md
+---
+
 # Bug Investigation Report: localStorage Quota & Token-Usage API 404
 
 ## Overview

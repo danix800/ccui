@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-08
+updated: 2026-04-30
+archived_from: docs/visual-regression-testing.md
+---
+
 # Visual Regression Testing - AI Master Orchestration Guide
 
 ## Overview

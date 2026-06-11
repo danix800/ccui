@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-13
+updated: 2026-04-13
+archived_from: docs/frontend-heap-analysis-20260413.md
+---
+
 # Frontend Heap Snapshot Analysis — 2026-04-13
 
 ## Background

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-28
+updated: 2026-04-30
+archived_from: docs/context-optimization-spec.md
+---
+
 # Context Optimization Technical Spec
 
 ## Problem Statement

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-22
+updated: 2026-04-30
+archived_from: docs/session-scoped-knowledge-design.md
+---
+
 # Session-Scoped Knowledge — Design Document
 
 > 解决长会话中 compaction 导致的上下文遗忘问题，并扩展为通用的跨会话知识共享机制。

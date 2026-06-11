@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-12
+updated: 2026-02-12
+archived_from: docs/ARCHITECTURE_MAP.md
+---
+
 # Application Architecture Map
 
 This document tracks the evolving understanding of the Claude Code UI architecture. It will be updated as we explore different modules.

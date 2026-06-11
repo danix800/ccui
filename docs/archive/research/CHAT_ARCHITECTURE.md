@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-12
+updated: 2026-02-12
+archived_from: docs/CHAT_ARCHITECTURE.md
+---
+
 # Chat Interface Architecture
 
 This document details the internal architecture of the `ChatInterface` component, which is the core of the Claude Code UI application.

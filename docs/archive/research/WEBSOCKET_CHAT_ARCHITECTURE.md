@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-12
+updated: 2026-02-12
+archived_from: docs/WEBSOCKET_CHAT_ARCHITECTURE.md
+---
+
 # WebSocket Chat Architecture
 
 This document details the WebSocket-based architecture for handling chat sessions (Claude, Cursor, Codex) in the backend.

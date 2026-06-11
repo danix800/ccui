@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-28
+updated: 2026-04-28
+archived_from: docs/context-metrics-adaptation.md
+---
+
 # Context Metrics Adaptation Plan
 
 How to evolve the existing metrics system to measure, compare, and validate context optimizations.

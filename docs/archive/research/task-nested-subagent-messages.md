@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-03-11
+updated: 2026-03-11
+archived_from: docs/task-nested-subagent-messages.md
+---
+
 # Task: Nested Subagent Message Display
 
 ## Objective

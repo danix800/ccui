@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-28
+updated: 2026-04-30
+archived_from: docs/context-optimization-roadmap.md
+---
+
 # Context Optimization — Implementation Roadmap
 
 Phased execution plan with measurement gates. Updated 2026-04-30 to reflect actual implementation status.

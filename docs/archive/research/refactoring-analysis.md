@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-07
+updated: 2026-02-07
+archived_from: docs/refactoring-analysis.md
+---
+
 # Claude Code UI - Refactoring Analysis & Roadmap
 
 This document provides a comprehensive analysis of the current codebase architecture and recommendations for future refactoring to achieve long-term maintainability and engineering best practices.

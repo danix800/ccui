@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-02
+updated: 2026-04-02
+archived_from: docs/virtualize-messages.md
+---
+
 # 消息列表虚拟化渲染设计文档
 
 ## 1. 现状分析

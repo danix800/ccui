@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-12
+updated: 2026-02-12
+archived_from: docs/CODEBASE_EXPLORATION_REPORT.md
+---
+
 # Codebase Exploration Report
 
 This report summarizes the findings from the codebase exploration session conducted on Feb 12, 2026. The exploration focused on understanding the core frontend architecture, data flow, and key components of the Claude Code UI application.

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-12
+updated: 2026-02-12
+archived_from: docs/DATA_FLOW_ARCHITECTURE.md
+---
+
 # Data Flow & Business Logic Architecture
 
 This document describes the complete data flow and business logic from the project/session management layer down to the integration with external AI tools (Claude Agent SDK, Cursor CLI, OpenAI Codex).

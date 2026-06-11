@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-29
+updated: 2026-04-30
+archived_from: docs/context-optimization-L3-audit.md
+---
+
 # L3 — MCP Action Response Audit & Optimization
 
 ## Audit Date: 2026-04-29
