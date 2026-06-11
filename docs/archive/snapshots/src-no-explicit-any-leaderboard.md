@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-26
+updated: 2026-02-26
+archived_from: src/no-explicit-any-leaderboard.md
+---
+
 # `@typescript-eslint/no-explicit-any` Leaderboard (src/)
 
 This file tracks the worst offenders for `@typescript-eslint/no-explicit-any` warnings in `src/`.
