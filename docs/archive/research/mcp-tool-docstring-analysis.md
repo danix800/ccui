@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-16
+updated: 2026-04-16
+archived_from: mcp-server/tool-docstring-analysis.md
+---
+
 # MCP Tool Docstring Token Analysis
 
 Token 计数方法：以字符数 ÷ 4 估算（英文 ~4 chars/token 的行业惯例）。
