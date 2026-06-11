@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-12
+updated: 2026-02-12
+archived_from: docs/issues/POTENTIAL_ISSUES.md
+---
+
 # Potential Issues Log
 
 This document tracks potential issues, code smells, or areas for improvement identified during the codebase exploration.

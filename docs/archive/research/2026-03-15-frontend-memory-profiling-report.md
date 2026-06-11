@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-03-16
+updated: 2026-03-16
+archived_from: docs/reports/2026-03-15-frontend-memory-profiling-report.md
+---
+
 # Frontend Memory Profiling Report
 
 **Date**: 2026-03-15

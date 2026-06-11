@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-12
+updated: 2026-03-06
+archived_from: docs/explorations/CLINE_OPENCODE_PROVIDER_INTEGRATION.md
+---
+
 # Cline CLI / OpenCode Provider 集成调研（DDD 后复核版）
 
 更新时间：2026-03-06  

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-05-31
+updated: 2026-05-31
+archived_from: docs/architecture/session-orchestrator.md
+---
+
 # Session Orchestrator
 
 The session orchestrator owns the business logic for creating Claude (or

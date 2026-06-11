@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-09
+updated: 2026-02-12
+archived_from: docs/explorations/TECHNICAL_INDEX.md
+---
+
 # Claude Code UI - Technical Index
 
 ## Quick Navigation

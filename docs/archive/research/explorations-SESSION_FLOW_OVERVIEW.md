@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-09
+updated: 2026-02-12
+archived_from: docs/explorations/SESSION_FLOW_OVERVIEW.md
+---
+
 # Claude Code UI - Session Management Technical Flow
 
 ## Architecture Overview

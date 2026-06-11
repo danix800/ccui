@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-09
+updated: 2026-02-12
+archived_from: docs/explorations/CODE_SNIPPETS_REFERENCE.md
+---
+
 # Claude Code UI - Code Snippets Reference
 
 Quick code examples for key operations in the session management system.

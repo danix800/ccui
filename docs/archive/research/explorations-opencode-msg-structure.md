@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-03-19
+updated: 2026-03-19
+archived_from: docs/explorations/opencode-msg-structure.md
+---
+
 # OpenCode 会话消息结构分析
 
 > 基于对 OpenCode SQLite 数据库（`~/.local/share/opencode/opencode.db`，约 1.3GB）和源码（`~/Sources/opencode/packages/opencode/src/`）的逆向分析。

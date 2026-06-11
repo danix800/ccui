@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-03-15
+updated: 2026-03-15
+archived_from: docs/reports/2026-03-15-memory-profiling-report.md
+---
+
 # Memory Profiling Report — 2026-03-15
 
 **Server**: Claude Code UI Dev Server (Node.js v24.3.0)

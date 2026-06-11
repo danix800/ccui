@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-03-19
+updated: 2026-03-19
+archived_from: docs/explorations/codex-msg-structure.md
+---
+
 # OpenAI Codex CLI 会话消息结构分析
 
 > 基于对实际 SQLite 数据库、JSONL 文件及辅助配置的逆向分析。

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-09
+updated: 2026-02-09
+archived_from: docs/explorations/EXPLORATION_SUMMARY.md
+---
+
 # Claude Code UI - Session Management Exploration Summary
 
 ## Overview

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-02-09
+updated: 2026-02-09
+archived_from: docs/explorations/SIDEBAR_ANALYSIS.md
+---
+
 # Sidebar 侧边栏详细技术分析
 
 ## 1. 整体架构
