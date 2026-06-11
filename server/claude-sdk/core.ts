@@ -38,7 +38,11 @@ import {
 } from '@server/claude-sdk/tool-executor';
 import appSessionRepository from '@server/repositories/app-session';
 import knowledgeRepo from '@server/repositories/knowledge';
-import { getLatestLeafUuid, getCompactBoundaryTime } from '@server/services/session-entry-cache';
+import {
+  getLatestLeafUuid,
+  getCompactBoundaryTime,
+  validateResumeUuid,
+} from '@server/services/session-entry-cache';
 import { emitSessionAborted } from '@server/services/session-events';
 import { getInjectionConfig } from '@server/utils/knowledge-config';
 import { buildKnowledgeBlock } from '@server/utils/knowledge-injection';
@@ -327,19 +331,48 @@ async function queryClaudeSDK(
   let persistentWrapper: PersistentQueryWrapper | null = null;
 
   try {
-    // Auto-resolve resumeSessionAt for resumed sessions to prevent accidental
-    // forks caused by delayed api_error entries in the JSONL.
-    // Only when: (a) resuming an existing session, (b) no explicit
-    // resumeSessionAt already set, (c) cwd is available to locate JSONL files.
-    if (sessionId && !options.resumeSessionAt && options.cwd) {
+    // Sanitize/auto-resolve resumeSessionAt for resumed sessions to prevent the
+    // SDK from rejecting our resume target with "No message found with
+    // message.uuid of: <uuid>".  The SDK's loadConversationForResume prunes
+    // api_error turns and turns interrupted mid-stream (stop_reason === null);
+    // a UUID that survives in our JSONL may not survive in SDK's w.messages.
+    //
+    //   - No explicit resumeSessionAt → pick the latest valid leaf.
+    //   - Explicit resumeSessionAt (rewind from UI) → validate it; if pruned,
+    //     fall back to the nearest valid leaf before it.
+    if (sessionId && options.cwd) {
       try {
-        const leafUuid = await getLatestLeafUuid(options.cwd, sessionId);
-        if (leafUuid) {
-          options.resumeSessionAt = leafUuid;
-          log.debug('Auto-resolved resumeSessionAt', { sessionId, leafUuid });
+        if (!options.resumeSessionAt) {
+          const leafUuid = await getLatestLeafUuid(options.cwd, sessionId);
+          if (leafUuid) {
+            options.resumeSessionAt = leafUuid;
+            log.debug('Auto-resolved resumeSessionAt', { sessionId, leafUuid });
+          }
+        } else {
+          const original = options.resumeSessionAt;
+          const validated = await validateResumeUuid(options.cwd, sessionId, original);
+          if (validated && validated !== original) {
+            log.info('Sanitized explicit resumeSessionAt (target was pruned by SDK)', {
+              sessionId,
+              original,
+              validated,
+            });
+            options.resumeSessionAt = validated;
+          } else if (!validated) {
+            // Candidate not found in JSONL at all — likely stale UI state.
+            // Fall back to latest valid leaf rather than letting the SDK error.
+            const fallback = await getLatestLeafUuid(options.cwd, sessionId);
+            log.warn('Explicit resumeSessionAt not found in JSONL, falling back', {
+              sessionId,
+              original,
+              fallback,
+            });
+            if (fallback) options.resumeSessionAt = fallback;
+            else delete options.resumeSessionAt;
+          }
         }
       } catch (err) {
-        log.warn('Failed to auto-resolve resumeSessionAt, continuing without', { err });
+        log.warn('Failed to resolve resumeSessionAt, continuing without sanitization', { err });
       }
     }
 

@@ -34,6 +34,11 @@ export interface RawEntry {
   message?: {
     role: 'user' | 'assistant' | 'system';
     content: string | Array<{ type: string; text?: string; [k: string]: unknown }>;
+    /** Set on completed assistant turns (e.g. "end_turn", "tool_use", "stop_sequence").
+     *  `null` indicates the turn was interrupted (network drop, abort) before the
+     *  model finished generating — SDK's loadConversationForResume will prune such
+     *  turns, so they are invalid `resumeSessionAt` targets. */
+    stop_reason?: string | null;
   };
   isApiErrorMessage?: boolean;
   parent_tool_use_id?: string | null;
@@ -420,6 +425,78 @@ export class SessionEntryCache {
   }
 
   /**
+   * Non-conversation types that should never be a resume target.
+   * Shared by `getLatestLeafUuid` and `validateResumeUuid`.
+   */
+  private static readonly RESUME_SKIP_TYPES = new Set([
+    'progress',
+    'queue-operation',
+    'last-prompt',
+    'result',
+    'file-history-snapshot',
+    'summary',
+    'attachment',
+  ]);
+
+  /**
+   * True when `entries[i]` is a valid `resumeSessionAt` target.
+   *
+   * Mirrors the filtering that the SDK's `loadConversationForResume` (`ht`)
+   * applies to the JSONL before building `w.messages`.  Passing an entry that
+   * the SDK would prune causes `findIndex(j => j.uuid === resumeSessionAt)` to
+   * return -1, surfacing as `Claude Code returned an error result: No message
+   * found with message.uuid of: <uuid>`.
+   */
+  private isValidResumeTarget(entries: RawEntry[], i: number): boolean {
+    const e = entries[i];
+    if (!e || !e.uuid) return false;
+
+    // Skip sidechain (subagent) entries
+    if (e.isSidechain) return false;
+
+    // Skip non-conversation metadata types
+    if (e.type && SessionEntryCache.RESUME_SKIP_TYPES.has(e.type)) return false;
+
+    // Skip api_error system entries (synthetic SDK "API Error: terminated"
+    // assistant turns + classic system/api_error entries).
+    if (e.isApiErrorMessage) return false;
+    if (e.type === 'system' && e.subtype === 'api_error') return false;
+
+    if (e.type === 'assistant' && e.message?.role === 'assistant') {
+      // Skip interrupted turns: SDK only writes stop_reason when generation
+      // finishes cleanly.  `stop_reason === null` indicates the model was cut
+      // off mid-stream (network drop / abort) — the SDK then prunes the turn
+      // when rebuilding the conversation tree on resume.
+      if ('stop_reason' in e.message && e.message.stop_reason === null) return false;
+
+      // Skip assistant messages with orphaned tool_use (user aborted before
+      // tool_result was recorded).  The API requires every tool_use to have a
+      // matching tool_result; resuming at such an entry would fail.
+      const content = e.message.content;
+      if (Array.isArray(content) && content.some((b) => b.type === 'tool_use')) {
+        let hasToolResult = false;
+        for (let j = i + 1; j < entries.length; j++) {
+          const next = entries[j];
+          if (next.isSidechain) continue;
+          if (next.type && SessionEntryCache.RESUME_SKIP_TYPES.has(next.type)) continue;
+          // Found a subsequent user message → check for tool_result
+          if (next.type === 'user' && next.message?.role === 'user') {
+            const nc = next.message.content;
+            hasToolResult = Array.isArray(nc) && nc.some((b) => b.type === 'tool_result');
+            break;
+          }
+          // Another assistant message before any user message → still orphaned
+          if (next.type === 'assistant') continue;
+          break;
+        }
+        if (!hasToolResult) return false;
+      }
+    }
+
+    return true;
+  }
+
+  /**
    * Compute the UUID of the latest conversation-leaf entry for a session.
    * Walks backwards from the end of the cached entries, skipping metadata,
    * sidechain, and error entries.  Returns `null` when no suitable leaf exists.
@@ -434,62 +511,38 @@ export class SessionEntryCache {
   ): Promise<string | null> {
     const entries = await this.getEntries(projectDir, projectName, sessionId);
 
-    // Non-conversation types that should never be a resume target
-    const SKIP_TYPES = new Set([
-      'progress',
-      'queue-operation',
-      'last-prompt',
-      'result',
-      'file-history-snapshot',
-      'summary',
-      'attachment',
-    ]);
-
     for (let i = entries.length - 1; i >= 0; i--) {
-      const e = entries[i];
-
-      // Must have a uuid to be a valid resume target
-      if (!e.uuid) continue;
-
-      // Skip sidechain (subagent) entries
-      if (e.isSidechain) continue;
-
-      // Skip non-conversation metadata types
-      if (e.type && SKIP_TYPES.has(e.type)) continue;
-
-      // Skip api_error system entries (the root cause of the fork bug)
-      if (e.isApiErrorMessage) continue;
-      if (e.type === 'system' && e.subtype === 'api_error') continue;
-
-      // Skip assistant messages with orphaned tool_use (user aborted before
-      // tool_result was recorded).  The API requires every tool_use to have a
-      // matching tool_result; resuming at such an entry would fail.
-      if (e.type === 'assistant' && e.message?.role === 'assistant') {
-        const content = e.message.content;
-        if (Array.isArray(content) && content.some((b) => b.type === 'tool_use')) {
-          // Look ahead for a matching user tool_result
-          let hasToolResult = false;
-          for (let j = i + 1; j < entries.length; j++) {
-            const next = entries[j];
-            if (next.isSidechain) continue;
-            if (next.type && SKIP_TYPES.has(next.type)) continue;
-            // Found a subsequent user message → check for tool_result
-            if (next.type === 'user' && next.message?.role === 'user') {
-              const nc = next.message.content;
-              hasToolResult = Array.isArray(nc) && nc.some((b) => b.type === 'tool_result');
-              break;
-            }
-            // Another assistant message before any user message → still orphaned
-            if (next.type === 'assistant') continue;
-            break;
-          }
-          if (!hasToolResult) continue;
-        }
-      }
-
-      return e.uuid;
+      if (this.isValidResumeTarget(entries, i)) return entries[i].uuid ?? null;
     }
+    return null;
+  }
 
+  /**
+   * Validate an externally-supplied `resumeSessionAt` UUID (e.g. from a UI
+   * rewind action) and return a SDK-resumable UUID.
+   *
+   * If `candidate` exists in the JSONL and is a valid resume target → return it.
+   * If `candidate` exists but is a pruned/invalid target → return the closest
+   * valid leaf at-or-before `candidate`'s position.
+   * If `candidate` is not in the JSONL at all → return `null` so the caller
+   * can decide whether to fall back to `getLatestLeafUuid` or fail loudly.
+   */
+  async validateResumeUuid(
+    projectDir: string,
+    projectName: string,
+    sessionId: string,
+    candidate: string
+  ): Promise<string | null> {
+    const entries = await this.getEntries(projectDir, projectName, sessionId);
+
+    const idx = entries.findIndex((e) => e.uuid === candidate);
+    if (idx === -1) return null;
+
+    if (this.isValidResumeTarget(entries, idx)) return candidate;
+
+    for (let i = idx - 1; i >= 0; i--) {
+      if (this.isValidResumeTarget(entries, i)) return entries[i].uuid ?? null;
+    }
     return null;
   }
 }
@@ -520,6 +573,23 @@ export async function getLatestLeafUuid(cwd: string, sessionId: string): Promise
   const projectName = pathToProjectName(cwd);
   const projectDir = projectNameToDir(projectName);
   return sessionEntryCache.getLatestLeafUuid(projectDir, projectName, sessionId);
+}
+
+/**
+ * Convenience wrapper: validate an externally-supplied `resumeSessionAt`
+ * candidate (e.g. from a UI rewind action) against the SDK's filtering rules.
+ * Returns the candidate if it's a valid resume target, the nearest valid leaf
+ * before it if it would be pruned by the SDK, or `null` if the candidate is
+ * not present in the JSONL at all.
+ */
+export async function validateResumeUuid(
+  cwd: string,
+  sessionId: string,
+  candidate: string
+): Promise<string | null> {
+  const projectName = pathToProjectName(cwd);
+  const projectDir = projectNameToDir(projectName);
+  return sessionEntryCache.validateResumeUuid(projectDir, projectName, sessionId, candidate);
 }
 
 /**
