@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-14
+updated: 2026-04-14
+archived_from: docs/harness-engineering/p1-feature-list-anchoring.md
+---
+
 # P1 Feature List 锚定 — 设计文档
 
 ## 概述

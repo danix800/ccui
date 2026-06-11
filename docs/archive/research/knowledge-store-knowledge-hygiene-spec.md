@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-05-27
+updated: 2026-05-27
+archived_from: docs/knowledge-store/knowledge-hygiene-spec.md
+---
+
 # 知识管理能力增强 — 对齐 Auto Dream
 
 ## 背景与动机

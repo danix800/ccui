@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-13
+updated: 2026-04-13
+archived_from: docs/knowledge-store/improve/soft-delete-lifecycle.md
+---
+
 # Knowledge Entry Soft-Delete & Lifecycle Design
 
 ## Problem

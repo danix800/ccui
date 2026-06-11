@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-14
+updated: 2026-04-14
+archived_from: docs/harness-engineering/p0-evaluator-agent.md
+---
+
 # P0: 独立 Evaluator Agent 实现计划
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.

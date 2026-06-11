@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-03-13
+updated: 2026-03-13
+archived_from: docs/session-outline/session-outline-feature.md
+---
+
 # Session Outline 功能设计
 
 ## 概述

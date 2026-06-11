@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-10
+updated: 2026-04-10
+archived_from: docs/knowledge-store/README.md
+---
+
 # Knowledge Store — Documentation Index
 
 > CCUI 记忆系统完整文档入口。

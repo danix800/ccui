@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-04-24
+updated: 2026-04-24
+archived_from: docs/harness-engineering/pge-task-decomposition-plan.md
+---
+
 # PGE 任务拆解质量增强 — 实施计划 v2
 
 ## Context

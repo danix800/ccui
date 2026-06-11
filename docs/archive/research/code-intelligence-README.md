@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-24
+updated: 2026-04-24
+archived_from: docs/code-intelligence/README.md
+---
+
 # Code Intelligence — 静态分析知识库
 
 ## 背景与动机

@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-04-08
+updated: 2026-04-08
+archived_from: docs/knowledge-store/knowledge-store-test-plan.md
+---
+
 # Knowledge Store — 测试与评估计划
 
 > 覆盖 Phase 1 (CRUD + Search)、Phase 2 (Injection + Auto-extraction)、Phase 3 (Lifecycle)、Phase 4 (Progressive Injection: Layer A/B/C)

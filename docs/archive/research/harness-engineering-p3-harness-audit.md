@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-14
+updated: 2026-04-14
+archived_from: docs/harness-engineering/p3-harness-audit.md
+---
+
 # P3 Harness 简化审计 — 设计文档
 
 ## 概述

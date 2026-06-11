@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-08
+updated: 2026-04-08
+archived_from: docs/knowledge-store/knowledge-injection-design.md
+---
+
 # Knowledge Injection — 渐进式改进方案
 
 > Branch: `feature/decentralized-memory` (CCUI repo)

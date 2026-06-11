@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-24
+updated: 2026-04-24
+archived_from: docs/code-intelligence/design.md
+---
+
 # Code Intelligence — 详细技术方案
 
 ## 1. 架构概览

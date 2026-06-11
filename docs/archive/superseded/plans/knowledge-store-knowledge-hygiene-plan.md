@@ -1,3 +1,12 @@
+---
+kind: plan
+status: done
+owner: dingfei
+created: 2026-05-27
+updated: 2026-05-27
+archived_from: docs/knowledge-store/knowledge-hygiene-plan.md
+---
+
 # 知识卫生增强 — 实施计划
 
 > Spec: `docs/knowledge-store/knowledge-hygiene-spec.md`

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-11
+updated: 2026-04-11
+archived_from: docs/knowledge-store/improve/archaeology-api-improvements.md
+---
+
 # Archaeology API Improvements
 
 ## Background

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-13
+updated: 2026-04-13
+archived_from: docs/knowledge-store/catalog-injection-design.md
+---
+
 # Knowledge Injection v2: 两级目录注入（Catalog Injection）
 
 > Branch: `feature/catalog-injection`

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-08
+updated: 2026-04-08
+archived_from: docs/knowledge-store/ccui-knowledge-store.md
+---
+
 # CCUI Knowledge Store
 
 > Personal workstation knowledge infrastructure — Claude Code's memory system,

@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-14
+updated: 2026-04-30
+archived_from: docs/harness-engineering/p2-agent-observability.md
+---
+
 # P2: Agent 可观测性 (Agent Observability) 实现方案
 
 > **来源**: Harness Engineering 调研 - Gap 5 分析

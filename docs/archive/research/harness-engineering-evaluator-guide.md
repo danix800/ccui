@@ -1,3 +1,12 @@
+---
+kind: spec
+status: accepted
+owner: dingfei
+created: 2026-04-14
+updated: 2026-04-14
+archived_from: docs/harness-engineering/evaluator-guide.md
+---
+
 # Evaluator Agent 使用指南
 
 > **来源**: Harness Engineering - P0 独立 Evaluator Agent
