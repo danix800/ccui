@@ -1,3 +1,14 @@
+---
+kind: spec
+status: proposed
+owner: dingfei
+created: 2026-05-21
+updated: 2026-05-21
+supersedes: []
+superseded_by: []
+relates_to: []
+---
+
 # Spec: Cron Job Visibility in CCUI
 
 **Status**: Proposed  
