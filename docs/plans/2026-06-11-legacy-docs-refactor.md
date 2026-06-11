@@ -1,6 +1,6 @@
 ---
 kind: plan
-status: draft
+status: in-progress
 owner: dingfei
 created: 2026-06-11
 updated: 2026-06-11
@@ -12,6 +12,22 @@ relates_to:
 
 # Legacy `docs/` 大重构 — Plan (B 线, main 基底)
 
+## 0. 审批与 override (2026-06-11, exec 启动)
+
+用户批准 + 5 项 override (覆盖 §4/§5/§8 默认):
+
+| U-#  | 默认               | Override 决定                                         |
+| ---- | ------------------ | ----------------------------------------------------- |
+| U-1  | rm 3 个 README     | ❌ 不删, 全归 `archive/research/` (§4 清单清空; §5.3/§5.11/§5.13 行更新; §8 commit #4/#8 调整) |
+| U-4  | research          | `archive/superseded/plans/phase4-typescript-migration.md`, kind=plan, status=done (§5.1 → §5.2; commit #2 移除, commit #3 增) |
+| U-7  | TBD               | `server/templates/dingtalk-card-template.json`; 跨 docs/ 边界 → 独立 commit #10; grep 代码引用更新; 无 frontmatter (JSON) |
+| U-8  | status=done       | 已查: `7e802359` (mcp-config) + `a93c0868` (project-cwd) 均有 fix commit, status=done 保留 |
+| U-14 | quality-plan.md   | `conventions/quality.md` (去 plan 字眼) |
+
+其余 13 项 (U-2/3/5/6/9/10/11/12/13/15/16/17/18) 全走 §6 default。
+
+## 1. 现状清单
+
 > **Worktree**: `feature/docs-legacy-refactor` (base=`main`)
 > **SoT**: `docs/brainstorm/docs-structure-canon.md`
 > **Scope of this plan**: 仅 < 2026-06-11 的旧 docs/ 文件 (不含本 plan 自身, 不含 `docs/{brainstorm,roadmap,specs,superpowers}/`)
@@ -19,8 +35,6 @@ relates_to:
 >
 > - **本阶段 (产 plan)**: 写出每文件去向 + 默认 frontmatter 规则 + 执行 sequencing。**产完即停**, 等用户审。
 > - **下阶段 (exec, 用户批后)**: 按本 plan 分组 `git mv` + 补 frontmatter + commit。
-
-## 1. 现状清单
 
 | 目录 / 区域                  | 文件数 | 类型主线         |
 | ---------------------------- | ------ | ---------------- |
@@ -95,14 +109,13 @@ archived_from: docs/<old-path>
 
 ## 4. 删除清单 (不归档, 直接 `git rm`)
 
-| 文件                              | 理由                                       |
-| --------------------------------- | ------------------------------------------ |
-| `docs/ddd/README.md`              | 索引文件, 兄弟全部迁走后无意义 (canon §5 已点名) |
-| `docs/code-intelligence/README.md`| 索引文件, design.md 单独迁走后无意义       |
-| `docs/knowledge-store/README.md`  | 索引文件, 兄弟迁走后无意义                 |
+**Override (U-1)**: 空。审批阶段用户否决了删 README, 改为归 `archive/research/`:
 
-> **canon §5 原则**: "禁止删任何文件 (只移到 archive/, 不 rm) — 历史信息无价"。
-> **本期例外**: 上述 3 个 README 是纯目录索引 (无独立 narrative), 不构成"历史信息"。若用户审 plan 时反对, 可改为移到 `archive/research/` 而非 rm。**不确定项 [U-1]**。
+- `docs/ddd/README.md` → `archive/research/ddd-README.md`
+- `docs/knowledge-store/README.md` → `archive/research/knowledge-store-README.md`
+- `docs/code-intelligence/README.md` → `archive/research/code-intelligence-README.md`
+
+严守 canon §5 '禁止删'。
 
 ## 5. 大表 — 每文件去向 (166 行)
 
