@@ -75,19 +75,14 @@ const SessionStatusIndicator: React.FC<SessionStatusIndicatorProps> = ({
 
   const dotSize = sizeClasses[size] || sizeClasses.sm;
 
+  // Note: previously rendered an `animate-ping` overlay when `config.animate` was true.
+  // That overlay ran an infinite CSS animation per indicator and was a major contributor to
+  // sustained Chrome GPU-process load on busy session lists (compositor never went idle).
+  // Status is already differentiated by `config.color`; the ping was purely decorative.
   return (
     <div className={cn('flex items-center gap-1.5', className)} title={config.label}>
       <div className="relative">
         <div className={cn(dotSize, 'rounded-full', config.color)} />
-        {config.animate && (
-          <div
-            className={cn(
-              dotSize,
-              'rounded-full absolute inset-0 animate-ping opacity-75',
-              config.pulseColor
-            )}
-          />
-        )}
       </div>
       {showLabel && <span className="text-xs text-muted-foreground">{config.label}</span>}
     </div>
