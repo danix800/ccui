@@ -335,12 +335,12 @@ const SessionItem: React.FC<SessionItemProps> = ({
                       : 'bg-blue-500'
               )}
             />
-            {sessionStatus === 'running' && (
-              <div className="bg-blue-400 h-2 inset-0 opacity-75 rounded-full absolute animate-ping" />
-            )}
-            {sessionStatus === 'waiting_input' && (
-              <div className="bg-amber-400 h-2 inset-0 opacity-75 rounded-full absolute animate-ping" />
-            )}
+            {/*
+              Previously rendered an `animate-ping` overlay for running / waiting_input
+              sessions. That ran infinite per-session animations that kept the Chrome
+              compositor active every frame; status is already differentiated by the
+              colored dot above. See SessionStatusIndicator for the same fix.
+            */}
           </div>
         </div>
       )}

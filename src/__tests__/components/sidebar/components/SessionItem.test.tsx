@@ -151,12 +151,15 @@ describe('SessionItem', () => {
     expect(container.querySelector('.bg-blue-500')).toBeInTheDocument();
   });
 
-  it('shows ping animation for running session', () => {
+  it('does not render ping animation for running session (GPU-perf fix)', () => {
     const sessionData = makeSessionData({ hasActiveStatus: true, sessionStatus: 'running' });
     const { container } = render(
       <SessionItem {...defaultProps} sessionData={sessionData as never} />
     );
-    expect(container.querySelector('.animate-ping')).toBeInTheDocument();
+    // Status is communicated by the colored dot (bg-blue-500) instead of an infinite
+    // ping overlay; see commit history for the GPU compositor wake-loop fix.
+    expect(container.querySelector('.animate-ping')).not.toBeInTheDocument();
+    expect(container.querySelector('.bg-blue-500')).toBeInTheDocument();
   });
 
   it('shows amber indicator for waiting_input session', () => {
