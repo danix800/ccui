@@ -1034,9 +1034,14 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                       d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
                     />
                   </svg>
-                  {isTaskRunning && (
-                    <div className="absolute inset-0 rounded-lg bg-purple-500 dark:bg-purple-400 animate-pulse opacity-20"></div>
-                  )}
+                  {/*
+                    Previously rendered `<div ... animate-pulse opacity-20>` while
+                    isTaskRunning was true. The halo was decorative — the same icon
+                    container is sized/colored distinctively already. Each pulse
+                    forced the compositor to redraw the rounded rectangle every
+                    frame; on long-running Task tool calls this contributed to
+                    sustained GPU-process load.
+                  */}
                 </div>
                 <div className="flex flex-col">
                   <span className="font-semibold text-gray-900 dark:text-white text-sm">
@@ -1221,8 +1226,13 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                       d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
                     />
                   </svg>
-                  {/* Subtle pulse animation */}
-                  <div className="absolute inset-0 rounded-lg bg-blue-500 dark:bg-blue-400 animate-pulse opacity-20"></div>
+                  {/*
+                    Previously rendered an unconditional `animate-pulse opacity-20`
+                    halo over every tool icon. It was purely decorative ("Subtle
+                    pulse animation") and the worst offender for sustained GPU
+                    compositor work: one infinite animation per tool message
+                    rendered in the chat list.
+                  */}
                 </div>
                 <div className="flex flex-col">
                   <span className="font-semibold text-gray-900 dark:text-white text-sm flex items-center">
