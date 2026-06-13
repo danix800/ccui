@@ -160,6 +160,8 @@ export class CodeIntelligenceWatcher {
       return;
     }
 
+    const startedAt = Date.now();
+
     this._status = 'running';
     this.degradedReason = null;
 
@@ -193,6 +195,7 @@ export class CodeIntelligenceWatcher {
 
       log.info('Live watcher active (fs.watch recursive)', {
         projectPath: this.projectPath,
+        totalStartMs: Date.now() - startedAt,
       });
     } catch (err) {
       // fs.watch recursive not supported (old Node on Linux) — degrade gracefully
@@ -280,6 +283,10 @@ export class CodeIntelligenceWatcher {
    * This replaces chokidar's ignoreInitial:false behavior.
    */
   private async initialScan(): Promise<void> {
+    const scanStart = Date.now();
+    let batchCount = 0;
+    let cumIndexFilesMs = 0;
+
     try {
       const { readdirp } = await import('readdirp');
       const exts = this.supportedExtensionsSet;
@@ -322,14 +329,30 @@ export class CodeIntelligenceWatcher {
         // Flush in batches of 500 to avoid holding too many paths in memory
         if (filePaths.length >= 500) {
           const batch = filePaths.splice(0, filePaths.length);
+          const batchStart = Date.now();
           const indexed = await this.indexer.indexFiles(this.projectPath, batch);
+          const batchMs = Date.now() - batchStart;
+          batchCount++;
+          cumIndexFilesMs += batchMs;
+          if (batchMs > 1000) {
+            log.warn('Slow initial-scan batch', {
+              projectPath: this.projectPath,
+              batchNo: batchCount,
+              batchSize: batch.length,
+              elapsedMs: batchMs,
+              filesSoFar: this.watchedFileCount,
+            });
+          }
           this.indexedFileCount += indexed;
         }
       }
 
       // Flush remaining
       if (filePaths.length > 0) {
+        const finalStart = Date.now();
         const indexed = await this.indexer.indexFiles(this.projectPath, filePaths);
+        cumIndexFilesMs += Date.now() - finalStart;
+        batchCount++;
         this.indexedFileCount += indexed;
       }
 
@@ -337,6 +360,9 @@ export class CodeIntelligenceWatcher {
       this.indexer.invalidateSkeleton(this.projectPath);
       log.info('Initial scan complete', {
         projectPath: this.projectPath,
+        totalScanMs: Date.now() - scanStart,
+        cumIndexFilesMs,
+        batchCount,
         totalFiles: this.watchedFileCount,
         indexedFiles: this.indexedFileCount,
       });

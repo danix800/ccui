@@ -74,6 +74,9 @@ export class Indexer {
    *   Phase 2 — store references and file deps (can now look up any symbol)
    */
   async indexFiles(projectPath: string, filePaths: string[]): Promise<number> {
+    const indexStart = Date.now();
+    const batchSize = filePaths.length;
+
     const project = this.store.ensureProject(projectPath);
     const parsed: ParsedFile[] = [];
 
@@ -352,6 +355,22 @@ export class Indexer {
       } catch (err) {
         log.error('Error storing references/deps', { path: pf.relPath, err });
       }
+    }
+
+    // Slow-batch warning — a single batch crossing 3s usually means a runaway
+    // file or a stuck parser; surface enough context to identify the suspect.
+    const elapsed = Date.now() - indexStart;
+    if (elapsed > 3000) {
+      log.warn('Slow indexFiles batch', {
+        projectPath,
+        batchSize,
+        filesToParseSize: filesToParse.length,
+        parsedSize: parsed.length,
+        elapsedMs: elapsed,
+        msPerFile: Math.round(elapsed / Math.max(batchSize, 1)),
+        firstFile: filePaths[0],
+        lastFile: filePaths[filePaths.length - 1],
+      });
     }
 
     return parsed.length;

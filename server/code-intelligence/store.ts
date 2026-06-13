@@ -76,6 +76,13 @@ CREATE TABLE IF NOT EXISTS ci_file_deps (
   to_file_id  INTEGER NOT NULL REFERENCES ci_files(id) ON DELETE CASCADE,
   UNIQUE(from_file_id, to_file_id)
 );
+-- Without this index, FK CASCADE on ci_files deletion does a FULL SCAN of
+-- ci_file_deps per file: the UNIQUE(from_file_id, to_file_id) composite only
+-- covers from_file_id as a prefix, so the cascade's child-side lookup on
+-- to_file_id has no usable index. Pruning a stale project with N files
+-- becomes O(N x rows_in_ci_file_deps) and can hang the CI worker for hours
+-- on a production-sized index.
+CREATE INDEX IF NOT EXISTS idx_ci_file_deps_to ON ci_file_deps(to_file_id);
 
 CREATE TABLE IF NOT EXISTS ci_import_specs (
   id           INTEGER PRIMARY KEY,

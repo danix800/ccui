@@ -14,22 +14,94 @@ if (!parentPort) {
 
 let service: CodeIntelligenceService | null = null;
 
+// ── Observability: track in-flight RPCs + event-loop lag ────────────────────
+// Added 2026-06-12 after a production incident where the CI worker pegged a
+// core at 100% with no log output. These three signals let us tell whether the
+// worker is wedged on a single slow RPC, blocked on the event loop, or simply
+// idle.
+interface InflightRpc {
+  method: string;
+  startedAt: number;
+  argsPreview: string;
+}
+const inflightRpcs = new Map<string | number, InflightRpc>();
+
+function previewArgs(args: unknown[]): string {
+  try {
+    const s = JSON.stringify(args);
+    return s.length > 200 ? s.slice(0, 200) + '…' : s;
+  } catch {
+    return '<unstringifiable>';
+  }
+}
+
+// Heartbeat (5s): proves the worker event loop is alive and surfaces any RPC
+// that has been in flight longer than a heartbeat interval.
+setInterval(() => {
+  if (inflightRpcs.size === 0) {
+    log.debug('Worker heartbeat: 0 inflight RPCs');
+    return;
+  }
+  const now = Date.now();
+  const entries: string[] = [];
+  for (const [id, info] of inflightRpcs.entries()) {
+    entries.push(`#${id} ${info.method} (${now - info.startedAt}ms) args=${info.argsPreview}`);
+  }
+  log.warn('Worker heartbeat: inflight RPCs', {
+    count: inflightRpcs.size,
+    entries,
+  });
+}, 5000).unref();
+
+// Event-loop lag monitor (1s sample): if the next tick is > 1.5s late the
+// worker was blocked on synchronous CPU work for ~elapsed-1000 ms.
+let lagLastTick = Date.now();
+setInterval(() => {
+  const now = Date.now();
+  const elapsed = now - lagLastTick;
+  lagLastTick = now;
+  if (elapsed > 1500) {
+    log.warn('Worker event loop blocked', {
+      blockedMs: elapsed - 1000,
+      sampleInterval: 1000,
+      inflightCount: inflightRpcs.size,
+      currentMethods: [...inflightRpcs.values()].map((r) => r.method),
+    });
+  }
+}, 1000).unref();
+
 function sendResponse(response: RPCResponse): void {
   parentPort!.postMessage(response);
 }
 
 async function handleInit(req: RPCRequest): Promise<void> {
+  const initStart = Date.now();
+  log.debug('handleInit: start');
   try {
     const { dbPath, watcherOptions } = (req.args?.[0] ?? {}) as RPCInitArgs;
     // Dynamic import to avoid loading heavy deps at module level
+    const importStart = Date.now();
     const { CodeIntelligenceService: CISvc } = await import('@server/code-intelligence/index');
+    log.debug('handleInit: dynamic import done', { elapsedMs: Date.now() - importStart });
+
+    const ctorStart = Date.now();
     service = new CISvc(dbPath, watcherOptions);
+    log.debug('handleInit: CISvc constructor done', { elapsedMs: Date.now() - ctorStart });
+
+    const svcInitStart = Date.now();
     await service.init();
-    log.info('CI service initialized in worker thread');
+    log.debug('handleInit: service.init() done', { elapsedMs: Date.now() - svcInitStart });
+
+    log.info('CI service initialized in worker thread', {
+      totalMs: Date.now() - initStart,
+    });
     sendResponse({ id: req.id, result: true });
   } catch (err) {
     const error = err instanceof Error ? err : new Error(String(err));
-    log.error('CI worker init failed', { error: error.message });
+    log.error('CI worker init failed', {
+      error: error.message,
+      elapsedMs: Date.now() - initStart,
+    });
     sendResponse({ id: req.id, error: { message: error.message, stack: error.stack } });
   }
 }
@@ -42,6 +114,13 @@ async function handleMethod(req: RPCRequest): Promise<void> {
 
   const method = req.method!;
   const args = req.args ?? [];
+
+  const startedAt = Date.now();
+  inflightRpcs.set(req.id, {
+    method,
+    startedAt,
+    argsPreview: previewArgs(args),
+  });
 
   try {
     let result: unknown;
@@ -79,6 +158,12 @@ async function handleMethod(req: RPCRequest): Promise<void> {
     const error = err instanceof Error ? err : new Error(String(err));
     log.error('RPC method error', { method, error: error.message });
     sendResponse({ id: req.id, error: { message: error.message, stack: error.stack } });
+  } finally {
+    inflightRpcs.delete(req.id);
+    const elapsed = Date.now() - startedAt;
+    if (elapsed > 1000) {
+      log.warn('Slow RPC', { method, elapsedMs: elapsed, id: req.id });
+    }
   }
 }
 

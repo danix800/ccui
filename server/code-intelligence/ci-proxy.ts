@@ -20,6 +20,9 @@ interface PendingCall {
   reject: (error: Error) => void;
   timer: ReturnType<typeof setTimeout>;
   method: string;
+  // Wall-clock send time; used by the timeout snapshot below to report
+  // how long each still-pending RPC has been waiting.
+  sentAt: number;
 }
 
 /**
@@ -51,14 +54,21 @@ export class CIProxy {
   }
 
   private async doInit(): Promise<void> {
+    const initStart = Date.now();
     const workerPath = path.join(__dirname, 'ci-worker.ts');
     const registerPath = path.join(__dirname, 'worker-loader-register.ts');
 
+    log.debug('doInit: spawning Worker', { workerPath });
+    const ctorStart = Date.now();
     this.worker = new Worker(workerPath, {
       execArgv: ['--experimental-transform-types', '--import', registerPath],
     });
+    log.debug('doInit: Worker constructor returned', {
+      elapsedMs: Date.now() - ctorStart,
+    });
 
     // Wait for 'ready' signal from worker
+    const readyStart = Date.now();
     await new Promise<void>((resolve, reject) => {
       const timeout = setTimeout(() => {
         reject(new Error('CI worker failed to start within 30s'));
@@ -78,6 +88,9 @@ export class CIProxy {
       };
       this.worker!.on('message', onMessage);
       this.worker!.on('error', onError);
+    });
+    log.debug('doInit: worker ready signal received', {
+      elapsedMs: Date.now() - readyStart,
     });
 
     // Set up permanent message handler for RPC responses
@@ -105,10 +118,16 @@ export class CIProxy {
       dbPath: this.dbPath,
       watcherOptions: this.watcherOptions,
     };
+    log.debug('doInit: sending __init__ RPC');
+    const rpcStart = Date.now();
     await this.call('__init__', { id: this.nextId(), type: 'init', args: [initArgs] });
+    log.debug('doInit: __init__ RPC returned', {
+      elapsedMs: Date.now() - rpcStart,
+      totalMs: Date.now() - initStart,
+    });
 
     this.initialized = true;
-    log.info('CI proxy initialized (worker ready)');
+    log.info('CI proxy initialized (worker ready)', { totalMs: Date.now() - initStart });
   }
 
   // ── Public API (mirrors CodeIntelligenceService) ────────────────────────
@@ -195,12 +214,26 @@ export class CIProxy {
     }
 
     return new Promise((resolve, reject) => {
+      const sentAt = Date.now();
       const timer = setTimeout(() => {
         this.pending.delete(req.id);
+        // On timeout, snapshot every still-pending RPC so we can tell whether
+        // the worker is wedged behind one slow call or starved by a flood.
+        const now = Date.now();
+        const stillPending: Array<{ method: string; waitedMs: number }> = [];
+        for (const p of this.pending.values()) {
+          stillPending.push({ method: p.method, waitedMs: now - p.sentAt });
+        }
+        log.warn('CI RPC timeout — pending queue snapshot', {
+          timedOutMethod: method,
+          timedOutWaitedMs: now - sentAt,
+          pendingCount: stillPending.length,
+          pending: stillPending.slice(0, 20),
+        });
         reject(new Error(`CI RPC timeout (${method}, ${RPC_TIMEOUT_MS}ms)`));
       }, RPC_TIMEOUT_MS);
 
-      this.pending.set(req.id, { resolve, reject, timer, method });
+      this.pending.set(req.id, { resolve, reject, timer, method, sentAt });
       this.worker!.postMessage(req);
     });
   }
