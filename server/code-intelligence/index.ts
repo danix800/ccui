@@ -39,6 +39,13 @@ export class CodeIntelligenceService {
   private dbPath: string;
   private initialized = false;
   private watcherOptions: WatcherOptions;
+  // Background task that prunes stale projects and resumes watchers. Started
+  // by `init()` and awaited by `shutdown()` so the worker exits cleanly even
+  // if startup is mid-flight.
+  private startupTask: Promise<void> | null = null;
+  // Paths currently being pruned by `startupTask`. `ensureProject` skips
+  // these to avoid racing with a removeProject that's about to drop the row.
+  private pruningPaths = new Set<string>();
 
   constructor(dbPath: string, watcherOptions?: WatcherOptions) {
     // Create a separate SQLite database for code intelligence
@@ -107,24 +114,72 @@ export class CodeIntelligenceService {
       this.initialized = true;
       log.info('Code intelligence service initialized');
 
-      // 6. Resume watching any previously registered projects (prune stale entries)
-      const projects = this.store.getAllProjects();
-      for (const project of projects) {
-        if (!fs.existsSync(project.path)) {
-          log.info('Pruning stale project from code intelligence store (path no longer exists)', {
-            projectPath: project.path,
-          });
-          this.store.removeProject(project.path);
-          continue;
-        }
-        this.watchProject(project.path).catch((err) => {
-          log.error('Failed to resume watching project', { projectPath: project.path, err });
-        });
-      }
+      // 6. Resume watchers + prune stale projects in the background.
+      //    Previously this loop ran synchronously inside `init()` and could
+      //    block the CI worker for tens of seconds (observed up to ~77s in
+      //    prod) when many stale projects with large dependency graphs were
+      //    registered. The work is fire-and-forget so MCP queries against
+      //    live projects can start serving immediately; `shutdown()` awaits
+      //    `startupTask` so we exit cleanly even mid-prune.
+      this.startupTask = this.runStartupPruneAndWatch().catch((err) => {
+        log.error('Startup prune-and-watch task failed', { err });
+      });
     } catch (err) {
       log.error('Failed to initialize code intelligence service', { err });
       throw err;
     }
+  }
+
+  /**
+   * Background task spawned by `init()`. For every project recorded in the
+   * store at startup: if its path no longer exists on disk, prune it; else,
+   * start watching it. One project's failure does not abort the loop.
+   */
+  private async runStartupPruneAndWatch(): Promise<void> {
+    const projects = this.store.getAllProjects();
+    log.info('Starting background prune/watch sweep', { projectCount: projects.length });
+    const sweepStart = Date.now();
+    let pruned = 0;
+    let watched = 0;
+
+    for (const project of projects) {
+      if (!this.initialized) {
+        log.info('Service shutting down — aborting startup sweep');
+        break;
+      }
+      const itemStart = Date.now();
+      try {
+        if (!fs.existsSync(project.path)) {
+          // Mark in-flight so concurrent `ensureProject(samePath)` waits
+          // (see ensureProject) rather than racing the removeProject below.
+          this.pruningPaths.add(project.path);
+          try {
+            log.info('Pruning stale project from code intelligence store (path no longer exists)', {
+              projectPath: project.path,
+            });
+            this.store.removeProject(project.path);
+            pruned++;
+            log.debug('Pruned stale project', {
+              projectPath: project.path,
+              elapsedMs: Date.now() - itemStart,
+            });
+          } finally {
+            this.pruningPaths.delete(project.path);
+          }
+        } else {
+          await this.watchProject(project.path);
+          watched++;
+        }
+      } catch (err) {
+        log.error('Startup sweep failed for project', { projectPath: project.path, err });
+      }
+    }
+
+    log.info('Background prune/watch sweep complete', {
+      pruned,
+      watched,
+      elapsedMs: Date.now() - sweepStart,
+    });
   }
 
   /**
@@ -137,6 +192,15 @@ export class CodeIntelligenceService {
    */
   async ensureProject(projectPath: string): Promise<void> {
     if (!this.initialized) return;
+
+    // Race guard: if the background startup sweep is mid-prune for this
+    // exact path, await its completion before we (re)register. Otherwise
+    // our INSERT could be undone by the prune's DELETE landing seconds
+    // later, leaving the watcher orphaned.
+    if (this.pruningPaths.has(projectPath) && this.startupTask) {
+      log.debug('ensureProject waiting on in-flight prune', { projectPath });
+      await this.startupTask;
+    }
 
     const project = this.store.ensureProject(projectPath);
 
@@ -261,6 +325,18 @@ export class CodeIntelligenceService {
   async shutdown(): Promise<void> {
     log.info('Shutting down code intelligence service');
 
+    // Signal the background startup sweep to bail out at its next iteration,
+    // then wait for it to settle so we don't race the watcher teardown below.
+    this.initialized = false;
+    if (this.startupTask) {
+      try {
+        await this.startupTask;
+      } catch {
+        // Errors from the sweep are already logged inside the task.
+      }
+      this.startupTask = null;
+    }
+
     // Stop all watchers
     for (const [projectPath, watcher] of this.watchers) {
       await watcher.stop();
@@ -280,7 +356,6 @@ export class CodeIntelligenceService {
     // Close the database
     this.db.close();
 
-    this.initialized = false;
     log.info('Code intelligence service shut down');
   }
 }

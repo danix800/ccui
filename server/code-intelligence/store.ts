@@ -18,6 +18,20 @@ import type Database from 'better-sqlite3';
 
 const log = createLogger(import.meta.url);
 
+// SQLite default SQLITE_MAX_VARIABLE_NUMBER is 999. Stay well under to leave
+// room for any other bound parameters in the prepared statement.
+const DELETE_CHUNK_SIZE = 500;
+
+/** Split an array into fixed-size chunks. Returns [] for empty input. */
+function chunked<T>(items: T[], size: number): T[][] {
+  if (items.length === 0) return [];
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
+  return out;
+}
+
 // ── Schema DDL ──────────────────────────────────────────────────────────────
 
 const SCHEMA_SQL = `
@@ -190,19 +204,130 @@ export class CodeIntelligenceStore {
   }
 
   /**
-   * Remove a project and all its associated data (files, symbols, references).
-   * Used when a project is deleted or its path no longer exists.
+   * Remove a project and all its associated data (files, symbols, references,
+   * file deps, import specs, skeleton cache).
+   *
+   * Bypasses per-row FK CASCADE dispatch by issuing chunked `WHERE ... IN (...)`
+   * deletes inside a single transaction. CASCADE-on-`ci_files` still fires when
+   * we delete the parent rows, but every child row is already gone, so each
+   * cascade lookup is an indexed no-op instead of a per-row delete.
+   *
+   * File ids are chunked to stay under SQLITE_MAX_VARIABLE_NUMBER (~999).
    */
   removeProject(projectPath: string): boolean {
     const project = this.getProject(projectPath);
     if (!project) return false;
 
-    // CASCADE on ci_files.project_id handles ci_symbols and ci_references
-    this.db.prepare('DELETE FROM ci_files WHERE project_id = ?').run(project.id);
-    this.db.prepare('DELETE FROM ci_projects WHERE id = ?').run(project.id);
+    const projectId = project.id;
+    const t0 = process.hrtime.bigint();
+
+    // Collect ids upfront so the transaction body does not interleave
+    // reads with the deletes that would invalidate the cursor.
+    const fileIds = (
+      this.db.prepare('SELECT id FROM ci_files WHERE project_id = ?').all(projectId) as Array<{
+        id: number;
+      }>
+    ).map((r) => r.id);
+
+    const symbolIds = fileIds.length
+      ? chunked(fileIds, DELETE_CHUNK_SIZE).flatMap((chunk) =>
+          (
+            this.db
+              .prepare(
+                `SELECT id FROM ci_symbols WHERE file_id IN (${chunk.map(() => '?').join(',')})`
+              )
+              .all(...chunk) as Array<{ id: number }>
+          ).map((r) => r.id)
+        )
+      : [];
+
+    let referencesDeleted = 0;
+    let depsDeleted = 0;
+    let importSpecsDeleted = 0;
+    let symbolsDeleted = 0;
+    let filesDeleted = 0;
+
+    const tx = this.db.transaction(() => {
+      // 1. Delete references — by symbol_id (cross-file callers) first, then
+      //    by from_file_id (catches any rows whose symbol_id pointed outside
+      //    this project's symbol set).
+      for (const chunk of chunked(symbolIds, DELETE_CHUNK_SIZE)) {
+        const ph = chunk.map(() => '?').join(',');
+        const res = this.db
+          .prepare(`DELETE FROM ci_references WHERE symbol_id IN (${ph})`)
+          .run(...chunk);
+        referencesDeleted += res.changes;
+      }
+      for (const chunk of chunked(fileIds, DELETE_CHUNK_SIZE)) {
+        const ph = chunk.map(() => '?').join(',');
+        const res = this.db
+          .prepare(`DELETE FROM ci_references WHERE from_file_id IN (${ph})`)
+          .run(...chunk);
+        referencesDeleted += res.changes;
+      }
+
+      // 2. Delete file dependency edges — both directions.
+      for (const chunk of chunked(fileIds, DELETE_CHUNK_SIZE)) {
+        const ph = chunk.map(() => '?').join(',');
+        const r1 = this.db
+          .prepare(`DELETE FROM ci_file_deps WHERE from_file_id IN (${ph})`)
+          .run(...chunk);
+        const r2 = this.db
+          .prepare(`DELETE FROM ci_file_deps WHERE to_file_id IN (${ph})`)
+          .run(...chunk);
+        depsDeleted += r1.changes + r2.changes;
+      }
+
+      // 3. Import specs — DELETE rows owned by our files, then NULL out any
+      //    cross-project specs whose to_file_id pointed into our files (FK
+      //    is `ON DELETE SET NULL`; doing it in bulk avoids per-row trigger
+      //    dispatch when we delete ci_files below).
+      for (const chunk of chunked(fileIds, DELETE_CHUNK_SIZE)) {
+        const ph = chunk.map(() => '?').join(',');
+        const r1 = this.db
+          .prepare(`DELETE FROM ci_import_specs WHERE from_file_id IN (${ph})`)
+          .run(...chunk);
+        this.db
+          .prepare(`UPDATE ci_import_specs SET to_file_id = NULL WHERE to_file_id IN (${ph})`)
+          .run(...chunk);
+        importSpecsDeleted += r1.changes;
+      }
+
+      // 4. Symbols.
+      for (const chunk of chunked(fileIds, DELETE_CHUNK_SIZE)) {
+        const ph = chunk.map(() => '?').join(',');
+        const res = this.db
+          .prepare(`DELETE FROM ci_symbols WHERE file_id IN (${ph})`)
+          .run(...chunk);
+        symbolsDeleted += res.changes;
+      }
+
+      // 5. Skeleton cache (1 row per project).
+      this.db.prepare('DELETE FROM ci_skeleton_cache WHERE project_id = ?').run(projectId);
+
+      // 6. Files. FK CASCADEs fire but find nothing left to delete.
+      for (const chunk of chunked(fileIds, DELETE_CHUNK_SIZE)) {
+        const ph = chunk.map(() => '?').join(',');
+        const res = this.db.prepare(`DELETE FROM ci_files WHERE id IN (${ph})`).run(...chunk);
+        filesDeleted += res.changes;
+      }
+
+      // 7. Project record.
+      this.db.prepare('DELETE FROM ci_projects WHERE id = ?').run(projectId);
+    });
+
+    tx();
+
+    const elapsedMs = Number(process.hrtime.bigint() - t0) / 1_000_000;
     log.info('Removed project from code intelligence store', {
       projectPath,
-      projectId: project.id,
+      projectId,
+      filesDeleted,
+      symbolsDeleted,
+      referencesDeleted,
+      depsDeleted,
+      importSpecsDeleted,
+      elapsedMs,
     });
     return true;
   }
