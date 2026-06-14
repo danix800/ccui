@@ -19,6 +19,7 @@ const IGNORED_DIRS = new Set([
   'build',
   '.claude-code-ui',
   '.worktrees',
+  '.subs',
   '__pycache__',
   '.next',
   '.nuxt',
