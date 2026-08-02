@@ -15,6 +15,7 @@ import remarkMath from 'remark-math';
 
 import CodeBlock from '@/features/chat/components/CodeBlock';
 import SessionRefBadge from '@/features/chat/components/SessionRefBadge';
+import { normalizeInlineCodeFences } from '@/features/chat/utils/normalizeInlineCodeFences';
 import { extractTextFromChildren } from '@/utils/extractHeadings';
 
 import type { Element } from 'hast';
@@ -71,20 +72,6 @@ const CodeRenderer: React.FC<MarkdownComponentProps<'code'>> = ({
     </CodeBlock>
   );
 };
-
-/**
- * Normalize markdown text where providers mistakenly wrap short inline code with single-line triple fences.
- * Only convert fences that do NOT contain any newline to avoid touching real code blocks.
- */
-function normalizeInlineCodeFences(text: string): string {
-  if (!text || typeof text !== 'string') return text;
-  try {
-    // ```code```  -> `code`
-    return text.replace(/```\s*([^\n\r]+?)\s*```/g, '`$1`');
-  } catch {
-    return text;
-  }
-}
 
 /**
  * Convert `*[title](path::app-id)` segments into `[title](session-ref:path::app-id)`
