@@ -39,7 +39,7 @@ CCUI 会话 outline 视图出现视觉上多达 20+ 层的深嵌套 rewind fork(
 | --- | -------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------- |
 | Q1  | attachment 归类: 新增 `hook_attachment` ForkType, 还是复用 `multi_turn`?                     | [已决]   | 新增 `hook_attachment`                                   |
 | Q2  | classifyFork 的默认兜底 (无法分类的 sibling) 应该是 `rewind` 还是新的保守类型如 `unknown`?   | [已决]   | 新增 `unknown` 兜底 + INTERNAL_FORK; `rewind` 保留但降级 |
-| Q3  | `claude-sessions.ts:1498 classifyRawFork` (raw JSONL 视图) 是否同修? 还是仅修树 builder?     | [讨论中] | <pending>                                                |
+| Q3  | `claude-sessions.ts:1498 classifyRawFork` (raw JSONL 视图) 是否同修? 还是仅修树 builder?     | [已决]   | 同修; 两分类器统一演进                                   |
 | Q4  | progress 分支的 `hasUserChild` 判定, 排除 tool_result 的策略: 只看 content 结构 vs 组合条件? | [讨论中] | <pending>                                                |
 
 ## Decision Log
@@ -102,5 +102,33 @@ CCUI 会话 outline 视图出现视觉上多达 20+ 层的深嵌套 rewind fork(
 - `server/projects/outline-tree-builder.ts` — classifyFork 兜底改成 `unknown`; INTERNAL_FORK_TYPES 加成员
 - `server/projects/claude-sessions.ts` — classifyRawFork 同步 (Q3)
 - 前端徽章配色: unknown 可用中性灰 (spec 阶段定)
+
+**Commit**: be50eb4d
+
+### Q3 — 同修 `classifyRawFork`, 两分类器统一演进 (决定)
+
+**方案对比**:
+
+| 维度         | A) 仅修 tree builder             | B) 同修 classifyRawFork              |
+| ------------ | -------------------------------- | ------------------------------------ |
+| 用户一致性   | tree 干净, raw 视图仍满屏假 fork | 两视图一致                           |
+| 修改成本     | 1 个函数                         | 2 个函数 (逻辑差异极小)              |
+| 测试成本     | 1 个 test 文件                   | 2 个 test 文件 (双入口 x 双 fixture) |
+| 未来漂移风险 | 两分类器分岔演进                 | 逻辑统一, 一起演进                   |
+
+**决定**: 采纳 B — 同修。
+
+**理由**:
+
+1. `RawEntryCard.tsx:154` 只在 `forkType === 'rewind'` 时画 orange fork 徽章; 不修 raw 侧 = raw 视图假 fork 依然存在, 与 tree 视图割裂。
+2. `classifyRawFork` 结构与 tree 侧几乎同构 (progress→multi_turn, tool_result→parallel_tools, isMeta→auto_continue, 兜底 rewind), 改动集中在两处: (a) 加 attachment 判定, (b) 兜底 rewind→unknown。
+3. tool_result 排除的必要性只在 tree 侧 progress 分支 (Q4 讨论) — raw 侧的 tool_result 已被 `parallel_tools` 提前吃掉, 不会走到 progress+tool_result 兜底路径, **raw 侧不需要 Q4 的修复**。这一差异需在 spec 阶段明确记录。
+4. 两函数从头到尾对齐"新 fork type + 保守兜底"策略, 未来无论加 hook 类型还是加真 rewind 正向条件, 都可批量同步。
+
+**影响范围**:
+
+- `server/projects/claude-sessions.ts:1498-1522` — classifyRawFork 加 attachment 判定 + 改兜底
+- `server/__tests__/regressions/` — 各自 fixture 分别覆盖两分类器
+- raw 视图前端 (`RawEntryCard.tsx`) 徽章逻辑保持只 rewind 才画 — 无需变更
 
 **Commit**: <pending>
