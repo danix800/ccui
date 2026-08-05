@@ -157,7 +157,9 @@ const OutlineTreeNodeInner: React.FC<OutlineTreeNodeProps> = ({
     const isParallel =
       current.forkType === 'parallel_tools' ||
       current.forkType === 'multi_turn' ||
-      current.forkType === 'background_task';
+      current.forkType === 'background_task' ||
+      current.forkType === 'hook_attachment' ||
+      current.forkType === 'unknown';
     chainNodes.push({
       node: current,
       path: [...runningPath, current.id],

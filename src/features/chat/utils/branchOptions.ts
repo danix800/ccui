@@ -15,7 +15,17 @@ export interface BranchOption {
   disabled?: boolean;
 }
 
-const INTERNAL_FORK_TYPES = new Set(['parallel_tools', 'multi_turn', 'background_task']);
+// Kept in sync with:
+//   - server/projects/outline-tree-builder.ts countTreeStats INTERNAL_FORK_TYPES
+//   - src/features/chat/components/OutlineTree/OutlineTreeNode.tsx isParallel
+// Spec: docs/features/outline-fork-classify-fix/spec.md §3.
+const INTERNAL_FORK_TYPES = new Set([
+  'parallel_tools',
+  'multi_turn',
+  'background_task',
+  'hook_attachment',
+  'unknown',
+]);
 
 function collectPath(node: OutlineTreeNode): string[] {
   const ids: string[] = [];
