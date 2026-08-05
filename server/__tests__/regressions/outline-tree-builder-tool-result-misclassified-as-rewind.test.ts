@@ -52,10 +52,9 @@ describe('regression: progress + tool_result misclassified as rewind', () => {
     };
 
     const forkType = classifyFork(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       assistantParent as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      [progressChild, toolResultOnlyUserChild] as any,
+
+      [progressChild, toolResultOnlyUserChild] as any
     );
     expect(forkType).toBe('multi_turn');
   });
@@ -73,10 +72,9 @@ describe('regression: progress + tool_result misclassified as rewind', () => {
     };
 
     const forkType = classifyFork(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       assistantParent as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      [progressChild, realUserChild] as any,
+
+      [progressChild, realUserChild] as any
     );
     expect(forkType).toBe('rewind');
   });
@@ -99,10 +97,9 @@ describe('regression: progress + tool_result misclassified as rewind', () => {
     };
 
     const forkType = classifyFork(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       assistantParent as any,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      [progressChild, mixedUserChild] as any,
+
+      [progressChild, mixedUserChild] as any
     );
     expect(forkType).toBe('rewind');
   });
