@@ -1495,7 +1495,7 @@ async function getSessionRawEntries(
  *
  * See: claude-code source sessionStorage.ts §insertMessageChain, REPL.tsx §rewindConversationTo
  */
-function classifyRawFork(children: RawEntryInternal[]): ForkType {
+export function classifyRawFork(children: RawEntryInternal[]): ForkType {
   // Check for progress-type children (system-inserted, not user action)
   if (children.some((c) => c.type === 'progress')) {
     return 'multi_turn';

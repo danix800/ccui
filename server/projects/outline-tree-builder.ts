@@ -173,7 +173,7 @@ export function buildTreeFromEntries(entries: RawJSONLEntry[]): OutlineTreeNode[
  * Classify a fork based on parent and children types.
  * See claude-msg-structure.md §9 for rules.
  */
-function classifyFork(parent: RawJSONLEntry, children: RawJSONLEntry[]): ForkType {
+export function classifyFork(parent: RawJSONLEntry, children: RawJSONLEntry[]): ForkType {
   // Check for compact boundary child
   if (children.some((c) => c.type === 'system' && c.subtype === 'compact_boundary')) {
     return 'compact';
