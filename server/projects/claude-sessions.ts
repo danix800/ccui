@@ -1487,21 +1487,26 @@ async function getSessionRawEntries(
 /**
  * Classify a fork point in the raw JSONL data.
  *
- * Only 3 scenarios produce in-file forks (multiple distinct-uuid children
- * sharing the same parentUuid):
- *   1. rewind — user did /rewind, Ctrl+Z, or edited a previous message
- *   2. parallel_tools — assistant sent multiple tool_use blocks
- *   3. multi_turn — token budget continuation (isMeta) or progress entries
- *
- * See: claude-code source sessionStorage.ts §insertMessageChain, REPL.tsx §rewindConversationTo
+ * Spec: docs/features/outline-fork-classify-fix/spec.md §4 — evaluated top-to-bottom,
+ * first match wins. Deliberately does NOT introduce `isRealUserTextChild` (see spec
+ * note): progress branch here returns `multi_turn` directly, and tool_result is
+ * already consumed by the `parallel_tools` rule above the fallback, so raw side
+ * never needs to distinguish real user text from synthetic tool_result echo.
  */
 export function classifyRawFork(children: RawEntryInternal[]): ForkType {
-  // Check for progress-type children (system-inserted, not user action)
+  // 1. Attachment child (SessionStart / hook_additional_context injected sibling).
+  //    Highest priority — must run before parallel_tools/progress so an attachment
+  //    sibling of a real tool_result doesn't get mis-labeled as parallel_tools.
+  if (children.some((c) => c.type === 'attachment')) {
+    return 'hook_attachment';
+  }
+
+  // 2. Progress-type children (system-inserted, not user action)
   if (children.some((c) => c.type === 'progress')) {
     return 'multi_turn';
   }
 
-  // Check for parallel tool use: any child has tool_result content
+  // 3. Parallel tool use: any child has tool_result content
   for (const child of children) {
     const raw = child.raw;
     const msg = raw.message as { content?: unknown } | undefined;
@@ -1512,13 +1517,14 @@ export function classifyRawFork(children: RawEntryInternal[]): ForkType {
     if (hasToolResult) return 'parallel_tools';
   }
 
-  // Check for token budget continuation (isMeta user messages)
+  // 4. Token budget continuation (isMeta user messages)
   if (children.some((c) => c.raw.isMeta === true)) {
     return 'auto_continue';
   }
 
-  // Default: user-initiated rewind — the only true conversation branch
-  return 'rewind';
+  // 5. Explicit fallback bucket — spec §4 changed this from 'rewind' to 'unknown'
+  //    so unclassified sibling shapes stop silently masquerading as user rewinds.
+  return 'unknown';
 }
 
 export {
