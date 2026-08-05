@@ -35,13 +35,41 @@ CCUI 会话 outline 视图出现视觉上多达 20+ 层的深嵌套 rewind fork(
 
 ## Decision Matrix
 
-| #   | Question                                                                                     | Status   | Decision  |
-| --- | -------------------------------------------------------------------------------------------- | -------- | --------- |
-| Q1  | attachment 归类: 新增 `hook_attachment` ForkType, 还是复用 `multi_turn`?                     | [讨论中] | <pending> |
-| Q2  | classifyFork 的默认兜底 (无法分类的 sibling) 应该是 `rewind` 还是新的保守类型如 `unknown`?   | [讨论中] | <pending> |
-| Q3  | `claude-sessions.ts:1498 classifyRawFork` (raw JSONL 视图) 是否同修? 还是仅修树 builder?     | [讨论中] | <pending> |
-| Q4  | progress 分支的 `hasUserChild` 判定, 排除 tool_result 的策略: 只看 content 结构 vs 组合条件? | [讨论中] | <pending> |
+| #   | Question                                                                                     | Status   | Decision               |
+| --- | -------------------------------------------------------------------------------------------- | -------- | ---------------------- |
+| Q1  | attachment 归类: 新增 `hook_attachment` ForkType, 还是复用 `multi_turn`?                     | [已决]   | 新增 `hook_attachment` |
+| Q2  | classifyFork 的默认兜底 (无法分类的 sibling) 应该是 `rewind` 还是新的保守类型如 `unknown`?   | [讨论中] | <pending>              |
+| Q3  | `claude-sessions.ts:1498 classifyRawFork` (raw JSONL 视图) 是否同修? 还是仅修树 builder?     | [讨论中] | <pending>              |
+| Q4  | progress 分支的 `hasUserChild` 判定, 排除 tool_result 的策略: 只看 content 结构 vs 组合条件? | [讨论中] | <pending>              |
 
 ## Decision Log
 
-<!-- 每题决完后在此追加: Q# — 决定 + 理由 + commit sha -->
+### Q1 — 新增 `hook_attachment` ForkType (决定)
+
+**方案对比**:
+
+| 维度        | A) 新增 `hook_attachment`                                          | B) 复用 `multi_turn`                                     |
+| ----------- | ------------------------------------------------------------------ | -------------------------------------------------------- |
+| 语义精度    | 精确表达"CLI hook 通道落盘的 attachment 与真实消息形成的 sibling"  | multi_turn 原意是 token 预算续接; 加 attachment 稀释语义 |
+| Schema 成本 | ForkTypeSchema enum + 前端 INTERNAL_FORK_TYPES + 徽章色 各改一处   | 零 schema 变更                                           |
+| 未来扩展    | 后续 SessionStart/UserPromptSubmit/PreCompact 等 hook 类型都能落此 | 混入后, 想拆细类型时需要回溯迁移                         |
+| Telemetry   | 可独立统计"会话中 hook 插入次数"                                   | 混在 multi_turn 里不可分辨                               |
+| 前端行为    | 加入 INTERNAL_FORK_TYPES 即 flatten, 无嵌套                        | 已在 INTERNAL_FORK_TYPES, 天然 flatten                   |
+
+**决定**: 采纳 A — 新增 `hook_attachment`。
+
+**理由**:
+
+1. attachment 是 CLI 明确独立的落盘现象 (`type='attachment'`, 挂 SessionStart/hook_additional_context), 语义与 token 预算续接完全不同; 复用会破坏 multi_turn 原意。
+2. schema 变更影响面小: `ForkTypeSchema` 加 enum 值 + `INTERNAL_FORK_TYPES` 加成员 + 前端 `isParallel` 判定 + 徽章配色 (可暂复用 multi_turn 蓝色)。前后端同步部署无兼容负担。
+3. 保留独立类型让未来 telemetry 能追踪 hook 触发频率(样本 184/214 已提示这是高频事件, 值得独立观察)。
+
+**影响范围**:
+
+- `shared/models/api/messages.ts` — ForkTypeSchema enum
+- `server/projects/outline-tree-builder.ts` — classifyFork 判定 + INTERNAL_FORK_TYPES
+- `server/projects/claude-sessions.ts` — classifyRawFork (Q3 待决)
+- `src/features/chat/components/OutlineTree/OutlineTreeNode.tsx:157-160` — isParallel 判定新增分支
+- 前端徽章配色 (待 spec 阶段挑一个)
+
+**Commit**: <pending — will be filled after this commit>
