@@ -196,6 +196,8 @@ export const ForkTypeSchema = z.enum([
   'multi_turn',
   'background_task',
   'compact',
+  'hook_attachment',
+  'unknown',
 ]);
 export type ForkType = z.infer<typeof ForkTypeSchema>;
 
