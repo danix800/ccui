@@ -170,17 +170,51 @@ export function buildTreeFromEntries(entries: RawJSONLEntry[]): OutlineTreeNode[
 }
 
 /**
+ * Return true iff `entry` looks like a real user-text input:
+ *   - type is 'user' AND role is 'user'
+ *   - AND content is either a string OR an array containing ≥1 non-`tool_result` block
+ *
+ * Purpose: distinguish a genuine user rewind message from the synthetic
+ * `tool_result` echo that Claude CLI writes as `type='user'` after a tool call.
+ * A tool_result-only child sibling of a `progress` entry is NOT a rewind —
+ * it's the standard continuation of the tool-use flow.
+ *
+ * Missing / null / malformed message → false (conservative: never invent a rewind).
+ *
+ * Spec: docs/features/outline-fork-classify-fix/spec.md §2 (isRealUserTextChild).
+ */
+function isRealUserTextChild(entry: RawJSONLEntry): boolean {
+  if (entry.type !== 'user') return false;
+  const msg = entry.message;
+  if (!msg || msg.role !== 'user') return false;
+  const content = msg.content;
+  if (typeof content === 'string') return true;
+  if (Array.isArray(content)) {
+    return content.some((b) => b && b.type !== 'tool_result');
+  }
+  return false;
+}
+
+/**
  * Classify a fork based on parent and children types.
- * See claude-msg-structure.md §9 for rules.
+ * Spec: docs/features/outline-fork-classify-fix/spec.md §2 — evaluated top-to-bottom,
+ * first match wins.
  */
 export function classifyFork(parent: RawJSONLEntry, children: RawJSONLEntry[]): ForkType {
-  // Check for compact boundary child
+  // 1. Compact boundary child
   if (children.some((c) => c.type === 'system' && c.subtype === 'compact_boundary')) {
     return 'compact';
   }
 
-  // Check for parallel tool calls:
-  // parent is assistant with tool_use, one child is assistant (next tool), one is user (tool_result)
+  // 2. Attachment child (SessionStart / hook_additional_context injected sibling).
+  //    Highest priority after compact — structurally a CLI-side sibling, not a user branch.
+  if (children.some((c) => c.type === 'attachment')) {
+    return 'hook_attachment';
+  }
+
+  // 3. Parallel tool calls:
+  //    parent is assistant with tool_use, one child is assistant (next tool),
+  //    one is user (tool_result).
   if (parent.type === 'assistant' && parent.message) {
     const content = parent.message.content;
     const hasToolUse = Array.isArray(content) && content.some((b) => b.type === 'tool_use');
@@ -195,7 +229,7 @@ export function classifyFork(parent: RawJSONLEntry, children: RawJSONLEntry[]): 
     }
   }
 
-  // Check for auto-continue
+  // 4. Auto-continue
   if (
     children.some((c) => {
       if (c.type !== 'user' || !c.message) return false;
@@ -206,25 +240,28 @@ export function classifyFork(parent: RawJSONLEntry, children: RawJSONLEntry[]): 
     return 'auto_continue';
   }
 
-  // Check for progress-based forks
+  // 5-7. Progress-based forks
   const progressChildren = children.filter((c) => c.type === 'progress');
   if (progressChildren.length > 0) {
-    // Large gap = background task reconnect
+    // 5. Large gap = background task reconnect
     const parentIdx = parent.globalIndex;
     const hasLargeGap = progressChildren.some((c) => c.globalIndex - parentIdx > 50);
     if (hasLargeGap) return 'background_task';
 
-    // If there's also a user message child, this is a rewind where the original
-    // path continued via progress but the user rewound and sent a new message
-    const hasUserChild = children.some((c) => c.type === 'user' && c.message?.role === 'user');
-    if (hasUserChild) return 'rewind';
+    // 6. Real user text child alongside progress = user rewound.
+    //    tool_result-only user children are NOT real user input — they're the
+    //    synthetic echo of the assistant's tool call and belong to the multi_turn
+    //    continuation flow.
+    if (children.some((c) => isRealUserTextChild(c))) return 'rewind';
 
-    // Otherwise multi-turn continuation
+    // 7. Otherwise multi-turn continuation
     return 'multi_turn';
   }
 
-  // Default: user rewind
-  return 'rewind';
+  // 8. Explicit fallback bucket — no known classification applied.
+  //    Spec §2 changed this from 'rewind' to 'unknown' so future new sibling
+  //    shapes stop silently masquerading as user rewinds.
+  return 'unknown';
 }
 
 function mapEntryToNodeType(entry: RawJSONLEntry): OutlineNodeType {
@@ -395,7 +432,13 @@ function countTreeStats(nodes: OutlineTreeNode[]): {
   let branches = 0;
   let forks = 0;
 
-  const INTERNAL_FORK_TYPES = new Set(['parallel_tools', 'multi_turn', 'background_task']);
+  const INTERNAL_FORK_TYPES = new Set([
+    'parallel_tools',
+    'multi_turn',
+    'background_task',
+    'hook_attachment',
+    'unknown',
+  ]);
 
   function walk(node: OutlineTreeNode): void {
     if (node.type === 'user' || node.type === 'assistant' || node.type === 'system') {
