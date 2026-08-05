@@ -35,12 +35,12 @@ CCUI 会话 outline 视图出现视觉上多达 20+ 层的深嵌套 rewind fork(
 
 ## Decision Matrix
 
-| #   | Question                                                                                     | Status   | Decision               |
-| --- | -------------------------------------------------------------------------------------------- | -------- | ---------------------- |
-| Q1  | attachment 归类: 新增 `hook_attachment` ForkType, 还是复用 `multi_turn`?                     | [已决]   | 新增 `hook_attachment` |
-| Q2  | classifyFork 的默认兜底 (无法分类的 sibling) 应该是 `rewind` 还是新的保守类型如 `unknown`?   | [讨论中] | <pending>              |
-| Q3  | `claude-sessions.ts:1498 classifyRawFork` (raw JSONL 视图) 是否同修? 还是仅修树 builder?     | [讨论中] | <pending>              |
-| Q4  | progress 分支的 `hasUserChild` 判定, 排除 tool_result 的策略: 只看 content 结构 vs 组合条件? | [讨论中] | <pending>              |
+| #   | Question                                                                                     | Status   | Decision                                                 |
+| --- | -------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------- |
+| Q1  | attachment 归类: 新增 `hook_attachment` ForkType, 还是复用 `multi_turn`?                     | [已决]   | 新增 `hook_attachment`                                   |
+| Q2  | classifyFork 的默认兜底 (无法分类的 sibling) 应该是 `rewind` 还是新的保守类型如 `unknown`?   | [已决]   | 新增 `unknown` 兜底 + INTERNAL_FORK; `rewind` 保留但降级 |
+| Q3  | `claude-sessions.ts:1498 classifyRawFork` (raw JSONL 视图) 是否同修? 还是仅修树 builder?     | [讨论中] | <pending>                                                |
+| Q4  | progress 分支的 `hasUserChild` 判定, 排除 tool_result 的策略: 只看 content 结构 vs 组合条件? | [讨论中] | <pending>                                                |
 
 ## Decision Log
 
@@ -72,4 +72,35 @@ CCUI 会话 outline 视图出现视觉上多达 20+ 层的深嵌套 rewind fork(
 - `src/features/chat/components/OutlineTree/OutlineTreeNode.tsx:157-160` — isParallel 判定新增分支
 - 前端徽章配色 (待 spec 阶段挑一个)
 
-**Commit**: <pending — will be filled after this commit>
+**Commit**: c276d5b1
+
+### Q2 — 新增 `unknown` 兜底; `rewind` 仅在有正向条件时使用 (决定)
+
+**方案对比**:
+
+| 维度        | A) 保留 `rewind` 兜底 (现状)       | B) 新增 `unknown` 兜底 + 保留 `rewind`       |
+| ----------- | ---------------------------------- | -------------------------------------------- |
+| 诚实度      | 未识别硬贴 rewind, 假分叉          | 未识别就是 unknown, 语义明确                 |
+| 前端行为    | rewind 画嵌套 branch, 每层 depth+2 | unknown 加入 INTERNAL_FORK_TYPES → flatten   |
+| 真 rewind   | 依赖兜底, 无正向识别               | 真 rewind 需要正向识别 (后续研究 sourceUuid) |
+| Schema 成本 | 零                                 | ForkTypeSchema enum + INTERNAL_FORK_TYPES    |
+| 未来鲁棒性  | 新 CLI 落盘类型持续吸入 rewind 桶  | 新类型落 unknown, 提示"该建新分类"           |
+
+**决定**: 采纳 B — 新增 `unknown` 加入 INTERNAL_FORK_TYPES, `rewind` 保留 enum + 前端徽章逻辑, 但仅在正向条件命中时使用。本次 fix 不引入 rewind 正向识别 (超出范围), 所以 classifyFork 函数体内不再有 `return 'rewind'` 的兜底路径; 未来另立 spec 补真 rewind 检测。
+
+**理由**:
+
+1. 样本 0/214 真 rewind → 真 rewind 是稀有事件, 却被硬贴给所有未识别 sibling, 这是本 bug 的第二 root cause (第一是 attachment/tool_result 误分类)。
+2. 本 fix 无法自证"什么算真 rewind"的正向条件 (需 UI 侧编辑消息的落盘特征调研), 诚实选择是标 unknown。
+3. `rewind` enum 与前端徽章代码保留, 未来引入正向条件时无缝复用, 不用回滚 schema。
+4. `unknown` 加入 INTERNAL_FORK_TYPES → 前端 flatten, 用户不见假嵌套; 底层数据 (每个 child 仍在 chain) 完整无损, 不漏消息。
+5. 用户视角: 前端只在 UI 上少画一堆 orange 徽章; 会话结构本身没变。
+
+**影响范围**:
+
+- `shared/models/api/messages.ts` — ForkTypeSchema enum 加 `unknown`
+- `server/projects/outline-tree-builder.ts` — classifyFork 兜底改成 `unknown`; INTERNAL_FORK_TYPES 加成员
+- `server/projects/claude-sessions.ts` — classifyRawFork 同步 (Q3)
+- 前端徽章配色: unknown 可用中性灰 (spec 阶段定)
+
+**Commit**: <pending>
