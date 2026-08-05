@@ -1,6 +1,6 @@
 ---
 kind: brainstorm
-status: discussing
+status: decided
 owner: 怀变
 created: 2026-08-06
 updated: 2026-08-06
@@ -35,12 +35,12 @@ CCUI 会话 outline 视图出现视觉上多达 20+ 层的深嵌套 rewind fork(
 
 ## Decision Matrix
 
-| #   | Question                                                                                     | Status   | Decision                                                 |
-| --- | -------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------- |
-| Q1  | attachment 归类: 新增 `hook_attachment` ForkType, 还是复用 `multi_turn`?                     | [已决]   | 新增 `hook_attachment`                                   |
-| Q2  | classifyFork 的默认兜底 (无法分类的 sibling) 应该是 `rewind` 还是新的保守类型如 `unknown`?   | [已决]   | 新增 `unknown` 兜底 + INTERNAL_FORK; `rewind` 保留但降级 |
-| Q3  | `claude-sessions.ts:1498 classifyRawFork` (raw JSONL 视图) 是否同修? 还是仅修树 builder?     | [已决]   | 同修; 两分类器统一演进                                   |
-| Q4  | progress 分支的 `hasUserChild` 判定, 排除 tool_result 的策略: 只看 content 结构 vs 组合条件? | [讨论中] | <pending>                                                |
+| #   | Question                                                                                     | Status | Decision                                                          |
+| --- | -------------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------- |
+| Q1  | attachment 归类: 新增 `hook_attachment` ForkType, 还是复用 `multi_turn`?                     | [已决] | 新增 `hook_attachment`                                            |
+| Q2  | classifyFork 的默认兜底 (无法分类的 sibling) 应该是 `rewind` 还是新的保守类型如 `unknown`?   | [已决] | 新增 `unknown` 兜底 + INTERNAL_FORK; `rewind` 保留但降级          |
+| Q3  | `claude-sessions.ts:1498 classifyRawFork` (raw JSONL 视图) 是否同修? 还是仅修树 builder?     | [已决] | 同修; 两分类器统一演进                                            |
+| Q4  | progress 分支的 `hasUserChild` 判定, 排除 tool_result 的策略: 只看 content 结构 vs 组合条件? | [已决] | 抽 `isRealUserTextChild` module-private helper; 语义 "真用户输入" |
 
 ## Decision Log
 
@@ -130,5 +130,40 @@ CCUI 会话 outline 视图出现视觉上多达 20+ 层的深嵌套 rewind fork(
 - `server/projects/claude-sessions.ts:1498-1522` — classifyRawFork 加 attachment 判定 + 改兜底
 - `server/__tests__/regressions/` — 各自 fixture 分别覆盖两分类器
 - raw 视图前端 (`RawEntryCard.tsx`) 徽章逻辑保持只 rewind 才画 — 无需变更
+
+**Commit**: 0f5c54f7
+
+### Q4 — 抽 `isRealUserTextChild` helper 表达"真用户输入"语义 (决定)
+
+**问题**: progress 分支的 `hasUserChild` (line 219) 用 `c.type==='user' && c.message?.role==='user'` 判定, tool_result 恰好满足两条 (tool_result 的 `type='user'`, `message.role='user'`, content 是 array 含 tool_result 块) → 正常工具调用的 progress+tool_result 子被误判 rewind。
+
+**方案对比**:
+
+| 维度   | A) 内联加条件         | B) 抽 helper `isRealUserTextChild` | C) 判定"content 有非 tool_result 块" |
+| ------ | --------------------- | ---------------------------------- | ------------------------------------ |
+| 可读性 | 表达式长, 内联 5-6 行 | 语义明确, 一行调用                 | 内联但短                             |
+| 可复用 | 单点                  | 多处可复用                         | 单点                                 |
+| 抽象层 | 无                    | 一层 module-private                | 无                                   |
+
+**决定**: 采纳 B — 抽 module-private helper `isRealUserTextChild(entry): boolean`, 不导出。
+
+**判定语义** (spec 阶段落细):
+
+- 基本条件: `entry.type === 'user'` && `entry.message?.role === 'user'`
+- 内容条件 (至少满足一条视为真用户输入):
+  - `content` 是 string
+  - `content` 是 array **且至少有一个块不是 `tool_result` 类型**
+- 反之 (content 是 array 且所有块都是 tool_result) → 判为工具结果通道, 非真用户输入
+
+**理由**:
+
+1. "真人类输入 vs 工具结果通道" 是 outline builder 内部的概念界, 抽出来后 progress 分支判定一行完成, 表达式更简短
+2. 内联判断会在 `.some()` 里挤 5-6 行, 后续想改 (例: 未来增加 image 用户消息识别) 易漏改
+3. YAGNI 边界: 仅 module-private, 不导出, 不做通用化; 只在需要时被 progress 分支 + 未来可能新增的判定处调用
+
+**边界补充**:
+
+- content 是 array 且**混合** tool_result + text: 视为真用户输入 (罕见, 但保守就是真人)
+- content 缺失或非 array/string: 保守判为**非**真用户输入 (无法确认时不制造 rewind)
 
 **Commit**: <pending>
