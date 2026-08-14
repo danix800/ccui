@@ -469,10 +469,22 @@ export class SessionEntryCache {
       // when rebuilding the conversation tree on resume.
       if ('stop_reason' in e.message && e.message.stop_reason === null) return false;
 
+      const content = e.message.content;
+
+      // Also skip interrupted turns where `stop_reason` is absent entirely
+      // (some SDK versions omit the field on aborted turns instead of writing
+      // `null`).  A completed assistant turn always ends in a text or tool_use
+      // block; a `content` array that contains ONLY thinking blocks means the
+      // model started reasoning and was cut off before producing any visible
+      // output.  The SDK prunes these, so they are invalid resume targets.
+      if (Array.isArray(content) && content.length > 0) {
+        const hasVisibleBlock = content.some((b) => b.type === 'text' || b.type === 'tool_use');
+        if (!hasVisibleBlock) return false;
+      }
+
       // Skip assistant messages with orphaned tool_use (user aborted before
       // tool_result was recorded).  The API requires every tool_use to have a
       // matching tool_result; resuming at such an entry would fail.
-      const content = e.message.content;
       if (Array.isArray(content) && content.some((b) => b.type === 'tool_use')) {
         let hasToolResult = false;
         for (let j = i + 1; j < entries.length; j++) {

@@ -57,6 +57,15 @@ function writeJsonlFile(filePath: string, entries: object[]): void {
  *   L1533 attachment              ← skipped
  *   L1534 assistant thinking-only, stop_reason:null   ← the bug — must skip
  *   L1535 assistant isApiErrorMessage:true            ← already skipped
+ *
+ * Plus (from 80124523-b4da-4d38-93db-893794829241.jsonl, uuid=4cb43405):
+ *   assistant thinking-only, stop_reason field ABSENT ← same bug, second variant
+ *
+ * A completed assistant turn always ends in a `text` or `tool_use` content
+ * block.  A content array that contains ONLY `thinking` blocks means the model
+ * started reasoning and was cut off before producing any visible output — the
+ * SDK's loadConversationForResume prunes these regardless of whether
+ * `stop_reason` was written as `null` or omitted entirely.
  */
 function realWorldTail(): object[] {
   return [
@@ -85,8 +94,19 @@ function realWorldTail(): object[] {
       message: {
         role: 'assistant',
         content: [{ type: 'thinking', thinking: '', signature: 'sig' }],
-        // The discriminator: SDK only writes stop_reason on completed turns.
+        // Variant A: SDK writes stop_reason: null on interrupted turns.
         stop_reason: null,
+        model: 'claude-opus-4-7',
+      },
+    },
+    {
+      uuid: 'uuid-incomplete-thinking-no-stop-reason',
+      type: 'assistant',
+      message: {
+        role: 'assistant',
+        content: [{ type: 'thinking', thinking: '', signature: 'sig2' }],
+        // Variant B: some SDK versions omit stop_reason entirely on interrupted
+        // turns.  The content shape (thinking-only) is still the ground truth.
         model: 'claude-opus-4-7',
       },
     },
@@ -162,6 +182,37 @@ describe('regression: session-resume-incomplete-turn', () => {
 
       const result = await cache.getLatestLeafUuid(tempDir, projectName, sessionId);
       expect(result).toBe('uuid-legacy');
+    });
+
+    it('skips thinking-only assistant turn whose stop_reason field is absent (interrupted variant B)', async () => {
+      // Real bug from 80124523-...jsonl (uuid=4cb43405): the SDK sometimes writes
+      // an interrupted turn WITHOUT any stop_reason field (rather than
+      // stop_reason: null).  The tell is content=[thinking-only] with no
+      // subsequent text/tool_use block — the SDK still prunes these on resume.
+      const sessionId = 'sess-thinking-no-stop';
+      writeJsonlFile(path.join(tempDir, `${sessionId}.jsonl`), [
+        {
+          uuid: 'uuid-good-text',
+          type: 'assistant',
+          message: {
+            role: 'assistant',
+            content: [{ type: 'text', text: 'previous answer' }],
+            stop_reason: 'end_turn',
+          },
+        },
+        {
+          uuid: 'uuid-thinking-only-no-stop-reason',
+          type: 'assistant',
+          message: {
+            role: 'assistant',
+            content: [{ type: 'thinking', thinking: '', signature: 'sig' }],
+            // no stop_reason field at all — the shape we hit in production
+          },
+        },
+      ]);
+
+      const result = await cache.getLatestLeafUuid(tempDir, projectName, sessionId);
+      expect(result).toBe('uuid-good-text');
     });
   });
 
