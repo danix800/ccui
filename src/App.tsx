@@ -16,6 +16,13 @@
  * 4. Project updates resume normally
  *
  * Handles both existing sessions (with real IDs) and new sessions (with temporary IDs).
+ *
+ * PUBLIC-SHARE ROUTE (P3-3):
+ * ==========================
+ * `/share/:token` is intentionally mounted OUTSIDE <ProtectedRoute> so that
+ * unauthenticated visitors can view a read-only session snapshot. The route
+ * tree is exported as `<AppRoutes>` to make routing unit-testable without
+ * spinning up the full provider stack.
  */
 
 import { I18nextProvider } from 'react-i18next';
@@ -33,6 +40,7 @@ import { TasksSettingsProvider } from '@/features/taskmaster/contexts/TasksSetti
 import i18n from '@/i18n/config';
 import Hub from '@/pages/Hub';
 import Inbox from '@/pages/Inbox';
+import PublicPresentationPage from '@/pages/PublicPresentationPage';
 import { TTSProvider } from '@/tts/TTSContext';
 
 import type { InboxItem } from '@/types/inbox';
@@ -61,6 +69,52 @@ function InboxToastMount(): JSX.Element {
   );
 }
 
+/**
+ * ProtectedApp — everything the authenticated user sees. Wraps the
+ * pre-existing route tree in <ProtectedRoute> so login/setup/onboarding
+ * gates continue to apply exactly as before. The extra InboxToastMount
+ * inside this branch is intentional: toasts don't make sense on the
+ * public share page.
+ */
+function ProtectedApp(): JSX.Element {
+  return (
+    <ProtectedRoute>
+      <>
+        <Routes>
+          {/* S5b — Conductor Hub stands outside the chat layout. */}
+          <Route path="/hub" element={<Hub />} />
+          {/* S6 — Triage Inbox stands outside the chat layout. */}
+          <Route path="/inbox" element={<Inbox />} />
+          {/* Use a layout route so AppContent does not unmount between "/" and "/session/:sessionId". */}
+          <Route path="/" element={<AppContent />}>
+            <Route index element={<></>} />
+            <Route path="session/:sessionId" element={<></>} />
+          </Route>
+        </Routes>
+        {/* Override-6: toast host persists across route changes. */}
+        <InboxToastMount />
+      </>
+    </ProtectedRoute>
+  );
+}
+
+/**
+ * AppRoutes — top-level route tree used by <App/>. Exported so route
+ * wiring can be tested with a MemoryRouter without booting the full
+ * provider stack. The public `/share/:token` route MUST be listed
+ * before the catch-all so it doesn't fall into <ProtectedApp/>.
+ */
+export function AppRoutes(): JSX.Element {
+  return (
+    <Routes>
+      {/* Public read-only session viewer — unauthenticated. */}
+      <Route path="/share/:token" element={<PublicPresentationPage />} />
+      {/* Everything else goes through the auth gate. */}
+      <Route path="/*" element={<ProtectedApp />} />
+    </Routes>
+  );
+}
+
 // Root App component with router
 function App(): JSX.Element {
   return (
@@ -72,29 +126,15 @@ function App(): JSX.Element {
               <TaskMasterProvider>
                 <TTSProvider>
                   <MarkdownReaderProvider>
-                    <ProtectedRoute>
-                      <Router
-                        basename={window.__ROUTER_BASENAME__ || ''}
-                        future={{
-                          v7_startTransition: true,
-                          v7_relativeSplatPath: true,
-                        }}
-                      >
-                        <Routes>
-                          {/* S5b — Conductor Hub stands outside the chat layout. */}
-                          <Route path="/hub" element={<Hub />} />
-                          {/* S6 — Triage Inbox stands outside the chat layout. */}
-                          <Route path="/inbox" element={<Inbox />} />
-                          {/* Use a layout route so AppContent does not unmount between "/" and "/session/:sessionId". */}
-                          <Route path="/" element={<AppContent />}>
-                            <Route index element={<></>} />
-                            <Route path="session/:sessionId" element={<></>} />
-                          </Route>
-                        </Routes>
-                        {/* Override-6: toast host persists across route changes. */}
-                        <InboxToastMount />
-                      </Router>
-                    </ProtectedRoute>
+                    <Router
+                      basename={window.__ROUTER_BASENAME__ || ''}
+                      future={{
+                        v7_startTransition: true,
+                        v7_relativeSplatPath: true,
+                      }}
+                    >
+                      <AppRoutes />
+                    </Router>
                   </MarkdownReaderProvider>
                 </TTSProvider>
               </TaskMasterProvider>
