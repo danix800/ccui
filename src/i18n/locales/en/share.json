@@ -17,5 +17,26 @@
   "fab": {
     "label": "Share",
     "tooltip": "Share this session (read-only link)"
+  },
+  "publicHeader": {
+    "sharedBy": "Shared by {{name}}",
+    "expiresAt": "Expires at {{time}}",
+    "readOnly": "Read-only"
+  },
+  "publicPage": {
+    "gone": "This shared session is no longer available. The owner may have revoked it, or it has expired.",
+    "invalid": "This share link is invalid.",
+    "network": "Failed to load the shared session. Please try again.",
+    "retry": "Retry",
+    "loading": "Loading shared session…",
+    "titleFallback": "Untitled session",
+    "meta": {
+      "project": "Project",
+      "created": "Created",
+      "lastActivity": "Last activity",
+      "messageCount": "Messages",
+      "model": "Model"
+    },
+    "documentTitle": "{{name}} shared a Claude session"
   }
 }

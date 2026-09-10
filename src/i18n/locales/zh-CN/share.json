@@ -17,5 +17,26 @@
   "fab": {
     "label": "分享",
     "tooltip": "分享此会话(只读链接)"
+  },
+  "publicHeader": {
+    "sharedBy": "由 {{name}} 分享",
+    "expiresAt": "过期时间：{{time}}",
+    "readOnly": "只读"
+  },
+  "publicPage": {
+    "gone": "该分享的会话已不可用。所有者可能已撤销分享，或分享已过期。",
+    "invalid": "无效的分享链接。",
+    "network": "加载分享会话失败，请重试。",
+    "retry": "重试",
+    "loading": "正在加载分享会话…",
+    "titleFallback": "未命名会话",
+    "meta": {
+      "project": "项目",
+      "created": "创建时间",
+      "lastActivity": "最近活动",
+      "messageCount": "消息数",
+      "model": "模型"
+    },
+    "documentTitle": "{{name}} 分享了一个 Claude 会话"
   }
 }
