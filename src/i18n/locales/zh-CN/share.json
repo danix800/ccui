@@ -1,0 +1,20 @@
+{
+  "dialog": {
+    "title": "分享会话",
+    "create": "创建分享链接",
+    "rotate": "轮换令牌",
+    "revoke": "撤销",
+    "confirmRevoke": "确定要撤销此分享链接吗?任何已获得链接的人都将失去访问权限。",
+    "copyUrl": "复制链接",
+    "copied": "已复制!",
+    "expires": "过期时间 {{when}}",
+    "error": "错误: {{message}}",
+    "noShare": "尚未创建分享链接。创建后可将只读访问权限授予他人。",
+    "loading": "加载中…",
+    "close": "关闭",
+    "cancel": "取消"
+  },
+  "fab": {
+    "tooltip": "分享此会话(只读链接)"
+  }
+}

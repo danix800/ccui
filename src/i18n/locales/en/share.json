@@ -1,0 +1,20 @@
+{
+  "dialog": {
+    "title": "Share Session",
+    "create": "Create Share Link",
+    "rotate": "Rotate Token",
+    "revoke": "Revoke",
+    "confirmRevoke": "Revoke this share link? Anyone with the current URL will lose access.",
+    "copyUrl": "Copy URL",
+    "copied": "Copied!",
+    "expires": "Expires {{when}}",
+    "error": "Error: {{message}}",
+    "noShare": "No share link yet. Create one to give read-only access to this session.",
+    "loading": "Loading…",
+    "close": "Close",
+    "cancel": "Cancel"
+  },
+  "fab": {
+    "tooltip": "Share this session (read-only link)"
+  }
+}
