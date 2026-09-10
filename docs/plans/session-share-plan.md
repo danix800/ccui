@@ -1,9 +1,9 @@
 ---
 kind: plan
-status: draft
+status: done
 owner: dingfei
 created: 2026-09-10
-updated: 2026-09-10
+updated: 2026-09-11
 supersedes: []
 superseded_by: []
 relates_to:
