@@ -24,7 +24,7 @@ import { createLogger } from '@server/utils/logger';
 
 const log = createLogger(import.meta.url);
 
-const TOKEN_BYTES = 32; // 64 hex chars — 256-bit entropy
+const TOKEN_BYTES = 16; // 32 hex chars — 128-bit entropy (spec §4.2/§5.4/§6.3, matches middleware regex)
 const SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days (spec §4)
 
 export interface ShareContext {

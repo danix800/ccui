@@ -40,7 +40,7 @@ const { sessionSharesService } = await import('@server/services/session-shares')
 
 const APP_SESSION_ID = 'test-session-share-service';
 const USER = 'alice';
-const TOKEN_RE = /^[0-9a-f]{64}$/;
+const TOKEN_RE = /^[0-9a-f]{32}$/;
 
 function seedAppSession(): void {
   db.prepare(
@@ -84,7 +84,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
   it('2. Active → Active (renew): keeps token, extends expires_at', () => {
     // Seed active row that expires in 1 day
     const now = Date.now();
-    const originalToken = 'a'.repeat(64);
+    const originalToken = 'a'.repeat(32);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: originalToken,
@@ -109,7 +109,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
   it('3. Expired → Active (reactivate): keeps token, clears expiry', () => {
     // Seed expired row (expires_at in past)
     const past = Date.now() - 10 * 86_400_000; // 10d ago
-    const originalToken = 'b'.repeat(64);
+    const originalToken = 'b'.repeat(32);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: originalToken,
@@ -135,7 +135,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
   it('4. Revoked → Active (rotate on re-share): new token, revoked_at cleared', () => {
     // Seed row + revoke it
     const now = Date.now();
-    const originalToken = 'c'.repeat(64);
+    const originalToken = 'c'.repeat(32);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: originalToken,
@@ -172,7 +172,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
     const now = Date.now();
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
-      share_token: 'd'.repeat(64),
+      share_token: 'd'.repeat(32),
       created_by: USER,
       created_at: now,
       expires_at: now + 86_400_000,
@@ -190,7 +190,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
 
   it('6. explicit rotate on Active: new token != old, revoked_at NULL', () => {
     const now = Date.now();
-    const originalToken = 'e'.repeat(64);
+    const originalToken = 'e'.repeat(32);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: originalToken,
