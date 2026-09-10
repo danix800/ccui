@@ -74,7 +74,9 @@ import mcpRoutes from '@server/routes/mcp';
 import mcpUtilsRoutes from '@server/routes/mcp-utils';
 import notebooksRoutes from '@server/routes/notebooks';
 import projectsRoutes, { WORKSPACES_ROOT, validateWorkspacePath } from '@server/routes/projects';
+import publicShareRoutes from '@server/routes/public-share';
 import searchRoutes from '@server/routes/search';
+import sessionShareRoutes from '@server/routes/session-share';
 import settingsRoutes from '@server/routes/settings';
 import systemRoutes from '@server/routes/system';
 import taskmasterRoutes from '@server/routes/taskmaster';
@@ -570,6 +572,13 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
   // Authentication routes (public)
   app.use('/api/auth', authRoutes);
+
+  // Public session-share view (spec §6) — MUST be mounted BEFORE any protected
+  // routes and use ONLY authenticateShareToken. No `authenticateToken`.
+  app.use('/api/public/share', publicShareRoutes);
+
+  // Owner session-share management (spec §5) — protected by authenticateToken.
+  app.use('/api/session-share', sessionShareRoutes);
 
   // System routes that need to be public (must be before protected routes)
   app.use('/', systemRoutes);
