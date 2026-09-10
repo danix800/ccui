@@ -60,7 +60,7 @@ describe('session-shares repo (P1-2)', () => {
 
   it('upsert inserts new share row (Never → Active)', () => {
     const now = 1_700_000_000_000;
-    const token = 'a'.repeat(32);
+    const token = 'a1'.repeat(16);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: token,
@@ -77,7 +77,7 @@ describe('session-shares repo (P1-2)', () => {
 
   it('findByToken hits when Active', () => {
     const now = Date.now();
-    const token = 'b'.repeat(32);
+    const token = 'b1'.repeat(16);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: token,
@@ -100,7 +100,7 @@ describe('session-shares repo (P1-2)', () => {
     const now = Date.now();
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
-      share_token: 'c'.repeat(32),
+      share_token: 'c1'.repeat(16),
       created_by: 'alice',
       created_at: now,
       expires_at: now + 7 * 86_400_000,
@@ -114,7 +114,7 @@ describe('session-shares repo (P1-2)', () => {
     const now = Date.now();
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
-      share_token: 'd'.repeat(32),
+      share_token: 'd1'.repeat(16),
       created_by: 'alice',
       created_at: now,
       expires_at: now + 7 * 86_400_000,
@@ -122,11 +122,11 @@ describe('session-shares repo (P1-2)', () => {
     sessionSharesDb.revoke(APP_SESSION_ID, now + 1000);
     sessionSharesDb.rotate({
       app_session_id: APP_SESSION_ID,
-      share_token: 'e'.repeat(32),
+      share_token: 'e1'.repeat(16),
       expires_at: now + 8 * 86_400_000,
     });
     const row = sessionSharesDb.findByAppSession(APP_SESSION_ID);
-    expect(row?.share_token).toBe('e'.repeat(32));
+    expect(row?.share_token).toBe('e1'.repeat(16));
     expect(row?.revoked_at).toBeNull();
     expect(row?.expires_at).toBe(now + 8 * 86_400_000);
   });
@@ -135,14 +135,14 @@ describe('session-shares repo (P1-2)', () => {
     const now = Date.now();
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
-      share_token: 'f'.repeat(32),
+      share_token: 'f1'.repeat(16),
       created_by: 'alice',
       created_at: now,
       expires_at: now + 7 * 86_400_000,
     });
     sessionSharesDb.renew(APP_SESSION_ID, now + 14 * 86_400_000);
     const row = sessionSharesDb.findByAppSession(APP_SESSION_ID);
-    expect(row?.share_token).toBe('f'.repeat(32));
+    expect(row?.share_token).toBe('f1'.repeat(16));
     expect(row?.expires_at).toBe(now + 14 * 86_400_000);
     expect(row?.revoked_at).toBeNull();
   });
@@ -151,7 +151,7 @@ describe('session-shares repo (P1-2)', () => {
     const now = Date.now();
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
-      share_token: 'g'.repeat(32),
+      share_token: 'g1'.repeat(16),
       created_by: 'alice',
       created_at: now,
       expires_at: now + 7 * 86_400_000,
@@ -160,7 +160,7 @@ describe('session-shares repo (P1-2)', () => {
     expect(() =>
       sessionSharesDb.upsert({
         app_session_id: APP_SESSION_ID,
-        share_token: 'h'.repeat(32),
+        share_token: 'h1'.repeat(16),
         created_by: 'alice',
         created_at: now,
         expires_at: now + 7 * 86_400_000,

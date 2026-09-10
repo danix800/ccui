@@ -84,7 +84,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
   it('2. Active → Active (renew): keeps token, extends expires_at', () => {
     // Seed active row that expires in 1 day
     const now = Date.now();
-    const originalToken = 'a'.repeat(32);
+    const originalToken = 'a0'.repeat(16);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: originalToken,
@@ -109,7 +109,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
   it('3. Expired → Active (reactivate): keeps token, clears expiry', () => {
     // Seed expired row (expires_at in past)
     const past = Date.now() - 10 * 86_400_000; // 10d ago
-    const originalToken = 'b'.repeat(32);
+    const originalToken = 'b0'.repeat(16);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: originalToken,
@@ -135,7 +135,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
   it('4. Revoked → Active (rotate on re-share): new token, revoked_at cleared', () => {
     // Seed row + revoke it
     const now = Date.now();
-    const originalToken = 'c'.repeat(32);
+    const originalToken = 'c0'.repeat(16);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: originalToken,
@@ -172,7 +172,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
     const now = Date.now();
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
-      share_token: 'd'.repeat(32),
+      share_token: 'd0'.repeat(16),
       created_by: USER,
       created_at: now,
       expires_at: now + 86_400_000,
@@ -190,7 +190,7 @@ describe('sessionSharesService state machine (P2-3)', () => {
 
   it('6. explicit rotate on Active: new token != old, revoked_at NULL', () => {
     const now = Date.now();
-    const originalToken = 'e'.repeat(32);
+    const originalToken = 'e0'.repeat(16);
     sessionSharesDb.upsert({
       app_session_id: APP_SESSION_ID,
       share_token: originalToken,
