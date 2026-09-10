@@ -141,6 +141,25 @@ CREATE TABLE IF NOT EXISTS app_sessions (
 CREATE INDEX IF NOT EXISTS idx_app_sessions_project ON app_sessions(project_path);
 CREATE INDEX IF NOT EXISTS idx_app_sessions_provider_session ON app_sessions(provider_session_id);
 
+-- Session Share (spec docs/specs/session-share.md §4)
+-- 主人可对任意 app_session 生成免登公开分享链接.
+-- UNIQUE(app_session_id): 单 token per session (Q7).
+-- Lifecycle: expires_at + revoked_at 双兜底, 惰性过期 (Q1/Q9).
+-- Kept in sync with migrations/20260910T000010_create_session_shares.sql
+-- (IF NOT EXISTS makes migration a no-op on fresh DB).
+CREATE TABLE IF NOT EXISTS session_shares (
+    share_token       TEXT PRIMARY KEY,
+    app_session_id    TEXT NOT NULL UNIQUE
+                       REFERENCES app_sessions(app_session_id) ON DELETE CASCADE,
+    created_by        TEXT NOT NULL,
+    created_at        INTEGER NOT NULL,
+    expires_at        INTEGER NOT NULL,
+    revoked_at        INTEGER
+);
+
+CREATE INDEX IF NOT EXISTS idx_session_shares_app_session_id
+    ON session_shares(app_session_id);
+
 -- Message indexing tables for full-text search
 -- Stores parsed message data from JSONL files
 CREATE TABLE IF NOT EXISTS message_index (
