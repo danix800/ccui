@@ -47,13 +47,9 @@ function seedAppSession(): void {
 
 function makeApp(): express.Express {
   const app = express();
-  app.get(
-    '/x/:token',
-    authenticateShareToken,
-    (req: express.Request, res: express.Response) => {
-      res.json({ ok: true, ctx: req.shareContext });
-    }
-  );
+  app.get('/x/:token', authenticateShareToken, (req: express.Request, res: express.Response) => {
+    res.json({ ok: true, ctx: req.shareContext });
+  });
   return app;
 }
 
