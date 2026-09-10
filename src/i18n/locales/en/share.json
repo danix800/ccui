@@ -15,6 +15,7 @@
     "cancel": "Cancel"
   },
   "fab": {
+    "label": "Share",
     "tooltip": "Share this session (read-only link)"
   }
 }
