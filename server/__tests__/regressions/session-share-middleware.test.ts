@@ -2,9 +2,9 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import { beforeAll, beforeEach, describe, it, expect } from '@jest/globals';
 import express from 'express';
 import request from 'supertest';
-import { beforeAll, beforeEach, describe, it, expect } from '@jest/globals';
 
 /**
  * Regression: session-share P2-1 — `authenticateShareToken` middleware.
@@ -142,14 +142,15 @@ describe('authenticateShareToken middleware (P2-1)', () => {
       created_at: now,
       expires_at: now + 86_400_000,
     });
-    // CASCADE clears session_shares when the parent row goes; re-insert to
-    // simulate a defensive "dangling row" scenario (§6.3 step 6).
-    db.prepare('DELETE FROM app_sessions WHERE app_session_id = ?').run(APP_SESSION_ID);
-    db.prepare(
-      `INSERT OR REPLACE INTO session_shares
-         (share_token, app_session_id, created_by, created_at, expires_at, revoked_at)
-       VALUES (?, ?, ?, ?, ?, NULL)`
-    ).run(token, APP_SESSION_ID, 'alice', now, now + 86_400_000);
+    // CASCADE clears session_shares when the parent row goes; simulate a
+    // defensive "dangling row" (§6.3 step 6) by temporarily disabling FK
+    // enforcement while we drop the parent, leaving the child row intact.
+    db.pragma('foreign_keys = OFF');
+    try {
+      db.prepare('DELETE FROM app_sessions WHERE app_session_id = ?').run(APP_SESSION_ID);
+    } finally {
+      db.pragma('foreign_keys = ON');
+    }
 
     const res = await request(makeApp()).get(`/api/public/present/${token}/ping`);
     expect(res.status).toBe(404);
