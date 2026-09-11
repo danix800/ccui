@@ -56,6 +56,11 @@ vi.mock('@/hooks/usePublicShareData', () => ({
         message_count: 3,
         model: 'claude-opus-4-7',
       },
+      // Heal-1 H-2a: hook now surfaces normalized messages. This route-level
+      // wiring test only checks route mounting + noindex, so an empty
+      // transcript is fine — PresentationOverlay's empty state renders a
+      // placeholder rather than crashing on undefined.
+      messages: [],
     },
   }),
 }));
