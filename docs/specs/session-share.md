@@ -12,7 +12,7 @@ relates_to:
 
 # Session Share — F5 演示视图的免登公开链接
 
-> Long-lived contract. Session Share SoT. 把 brainstorm `docs/brainstorm/session-share.md` (decided 10/10, 2026-09-10) 抽成可实现的稳定契约: **session_shares 表 schema** + **4 个 API 契约** (公开 GET messages / 主人 POST/DELETE/GET share) + **authenticateShareToken 中间件** 逻辑 + **/present/:token 公开路由 + PublicPresentationPage 组件树** + **状态机 4 态 5 转移** + **内容颗粒度白名单** + **主人侧 ShareDialog UX** + **安全 / 观测性 / 测试策略**. 实施细节 (Migration 顺序 / 组件文件位置 / 测试矩阵) 见后续 plan, 本 spec 不展开.
+> Long-lived contract. Session Share SoT. 把 brainstorm `docs/brainstorm/session-share.md` (decided 10/10, 2026-09-10) 抽成可实现的稳定契约: **session_shares 表 schema** + **4 个 API 契约** (公开 GET messages / 主人 POST/DELETE/GET share) + **authenticateShareToken 中间件** 逻辑 + **/share/:token 公开路由 + PublicPresentationPage 组件树** + **状态机 4 态 5 转移** + **内容颗粒度白名单** + **主人侧 ShareDialog UX** + **安全 / 观测性 / 测试策略**. 实施细节 (Migration 顺序 / 组件文件位置 / 测试矩阵) 见后续 plan, 本 spec 不展开.
 
 ## §1 Context / Motivation
 
@@ -24,7 +24,7 @@ CCUI 目前所有 `/api/*` 通过 `server/middleware/auth.ts` 的 `authenticateT
 
 **边界 (零交集)**:
 
-- **认证体系**: 本 spec 不修改 `authenticateToken`, 新增 `authenticateShareToken` 独立中间件挂载在新前缀 `/api/public/present/*`. 现有 API 表面零影响.
+- **认证体系**: 本 spec 不修改 `authenticateToken`, 新增 `authenticateShareToken` 独立中间件挂载在新前缀 `/api/public/share/*`. 现有 API 表面零影响.
 - **PresentationOverlay 组件**: 本 spec 不改 Overlay 本体, 仅复用其现有 props 契约.
 - **访问审计**: 谁访问了链接, 何时访问, 何 IP — 显式**不做** (§11 说明).
 - **匿名互动**: 评论 / fork / 接手对话 全部**不做** (Q3 已决).
@@ -34,8 +34,8 @@ CCUI 目前所有 `/api/*` 通过 `server/middleware/auth.ts` 的 `authenticateT
 
 ### §2.1 目标 (In scope)
 
-1. 主人可对任意 `app_session_id` 开启分享, 得到 `/present/:token` 形式的公开链接.
-2. 未登录访问者通过 `/present/:token` 可打开只读演示视图, 读到 session 的完整消息 (含 tool calls, 由 filterLevel 控制).
+1. 主人可对任意 `app_session_id` 开启分享, 得到 `/share/:token` 形式的公开链接.
+2. 未登录访问者通过 `/share/:token` 可打开只读演示视图, 读到 session 的完整消息 (含 tool calls, 由 filterLevel 控制).
 3. 主人可撤销分享, 撤销后链接立即 410.
 4. 分享默认 7 天到期, 主人再次打开分享弹窗自动续期至 7 天.
 5. 主人可查询当前 share 状态 (存在与否 / 剩余天数 / 完整 URL).
@@ -146,7 +146,7 @@ CREATE INDEX IF NOT EXISTS idx_session_shares_app_session_id
 
 新增 4 个端点, 挂载位置见 §6.4.
 
-### §5.1 GET `/api/public/present/:token/messages` — 公开消息拉取
+### §5.1 GET `/api/public/share/:token/session` — 公开消息拉取
 
 **认证**: `authenticateShareToken` (§6), 不走 `authenticateToken`.
 
@@ -189,7 +189,7 @@ CREATE INDEX IF NOT EXISTS idx_session_shares_app_session_id
 ```typescript
 {
   token: string; // share_token
-  url: string; // 完整 URL: `${req.protocol}://${req.get('host')}/present/${token}`
+  url: string; // 完整 URL: `${req.protocol}://${req.get('host')}/share/${token}`
   expiresAt: number; // 新的 expires_at (ms)
   status: 'created' | 'renewed' | 'reactivated' | 'rotated';
   //   'created'      = Never → Active
@@ -278,7 +278,7 @@ export const authenticateShareToken = async (
 
 ### §6.3 校验逻辑
 
-1. 从 `req.params.token` 取 token (兼容 `/api/public/present/:token/*` 挂载模式).
+1. 从 `req.params.token` 取 token (兼容 `/api/public/share/:token/*` 挂载模式).
 2. 校验 token 格式: 32 位小写 hex, 否则 410.
 3. 查 `session_shares WHERE share_token = ?`, 命中 0 行 → 410.
 4. 校验 `revoked_at IS NULL` — 否则 410.
@@ -291,7 +291,7 @@ export const authenticateShareToken = async (
 在 `server/index/api-routes.ts` `app.use('/api', validateApiKey)` 之后, 但在 `authenticateToken` 挂载之前, 加:
 
 ```typescript
-app.use('/api/public/present/:token', authenticateShareToken, publicShareRoutes);
+app.use('/api/public/share/:token', authenticateShareToken, publicShareRoutes);
 ```
 
 `publicShareRoutes` 是新的 express Router, 现只挂 GET `/messages`.
@@ -309,7 +309,7 @@ app.use('/api/public/present/:token', authenticateShareToken, publicShareRoutes)
 `src/App.tsx` 新增顶级路由 (与 `/session/:sessionId` L91 平级, 但**不套 App 布局**):
 
 ```tsx
-<Route path="/present/:token" element={<PublicPresentationPage />} />
+<Route path="/share/:token" element={<PublicPresentationPage />} />
 ```
 
 `PublicPresentationPage` **不进入** App 布局的侧栏 / 项目列表 / 认证守卫; 直接挂载 `<I18nextProvider><ThemeProvider>...</ThemeProvider></I18nextProvider>`, ThemeProvider 保证 dark/light 一致.
@@ -339,7 +339,7 @@ app.use('/api/public/present/:token', authenticateShareToken, publicShareRoutes)
 
 ### §7.4 数据加载
 
-组件 mount 后 `fetch('/api/public/present/:token/messages')` (不带 Authorization header), 存 `messages` state.
+组件 mount 后 `fetch('/api/public/share/:token/session')` (不带 Authorization header), 存 `messages` state.
 
 - 410 → 全屏错误页 "此分享链接已失效", 顶部无 header.
 - 404 → 全屏错误页 "会话不存在".
@@ -403,7 +403,7 @@ app.use('/api/public/present/:token', authenticateShareToken, publicShareRoutes)
 
 ### §8.4 API 返回原始消息 (未过滤)
 
-后端 GET `/api/public/present/:token/messages` 返回 `messages` 是**完整未过滤**数据 (与 `getMessagesBySession` 输出一致). 过滤发生在前端 `filterMessages`. 这是为了让访问者切换 all/smart/conversation 时无需重新请求.
+后端 GET `/api/public/share/:token/session` 返回 `messages` 是**完整未过滤**数据 (与 `getMessagesBySession` 输出一致). 过滤发生在前端 `filterMessages`. 这是为了让访问者切换 all/smart/conversation 时无需重新请求.
 
 **权衡**: 未登录访问者拿到完整消息数据, 前端"隐藏"只是 UI 层过滤. 若 filterMessages 有 bug 可能被绕过.
 **接受理由**: (1) 复用现有过滤链路 (Q4/Q5 已决); (2) 无高价值秘密 (§8.2 已在 API 层过滤 project_path/token 消耗); (3) filterMessages 是 P3 主线维护, bug 会同时影响主人自己的演示模式, 有共享维护动力.
@@ -437,7 +437,7 @@ app.use('/api/public/present/:token', authenticateShareToken, publicShareRoutes)
 ┌─────────────────────────────────────┐
 │  分享此会话                          │
 │                                     │
-│  🔗 https://.../present/abc123...   │
+│  🔗 https://.../share/abc123...   │
 │              [ 复制链接 ]           │
 │                                     │
 │  链接将于 7 天后 (2026-09-17) 过期  │
@@ -499,7 +499,7 @@ MVP 至少提供中文和英文两版; 其他语言按 CCUI 现有翻译节奏�
 
 ### §10.5 CORS
 
-`/api/public/present/*` 不需要 CORS 特殊配置 — 公开页与后端同源. 若未来允许第三方嵌入公开页 (iframe), 需单独讨论 CORS/CSP.
+`/api/public/share/*` 不需要 CORS 特殊配置 — 公开页与后端同源. 若未来允许第三方嵌入公开页 (iframe), 需单独讨论 CORS/CSP.
 
 ### §10.6 XSS
 
@@ -539,7 +539,7 @@ MVP 至少提供中文和英文两版; 其他语言按 CCUI 现有翻译节奏�
 
 - 无历史数据 — `session_shares` 表全新引入, 无 backfill.
 - 无既有 API 变更 — 现有 `/api/*` 表面零影响.
-- 无既有前端路由变更 — 只新增 `/present/:token`.
+- 无既有前端路由变更 — 只新增 `/share/:token`.
 - 无既有组件破坏性修改 — `PresentationOverlay` / `ChatInterface` 只增不改.
 - Feature flag: **不引入**. 特性完整 ship-able, 不需要 gating.
 
@@ -596,3 +596,17 @@ MVP 至少提供中文和英文两版; 其他语言按 CCUI 现有翻译节奏�
 - Token 生成: 单元测试 `crypto.randomBytes(16)` 输出长度 = 32 hex chars, 格式匹配 `/^[0-9a-f]{32}$/`.
 - Log masking: 单元测试 log payload 中 token 字段前 8 后 4 位符合 mask 格式.
 - SQL 注入: token 参数走 prepared statement, 无字符串拼接.
+
+## §14 Amendments
+
+### §14.1 Heal-1 (2026-09-11) — routes 命名 & 公开视图内容契约对齐
+
+原稿写的路由 (`/present/:token` + `/api/public/present/:token/messages`) 在 P3 落地时改成了 `/share/:token` + `/api/public/share/:token/session` (前后端同源, 语义更贴近功能). 本 spec §5/§7/§10/§12 里的路径已 in-place 替换为实际落地版本.
+
+同时 P3-2 只渲染了 `SessionMetadataView` (元数据回执), 违反 §2.1#2 (匿名访问者读 **完整** 消息). Heal-1 (2026-09-11) 补齐:
+
+1. `GET /api/public/share/:token/session` 响应体新增 `messages: Message[]` (提供者 JSONL 优先, `message_index` 表兜底; 上限 500 条).
+2. `usePublicShareData` hook 通过 `convertSessionMessages` 把 provider 原始行归一化为 `AppChatMessage[]` (与主人侧 chat interface 同一管线).
+3. `PublicPresentationPage` 成功分支挂 `<PresentationOverlay>` 全屏视图 (`fixed inset-0 z-[9999]`), 复用主人侧的 filter/font-size UI, onExit 跳 `/` (匿名无 chat 回退面).
+
+至此 §2.1#2 / §8 (内容颗粒度过滤发生在前端) 的契约由端到端实现完整覆盖.

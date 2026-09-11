@@ -2116,3 +2116,33 @@ Spec §7.4 明确 MVP 不做自动轮询. Public page 首次加载后, 访问者
 - **Per-user session 归属** (spec §5.5): 引入 `app_sessions.user_id`, 路由加 403 分支.
 - **自定义 TTL / 密码保护** (brainstorm Q6): 若上线公网 SaaS 再考虑.
 - **访问速率限制** (spec §10.4): 部署层 nginx / 反向代理.
+
+---
+
+## Heal-1 (2026-09-11) — 公开视图内容契约补齐
+
+P3 收官时 `PublicPresentationPage` 只渲染 `SessionMetadataView` (元数据回执), 与 spec §2.1#2 (匿名访问者读 **完整** 消息) 出现漂移. 独立 PGE cycle `session-share-heal-1` 通过 FL `fl-7e69a9e49057` 闭环, 分 5 步 TDD 落地:
+
+| # | Item | Commit | 输出 |
+|---|---|---|---|
+| H-1a | 后端 RED (regression test 断言 `messages` 数组) | 前置 commit | `server/__tests__/regressions/session-share-public-messages.test.ts` |
+| H-1b | 后端 GREEN (`public-share.ts` 加 `loadPublicMessages`) | f43dd34e | provider JSONL 首选, `message_index` 兜底, 上限 500 |
+| H-2a | Hook RED (extend `PublicShareData` + assert normalized shape) | 651a277e | `messages: AppChatMessage[]` 字段 + 归一化测试 |
+| H-2b | Page GREEN (mount `<PresentationOverlay>`) | 0424b2de | `useState` filter/font, `onExit→navigate('/')`, 移除 `SessionMetadataView` |
+| H-3 | nl-test upgrade | cb40ae8e | Phase 2 断言由 metadata testid 改为 overlay + 实际 message 文本 |
+| H-4 | Docs sync (this section + spec §14) | 本 commit | spec route rename `/present/` → `/share/`, 追加 §14 Amendments |
+| H-5 | 验证 (npm run check + vitest) | 待落 | 11/11 hook+page 测试绿, backend regression 覆盖 |
+
+### 契约变更总览
+
+- **API**: `GET /api/public/share/:token/session` 响应体新增 `messages: PublicShareMessage[]` (对应 `{ id?, message: { role, content }, timestamp?, session_id? }` 结构 — 与 authenticated `/api/projects/:name/sessions/:id/messages` 同源).
+- **Hook**: `usePublicShareData` 内 200 分支跑 `convertSessionMessages(...) as unknown as AppChatMessage[]`, 与主人侧 chat interface `ChatInterface.tsx:2838` 同管线.
+- **Page**: 成功分支挂 `<PresentationOverlay>` (`fixed inset-0 z-[9999]`), 保留 `<PublicShareHeader>` 于 DOM (被 overlay 视觉遮挡, 但 read-only badge + shared-by attribution meta 仍可 test-find).
+- **前端路由**: 前置 P3 已落地 `/share/:token` (spec 原稿写 `/present/:token`, spec §14.1 已同步).
+
+### 未变更 / 未回归
+
+- 主人侧 UI (ShareDialog, FAB) 未触碰.
+- 中间件 `authenticateShareToken` 未触碰 (spec §6 契约保持).
+- `session_shares` 表 schema + 状态机未触碰 (spec §4 / §12).
+- `presentationOverlay` 组件本身未修改, 仅被消费.
