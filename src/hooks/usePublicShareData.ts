@@ -18,6 +18,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { createLogger } from '@/utils/logger';
+import { convertSessionMessages, type RawMessage } from '@/utils/messageConverter';
 
 import type { AppChatMessage } from '@/types/ui-message';
 
@@ -110,11 +111,31 @@ export function usePublicShareData(token: string | undefined): UsePublicShareDat
       .then(async (res) => {
         if (cancelled || !mountedRef.current) return;
         if (res.status === 200) {
-          const body = (await res.json()) as PublicShareData;
+          const raw = (await res.json()) as Omit<PublicShareData, 'messages'> & {
+            messages?: unknown[];
+          };
+          // Heal-1 H-2b: normalize raw provider/index rows into AppChatMessage
+          // shape via the same pipeline the authenticated chat interface uses.
+          // The double-cast mirrors ChatInterface.tsx:2838 — ConvertedMessage is
+          // a structural superset of AppChatMessage at runtime.
+          const rawMessages: RawMessage[] = Array.isArray(raw.messages)
+            ? (raw.messages as RawMessage[])
+            : [];
+          const messages = convertSessionMessages(rawMessages) as unknown as AppChatMessage[];
+          const body: PublicShareData = {
+            app_session_id: raw.app_session_id,
+            shared_by: raw.shared_by,
+            expires_at: raw.expires_at,
+            session_metadata: raw.session_metadata,
+            messages,
+          };
           setData(body);
           setError(null);
           setLoading(false);
-          log.info('public share loaded', { app_session_id: body.app_session_id });
+          log.info('public share loaded', {
+            app_session_id: body.app_session_id,
+            messageCount: messages.length,
+          });
           return;
         }
         if (res.status === 410) {

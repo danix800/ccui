@@ -2,10 +2,14 @@
  * Regression test — PublicPresentationPage.
  *
  * Covers the four required branches (task brief P3-2):
- *   1. success — renders <PublicShareHeader> + session metadata
+ *   1. success — renders <PublicShareHeader> + <PresentationOverlay> transcript
  *   2. 'gone' — friendly full-screen "no longer available" message
  *   3. 'invalid_token' — full-screen "invalid link" (404) message
  *   4. 'network' — error message + Retry button
+ *
+ * Heal-1 H-2b: the success path now mounts <PresentationOverlay> so the
+ * anonymous viewer can read the full transcript (spec §2.1#2) rather than a
+ * metadata-only receipt.
  */
 
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
@@ -52,7 +56,7 @@ afterEach(() => {
 });
 
 describe('PublicPresentationPage', () => {
-  it('renders session metadata on success', async () => {
+  it('renders the transcript via PresentationOverlay on success', async () => {
     hookImpl = () => ({
       loading: false,
       error: null,
@@ -69,20 +73,35 @@ describe('PublicPresentationPage', () => {
           message_count: 42,
           model: 'claude-opus-4-7',
         },
+        // Heal-1 H-2b: hook already normalized these into AppChatMessage-shape.
+        messages: [
+          {
+            id: 'm-user',
+            type: 'user',
+            content: 'Hello Heal-1 from the user',
+            timestamp: new Date('2026-09-11T00:00:00.000Z'),
+          },
+          {
+            id: 'm-assistant',
+            type: 'assistant',
+            content: 'Assistant reply for Heal-1',
+            timestamp: new Date('2026-09-11T00:00:01.000Z'),
+          },
+        ],
       },
     });
 
     renderAt('a'.repeat(32));
 
-    // Header pieces
+    // Public header must remain in the DOM even though the overlay covers it —
+    // it carries the "read-only" badge and the "shared by" attribution.
     expect(await screen.findByTestId('public-share-header')).toBeInTheDocument();
     expect(screen.getByTestId('public-share-readonly-badge')).toHaveTextContent(/read-only/i);
-    // Session title
-    expect(screen.getByRole('heading', { name: /a shared demo/i })).toBeInTheDocument();
-    // Metadata block
-    expect(screen.getByTestId('public-share-meta-project')).toHaveTextContent('/tmp/demo');
-    expect(screen.getByTestId('public-share-meta-messageCount')).toHaveTextContent('42');
-    expect(screen.getByTestId('public-share-meta-model')).toHaveTextContent('claude-opus-4-7');
+
+    // Overlay renders the transcript: both turns must be reachable by their
+    // rendered text. Markdown wraps content in <p>, so a substring match works.
+    expect(screen.getByText(/Hello Heal-1 from the user/)).toBeInTheDocument();
+    expect(screen.getByText(/Assistant reply for Heal-1/)).toBeInTheDocument();
   });
 
   it("renders 'gone' full-screen when share is expired/revoked", () => {

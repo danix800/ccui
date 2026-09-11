@@ -10,33 +10,33 @@
  *        - 'gone'    → friendly "no longer available" message (spec §6.5)
  *        - 'invalid_token' → 404-style "invalid link" message
  *        - 'network' → error + Retry button
- *        - success   → PublicShareHeader + read-only session metadata block
+ *        - success   → PublicShareHeader + <PresentationOverlay> transcript
+ *
+ * Heal-1 H-2b: the success path mounts <PresentationOverlay> so anonymous
+ * viewers can read the full transcript (spec §2.1#2) rather than a metadata
+ * "receipt" view. Filter/font local state persists for the mount lifetime;
+ * onExit navigates home because a public visitor has no chat surface to
+ * return to. PublicShareHeader stays in the DOM (though visually occluded by
+ * the overlay's `fixed inset-0`) so it can carry the read-only attribution
+ * meta and remain findable by tests.
  *
  * i18n keys live in the `share` namespace (see src/i18n/locales/&lt;lng&gt;/share.json).
  */
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import { PublicShareHeader } from '@/components/PublicShareHeader';
-import { usePublicShareData, type PublicShareData } from '@/hooks/usePublicShareData';
+import { PresentationOverlay } from '@/features/presentation';
+import { usePublicShareData } from '@/hooks/usePublicShareData';
 import { createLogger } from '@/utils/logger';
+
+import type { FilterLevel, FontSize } from '@/features/presentation/types';
 
 const log = createLogger('PublicPresentationPage');
 
 // ─── Local helpers ───────────────────────────────────────────────────────────
-
-function formatTimestamp(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return iso;
-  try {
-    return new Date(t).toLocaleString();
-  } catch {
-    return iso;
-  }
-}
 
 /**
  * Set document.title and a robots=noindex meta tag while this page is mounted;
@@ -113,65 +113,20 @@ function LoadingBlock({ label }: { label: string }): JSX.Element {
   );
 }
 
-function SessionMetadataView({ data }: { data: PublicShareData }): JSX.Element {
-  const { t } = useTranslation('share');
-  const meta = data.session_metadata;
-  const title = meta.title || t('publicPage.titleFallback');
-
-  const rows = useMemo(
-    () => [
-      { key: 'project', label: t('publicPage.meta.project'), value: meta.project_path || '—' },
-      {
-        key: 'created',
-        label: t('publicPage.meta.created'),
-        value: formatTimestamp(meta.created_at),
-      },
-      {
-        key: 'lastActivity',
-        label: t('publicPage.meta.lastActivity'),
-        value: formatTimestamp(meta.last_activity),
-      },
-      {
-        key: 'messageCount',
-        label: t('publicPage.meta.messageCount'),
-        value: meta.message_count == null ? '—' : String(meta.message_count),
-      },
-      { key: 'model', label: t('publicPage.meta.model'), value: meta.model || '—' },
-    ],
-    [meta, t]
-  );
-
-  return (
-    <main className="mx-auto max-w-3xl px-6 py-8" data-testid="public-share-content">
-      <h1 className="mb-2 text-2xl font-semibold text-gray-900 dark:text-gray-100">{title}</h1>
-      {meta.summary ? (
-        <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">{meta.summary}</p>
-      ) : null}
-      <dl className="grid grid-cols-1 gap-y-3 sm:grid-cols-[max-content_1fr] sm:gap-x-6">
-        {rows.map((row) => (
-          <div key={row.key} className="contents">
-            <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-              {row.label}
-            </dt>
-            <dd
-              className="break-all text-sm text-gray-900 dark:text-gray-100"
-              data-testid={`public-share-meta-${row.key}`}
-            >
-              {row.value}
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </main>
-  );
-}
-
 // ─── Main page component ─────────────────────────────────────────────────────
 
 export function PublicPresentationPage(): JSX.Element {
   const { token } = useParams<{ token: string }>();
   const { t } = useTranslation('share');
+  const navigate = useNavigate();
   const { data, error, loading } = usePublicShareData(token);
+
+  // PresentationOverlay is stateless with respect to filter/font — the owner
+  // keeps that state so it survives filter toggles inside the toolbar.
+  // Defaults ('smart', 'normal') mirror the authenticated presentation entry
+  // point (see src/features/presentation/usePresentationMode.ts).
+  const [filterLevel, setFilterLevel] = useState<FilterLevel>('smart');
+  const [fontSize, setFontSize] = useState<FontSize>('normal');
 
   // Retry simply reloads the current URL — the hook's effect key is `token`,
   // so a full reload is the least-surprising way to reset transient network
@@ -185,6 +140,15 @@ export function PublicPresentationPage(): JSX.Element {
     } catch (err) {
       log.warn('reload failed', { err: err instanceof Error ? err.message : String(err) });
     }
+  };
+
+  // Public visitors have no chat surface to fall back to, so the overlay's
+  // exit gesture (Escape or the toolbar close button) sends them to the
+  // application root. In test environments MemoryRouter handles this without
+  // touching window.location.
+  const handleExit = () => {
+    log.debug('presentation exit → /');
+    navigate('/');
   };
 
   const docTitle = data ? t('publicPage.documentTitle', { name: data.shared_by }) : null;
@@ -234,7 +198,15 @@ export function PublicPresentationPage(): JSX.Element {
     return (
       <div className="min-h-screen bg-white dark:bg-gray-950">
         <PublicShareHeader sharedBy={data.shared_by} expiresAt={data.expires_at} />
-        <SessionMetadataView data={data} />
+        <PresentationOverlay
+          messages={data.messages}
+          filterLevel={filterLevel}
+          fontSize={fontSize}
+          toolbarVisible
+          onExit={handleExit}
+          onFilterChange={setFilterLevel}
+          onFontSizeChange={setFontSize}
+        />
       </div>
     );
   }
