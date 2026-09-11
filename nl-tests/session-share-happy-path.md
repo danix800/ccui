@@ -52,10 +52,19 @@ the shorter path — this test matches the code.
   - `share:publicHeader.expiresAt` — formatted local timestamp.
 - And `[data-testid="public-share-readonly-badge"]` renders the
   `share:publicHeader.readOnly` label ("Read-only" / "只读").
-- And `[data-testid="public-share-content"]` renders the session
-  metadata block (`public-share-meta-project`,
-  `public-share-meta-created`, `public-share-meta-lastActivity`,
-  `public-share-meta-messageCount`, `public-share-meta-model`).
+- And the anonymous viewer sees the FULL transcript via
+  `<PresentationOverlay>` (Heal-1 §2.1#2): a fullscreen overlay covers
+  the viewport (`div.fixed.inset-0.z-\[9999\]`) and renders one or more
+  chat turns from the source session — assert that at least one visible
+  user-authored line from the seeded session appears in the DOM (e.g. a
+  substring you know exists in the first user message), and that at
+  least one assistant reply is present. There is no `public-share-meta-*`
+  block on this page any more; the metadata is replaced by the
+  transcript itself.
+- And the presentation toolbar is visible at the bottom of the overlay
+  (filter buttons: All / Smart / Conversation; font-size buttons:
+  Normal / Large / X-Large). Clicking `Smart` should not empty the
+  message area for a session that has real user/assistant content.
 - And `document.title` matches `share:publicPage.documentTitle` (contains "test").
 - And `<meta name="robots" content="noindex,nofollow">` is present in
   `<head>` (verified in
@@ -82,7 +91,7 @@ the shorter path — this test matches the code.
 - Then `[data-testid="public-share-status"]` renders with body text
   matching `share:publicPage.gone` ("This shared session is no longer
   available…" / "该分享的会话已不可用…").
-- And NO `[data-testid="public-share-content"]` is present.
+- And NO `<PresentationOverlay>` fullscreen container is present.
 - And NO `[data-testid="public-share-header"]` is present.
 - — **SCREENSHOT: `reports/session-share-happy-path/03-public-gone.png`**
 
@@ -112,8 +121,7 @@ the shorter path — this test matches the code.
 | Revoke confirm button | `[data-testid="share-dialog-confirm-revoke"]` |
 | Public header | `[data-testid="public-share-header"]` |
 | Read-only pill | `[data-testid="public-share-readonly-badge"]` |
-| Public content wrapper | `[data-testid="public-share-content"]` |
-| Public metadata rows | `[data-testid="public-share-meta-<project|created|lastActivity|messageCount|model>"]` |
+| Presentation overlay (fullscreen) | `div.fixed.inset-0.z-\[9999\]` (rendered by `<PresentationOverlay>`) |
 | Public status block (gone/invalid/network) | `[data-testid="public-share-status"]` |
 | Public loading block | `[data-testid="public-share-loading"]` |
 
@@ -138,7 +146,7 @@ the shorter path — this test matches the code.
   lookup fails or the ownership CASCADE fired too early.
 - The rotated URL equals the pre-rotate URL → `rotate()` in
   `useShareApi` returned a stale record (must issue a fresh 32-hex token).
-- After revoke, incognito still shows `public-share-content` → the
+- After revoke, incognito still shows the presentation overlay → the
   middleware is not honoring the `revoked_at` column, or the client
   cached the old payload past the reload.
 - Copy fails silently → clipboard permission (chromium requires a
@@ -149,13 +157,15 @@ the shorter path — this test matches the code.
 
 ## Notes
 
-- The spec draft references filter switches ("all / smart /
-  conversation") and a rotation warning banner ("旧链接已作废"). Neither
-  is implemented at P4/P3; the current viewer is a metadata-only page
-  and no in-dialog banner is rendered after rotate. This test only
-  asserts what P4-4 / P3-2 actually ship, matching the code as of
-  branch `feature/session-share` HEAD `6be36ddb`.
-- The public viewer does NOT yet render the raw message list — it
-  shows only session metadata (`SessionMetadataView`). "Messages
-  render read-only" from the plan brief is deferred; this test
-  asserts the metadata block, which is what P3-2 delivered.
+- The spec draft references a rotation warning banner ("旧链接已作废") in
+  the ShareDialog; that piece is not implemented at P4/P3 and is not
+  asserted here.
+- **Heal-1 (2026-09-11)**: the public viewer now renders the FULL
+  transcript via `<PresentationOverlay>` — the earlier metadata-only
+  "receipt" view is gone. The old `public-share-content` and
+  `public-share-meta-*` testids no longer exist. Assertions in this file
+  target the overlay's fullscreen container + rendered message content
+  instead. Spec §2.1#2 requires this behavior; Heal-1 closes the drift.
+- After revoke, incognito no longer shows the transcript container, so
+  the "gone" branch is proven by the absence of the overlay + presence
+  of `public-share-status`.
