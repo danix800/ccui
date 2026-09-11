@@ -19,6 +19,8 @@ import { useEffect, useRef, useState } from 'react';
 
 import { createLogger } from '@/utils/logger';
 
+import type { AppChatMessage } from '@/types/ui-message';
+
 const log = createLogger('usePublicShareData');
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -33,11 +35,21 @@ export interface PublicSessionMetadata {
   model: string | null;
 }
 
+/**
+ * Anonymous-viewer-facing session payload (spec §2.1#2, Heal-1 H-2a).
+ *
+ * `messages` is the transcript normalized into `AppChatMessage`-shape so the
+ * public page can mount `<PresentationOverlay>` without further conversion.
+ * The server returns raw provider-JSONL / message_index rows (shape
+ * `{ message: { role, content }, timestamp, id }`); the hook is responsible
+ * for running them through `convertSessionMessages` before exposing them.
+ */
 export interface PublicShareData {
   app_session_id: string;
   shared_by: string;
   expires_at: string;
   session_metadata: PublicSessionMetadata;
+  messages: AppChatMessage[];
 }
 
 export type PublicShareError = 'invalid_token' | 'gone' | 'network';

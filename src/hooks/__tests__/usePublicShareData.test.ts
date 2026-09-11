@@ -44,6 +44,10 @@ function makeSuccessPayload() {
       message_count: 42,
       model: 'claude-opus-4-7',
     },
+    // Heal-1 H-2a: the public route now returns a full transcript. Existing
+    // tests that don't care about messages still work — normalization of []
+    // yields [].
+    messages: [] as unknown[],
   };
 }
 
@@ -153,5 +157,55 @@ describe('usePublicShareData', () => {
     expect(result.current.error).toBeNull();
     expect(result.current.data).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Heal-1 H-2a: the hook MUST expose the transcript as `data.messages`
+   * normalized into `AppChatMessage`-shape (type/content/timestamp) so the
+   * PublicPresentationPage can mount <PresentationOverlay> without doing its
+   * own conversion. The server returns raw provider JSONL rows shaped as
+   * `{ message: { role, content }, timestamp }`; the hook is responsible for
+   * running them through `convertSessionMessages` before storing them.
+   */
+  it('normalizes the transcript from raw provider rows into AppChatMessage[]', async () => {
+    const payload = {
+      ...makeSuccessPayload(),
+      messages: [
+        {
+          id: 'm-user',
+          message: { role: 'user', content: 'Hello Heal-1' },
+          timestamp: '2026-09-11T00:00:00.000Z',
+          session_id: 'app-abc-123',
+        },
+        {
+          id: 'm-assistant',
+          message: { role: 'assistant', content: 'Assistant reply for Heal-1' },
+          timestamp: '2026-09-11T00:00:01.000Z',
+          session_id: 'app-abc-123',
+        },
+      ],
+    };
+    const fetchMock = global.fetch as unknown as ReturnType<typeof vi.fn>;
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => payload,
+    } as Response);
+
+    const { result } = renderHook(() => usePublicShareData('deadbeef'.repeat(4)));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // Contract: `data.messages` is a real array with the seeded turns.
+    expect(Array.isArray(result.current.data?.messages)).toBe(true);
+    expect(result.current.data?.messages.length).toBe(2);
+
+    // Normalization: AppChatMessage uses `.type` (not `.role`) so the presentation
+    // filter can distinguish user/assistant turns without knowing the raw shape.
+    const types = (result.current.data?.messages ?? []).map((m) => m.type);
+    expect(types).toEqual(['user', 'assistant']);
+    // Content must survive normalization.
+    const contents = (result.current.data?.messages ?? []).map((m) => m.content);
+    expect(contents).toEqual(['Hello Heal-1', 'Assistant reply for Heal-1']);
   });
 });
