@@ -156,5 +156,20 @@ Verified against the live store: the worktree project yields 2 sessions with
 titles and transcripts; the main repo session yields 1065 messages
 (4 user / 20 assistant / 200 thinking / 421 tool_use / 420 tool_result).
 
+### Follow-up: provider normalization
+
+The first discovery probe returned `provider: "claude"` for dsh sessions, so
+clicking one would have routed to the Claude runtime:
+
+- `server/adapters/session-list-item.ts` `normalizeProvider()` fell back to
+  `claude` for unknown values and omitted `dsh` (same omission in
+  `session-service.normalizeSessionProvider`). Both now accept `dsh`.
+- `session-orchestrator.ts` now accepts `dsh` as a valid provider, dispatches
+  to `runDsh`, and no longer overwrites a plain dsh model id with `undefined`
+  in the provider-defaults rewrite.
+- message counts are always reported for dsh (the artifact is parsed anyway),
+  instead of being zeroed for `includeMessageCount: false`.
+
+
 
 

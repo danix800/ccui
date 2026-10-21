@@ -496,14 +496,17 @@ async function readSessionArtifact(
 /**
  * List DSH sessions recorded for a project directory.
  *
+ * Message counts are always reported: the artifact is parsed anyway and the
+ * result is cached by mtime, so there is no separate counting query to skip.
+ *
  * @param projectPath - absolute project directory.
- * @param options - limit (0 = all) and whether to count messages.
+ * @param options - limit (0 = all).
  */
 export async function getDshSessions(
   projectPath: string,
   options: DshSessionOptions = {}
 ): Promise<DshProviderSessionMeta[]> {
-  const { limit = 20, includeMessageCount = true } = options;
+  const { limit = 20 } = options;
 
   const key = encodeProjectKey(normalizeProjectPath(projectPath));
   if (!key) return [];
@@ -518,9 +521,7 @@ export async function getDshSessions(
     const sessionDir = path.join(projectDir, entry.name);
     const parsed = await readSessionArtifact(sessionDir, { includeMessages: false });
     if (!parsed) continue;
-    const meta = { ...parsed.meta };
-    if (!includeMessageCount) meta.messageCount = 0;
-    results.push(meta);
+    results.push(parsed.meta);
   }
 
   results.sort((a, b) => b.lastActivity.getTime() - a.lastActivity.getTime());

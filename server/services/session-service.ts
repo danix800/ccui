@@ -41,7 +41,13 @@ import type { SessionListItem } from '@shared/models/index';
 import type { SessionProvider } from '@shared/models/internal';
 
 function normalizeSessionProvider(value: unknown): SessionProvider | undefined {
-  if (value === 'claude' || value === 'cursor' || value === 'codex' || value === 'opencode') {
+  if (
+    value === 'claude' ||
+    value === 'cursor' ||
+    value === 'codex' ||
+    value === 'opencode' ||
+    value === 'dsh'
+  ) {
     return value;
   }
   return undefined;

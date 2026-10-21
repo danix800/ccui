@@ -14,6 +14,7 @@ import {
 import { spawnCursor } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
 import { userDb } from '@server/database/users';
+import { runDsh } from '@server/dsh-cli';
 import { harnessDb } from '@server/harness/database/harness-db';
 import { injectRolePrompt } from '@server/harness/role-injector';
 import { queryCodex } from '@server/openai-codex';
@@ -37,7 +38,7 @@ export interface CreateSessionInput {
   message: string;
   sessionId?: string;
   model?: string;
-  provider?: 'claude' | 'cursor' | 'codex' | 'opencode';
+  provider?: 'claude' | 'cursor' | 'codex' | 'opencode' | 'dsh';
   permissionPolicy?: PermissionPolicy;
   enablePermissionHook?: boolean;
   fromProjectPath?: string;
@@ -143,7 +144,7 @@ export function createSessionOrchestrator(deps: SessionOrchestratorDeps): Sessio
       } = input;
 
       const resolvedProvider: string = provider || 'claude';
-      const validProviders = ['claude', 'cursor', 'codex', 'opencode'];
+      const validProviders = ['claude', 'cursor', 'codex', 'opencode', 'dsh'];
       if (!validProviders.includes(resolvedProvider)) {
         throw new Error(
           `Invalid provider: ${resolvedProvider}. Must be one of: ${validProviders.join(', ')}`
@@ -241,12 +242,14 @@ export function createSessionOrchestrator(deps: SessionOrchestratorDeps): Sessio
       };
 
       if (resolvedProvider !== 'claude' && options.model && !options.model.includes('/')) {
-        const providerDefaults: Record<string, string> = {
+        const providerDefaults: Record<string, string | undefined> = {
           opencode: OPENCODE_MODELS.DEFAULT,
           codex: CODEX_MODELS.DEFAULT,
           cursor: CURSOR_MODELS.DEFAULT,
         };
-        options.model = providerDefaults[resolvedProvider];
+        // dsh model ids are plain names and must pass through unchanged.
+        const fallback = providerDefaults[resolvedProvider];
+        if (fallback) options.model = fallback;
       }
 
       const minimalWriter = {
@@ -403,6 +406,9 @@ export function createSessionOrchestrator(deps: SessionOrchestratorDeps): Sessio
           break;
         case 'opencode':
           queryFn = runOpencode;
+          break;
+        case 'dsh':
+          queryFn = runDsh;
           break;
         case 'claude':
         default:

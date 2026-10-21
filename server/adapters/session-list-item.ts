@@ -10,7 +10,13 @@ type ProviderSessionMetadata = {
 };
 
 function normalizeProvider(value: unknown): SessionProvider {
-  if (value === 'claude' || value === 'cursor' || value === 'codex' || value === 'opencode') {
+  if (
+    value === 'claude' ||
+    value === 'cursor' ||
+    value === 'codex' ||
+    value === 'opencode' ||
+    value === 'dsh'
+  ) {
     return value;
   }
   return 'claude';
