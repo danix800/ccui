@@ -99,6 +99,8 @@ beforeEach(() => {
   delete process.env.FAKE_DSH_EVENTS;
   delete process.env.FAKE_DSH_EXIT;
   delete process.env.FAKE_DSH_HANG;
+  // Each test starts from the working fixture; individual tests may override it.
+  process.env.DSH_CLI_PATH = fakeCli;
   if (existsSync(argvFile)) rmSync(argvFile);
   if (existsSync(`${argvFile}.patch`)) rmSync(`${argvFile}.patch`);
 });
@@ -221,8 +223,25 @@ describe('runDsh', () => {
     expect(abortDshSession(activeId!)).toBe(true);
     expect(isDshSessionActive(activeId!)).toBe(false);
 
-    const failure = await runPromise;
-    expect(failure).toBeInstanceOf(Error);
-    expect((failure as Error).message).toMatch(/dsh exited with code/);
+    // Abort is a normal outcome: the run resolves without a red error.
+    expect(await runPromise).toBeNull();
+    expect(ws.events.some((event) => event.type === 'error')).toBe(false);
+    const lastStatus = ws.events.filter((event) => event.type === 'session.status').pop();
+    expect(lastStatus).toMatchObject({ provider: 'dsh', isProcessing: false });
+  });
+
+  it('reports an actionable error when the binary cannot be spawned', async () => {
+    process.env.DSH_CLI_PATH = path.join(workDir, 'missing-dsh');
+
+    const ws = makeWs();
+    await expect(runDsh('hi', { projectPath: projectDir }, ws)).rejects.toThrow(
+      /dsh CLI not found at/
+    );
+
+    const errorEvent = ws.events.find((event) => event.type === 'error');
+    expect(String(errorEvent?.error)).toContain('DSH_CLI_PATH');
+    // The processing indicator must be cleared so the UI stops spinning.
+    const lastStatus = ws.events.filter((event) => event.type === 'session.status').pop();
+    expect(lastStatus).toMatchObject({ isProcessing: false });
   });
 });

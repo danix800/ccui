@@ -470,7 +470,15 @@ async function handleDshCommand(data: DshCommandData, writer: WebSocketWriter): 
   }
 
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
-  await runDsh(data.command || '', options, wrappedWriter);
+
+  // runDsh already emits a user-facing error and a terminal status event, so
+  // swallow the rejection here to avoid a duplicate error bubble from the
+  // outer websocket handler.
+  try {
+    await runDsh(data.command || '', options, wrappedWriter);
+  } catch (error: unknown) {
+    log.debug(`DSH run ended with an error (already reported): ${getErrorMessage(error)}`);
+  }
 }
 
 async function resolveProviderSessionId(sessionId: string): Promise<string> {

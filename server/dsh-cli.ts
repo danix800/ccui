@@ -13,8 +13,16 @@
  */
 
 import { spawn } from 'child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
+import {
+  accessSync,
+  constants,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
+import { homedir, tmpdir } from 'os';
 import path from 'path';
 
 import { createLogger } from '@server/utils/logger';
@@ -54,12 +62,87 @@ function createPendingSessionId(): string {
 }
 
 /**
- * Resolve the dsh executable. Deployments that install dsh outside PATH can
- * point DSH_CLI_PATH at the binary, mirroring CLAUDE_CLI_PATH.
+ * Executable names to look for, in platform order.
  */
-function resolveDshBinary(): string {
+function dshExecutableNames(): string[] {
+  return process.platform === 'win32' ? ['dsh.cmd', 'dsh.exe', 'dsh'] : ['dsh'];
+}
+
+/**
+ * Whether a path is an executable file the current process can run.
+ */
+function isExecutableFile(candidate: string): boolean {
+  try {
+    if (!statSync(candidate).isFile()) return false;
+    accessSync(candidate, constants.X_OK);
+    return true;
+  } catch (_error) {
+    return false;
+  }
+}
+
+/**
+ * Look up an executable on the current PATH without shelling out.
+ */
+function findOnPath(name: string): string | null {
+  const pathValue = process.env.PATH ?? '';
+  for (const dir of pathValue.split(path.delimiter)) {
+    if (!dir) continue;
+    const candidate = path.join(dir, name);
+    if (isExecutableFile(candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Dev fallback: `npx @deepseek-ai/dsh` installs the launcher into a hashed
+ * npm cache directory that is not on the server's PATH. Pick the newest one.
+ */
+function findInNpxCache(): string | null {
+  const npxRoot = path.join(homedir(), '.npm', '_npx');
+  let entries: string[];
+  try {
+    entries = readdirSync(npxRoot);
+  } catch (_error) {
+    return null;
+  }
+
+  const found: { file: string; mtimeMs: number }[] = [];
+  for (const entry of entries) {
+    for (const name of dshExecutableNames()) {
+      const candidate = path.join(npxRoot, entry, 'node_modules', '.bin', name);
+      if (!isExecutableFile(candidate)) continue;
+      try {
+        found.push({ file: candidate, mtimeMs: statSync(candidate).mtimeMs });
+      } catch (_error) {
+        // Ignore a race with cache cleanup.
+      }
+    }
+  }
+
+  if (found.length === 0) return null;
+  found.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return found[0].file;
+}
+
+/**
+ * Resolve the dsh executable.
+ *
+ * Order: explicit `DSH_CLI_PATH`, then PATH, then the npx cache (dev installs
+ * land there and are not on a server process's PATH). Returns `null` when no
+ * executable can be found, so callers can fail with an actionable message
+ * instead of a bare ENOENT.
+ */
+function resolveDshBinary(): string | null {
   const configured = process.env.DSH_CLI_PATH?.trim();
-  return configured && configured.length > 0 ? configured : 'dsh';
+  if (configured && configured.length > 0) return configured;
+
+  for (const name of dshExecutableNames()) {
+    const onPath = findOnPath(name);
+    if (onPath) return onPath;
+  }
+
+  return findInNpxCache();
 }
 
 function sendMessage(ws: WebSocketLike, data: unknown): void {
@@ -160,6 +243,17 @@ export async function runDsh(
   }
 
   return new Promise((resolve, reject) => {
+    const binary = resolveDshBinary();
+    if (!binary) {
+      const message =
+        'dsh CLI not found. Install it (`npx @deepseek-ai/dsh` or npm i -g @deepseek-ai/dsh) ' +
+        'or set DSH_CLI_PATH to the dsh executable.';
+      log.error(message);
+      sendMessage(ws, { type: 'error', error: message, timestamp: Date.now() });
+      reject(new Error(message));
+      return;
+    }
+
     const { args, patchDir } = buildArgs(command, options);
 
     const cleanupPatch = (): void => {
@@ -179,8 +273,11 @@ export async function runDsh(
     let assistantText = '';
     let statusSentActive = false;
     let turnEndKind: string | null = null;
+    let settled = false;
 
-    const dshProcess = spawn(resolveDshBinary(), args, {
+    log.info(`Spawning dsh: ${binary}`);
+
+    const dshProcess = spawn(binary, args, {
       cwd: workingDirectory,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: { ...process.env },
@@ -374,6 +471,59 @@ export async function runDsh(
       }
     };
 
+    /** Remove process bookkeeping and temp artifacts for this invocation. */
+    const finalizeRun = (): string => {
+      const finalSessionId = currentSessionId || processKey;
+      activeDshProcesses.delete(finalSessionId);
+      activeDshProcesses.delete(processKey);
+      cleanupPatch();
+      return finalSessionId;
+    };
+
+    /** Settle a successful (or user-aborted) run. */
+    const finishOk = (): void => {
+      if (settled) return;
+      settled = true;
+
+      flushAssistantMessage();
+      const finalSessionId = finalizeRun();
+
+      const session = activeDshSessions.get(finalSessionId);
+      if (session && session.status === 'running') {
+        session.status = 'completed';
+      }
+
+      // Always clear the processing indicator, even when no status event was
+      // emitted (for example a run that failed before its first event).
+      statusSentActive = false;
+      sendStatus(false);
+      resolve();
+    };
+
+    /** Settle a failed run and surface one actionable error. */
+    const finishError = (message: string): void => {
+      if (settled) return;
+      settled = true;
+
+      flushAssistantMessage();
+      const finalSessionId = finalizeRun();
+
+      const session = activeDshSessions.get(finalSessionId);
+      if (session) {
+        session.status = 'failed';
+      }
+
+      statusSentActive = false;
+      sendStatus(false);
+      sendMessage(ws, {
+        type: 'error',
+        sessionId: finalSessionId,
+        error: message,
+        timestamp: Date.now(),
+      });
+      reject(new Error(message));
+    };
+
     dshProcess.stdout?.on('data', (chunk: Buffer) => {
       stdoutBuffer += chunk.toString();
 
@@ -411,60 +561,37 @@ export async function runDsh(
       }
     });
 
-    dshProcess.on('close', (code: number | null) => {
-      const finalSessionId = currentSessionId || processKey;
+    dshProcess.on('close', (code: number | null, signal: NodeJS.Signals | null) => {
+      if (settled) return;
 
-      // Flush anything left when the process ends without a step/turn boundary.
-      flushAssistantMessage();
+      const abortMarker =
+        activeDshSessions.get(currentSessionId || processKey)?.status === 'aborted';
 
-      const session = activeDshSessions.get(finalSessionId);
-      if (session) {
-        session.status = code === 0 ? 'completed' : 'failed';
-      }
-
-      activeDshProcesses.delete(finalSessionId);
-      activeDshProcesses.delete(processKey);
-      cleanupPatch();
-
-      if (statusSentActive) {
-        statusSentActive = false;
-        sendStatus(false);
-      }
-
-      if (code === 0) {
-        resolve();
+      // An aborted run is a normal outcome: stop the spinner without a red error.
+      if (code === 0 || abortMarker) {
+        finishOk();
         return;
       }
 
+      const how =
+        code === null
+          ? `dsh was terminated${signal ? ` (${signal})` : ''}`
+          : `dsh exited with code ${code}`;
       const failureReason = turnEndKind ? ` (turn ended: ${turnEndKind})` : '';
-      sendMessage(ws, {
-        type: 'error',
-        sessionId: finalSessionId,
-        error: `dsh exited with code ${String(code)}${failureReason}`,
-        timestamp: Date.now(),
-      });
-      reject(new Error(`dsh exited with code ${String(code)}${failureReason}`));
+      finishError(`${how}${failureReason}`);
     });
 
-    dshProcess.on('error', (error: Error) => {
-      const finalSessionId = currentSessionId || processKey;
-      const session = activeDshSessions.get(finalSessionId);
-      if (session) {
-        session.status = 'failed';
+    dshProcess.on('error', (error: NodeJS.ErrnoException) => {
+      if (settled) return;
+
+      if (error.code === 'ENOENT') {
+        finishError(
+          `dsh CLI not found at "${binary}". Install it or set DSH_CLI_PATH to the dsh executable.`
+        );
+        return;
       }
 
-      activeDshProcesses.delete(finalSessionId);
-      activeDshProcesses.delete(processKey);
-      cleanupPatch();
-
-      sendMessage(ws, {
-        type: 'error',
-        sessionId: finalSessionId,
-        error: getErrorMessage(error),
-        timestamp: Date.now(),
-      });
-
-      reject(error);
+      finishError(getErrorMessage(error));
     });
   });
 }

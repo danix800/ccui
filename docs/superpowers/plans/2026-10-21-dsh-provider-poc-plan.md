@@ -111,3 +111,21 @@ MVP vertical slice implemented: provider selection → `dsh-command` → headles
 NDJSON → `WsEvent` → chat rendering, plus abort/status/active-session wiring.
 History discovery and interactive permissions remain deferred by design.
 
+## Follow-up fix (live run)
+
+First live run surfaced `spawn dsh ENOENT`: an npx-installed `dsh` lives under
+`~/.npm/_npx/<hash>/node_modules/.bin/` and is not on the server process PATH.
+
+- `resolveDshBinary()` now resolves in order: `DSH_CLI_PATH` → PATH → newest
+  npx-cache install (Windows-aware names), and returns `null` when nothing is
+  found so the UI gets an actionable message instead of a bare ENOENT.
+- A single `settled` flag removes the duplicate error bubbles (`close` after
+  `error` used to emit a second, negative-exit-code message).
+- Termination always sends `session.status { isProcessing: false }`, so the
+  "Processing…" indicator cannot get stuck when spawn fails before any event.
+- Abort now settles as a normal outcome (no red error) and keeps the session
+  marked `aborted`.
+- `handleDshCommand` swallows the rejection because `runDsh` already reported
+  it, avoiding a third duplicate from the outer websocket catch.
+
+
