@@ -229,7 +229,9 @@ const TextareaWithHighlight = forwardRef<HTMLTextAreaElement, TextareaWithHighli
                       ? t('messageTypes.codex')
                       : provider === 'opencode'
                         ? t('messageTypes.opencode')
-                        : t('messageTypes.claude'),
+                        : provider === 'dsh'
+                          ? t('messageTypes.dsh')
+                          : t('messageTypes.claude'),
               })
             }
             disabled={disabled}

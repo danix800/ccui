@@ -208,7 +208,7 @@ export function useKeyboardHandlers({
         }
         // Fallback: cycle permission modes
         const modes =
-          provider === 'codex' || provider === 'opencode'
+          provider === 'codex' || provider === 'opencode' || provider === 'dsh'
             ? ['default', 'acceptEdits', 'bypassPermissions']
             : ['default', 'acceptEdits', 'bypassPermissions', 'plan'];
         const currentIndex = modes.indexOf(permissionMode);

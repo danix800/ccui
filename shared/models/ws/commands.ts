@@ -82,6 +82,25 @@ export const WsOpencodeCommandSchema = z
   })
   .passthrough();
 
+const DshCommandOptionsSchema = z
+  .object({
+    projectPath: z.string().optional(),
+    cwd: z.string().optional(),
+    sessionId: z.string().optional(),
+    model: z.string().optional(),
+    appSessionId: z.string().optional(),
+    clientMessageId: z.string().optional(),
+  })
+  .passthrough();
+
+export const WsDshCommandSchema = z
+  .object({
+    type: z.literal('dsh-command'),
+    command: z.string().optional(),
+    options: DshCommandOptionsSchema.optional(),
+  })
+  .passthrough();
+
 export const WsCursorResumeSchema = z
   .object({
     type: z.literal('cursor-resume'),
@@ -141,6 +160,7 @@ export const WsCommandSchema = z.discriminatedUnion('type', [
   WsCursorCommandSchema,
   WsCodexCommandSchema,
   WsOpencodeCommandSchema,
+  WsDshCommandSchema,
   WsCursorResumeSchema,
   WsAbortSessionSchema,
   WsClaudePermissionResponseSchema,

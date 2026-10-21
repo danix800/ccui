@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ClaudeLogo from '@/components/ClaudeLogo.jsx';
 import CodexLogo from '@/components/CodexLogo.jsx';
 import CursorLogo from '@/components/CursorLogo';
+import DshLogo from '@/components/DshLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 import NextTaskBanner from '@/features/taskmaster/components/NextTaskBanner';
 import { useTasksSettings } from '@/features/taskmaster/contexts/useTasksSettings';
@@ -12,6 +13,7 @@ import {
   CURSOR_MODELS,
   CODEX_MODELS,
   OPENCODE_MODELS,
+  DSH_MODELS,
 } from '@shared/modelConstants';
 
 import type { SessionListItem } from '@shared/models';
@@ -29,6 +31,8 @@ interface EmptyStateViewProps {
   setCodexModel: (model: string) => void;
   opencodeModel: string;
   setOpencodeModel: (model: string) => void;
+  dshModel: string;
+  setDshModel: (model: string) => void;
   textareaRef: React.RefObject<HTMLTextAreaElement>;
   setInput: (input: string) => void;
   onShowAllTasks?: () => void;
@@ -51,6 +55,8 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
   setCodexModel,
   opencodeModel,
   setOpencodeModel,
+  dshModel,
+  setDshModel,
   textareaRef,
   setInput,
   onShowAllTasks,
@@ -242,6 +248,48 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                 </div>
               )}
             </button>
+
+            {/* DSH (DeepSeek Harness) Button */}
+            <button
+              onClick={() => {
+                setProvider('dsh');
+                setTimeout(() => textareaRef.current?.focus(), 100);
+              }}
+              className={`${providerCardClass} ${
+                provider === 'dsh'
+                  ? 'border-sky-500 shadow-lg ring-sky-500/20'
+                  : 'border-gray-200 dark:border-gray-700 hover:border-sky-400'
+              }`}
+            >
+              <div className="flex flex-col items-center justify-center h-full gap-3">
+                <DshLogo className="w-10 h-10" />
+                <div>
+                  <p className="font-semibold text-gray-900 dark:text-white">DeepSeek Harness</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    {t('providerSelection.providerInfo.dsh')}
+                  </p>
+                </div>
+              </div>
+              {provider === 'dsh' && (
+                <div className="absolute top-2 right-2">
+                  <div className="w-5 h-5 bg-sky-500 rounded-full flex items-center justify-center">
+                    <svg
+                      className="w-3 h-3 text-white"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={3}
+                        d="M5 13l4 4L19 7"
+                      />
+                    </svg>
+                  </div>
+                </div>
+              )}
+            </button>
           </div>
 
           {/* Model Selection - Always reserve space to prevent jumping */}
@@ -296,6 +344,21 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                   </option>
                 ))}
               </select>
+            ) : provider === 'dsh' ? (
+              <select
+                value={dshModel}
+                onChange={(e) => {
+                  const newModel = e.target.value;
+                  setDshModel(newModel);
+                }}
+                className="pl-4 pr-10 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 min-w-[140px]"
+              >
+                {DSH_MODELS.OPTIONS.map(({ value, label }) => (
+                  <option key={value || 'default'} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             ) : (
               <select
                 value={cursorModel}
@@ -324,7 +387,9 @@ const EmptyStateView: React.FC<EmptyStateViewProps> = ({
                   ? t('providerSelection.readyPrompt.codex', { model: codexModel })
                   : provider === 'opencode'
                     ? t('providerSelection.readyPrompt.opencode')
-                    : t('providerSelection.readyPrompt.default')}
+                    : provider === 'dsh'
+                      ? t('providerSelection.readyPrompt.dsh', { model: dshModel || 'dsh default' })
+                      : t('providerSelection.readyPrompt.default')}
           </p>
 
           {/* Show NextTaskBanner when provider is selected and ready, only if TaskMaster is installed */}

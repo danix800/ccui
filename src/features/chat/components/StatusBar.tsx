@@ -8,7 +8,7 @@ import TokenUsagePie from '@/components/TokenUsagePie';
 import type { SessionListItem, WsCommand } from '@shared/models';
 
 /** Provider type */
-type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
+type Provider = 'claude' | 'cursor' | 'codex' | 'opencode' | 'dsh';
 
 type AbortSessionCommand = Extract<WsCommand, { type: 'abort-session' }>;
 

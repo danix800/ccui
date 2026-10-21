@@ -92,7 +92,7 @@ export const useSidebarState = (): UseSidebarReturn => {
   const [providerFilter, setProviderFilter] = useState<ProviderFilter>(() => {
     try {
       const saved = localStorage.getItem('sidebar-provider-filter');
-      if (saved && ['all', 'claude', 'cursor', 'codex', 'opencode'].includes(saved)) {
+      if (saved && ['all', 'claude', 'cursor', 'codex', 'opencode', 'dsh'].includes(saved)) {
         return saved as ProviderFilter;
       }
     } catch {

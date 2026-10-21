@@ -9,7 +9,7 @@ import type { SessionListItem } from '@shared/models';
 import type { UnknownRecord } from '@shared/models/core/common';
 
 /** Provider type */
-type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
+type Provider = 'claude' | 'cursor' | 'codex' | 'opencode' | 'dsh';
 
 const log = createLogger('PermissionBanner');
 

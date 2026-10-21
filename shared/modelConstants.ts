@@ -94,9 +94,26 @@ export const OPENCODE_MODELS: ModelConfig = {
 } as const;
 
 /**
+ * DeepSeek Harness (dsh) Models
+ *
+ * dsh headless has no `--model` flag: the model is composed from the
+ * `agent-default-model` config row. The server writes a per-invocation patch
+ * overlay when a non-empty value is selected; an empty value keeps the dsh
+ * profile default.
+ */
+export const DSH_MODELS: ModelConfig = {
+  OPTIONS: [
+    { value: 'deepseek-flash', label: 'DeepSeek Flash' },
+    { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+    { value: '', label: 'dsh Default' },
+  ],
+  DEFAULT: 'deepseek-flash',
+} as const;
+
+/**
  * Type for all available model systems
  */
-export type ModelSystem = 'claude' | 'cursor' | 'codex' | 'opencode';
+export type ModelSystem = 'claude' | 'cursor' | 'codex' | 'opencode' | 'dsh';
 
 /**
  * Union type for all possible model values
@@ -105,4 +122,10 @@ export type ClaudeModelValue = (typeof CLAUDE_MODELS.OPTIONS)[number]['value'];
 export type CursorModelValue = (typeof CURSOR_MODELS.OPTIONS)[number]['value'];
 export type CodexModelValue = (typeof CODEX_MODELS.OPTIONS)[number]['value'];
 export type OpencodeModelValue = (typeof OPENCODE_MODELS.OPTIONS)[number]['value'];
-export type ModelValue = ClaudeModelValue | CursorModelValue | CodexModelValue | OpencodeModelValue;
+export type DshModelValue = (typeof DSH_MODELS.OPTIONS)[number]['value'];
+export type ModelValue =
+  | ClaudeModelValue
+  | CursorModelValue
+  | CodexModelValue
+  | OpencodeModelValue
+  | DshModelValue;

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
+import DshLogo from '@/components/DshLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 import CopyButton from '@/components/shared/CopyButton';
 import { useMarkdownReader } from '@/contexts/MarkdownReaderContext';
@@ -1475,10 +1476,12 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                 {isAssistant && provider === 'opencode' && (
                   <OpencodeLogo className="w-full h-full" />
                 )}
+                {isAssistant && provider === 'dsh' && <DshLogo className="w-full h-full" />}
                 {isAssistant &&
                   provider !== 'cursor' &&
                   provider !== 'codex' &&
-                  provider !== 'opencode' && <ClaudeLogo className="w-full h-full" />}
+                  provider !== 'opencode' &&
+                  provider !== 'dsh' && <ClaudeLogo className="w-full h-full" />}
               </div>
               <div className="flex flex-col">
                 <span className="text-sm font-medium text-gray-900 dark:text-white">
@@ -1488,7 +1491,9 @@ const MessageComponent: React.FC<MessageComponentProps> = memo(
                       ? 'Codex'
                       : provider === 'opencode'
                         ? 'OpenCode'
-                        : 'Claude'}
+                        : provider === 'dsh'
+                          ? 'DeepSeek Harness'
+                          : 'Claude'}
                 </span>
                 {model && (
                   <span className="text-xs font-normal text-gray-400 dark:text-gray-500 -mt-0.5">

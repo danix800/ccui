@@ -32,14 +32,21 @@ interface SafeLocalStorage {
 
 type SendMessageOptions = Extract<
   WsCommand,
-  { type: 'cursor-command' | 'codex-command' | 'claude-command' | 'opencode-command' }
+  {
+    type:
+      | 'cursor-command'
+      | 'codex-command'
+      | 'claude-command'
+      | 'opencode-command'
+      | 'dsh-command';
+  }
 >;
 
 interface UseMessageSubmitParams {
   selectedProject: ProjectViewModel | null;
   selectedSession: SessionListItem | null;
   currentSessionId: string | null;
-  provider: 'cursor' | 'codex' | 'claude' | 'opencode';
+  provider: 'cursor' | 'codex' | 'claude' | 'opencode' | 'dsh';
   thinkingModes: ThinkingMode[];
   thinkingMode: string;
   setChatMessages: React.Dispatch<React.SetStateAction<AppChatMessage[]>>;
@@ -54,6 +61,7 @@ interface UseMessageSubmitParams {
   codexModel: string;
   claudeModel: string;
   opencodeModel: string;
+  dshModel: string;
   permissionMode: string;
   setInput: React.Dispatch<React.SetStateAction<string>>;
   setIsLoading: React.Dispatch<React.SetStateAction<boolean>>;
@@ -104,6 +112,7 @@ export function useMessageSubmit({
   codexModel,
   claudeModel,
   opencodeModel,
+  dshModel,
   permissionMode,
   setInput,
   setIsLoading,
@@ -412,6 +421,20 @@ export function useMessageSubmit({
             userPreferences,
           },
         });
+      } else if (provider === 'dsh') {
+        sendMessage({
+          type: 'dsh-command',
+          command: messageContent,
+          options: {
+            projectPath: selectedProject.path,
+            cwd: selectedProject.path,
+            sessionId: providerSessionId,
+            model: dshModel && dshModel.trim() ? dshModel : undefined,
+            appSessionId: appSessionId,
+            clientMessageId: clientMessageId,
+            userPreferences,
+          },
+        });
       } else {
         // Append video path to command for session history persistence
         let finalMessageContent = messageContent;
@@ -480,6 +503,7 @@ export function useMessageSubmit({
       codexModel,
       claudeModel,
       opencodeModel,
+      dshModel,
       permissionMode,
       setInput,
       setIsLoading,

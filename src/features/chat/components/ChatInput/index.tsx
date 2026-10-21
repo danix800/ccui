@@ -25,7 +25,7 @@ import type { ProjectViewModel, SessionListItem, WsCommand } from '@shared/model
 const log = createLogger('ChatInput');
 
 /** Provider type for chat sessions */
-type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
+type Provider = 'claude' | 'cursor' | 'codex' | 'opencode' | 'dsh';
 
 interface PendingViewSession {
   sessionId: string | null;
@@ -83,6 +83,7 @@ interface ChatInputProps {
   codexModel: string;
   claudeModel: string;
   opencodeModel: string;
+  dshModel: string;
   tokenBudget?: TokenBudget;
   permissionMode: string;
   setPermissionMode: React.Dispatch<React.SetStateAction<string>>;
@@ -150,6 +151,7 @@ function ChatInput({
   codexModel,
   claudeModel,
   opencodeModel,
+  dshModel,
   permissionMode,
   setPermissionMode,
   sendByCtrlEnter,
@@ -456,6 +458,7 @@ function ChatInput({
     codexModel,
     claudeModel,
     opencodeModel,
+    dshModel,
     permissionMode,
     setInput,
     setIsLoading,

@@ -1,6 +1,7 @@
 import ClaudeLogo from '@/components/ClaudeLogo.jsx';
 import CodexLogo from '@/components/CodexLogo.jsx';
 import CursorLogo from '@/components/CursorLogo';
+import DshLogo from '@/components/DshLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 
 /**
@@ -17,7 +18,9 @@ export function useProviderBranding() {
         ? CodexLogo
         : provider === 'opencode'
           ? OpencodeLogo
-          : ClaudeLogo;
+          : provider === 'dsh'
+            ? DshLogo
+            : ClaudeLogo;
 
   const name =
     provider === 'cursor'
@@ -26,7 +29,9 @@ export function useProviderBranding() {
         ? 'Codex'
         : provider === 'opencode'
           ? 'OpenCode'
-          : 'Claude';
+          : provider === 'dsh'
+            ? 'DeepSeek Harness'
+            : 'Claude';
 
   return { Logo, name };
 }

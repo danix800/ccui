@@ -20,6 +20,7 @@ import {
   getActiveCursorSessions,
 } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
+import { runDsh, abortDshSession, isDshSessionActive, getActiveDshSessions } from '@server/dsh-cli';
 import { getConnectedClients } from '@server/index/shared-state';
 import { WebSocketWriter } from '@server/index/ws-connection-manager';
 import {
@@ -70,6 +71,8 @@ type CursorCommandData = Extract<WsCommand, { type: 'cursor-command' }>;
 type CodexCommandData = Extract<WsCommand, { type: 'codex-command' }>;
 
 type OpencodeCommandData = Extract<WsCommand, { type: 'opencode-command' }>;
+
+type DshCommandData = Extract<WsCommand, { type: 'dsh-command' }>;
 
 type CursorResumeData = Extract<WsCommand, { type: 'cursor-resume' }>;
 
@@ -136,6 +139,9 @@ export function handleChatConnection(ws: WebSocket): void {
           break;
         case 'opencode-command':
           await handleOpencodeCommand(data, writer);
+          break;
+        case 'dsh-command':
+          await handleDshCommand(data, writer);
           break;
         case 'cursor-resume':
           await handleCursorResume(data, writer);
@@ -426,14 +432,62 @@ async function handleOpencodeCommand(
   }
 }
 
+async function handleDshCommand(data: DshCommandData, writer: WebSocketWriter): Promise<void> {
+  log.debug(`DSH message: ${data.command || '[Continue/Resume]'}`);
+  log.debug(`Project: ${data.options?.projectPath || data.options?.cwd || 'Unknown'}`);
+  log.debug(`Session: ${data.options?.sessionId ? 'Resume' : 'New'}`);
+  log.debug(`Model: ${data.options?.model || 'default'}`);
+
+  const options = (data.options ??= {});
+  const appSessionId = options.appSessionId;
+  const projectPath = options.projectPath || options.cwd;
+  const provider = 'dsh';
+
+  if (appSessionId && projectPath) {
+    await appSessionService.ensureAppSession({
+      appSessionId,
+      projectPath,
+      provider,
+    });
+  }
+
+  if (appSessionId && projectPath && data.command) {
+    appSessionService.recordUserMessage({
+      appSessionId,
+      projectPath,
+      role: 'user',
+      content: data.command,
+      messageId: options.clientMessageId,
+    });
+  }
+
+  if (appSessionId && !options.sessionId) {
+    const providerSessionId =
+      await appSessionService.resolveProviderSessionIdByAppSession(appSessionId);
+    if (providerSessionId) {
+      options.sessionId = providerSessionId;
+    }
+  }
+
+  const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
+  await runDsh(data.command || '', options, wrappedWriter);
+}
+
 async function resolveProviderSessionId(sessionId: string): Promise<string> {
   if (!sessionId.startsWith('app-')) return sessionId;
   const providerSessionId = await appSessionService.resolveProviderSessionIdByAppSession(sessionId);
   return providerSessionId || sessionId;
 }
 
-function resolveStatusProvider(provider: string): 'claude' | 'cursor' | 'codex' | 'opencode' {
-  if (provider === 'cursor' || provider === 'codex' || provider === 'opencode') {
+function resolveStatusProvider(
+  provider: string
+): 'claude' | 'cursor' | 'codex' | 'opencode' | 'dsh' {
+  if (
+    provider === 'cursor' ||
+    provider === 'codex' ||
+    provider === 'opencode' ||
+    provider === 'dsh'
+  ) {
     return provider;
   }
   return 'claude';
@@ -605,6 +659,8 @@ async function handleAbortSession(data: AbortSessionData, writer: WebSocketWrite
     success = abortCodexSession(resolvedSessionId);
   } else if (provider === 'opencode') {
     success = abortOpencodeSession(resolvedSessionId);
+  } else if (provider === 'dsh') {
+    success = abortDshSession(resolvedSessionId);
   } else {
     // Use Claude Agents SDK
     success = await abortClaudeSDKSession(resolvedSessionId);
@@ -705,6 +761,8 @@ async function handleCheckSessionStatus(
     isActive = isCodexSessionActive(resolvedSessionId);
   } else if (provider === 'opencode') {
     isActive = isOpencodeSessionActive(resolvedSessionId);
+  } else if (provider === 'dsh') {
+    isActive = isDshSessionActive(resolvedSessionId);
   } else {
     // Use Claude Agents SDK
     isActive = isClaudeSDKSessionActive(resolvedSessionId);
@@ -767,6 +825,14 @@ function handleGetActiveSessions(writer: WebSocketWriter): void {
     })),
     ...getActiveOpencodeSessions().map((session) => ({
       provider: 'opencode' as const,
+      sessionId: session.id,
+      status: session.status,
+      startedAt: session.startedAt,
+      projectPath: session.projectPath,
+      lastUserInput: session.lastUserInput,
+    })),
+    ...getActiveDshSessions().map((session) => ({
+      provider: 'dsh' as const,
       sessionId: session.id,
       status: session.status,
       startedAt: session.startedAt,

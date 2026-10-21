@@ -38,7 +38,7 @@ interface RecordMessageInput {
 interface EnsureForProviderInput {
   providerSessionId: string;
   projectPath: string;
-  provider: 'claude' | 'cursor' | 'codex' | 'opencode';
+  provider: 'claude' | 'cursor' | 'codex' | 'opencode' | 'dsh';
   title?: string | null;
   summary?: string | null;
   messageCount?: number | null;

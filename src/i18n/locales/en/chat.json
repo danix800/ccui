@@ -15,7 +15,8 @@
     "claude": "Claude",
     "cursor": "Cursor",
     "codex": "Codex",
-    "opencode": "OpenCode"
+    "opencode": "OpenCode",
+    "dsh": "DeepSeek Harness"
   },
   "tools": {
     "settings": "Tool Settings",
@@ -185,13 +186,15 @@
       "anthropic": "by Anthropic",
       "openai": "by OpenAI",
       "cursorEditor": "AI Code Editor",
-      "opencode": "OpenCode CLI"
+      "opencode": "OpenCode CLI",
+      "dsh": "DeepSeek Harness"
     },
     "readyPrompt": {
       "claude": "Ready to use Claude with {{model}}. Start typing your message below.",
       "cursor": "Ready to use Cursor with {{model}}. Start typing your message below.",
       "codex": "Ready to use Codex with {{model}}. Start typing your message below.",
       "opencode": "Ready to use OpenCode. Start typing your message below.",
+      "dsh": "Ready to use DeepSeek Harness with {{model}}. Start typing your message below.",
       "default": "Select a provider above to begin"
     }
   },

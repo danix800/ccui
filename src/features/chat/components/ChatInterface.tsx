@@ -935,11 +935,13 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
     claudeModel,
     codexModel,
     opencodeModel,
+    dshModel,
     setProvider,
     setCursorModel,
     setClaudeModel,
     setCodexModel,
     setOpencodeModel,
+    setDshModel,
   } = useProviderState(selectedSession, setPendingPermissionRequests);
 
   const setChatMessagesForCommands: UseCommandHandlingArgs[8] = (value) => {
@@ -993,6 +995,18 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             appSessionId: currentSessionId,
           },
         });
+      } else if (provider === 'dsh') {
+        sendMessage({
+          type: 'dsh-command',
+          command: commandText,
+          options: {
+            projectPath: selectedProject.path,
+            cwd: selectedProject.path,
+            sessionId: providerSessionId,
+            model: dshModel || undefined,
+            appSessionId: currentSessionId,
+          },
+        });
       } else {
         sendMessage({
           type: 'claude-command',
@@ -1016,6 +1030,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
       provider,
       cursorModel,
       claudeModel,
+      dshModel,
       permissionMode,
       sendMessage,
     ]
@@ -1065,9 +1080,12 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
           case 'opencode':
             setOpencodeModel(model);
             break;
+          case 'dsh':
+            setDshModel(model);
+            break;
         }
       },
-      [provider, setClaudeModel, setCursorModel, setCodexModel, setOpencodeModel]
+      [provider, setClaudeModel, setCursorModel, setCodexModel, setOpencodeModel, setDshModel]
     ),
     useCallback(() => setShowRewindSelector(true), [])
   );
@@ -1828,6 +1846,8 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                     setCodexModel={setCodexModel}
                     opencodeModel={opencodeModel}
                     setOpencodeModel={setOpencodeModel}
+                    dshModel={dshModel}
+                    setDshModel={setDshModel}
                     textareaRef={textareaRef}
                     setInput={setInput}
                     onShowAllTasks={onShowAllTasks}
@@ -1945,7 +1965,9 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
                                     ? codexModel
                                     : provider === 'opencode'
                                       ? opencodeModel
-                                      : claudeModel
+                                      : provider === 'dsh'
+                                        ? dshModel
+                                        : claudeModel
                               }
                               onRegisterImage={registerImagePath}
                               onRegisterUnifiedImage={registerImage}
@@ -2701,6 +2723,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
               codexModel={codexModel}
               claudeModel={claudeModel}
               opencodeModel={opencodeModel}
+              dshModel={dshModel}
               tokenBudget={tokenUsage}
               permissionMode={permissionMode}
               setPermissionMode={setPermissionMode}

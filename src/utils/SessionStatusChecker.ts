@@ -15,7 +15,7 @@ export type SessionStatusMessage = Extract<WsCommand, { type: 'check-session-sta
 /**
  * Provider type
  */
-export type Provider = 'claude' | 'cursor' | 'codex' | 'opencode';
+export type Provider = 'claude' | 'cursor' | 'codex' | 'opencode' | 'dsh';
 
 /**
  * Utility for checking session status via WebSocket

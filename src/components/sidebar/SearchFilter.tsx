@@ -12,6 +12,7 @@ const PROVIDER_OPTIONS: { value: ProviderFilter; label: string }[] = [
   { value: 'cursor', label: 'Cursor' },
   { value: 'codex', label: 'Codex' },
   { value: 'opencode', label: 'Opencode' },
+  { value: 'dsh', label: 'DeepSeek Harness' },
 ];
 
 interface SearchFilterProps {

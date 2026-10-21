@@ -7,6 +7,7 @@ import {
   CURSOR_MODELS,
   CODEX_MODELS,
   OPENCODE_MODELS,
+  DSH_MODELS,
   type ModelSystem,
 } from '@shared/modelConstants';
 import { isRecord } from '@shared/utils/record';
@@ -22,11 +23,13 @@ interface UseProviderStateReturn {
   claudeModel: string;
   codexModel: string;
   opencodeModel: string;
+  dshModel: string;
   setProvider: (provider: string) => void;
   setCursorModel: (model: string) => void;
   setClaudeModel: (model: string) => void;
   setCodexModel: (model: string) => void;
   setOpencodeModel: (model: string) => void;
+  setDshModel: (model: string) => void;
 }
 
 function getValidStoredModel(
@@ -46,7 +49,13 @@ export type SessionWithProvider = {
 };
 
 function isModelSystem(value: unknown): value is ModelSystem {
-  return value === 'claude' || value === 'cursor' || value === 'codex' || value === 'opencode';
+  return (
+    value === 'claude' ||
+    value === 'cursor' ||
+    value === 'codex' ||
+    value === 'opencode' ||
+    value === 'dsh'
+  );
 }
 
 function getCursorConfigModelId(value: unknown): string | null {
@@ -91,6 +100,10 @@ export function useProviderState<TPermissionRequest = PermissionRequest>(
 
   const [opencodeModel, setOpencodeModel] = useState<string>(() => {
     return getValidStoredModel('opencode-model', OPENCODE_MODELS);
+  });
+
+  const [dshModel, setDshModel] = useState<string>(() => {
+    return getValidStoredModel('dsh-model', DSH_MODELS);
   });
 
   // Track provider transitions so we only clear approvals when provider truly changes.
@@ -163,16 +176,23 @@ export function useProviderState<TPermissionRequest = PermissionRequest>(
     localStorage.setItem('opencode-model', newModel);
   };
 
+  const updateDshModel = (newModel: string): void => {
+    setDshModel(newModel);
+    localStorage.setItem('dsh-model', newModel);
+  };
+
   return {
     provider,
     cursorModel,
     claudeModel,
     codexModel,
     opencodeModel,
+    dshModel,
     setProvider: updateProvider,
     setCursorModel: updateCursorModel,
     setClaudeModel: updateClaudeModel,
     setCodexModel: updateCodexModel,
     setOpencodeModel: updateOpencodeModel,
+    setDshModel: updateDshModel,
   };
 }

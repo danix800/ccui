@@ -99,7 +99,7 @@ export function useSessionActions<TChatMessage = unknown>({
   const handleModeSwitch = useCallback(() => {
     // Codex doesn't support plan mode
     const modes =
-      provider === 'codex' || provider === 'opencode'
+      provider === 'codex' || provider === 'opencode' || provider === 'dsh'
         ? ['default', 'acceptEdits', 'bypassPermissions']
         : ['default', 'acceptEdits', 'bypassPermissions', 'plan'];
     const currentIndex = modes.indexOf(permissionMode);

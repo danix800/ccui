@@ -10,6 +10,7 @@
 import ClaudeProvider from '@server/providers/claude/index';
 import CodexProvider from '@server/providers/codex/index';
 import CursorProvider from '@server/providers/cursor/index';
+import DshProvider from '@server/providers/dsh/index';
 import OpencodeProvider from '@server/providers/opencode/index';
 
 import type { BaseProvider, ProviderCapabilities } from '@server/providers/base-provider';
@@ -30,6 +31,7 @@ const providers: Record<string, ProviderConstructor> = {
   cursor: CursorProvider,
   codex: CodexProvider,
   opencode: OpencodeProvider,
+  dsh: DshProvider,
 };
 
 /**
