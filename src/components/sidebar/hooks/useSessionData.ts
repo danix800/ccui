@@ -68,6 +68,7 @@ export const useSessionData = (
     const isCursorSession = session.provider === 'cursor';
     const isCodexSession = session.provider === 'codex';
     const isOpencodeSession = session.provider === 'opencode';
+    const isDshSession = session.provider === 'dsh';
 
     const getSessionDate = (): Date => {
       return new Date(session.lastActivity);
@@ -77,6 +78,7 @@ export const useSessionData = (
       if (isCursorSession) return session.summary || t('projects.untitledSession');
       if (isCodexSession) return session.summary || t('projects.codexSession');
       if (isOpencodeSession) return session.summary || t('projects.opencodeSession');
+      if (isDshSession) return session.summary || t('projects.dshSession');
       return session.summary || t('projects.newSession');
     };
 
@@ -106,6 +108,7 @@ export const useSessionData = (
       isCursorSession,
       isCodexSession,
       isOpencodeSession,
+      isDshSession,
       sessionDate,
       sessionName,
       sessionTime,

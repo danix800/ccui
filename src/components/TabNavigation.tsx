@@ -10,6 +10,7 @@ import BookmarksPopover from '@/components/BookmarksPopover';
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
+import DshLogo from '@/components/DshLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 import Tooltip from '@/components/Tooltip';
 
@@ -89,6 +90,8 @@ const TabNavigation: React.FC<TabNavigationProps> = ({
                 <CodexLogo className="w-4 h-4" />
               ) : selectedSession.provider === 'opencode' ? (
                 <OpencodeLogo className="w-4 h-4" />
+              ) : selectedSession.provider === 'dsh' ? (
+                <DshLogo className="w-4 h-4" />
               ) : (
                 <ClaudeLogo className="w-4 h-4" />
               )}

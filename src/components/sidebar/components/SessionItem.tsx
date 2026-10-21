@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
+import DshLogo from '@/components/DshLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -79,6 +80,7 @@ const SessionItem: React.FC<SessionItemProps> = ({
     isCursorSession,
     isCodexSession,
     isOpencodeSession,
+    isDshSession,
     sessionName,
     sessionTime,
     sessionStatus,
@@ -384,6 +386,8 @@ const SessionItem: React.FC<SessionItemProps> = ({
                 <CodexLogo className="w-3 h-3" />
               ) : isOpencodeSession ? (
                 <OpencodeLogo className="w-3 h-3" />
+              ) : isDshSession ? (
+                <DshLogo className="w-3 h-3" />
               ) : (
                 <ClaudeLogo className="w-3 h-3" />
               )}
@@ -477,6 +481,8 @@ const SessionItem: React.FC<SessionItemProps> = ({
               <CodexLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
             ) : isOpencodeSession ? (
               <OpencodeLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
+            ) : isDshSession ? (
+              <DshLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
             ) : (
               <ClaudeLogo className="w-3 h-3 mt-0.5 flex-shrink-0" />
             )}

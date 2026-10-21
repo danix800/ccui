@@ -14,6 +14,7 @@
     "newSession": "New Session",
     "codexSession": "Codex Session",
     "opencodeSession": "OpenCode Session",
+    "dshSession": "DeepSeek Harness Session",
     "fetchingProjects": "Fetching your Claude projects and sessions",
     "projects": "projects",
     "noMatchingProjects": "No matching projects",

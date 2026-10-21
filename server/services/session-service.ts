@@ -16,6 +16,7 @@ import {
 } from '@server/projects/claude-sessions';
 import { getCodexSessions, deleteCodexSession } from '@server/projects/codex-sessions';
 import { getCursorSessions } from '@server/projects/cursor-sessions';
+import { getDshSessions } from '@server/projects/dsh-sessions';
 import { extractProjectDirectory } from '@server/projects/index';
 import { getOpencodeSessions } from '@server/projects/opencode-sessions';
 import { getProvider, listProviders } from '@server/providers/index';
@@ -227,14 +228,16 @@ class SessionService {
 
     if (provider === 'all') {
       const projectPath = await extractProjectDirectory(projectName);
-      const [claudeResult, cursorSessions, codexSessions, opencodeSessions] = await Promise.all([
-        getClaudeSessions(projectName, 100000, 0),
-        getCursorSessions(projectPath),
-        getCodexSessions(projectPath, { limit: 0 }),
-        getOpencodeSessions(projectPath, { limit: 0, includeMessageCount: false }),
-      ]);
+      const [claudeResult, cursorSessions, codexSessions, opencodeSessions, dshSessions] =
+        await Promise.all([
+          getClaudeSessions(projectName, 100000, 0),
+          getCursorSessions(projectPath),
+          getCodexSessions(projectPath, { limit: 0 }),
+          getOpencodeSessions(projectPath, { limit: 0, includeMessageCount: false }),
+          getDshSessions(projectPath, { limit: 0, includeMessageCount: false }),
+        ]);
 
-      const [claudeItems, cursorItems, codexItems, opencodeItems] = await Promise.all([
+      const [claudeItems, cursorItems, codexItems, opencodeItems, dshItems] = await Promise.all([
         Promise.all(
           claudeResult.sessions.map(async (s: ClaudeProviderSessionMeta) => {
             const appSession = await appSessionService.ensureAppSessionForProviderSession({
@@ -334,9 +337,41 @@ class SessionService {
             });
           })
         ),
+        Promise.all(
+          dshSessions.map(async (s) => {
+            const discoveredCount = s.messageCount ?? 0;
+            const appSession = await appSessionService.ensureAppSessionForProviderSession({
+              providerSessionId: s.id,
+              projectPath,
+              provider: 'dsh',
+              summary: s.summary ?? null,
+              messageCount: discoveredCount,
+              lastActivity: toIsoString(s.lastActivity),
+            });
+            if (!appSession) return null;
+            const messageCount = Math.max(discoveredCount, appSession.message_count ?? 0);
+
+            return toSessionListItem({
+              appSession,
+              providerSession: {
+                provider: 'dsh' as SessionProvider,
+                summary: s.summary ?? null,
+                lastActivity: s.lastActivity ?? null,
+                messageCount,
+              },
+              projectName,
+            });
+          })
+        ),
       ]);
 
-      const allSessions = [...claudeItems, ...cursorItems, ...codexItems, ...opencodeItems]
+      const allSessions = [
+        ...claudeItems,
+        ...cursorItems,
+        ...codexItems,
+        ...opencodeItems,
+        ...dshItems,
+      ]
         .filter((s): s is SessionListItem => s !== null)
         .sort((a, b) => new Date(b.lastActivity).getTime() - new Date(a.lastActivity).getTime());
 
@@ -496,6 +531,52 @@ class SessionService {
               appSession,
               providerSession: {
                 provider: 'opencode' as SessionProvider,
+                summary: s.summary ?? null,
+                lastActivity: s.lastActivity ?? null,
+                messageCount,
+              },
+              projectName,
+            });
+          })
+        )
+      ).filter((s): s is SessionListItem => s !== null);
+      return {
+        sessions,
+        hasMore: offset + limit < total,
+        total,
+        offset,
+        limit,
+      };
+    }
+
+    if (provider === 'dsh') {
+      const projectPath = await extractProjectDirectory(projectName);
+      const dshSessions = await getDshSessions(projectPath, {
+        limit: 0,
+        includeMessageCount: false,
+      });
+      const total = dshSessions.length;
+      const paginated = dshSessions.slice(offset, offset + limit);
+      const sessions = (
+        await Promise.all(
+          paginated.map(async (s) => {
+            const discoveredCount = s.messageCount ?? 0;
+            const lastActivity = s.lastActivity ? new Date(s.lastActivity).toISOString() : null;
+            const appSession = await appSessionService.ensureAppSessionForProviderSession({
+              providerSessionId: s.id,
+              projectPath,
+              provider: 'dsh',
+              summary: s.summary ?? null,
+              messageCount: discoveredCount,
+              lastActivity,
+            });
+            if (!appSession) return null;
+            const messageCount = Math.max(discoveredCount, appSession.message_count ?? 0);
+
+            return toSessionListItem({
+              appSession,
+              providerSession: {
+                provider: 'dsh' as SessionProvider,
                 summary: s.summary ?? null,
                 lastActivity: s.lastActivity ?? null,
                 messageCount,

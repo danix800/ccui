@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import ClaudeLogo from '@/components/ClaudeLogo';
 import CodexLogo from '@/components/CodexLogo';
 import CursorLogo from '@/components/CursorLogo';
+import DshLogo from '@/components/DshLogo';
 import OpencodeLogo from '@/components/OpencodeLogo';
 
 import type { ProjectViewModel, SessionListItem } from '@shared/models';
@@ -60,6 +61,8 @@ const SessionSelector: React.FC<SessionSelectorProps> = memo(
                   <CodexLogo className="w-3.5 h-3.5" />
                 ) : selectedSession.provider === 'opencode' ? (
                   <OpencodeLogo className="w-3.5 h-3.5" />
+                ) : selectedSession.provider === 'dsh' ? (
+                  <DshLogo className="w-3.5 h-3.5" />
                 ) : (
                   <ClaudeLogo className="w-3.5 h-3.5" />
                 )}
@@ -141,6 +144,8 @@ const SessionSelector: React.FC<SessionSelectorProps> = memo(
                       <CodexLogo className="w-4 h-4" />
                     ) : session.provider === 'opencode' ? (
                       <OpencodeLogo className="w-4 h-4" />
+                    ) : session.provider === 'dsh' ? (
+                      <DshLogo className="w-4 h-4" />
                     ) : (
                       <ClaudeLogo className="w-4 h-4" />
                     )}

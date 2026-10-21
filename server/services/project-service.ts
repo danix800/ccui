@@ -156,6 +156,13 @@ class ProjectService {
             messageCount: s.messageCount ?? 0,
             lastActivity: s.lastActivity ?? null,
           })),
+          ...(project.dshSessions || []).map((s) => ({
+            provider: 'dsh' as const,
+            providerSessionId: s.id,
+            summary: s.summary ?? null,
+            messageCount: s.messageCount ?? 0,
+            lastActivity: s.lastActivity ?? null,
+          })),
         ];
 
         const appSessions: DbAppSessionRow[] = await appSessionService.getAppSessionsByProject(

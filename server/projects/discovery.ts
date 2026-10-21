@@ -16,6 +16,7 @@ import { getSessions } from '@server/projects/claude-sessions';
 import { getCodexSessions } from '@server/projects/codex-sessions';
 import { loadProjectConfig, projectDirectoryCache } from '@server/projects/config';
 import { getCursorSessions } from '@server/projects/cursor-sessions';
+import { getDshSessions } from '@server/projects/dsh-sessions';
 import { getOpencodeSessions } from '@server/projects/opencode-sessions';
 import { createLogger } from '@server/utils/logger';
 
@@ -24,6 +25,7 @@ const log = createLogger(import.meta.url);
 import type { ClaudeProviderSessionMeta } from '@server/projects/claude-sessions';
 import type { CodexProviderSessionMeta } from '@server/projects/codex-sessions';
 import type { CursorProviderSessionMeta } from '@server/projects/cursor-sessions';
+import type { DshProviderSessionMeta } from '@server/projects/dsh-sessions';
 import type { OpencodeProviderSessionMeta } from '@server/projects/opencode-sessions';
 import type { UnknownRecord } from '@shared/models/core/common';
 
@@ -92,6 +94,7 @@ interface DiscoveredProject {
   cursorSessions: CursorProviderSessionMeta[];
   codexSessions: CodexProviderSessionMeta[];
   opencodeSessions: OpencodeProviderSessionMeta[];
+  dshSessions: DshProviderSessionMeta[];
   taskmaster: TaskMasterInfo;
 }
 
@@ -556,6 +559,7 @@ async function getProjects(
           cursorSessions,
           codexSessions,
           opencodeSessions,
+          dshSessions,
           taskMasterResult,
         ] = await Promise.all([
           generateDisplayName(entry.name, actualProjectDir),
@@ -579,6 +583,12 @@ async function getProjects(
           }),
           getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
             log.warn(`Could not load OpenCode sessions for project ${entry.name}:`, {
+              err: (error as Error).message,
+            });
+            return [];
+          }),
+          getDshSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
+            log.warn(`Could not load DSH sessions for project ${entry.name}:`, {
               err: (error as Error).message,
             });
             return [];
@@ -613,6 +623,7 @@ async function getProjects(
           cursorSessions,
           codexSessions,
           opencodeSessions,
+          dshSessions,
           taskmaster: {
             hasTaskmaster: taskMasterResult.hasTaskmaster,
             hasEssentialFiles: taskMasterResult.hasEssentialFiles || false,
@@ -672,40 +683,52 @@ async function getProjects(
         continue; // Skip because this path's project already exists
       }
 
-      const [displayName, cursorSessions, codexSessions, opencodeSessions, taskMasterResult] =
-        await Promise.all([
-          projectConfig.displayName
-            ? Promise.resolve(projectConfig.displayName)
-            : generateDisplayName(projectName, actualProjectDir),
-          getCursorSessions(actualProjectDir).catch((error) => {
-            log.warn(`Could not load Cursor sessions for manual project ${projectName}:`, {
-              err: (error as Error).message,
-            });
-            return [];
-          }),
-          getCodexSessions(actualProjectDir).catch((error) => {
-            log.warn(`Could not load Codex sessions for manual project ${projectName}:`, {
-              err: (error as Error).message,
-            });
-            return [];
-          }),
-          getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
-            log.warn(`Could not load OpenCode sessions for manual project ${projectName}:`, {
-              err: (error as Error).message,
-            });
-            return [];
-          }),
-          detectTaskMasterFolder(actualProjectDir).catch((error) => {
-            log.warn(`TaskMaster detection failed for manual project ${projectName}:`, {
-              err: (error as Error).message,
-            });
-            return {
-              hasTaskmaster: false,
-              hasEssentialFiles: false,
-              metadata: null,
-            } as TaskMasterDetectionResult;
-          }),
-        ]);
+      const [
+        displayName,
+        cursorSessions,
+        codexSessions,
+        opencodeSessions,
+        dshSessions,
+        taskMasterResult,
+      ] = await Promise.all([
+        projectConfig.displayName
+          ? Promise.resolve(projectConfig.displayName)
+          : generateDisplayName(projectName, actualProjectDir),
+        getCursorSessions(actualProjectDir).catch((error) => {
+          log.warn(`Could not load Cursor sessions for manual project ${projectName}:`, {
+            err: (error as Error).message,
+          });
+          return [];
+        }),
+        getCodexSessions(actualProjectDir).catch((error) => {
+          log.warn(`Could not load Codex sessions for manual project ${projectName}:`, {
+            err: (error as Error).message,
+          });
+          return [];
+        }),
+        getOpencodeSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
+          log.warn(`Could not load OpenCode sessions for manual project ${projectName}:`, {
+            err: (error as Error).message,
+          });
+          return [];
+        }),
+        getDshSessions(actualProjectDir, { includeMessageCount: false }).catch((error) => {
+          log.warn(`Could not load DSH sessions for manual project ${projectName}:`, {
+            err: (error as Error).message,
+          });
+          return [];
+        }),
+        detectTaskMasterFolder(actualProjectDir).catch((error) => {
+          log.warn(`TaskMaster detection failed for manual project ${projectName}:`, {
+            err: (error as Error).message,
+          });
+          return {
+            hasTaskmaster: false,
+            hasEssentialFiles: false,
+            metadata: null,
+          } as TaskMasterDetectionResult;
+        }),
+      ]);
 
       let taskMasterStatus: 'not-configured' | 'taskmaster-only' | 'error' = 'not-configured';
       if (taskMasterResult.hasTaskmaster && taskMasterResult.hasEssentialFiles) {
@@ -723,6 +746,7 @@ async function getProjects(
         cursorSessions,
         codexSessions,
         opencodeSessions,
+        dshSessions,
         sessionMeta: { hasMore: false, total: 0 },
         taskmaster: {
           status: taskMasterStatus,
@@ -772,12 +796,14 @@ async function getProjects(
           (existing.sessions?.length || 0) +
           (existing.cursorSessions?.length || 0) +
           (existing.codexSessions?.length || 0) +
-          (existing.opencodeSessions?.length || 0);
+          (existing.opencodeSessions?.length || 0) +
+          (existing.dshSessions?.length || 0);
         const newSessionCount =
           (project.sessions?.length || 0) +
           (project.cursorSessions?.length || 0) +
           (project.codexSessions?.length || 0) +
-          (project.opencodeSessions?.length || 0);
+          (project.opencodeSessions?.length || 0) +
+          (project.dshSessions?.length || 0);
 
         if (newSessionCount > existingSessionCount) {
           uniqueProjects.set(normalizedPath, project);

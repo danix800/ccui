@@ -128,4 +128,33 @@ First live run surfaced `spawn dsh ENOENT`: an npx-installed `dsh` lives under
 - `handleDshCommand` swallows the rejection because `runDsh` already reported
   it, avoiding a third duplicate from the outer websocket catch.
 
+## Phase E — history discovery (shipped)
+
+Refreshing the page dropped the session from the sidebar because discovery had
+no dsh source. Implemented:
+
+- `server/projects/dsh-sessions.ts`
+  - decodes the artifact by **walking zstd frame headers** (one frame per
+    append); Node's zstd API decodes only the first frame, so a magic scan
+    would mis-split on a false positive
+  - mirrors DSH's `projectKey()` cwd encoding and validates the result stays
+    under `$DSH_HOME/sessions`
+  - maps durable events to the provider message shape: real user turns only
+    (`source.kind === 'user'`), reasoning → thinking, assistant text blocks,
+    tool-call blocks / `tool/call`, `tool/result`
+  - paginates newest-first like the other file-backed providers
+  - caches metadata by mtime+size; session-id → directory index with a
+    cold-start scan fallback
+- wired into `discovery.ts` (`dshSessions`), `project-service.ts`,
+  `session-service.ts` (all + `dsh` branches), `DshProvider`
+  (`listSessions`/`getSession`/`getMessages`/`deleteSession`)
+- sidebar/Tab/SplitView render the dsh logo; `projects.dshSession` i18n
+- tests: `server/__tests__/dsh-sessions.test.ts` (multi-frame artifact,
+  injected-context filtering, tool mapping, pagination, unknown session)
+
+Verified against the live store: the worktree project yields 2 sessions with
+titles and transcripts; the main repo session yields 1065 messages
+(4 user / 20 assistant / 200 thinking / 421 tool_use / 420 tool_result).
+
+
 

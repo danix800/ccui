@@ -1,17 +1,21 @@
 /**
  * DSH (DeepSeek Harness) Provider
  *
- * Provider abstraction for DSH sessions. DSH transcripts live in the harness's
- * own store (`$DSH_HOME/sessions/`), which is not yet wired into project
- * discovery for this PoC. Live chat is driven by `@server/dsh-cli` through the
- * websocket handler, so the provider surface is read-only and reports empty
- * history until the discovery phase lands.
+ * Historical sessions come from the harness's durable store
+ * (`$DSH_HOME/sessions/`), read by `@server/projects/dsh-sessions`. Live chat
+ * is driven by `@server/dsh-cli` through the websocket handler, so this
+ * provider exposes the read side only.
  *
  * @module providers/dsh
  */
 
 import { execFile } from 'child_process';
 
+import {
+  deleteDshSession,
+  getDshSessionMessages,
+  getDshSessions,
+} from '@server/projects/dsh-sessions';
 import { BaseProvider } from '@server/providers/base-provider';
 import { createLogger } from '@server/utils/logger';
 
@@ -88,26 +92,50 @@ class DshProvider extends BaseProvider {
   }
 
   async getSession(
-    _sessionId: string,
-    _options: SessionOperationOptions = {}
+    sessionId: string,
+    options: SessionOperationOptions = {}
   ): Promise<ProviderSession | null> {
-    // History discovery is deferred: DSH transcripts are zstd-framed JSONL
-    // under $DSH_HOME and need their own decoder.
-    return null;
+    const projectPath = options.projectPath;
+    if (!projectPath) return null;
+
+    const found = (
+      await getDshSessions(projectPath, { limit: 0, includeMessageCount: false })
+    ).find((session) => session.id === sessionId);
+    if (!found) return null;
+
+    return {
+      id: found.id,
+      projectPath: found.cwd || projectPath,
+      status: 'completed',
+      createdAt: found.createdAt,
+      lastActivity: found.lastActivity,
+      summary: found.summary,
+      messageCount: found.messageCount,
+    };
   }
 
   async listSessions(
-    _projectPath: string,
-    _options: SessionQueryOptions = {}
+    projectPath: string,
+    options: SessionQueryOptions = {}
   ): Promise<ProviderSession[]> {
-    return [];
+    const { limit = 20, offset = 0 } = options;
+    const sessions = await getDshSessions(projectPath, { limit: 0 });
+    const paged = sessions.slice(offset, offset + limit);
+
+    return paged.map((session) => ({
+      id: session.id,
+      projectPath: session.cwd || projectPath,
+      status: 'completed',
+      createdAt: session.createdAt,
+      lastActivity: session.lastActivity,
+      summary: session.summary,
+      messageCount: session.messageCount,
+    }));
   }
 
-  async deleteSession(
-    _sessionId: string,
-    _options: SessionOperationOptions = {}
-  ): Promise<boolean> {
-    throw new Error('DSH session deletion is not supported yet');
+  async deleteSession(sessionId: string, _options: SessionOperationOptions = {}): Promise<boolean> {
+    await deleteDshSession(sessionId);
+    return true;
   }
 
   async sendMessage(
@@ -119,10 +147,28 @@ class DshProvider extends BaseProvider {
   }
 
   async getMessages(
-    _sessionId: string,
-    _options: MessageQueryOptions = {}
+    sessionId: string,
+    options: MessageQueryOptions = {}
   ): Promise<MessagesResponse> {
-    return { messages: [], total: 0, hasMore: false };
+    const result = await getDshSessionMessages(
+      sessionId,
+      options.limit ?? null,
+      options.offset ?? 0
+    );
+
+    return {
+      messages: result.messages.map((message) => ({
+        type: message.type,
+        timestamp: message.timestamp ? new Date(message.timestamp) : new Date(),
+        message: message.message,
+        toolName: message.toolName,
+        toolInput: message.toolInput,
+        toolCallId: message.toolCallId,
+        output: message.output,
+      })),
+      total: result.total,
+      hasMore: result.hasMore,
+    };
   }
 
   async isAvailable(): Promise<boolean> {

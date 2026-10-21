@@ -85,6 +85,13 @@ export {
   deleteOpencodeSession,
 } from '@server/projects/opencode-sessions';
 
+export {
+  getDshSessions,
+  getDshSessionMessages,
+  deleteDshSession,
+  invalidateDshSessionCache,
+} from '@server/projects/dsh-sessions';
+
 export type {
   CodexProviderSessionMeta,
   CodexSessionMeta,
@@ -99,6 +106,12 @@ export type {
   OpencodeMessage,
   OpencodeMessagesResult,
 } from '@server/projects/opencode-sessions';
+
+export type {
+  DshProviderSessionMeta,
+  DshMessage,
+  DshMessagesResult,
+} from '@server/projects/dsh-sessions';
 
 import { clearSessionSummaryCache } from '@server/projects/claude-sessions';
 import { clearProjectDirectoryCache } from '@server/projects/config';
