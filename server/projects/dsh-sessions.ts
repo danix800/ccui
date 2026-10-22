@@ -276,17 +276,30 @@ function normalizeProjectPath(projectPath: string): string {
 
 /**
  * Parse one artifact into session metadata plus display messages.
+ *
+ * @param collectMessages - when false, only metadata is computed. Project
+ * discovery lists every known project, so building thousands of message
+ * objects there is wasted work; transcripts are parsed on demand.
  */
-function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession {
+function parseSessionEvents(
+  rawText: string,
+  fallbackId: string,
+  collectMessages = true
+): ParsedSession {
   const messages: DshMessage[] = [];
   const events: Record<string, unknown>[] = [];
   const seenToolCalls = new Set<string>();
+
+  const pushMessage = (message: DshMessage): void => {
+    if (collectMessages) messages.push(message);
+  };
 
   let id = fallbackId;
   let cwd: string | undefined;
   let createdAt: Date | null = null;
   let lastActivity: Date | null = null;
   let title = '';
+  let firstUserText = '';
   let userMessageCount = 0;
   let assistantMessageCount = 0;
 
@@ -335,7 +348,8 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
         const text = textFromBlocks(data.content);
         if (!text) break;
         userMessageCount += 1;
-        messages.push({
+        if (!firstUserText) firstUserText = text;
+        pushMessage({
           type: 'user',
           timestamp: toIso(event.time),
           message: { role: 'user', content: text },
@@ -352,7 +366,7 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
           if (!isRecord(block)) continue;
 
           if (block.type === 'reasoning' && typeof block.text === 'string' && block.text.trim()) {
-            messages.push({
+            pushMessage({
               type: 'thinking',
               timestamp: toIso(event.time),
               message: { role: 'assistant', content: block.text },
@@ -362,7 +376,7 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
           }
 
           if (block.type === 'text' && typeof block.text === 'string' && block.text) {
-            messages.push({
+            pushMessage({
               type: 'assistant',
               timestamp: toIso(event.time),
               message: { role: 'assistant', content: block.text },
@@ -373,7 +387,7 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
 
           if (block.type === 'tool-call' && typeof block.id === 'string' && block.id) {
             seenToolCalls.add(block.id);
-            messages.push({
+            pushMessage({
               type: 'tool_use',
               timestamp: toIso(event.time),
               toolName: typeof block.name === 'string' ? block.name : 'UnknownTool',
@@ -393,7 +407,7 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
         const callId = typeof data.callId === 'string' ? data.callId : '';
         if (!callId || seenToolCalls.has(callId)) break;
         seenToolCalls.add(callId);
-        messages.push({
+        pushMessage({
           type: 'tool_use',
           timestamp: toIso(event.time),
           toolName: typeof data.name === 'string' ? data.name : 'UnknownTool',
@@ -410,7 +424,7 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
           (typeof data.toolCallId === 'string' && data.toolCallId) ||
           '';
         if (!callId) break;
-        messages.push({
+        pushMessage({
           type: 'tool_result',
           timestamp: toIso(event.time),
           toolCallId: callId,
@@ -426,11 +440,7 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
 
   const resolvedCreatedAt = createdAt ?? lastActivity ?? new Date(0);
   const resolvedLastActivity = lastActivity ?? resolvedCreatedAt;
-  const firstUserMessage = messages.find((message) => message.type === 'user');
-  const summary =
-    title ||
-    (firstUserMessage?.message?.content ?? '').slice(0, 80).replace(/\s+/g, ' ').trim() ||
-    'dsh session';
+  const summary = title || firstUserText.slice(0, 80).replace(/\s+/g, ' ').trim() || 'dsh session';
 
   return {
     meta: {
@@ -481,7 +491,7 @@ async function readSessionArtifact(
     return null;
   }
 
-  const parsed = parseSessionEvents(decodeZstdFrames(raw), fallbackId);
+  const parsed = parseSessionEvents(decodeZstdFrames(raw), fallbackId, options.includeMessages);
 
   metaCache.set(artifact, {
     mtimeMs: stat.mtimeMs,
@@ -636,7 +646,8 @@ export async function getDshSessionRawEvents(
   });
   if (!raw) return null;
 
-  const parsed = parseSessionEvents(decodeZstdFrames(raw), path.basename(sessionDir));
+  // Raw/debug view needs events only, not reconstructed messages.
+  const parsed = parseSessionEvents(decodeZstdFrames(raw), path.basename(sessionDir), false);
   return { sessionId: parsed.meta.id, events: parsed.events };
 }
 
