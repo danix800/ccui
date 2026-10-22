@@ -187,7 +187,7 @@
       "openai": "by OpenAI",
       "cursorEditor": "AI Code Editor",
       "opencode": "OpenCode CLI",
-      "dsh": "DeepSeek Harness"
+      "dsh": "DeepSeek CLI"
     },
     "readyPrompt": {
       "claude": "Ready to use Claude with {{model}}. Start typing your message below.",
