@@ -31,16 +31,16 @@ Resume via `--session-id`; abort via `SIGTERM`.
 
 Event vocabulary (verified in `dsh-headless/lib/json-stream-*.js`):
 
-| dsh event | fields | mapped to |
-|---|---|---|
-| `session` | `sessionId`, `cwd` | `session.created` |
-| `status` | `phase`: turn_start/step_start/step_end/turn_end, `turn`, `step`, `reason` | `session.status` |
-| `thinking` | `text` | `chat.delta` (kind=thinking) |
-| `text` | `text` | `chat.delta` (kind=message) |
-| `tool_call` | `callId`, `tool`, `input` | `chat.tool_call` |
-| `tool_result` | `callId`, `status`, `result` | `chat.tool_result` |
-| `final` | `text` | commit `chat.message` + `session.status(false)` |
-| `error` | `message` | `error` |
+| dsh event     | fields                                                                     | mapped to                                       |
+| ------------- | -------------------------------------------------------------------------- | ----------------------------------------------- |
+| `session`     | `sessionId`, `cwd`                                                         | `session.created`                               |
+| `status`      | `phase`: turn_start/step_start/step_end/turn_end, `turn`, `step`, `reason` | `session.status`                                |
+| `thinking`    | `text`                                                                     | `chat.delta` (kind=thinking)                    |
+| `text`        | `text`                                                                     | `chat.delta` (kind=message)                     |
+| `tool_call`   | `callId`, `tool`, `input`                                                  | `chat.tool_call`                                |
+| `tool_result` | `callId`, `status`, `result`                                               | `chat.tool_result`                              |
+| `final`       | `text`                                                                     | commit `chat.message` + `session.status(false)` |
+| `error`       | `message`                                                                  | `error`                                         |
 
 ### Model selection
 
@@ -59,28 +59,28 @@ Empty model → no overlay → dsh default (`deepseek-flash`).
 
 ### Files
 
-| File | Change |
-|---|---|
-| `shared/modelConstants.ts` | `DSH_MODELS`, `ModelSystem` += `dsh` |
-| `shared/models/core/session.ts` | `SessionProviderSchema` += `dsh` |
-| `shared/models/core/settings.ts` | `ProviderTypeSchema` += `dsh` |
-| `shared/models/ws/events.ts` | 6 provider enums += `dsh` |
-| `shared/models/ws/commands.ts` | `WsDshCommandSchema` + union |
-| `server/dsh-cli.ts` | **new** — spawn, NDJSON parse, map, abort, active registry |
-| `server/providers/dsh/index.ts` | **new** — `BaseProvider` impl (availability + session ops) |
-| `server/providers/index.ts` | register `dsh` |
-| `server/index/ws-chat-handler.ts` | `dsh-command` dispatch, abort, status, active sessions |
-| `server/services/session-service.ts` | provider normalize + discovery branch |
-| `server/services/app-session-service.ts` | provider union |
-| `server/adapters/session-list-item.ts` | provider enum |
-| `server/routes/agent/agent-endpoint.ts` | provider whitelist (leave unsupported → 400) |
-| `src/hooks/useProviderState.ts` | dsh model state |
-| `src/features/chat/components/EmptyStateView.tsx` | dsh card + model dropdown |
-| `src/features/chat/components/ChatInput/useMessageSubmit.ts` | `dsh-command` submit |
-| `src/features/chat/hooks/useProviderBranding.ts` | dsh logo/name |
-| `src/components/DshLogo.tsx` | **new** |
-| `src/features/chat/components/ChatInterface.tsx` | pass dshModel through |
-| i18n `chat.json` (en, zh-CN) | provider info + ready prompt |
+| File                                                         | Change                                                     |
+| ------------------------------------------------------------ | ---------------------------------------------------------- |
+| `shared/modelConstants.ts`                                   | `DSH_MODELS`, `ModelSystem` += `dsh`                       |
+| `shared/models/core/session.ts`                              | `SessionProviderSchema` += `dsh`                           |
+| `shared/models/core/settings.ts`                             | `ProviderTypeSchema` += `dsh`                              |
+| `shared/models/ws/events.ts`                                 | 6 provider enums += `dsh`                                  |
+| `shared/models/ws/commands.ts`                               | `WsDshCommandSchema` + union                               |
+| `server/dsh-cli.ts`                                          | **new** — spawn, NDJSON parse, map, abort, active registry |
+| `server/providers/dsh/index.ts`                              | **new** — `BaseProvider` impl (availability + session ops) |
+| `server/providers/index.ts`                                  | register `dsh`                                             |
+| `server/index/ws-chat-handler.ts`                            | `dsh-command` dispatch, abort, status, active sessions     |
+| `server/services/session-service.ts`                         | provider normalize + discovery branch                      |
+| `server/services/app-session-service.ts`                     | provider union                                             |
+| `server/adapters/session-list-item.ts`                       | provider enum                                              |
+| `server/routes/agent/agent-endpoint.ts`                      | provider whitelist (leave unsupported → 400)               |
+| `src/hooks/useProviderState.ts`                              | dsh model state                                            |
+| `src/features/chat/components/EmptyStateView.tsx`            | dsh card + model dropdown                                  |
+| `src/features/chat/components/ChatInput/useMessageSubmit.ts` | `dsh-command` submit                                       |
+| `src/features/chat/hooks/useProviderBranding.ts`             | dsh logo/name                                              |
+| `src/components/DshLogo.tsx`                                 | **new**                                                    |
+| `src/features/chat/components/ChatInterface.tsx`             | pass dshModel through                                      |
+| i18n `chat.json` (en, zh-CN)                                 | provider info + ready prompt                               |
 
 ## Acceptance checklist
 
@@ -156,6 +156,21 @@ Verified against the live store: the worktree project yields 2 sessions with
 titles and transcripts; the main repo session yields 1065 messages
 (4 user / 20 assistant / 200 thinking / 421 tool_use / 420 tool_result).
 
+### Follow-up: outline views
+
+The outline panel showed "No entries" because the outline routes only
+special-cased Claude (JSONL) and OpenCode (SQLite).
+
+- `server/projects/dsh-outline.ts` builds the three outline views from the
+  decoded durable log: linear (`user_only` / `with_reply` / `with_all_text` /
+  `full`), a linear forest (DSH has no in-session branching), and raw events.
+- `dsh-sessions.ts` exposes `getDshSessionRawEvents()` for the raw tab.
+- `api-routes.ts` routes `provider === 'dsh'` to the new implementation for
+  `/outline`, `/outline/tree`, and `/outline/raw`.
+- Verified on the main repo session: `user_only` returns the 6 real user turns;
+  `full` returns 1401 entries (30 text / 252 thinking / 560 tool_use /
+  559 tool_result); raw exposes 2828 durable events.
+
 ### Follow-up: provider normalization
 
 The first discovery probe returned `provider: "claude"` for dsh sessions, so
@@ -169,7 +184,3 @@ clicking one would have routed to the Claude runtime:
   in the provider-defaults rewrite.
 - message counts are always reported for dsh (the artifact is parsed anyway),
   instead of being zeroed for `includeMessageCount: false`.
-
-
-
-

@@ -50,6 +50,11 @@ import {
   getSessionRawEntries,
 } from '@server/projects/claude-sessions';
 import {
+  getDshSessionOutline,
+  getDshSessionOutlineTree,
+  getDshSessionRawEntries,
+} from '@server/projects/dsh-outline';
+import {
   getOpencodeSessionOutline,
   getOpencodeSessionOutlineTree,
   getOpencodeSessionRawEntries,
@@ -961,6 +966,11 @@ export function mountRoutes(app: Application, _PORT: number): void {
           return res.json(outline);
         }
 
+        if (provider === 'dsh') {
+          const outline = await getDshSessionOutline(resolvedSessionId, detail as OutlineDetail);
+          return res.json(outline);
+        }
+
         const outline = await getSessionOutline(
           projectName!,
           resolvedSessionId,
@@ -990,6 +1000,11 @@ export function mountRoutes(app: Application, _PORT: number): void {
             resolvedSessionId,
             detail as OutlineDetail
           );
+          return res.json(forest);
+        }
+
+        if (provider === 'dsh') {
+          const forest = await getDshSessionOutlineTree(resolvedSessionId, detail as OutlineDetail);
           return res.json(forest);
         }
 
@@ -1024,6 +1039,15 @@ export function mountRoutes(app: Application, _PORT: number): void {
 
         if (provider === 'opencode') {
           const result = await getOpencodeSessionRawEntries(resolvedSessionId, {
+            types,
+            offset,
+            limit,
+          });
+          return res.json(result);
+        }
+
+        if (provider === 'dsh') {
+          const result = await getDshSessionRawEntries(resolvedSessionId, {
             types,
             offset,
             limit,

@@ -68,6 +68,7 @@ interface DshSessionOptions {
 interface ParsedSession {
   meta: DshProviderSessionMeta;
   messages: DshMessage[];
+  events: Record<string, unknown>[];
 }
 
 interface CachedMeta {
@@ -278,6 +279,7 @@ function normalizeProjectPath(projectPath: string): string {
  */
 function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession {
   const messages: DshMessage[] = [];
+  const events: Record<string, unknown>[] = [];
   const seenToolCalls = new Set<string>();
 
   let id = fallbackId;
@@ -298,6 +300,8 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
       continue;
     }
     if (!isRecord(event) || typeof event.type !== 'string') continue;
+
+    events.push(event);
 
     if (typeof event.time === 'number' && Number.isFinite(event.time)) {
       const when = new Date(event.time);
@@ -439,6 +443,7 @@ function parseSessionEvents(rawText: string, fallbackId: string): ParsedSession 
       provider: 'dsh',
     },
     messages,
+    events,
   };
 }
 
@@ -463,7 +468,7 @@ async function readSessionArtifact(
     cached.mtimeMs === stat.mtimeMs &&
     cached.size === stat.size
   ) {
-    return { meta: cached.meta, messages: [] };
+    return { meta: cached.meta, messages: [], events: [] };
   }
 
   let raw: Buffer;
@@ -486,7 +491,9 @@ async function readSessionArtifact(
   sessionDirIndex.set(parsed.meta.id, sessionDir);
   sessionDirIndex.set(fallbackId, sessionDir);
 
-  return options.includeMessages ? parsed : { meta: parsed.meta, messages: [] };
+  return options.includeMessages
+    ? parsed
+    : { meta: parsed.meta, messages: [], events: parsed.events };
 }
 
 // ---------------------------------------------------------------------------
@@ -604,6 +611,33 @@ export async function getDshSessionMessages(
     });
     return { messages: [], total: 0, hasMore: false, offset, limit: limit ?? undefined };
   }
+}
+
+/**
+ * Read the raw durable events of one session, in file order.
+ *
+ * Used by the outline raw/debug view, so it always re-decodes rather than
+ * relying on the metadata cache.
+ */
+export async function getDshSessionRawEvents(
+  sessionId: string
+): Promise<{ sessionId: string; events: Record<string, unknown>[] } | null> {
+  const sessionDir = await findSessionDirById(sessionId);
+  if (!sessionDir) return null;
+
+  const artifact = await findSessionArtifact(sessionDir);
+  if (!artifact) return null;
+
+  const raw = await fs.readFile(artifact).catch((error: unknown) => {
+    log.warn(`Failed to read dsh session artifact ${artifact}`, {
+      err: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  });
+  if (!raw) return null;
+
+  const parsed = parseSessionEvents(decodeZstdFrames(raw), path.basename(sessionDir));
+  return { sessionId: parsed.meta.id, events: parsed.events };
 }
 
 /**
