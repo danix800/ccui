@@ -574,6 +574,15 @@ export async function runDshAcp(
       const entry = pendingPermissions.get(requestId);
       if (!entry) continue;
       pendingPermissions.delete(requestId);
+      // Dismiss the banner: the turn is over, so the decision no longer applies.
+      sendMessage(ws, {
+        type: 'permission.cancelled',
+        provider: 'dsh',
+        requestId,
+        reason: 'dsh turn ended',
+        sessionId: acpSessionId,
+        timestamp: Date.now(),
+      });
       entry.respond(false);
     }
     turnPermissions.clear();
@@ -587,9 +596,26 @@ export async function runDshAcp(
       const line = stdoutBuffer.slice(0, newlineIndex).trim();
       stdoutBuffer = stdoutBuffer.slice(newlineIndex + 1);
       if (!line) continue;
+
+      let parsed: JsonRpcMessage | null = null;
       try {
-        handleMessage(JSON.parse(line) as JsonRpcMessage);
+        parsed = JSON.parse(line) as JsonRpcMessage;
       } catch (_error) {
+        // dsh prints some provider diagnostics (for example the account model
+        // listing) to stdout. Recover a JSON object embedded after that prefix.
+        const marker = line.indexOf('{"jsonrpc"');
+        if (marker > 0) {
+          try {
+            parsed = JSON.parse(line.slice(marker)) as JsonRpcMessage;
+          } catch (_innerError) {
+            parsed = null;
+          }
+        }
+      }
+
+      if (parsed) {
+        handleMessage(parsed);
+      } else {
         log.debug(`dsh acp non-JSON stdout: ${line.slice(0, 200)}`);
       }
     }
@@ -710,6 +736,14 @@ export async function runDshAcp(
         );
       } else {
         log.warn(`dsh acp model "${requestedModel}" is not in the catalog; keeping the default`);
+        // Silent fallback would make the model picker look broken, so say it.
+        sendMessage(ws, {
+          type: 'chat.message',
+          role: 'system',
+          content: `Model "${requestedModel}" is not available in this dsh install; the session default is being used.`,
+          sessionId: acpSessionId,
+          timestamp: Date.now(),
+        });
       }
     }
 

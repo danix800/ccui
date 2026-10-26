@@ -107,9 +107,10 @@ function handle(msg) {
     out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: sid, update: { sessionUpdate: 'agent_thought_chunk', content: { type: 'text', text: 'thinking...' } } } });
     out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: sid, update: { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Let me write.' } } } });
     out({ jsonrpc: '2.0', method: 'session/update', params: { sessionId: sid, update: { sessionUpdate: 'tool_call', toolCallId: 'call-1', title: 'write_file', status: 'in_progress', rawInput: { path: '/etc/x' } } } });
-    if (process.env.FAKE_ACP_HANG === '1') return;
     if (process.env.FAKE_ACP_NO_PERMISSION === '1') { finishTurn(); return; }
     out({ jsonrpc: '2.0', id: ${PERMISSION_RPC_ID}, method: 'session/request_permission', params: { sessionId: sid, toolCall: { toolCallId: 'call-1' }, options: [{ optionId: 'allow-once', name: 'Allow once', kind: 'allow_once' }, { optionId: 'reject-once', name: 'Reject', kind: 'reject_once' }] } });
+    // Hang with the permission still pending so the abort path is exercised.
+    if (process.env.FAKE_ACP_HANG === '1') return;
     return;
   }
   if (msg.id === ${PERMISSION_RPC_ID} && msg.result) {
@@ -131,14 +132,21 @@ let stateFile: string;
 let projectDir: string;
 const originalEnv = { ...process.env };
 
-function makeWs(allow: boolean): { send: (data: unknown) => void; events: SentEvent[] } {
+function makeWs(
+  allow: boolean,
+  autoAnswer = true
+): { send: (data: unknown) => void; events: SentEvent[] } {
   const events: SentEvent[] = [];
   return {
     events,
     send: (data: unknown) => {
       const event = data as SentEvent;
       events.push(event);
-      if (event.type === 'permission.request' && typeof event.requestId === 'string') {
+      if (
+        autoAnswer &&
+        event.type === 'permission.request' &&
+        typeof event.requestId === 'string'
+      ) {
         // Mimic the UI round trip: answer after the event is delivered.
         setTimeout(() => resolveDshPermission(event.requestId as string, allow), 0);
       }
@@ -276,22 +284,40 @@ describe('runDshAcp', () => {
     expect(fresh.events.some((event) => event.type === 'session.created')).toBe(true);
   });
 
-  it('cancels a running turn without reporting an error', async () => {
+  it('cancels a running turn and dismisses a pending permission', async () => {
     process.env.FAKE_ACP_HANG = '1';
-    const ws = makeWs(true);
+    // Do not answer: the permission must still be pending when the turn aborts.
+    const ws = makeWs(true, false);
     const run = runDshAcp('hang', { projectPath: projectDir }, ws);
 
     for (let attempt = 0; attempt < 100; attempt += 1) {
-      if (isDshAcpSessionActive(SESSION_ID)) break;
+      if (ws.events.some((event) => event.type === 'permission.request')) break;
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
+    expect(ws.events.some((event) => event.type === 'permission.request')).toBe(true);
     expect(isDshAcpSessionActive(SESSION_ID)).toBe(true);
     expect(abortDshAcpSession(SESSION_ID)).toBe(true);
 
     await run;
     expect(ws.events.some((event) => event.type === 'error')).toBe(false);
+
+    // The banner must be dismissed when the turn is gone.
+    const cancelled = ws.events.find((event) => event.type === 'permission.cancelled');
+    expect(cancelled).toMatchObject({ provider: 'dsh' });
+
     const lastStatus = ws.events.filter((event) => event.type === 'session.status').pop();
     expect(lastStatus).toMatchObject({ isProcessing: false });
+  });
+
+  it('tells the user when the requested model is not in the catalog', async () => {
+    const ws = makeWs(true);
+    await runDshAcp('hi', { projectPath: projectDir, model: 'no-such-model' }, ws);
+
+    const note = ws.events.find(
+      (event) => event.type === 'chat.message' && event.role === 'system'
+    );
+    expect(String(note?.content)).toContain('not available');
+    expect(readState().setConfig).toBeUndefined();
   });
 
   it('reports ACP as unavailable when the binary cannot be spawned', async () => {
