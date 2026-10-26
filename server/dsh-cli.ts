@@ -139,7 +139,7 @@ function findInNpxCache(): string | null {
  * executable can be found, so callers can fail with an actionable message
  * instead of a bare ENOENT.
  */
-function resolveDshBinary(): string | null {
+export function resolveDshBinary(): string | null {
   const configured = process.env.DSH_CLI_PATH?.trim();
   if (configured && configured.length > 0) return configured;
 
@@ -187,7 +187,7 @@ function getTurnEndKind(reason: unknown): string | null {
  * @param permissionMode - CCUI permission mode, if any.
  * @returns the `DSH_PERMISSION_MODE` value for the child process.
  */
-function sandboxModeFor(permissionMode?: string): 'workspace-write' | 'danger-full-access' {
+export function sandboxModeFor(permissionMode?: string): 'workspace-write' | 'danger-full-access' {
   return permissionMode === 'bypassPermissions' ? 'danger-full-access' : 'workspace-write';
 }
 

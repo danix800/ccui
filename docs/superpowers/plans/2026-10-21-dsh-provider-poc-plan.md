@@ -184,3 +184,29 @@ clicking one would have routed to the Claude runtime:
   in the provider-defaults rewrite.
 - message counts are always reported for dsh (the artifact is parsed anyway),
   instead of being zeroed for `includeMessageCount: false`.
+
+## Follow-up: ACP runtime (interactive permissions)
+
+The headless profile composes no approval answerer, so `ask` always resolves
+`unavailable` and fails closed: out-of-workspace writes are denied and no
+permission event can ever reach the UI. Only the ACP profile ships an answerer.
+
+- `server/dsh-acp.ts`: NDJSON JSON-RPC client over `dsh --profile acp`
+  - one process per turn; `session/new` on the first turn, `session/resume`
+    afterwards (falling back to a new session when resume is refused)
+  - maps `session/update` (`agent_message_chunk`, `agent_thought_chunk`,
+    `tool_call`, `tool_call_update`) onto the existing `WsEvent` contract
+  - bridges `session/request_permission` to `permission.request`, and answers
+    it from the UI decision (`allow-once` / `reject-once`)
+  - `session/cancel` for Stop; `session/close` flushes persistence before exit
+  - model selection via `session/set_config_option`
+- `ws-chat-handler`: prefers ACP, falls back to headless with a one-time
+  degraded-mode notice; permission responses and abort/status/active-session
+  reporting cover both runtimes.
+- Verified against the real server: `initialize` and `session/new` succeed
+  (the acp profile is auto-initialized by the launcher — no network needed),
+  and the advertised model value is a JSON tuple
+  (`["deepseek-official","deepseek-v4-flash"]`), not `provider/model`; the
+  matcher handles both.
+- Deferred: a long-lived connection (to remove the per-turn cold start) and
+  history listing through `session/list` (still read from the zstd store).

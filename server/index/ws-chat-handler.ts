@@ -20,6 +20,14 @@ import {
   getActiveCursorSessions,
 } from '@server/cursor-cli';
 import { sessionMetadataDb } from '@server/database/db';
+import {
+  abortDshAcpSession,
+  DshAcpUnavailableError,
+  getActiveDshAcpSessions,
+  isDshAcpSessionActive,
+  resolveDshPermission,
+  runDshAcp,
+} from '@server/dsh-acp';
 import { runDsh, abortDshSession, isDshSessionActive, getActiveDshSessions } from '@server/dsh-cli';
 import { getConnectedClients } from '@server/index/shared-state';
 import { WebSocketWriter } from '@server/index/ws-connection-manager';
@@ -471,14 +479,39 @@ async function handleDshCommand(data: DshCommandData, writer: WebSocketWriter): 
 
   const wrappedWriter = wrapWriterWithAppSession(writer, appSessionId, provider);
 
-  // runDsh already emits a user-facing error and a terminal status event, so
-  // swallow the rejection here to avoid a duplicate error bubble from the
-  // outer websocket handler.
+  // Prefer ACP: it is the only dsh surface that can surface permission prompts.
+  // Fall back to the headless profile when ACP cannot boot at all.
   try {
-    await runDsh(data.command || '', options, wrappedWriter);
+    await runDshAcp(data.command || '', options, wrappedWriter);
   } catch (error: unknown) {
+    if (error instanceof DshAcpUnavailableError) {
+      log.warn(`dsh ACP unavailable, falling back to headless: ${getErrorMessage(error)}`);
+      warnAcpFallbackOnce(wrappedWriter);
+      try {
+        await runDsh(data.command || '', options, wrappedWriter);
+      } catch (fallbackError: unknown) {
+        log.debug(`DSH headless fallback ended: ${getErrorMessage(fallbackError)}`);
+      }
+      return;
+    }
+
+    // Both runtimes already emit a user-facing error and a terminal status, so
+    // swallow the rejection to avoid a duplicate bubble from the outer handler.
     log.debug(`DSH run ended with an error (already reported): ${getErrorMessage(error)}`);
   }
+}
+
+/** Signal the degraded mode at most once per server process. */
+let acpFallbackWarned = false;
+function warnAcpFallbackOnce(writer: WebSocketWriter): void {
+  if (acpFallbackWarned) return;
+  acpFallbackWarned = true;
+  writer.send({
+    type: 'error',
+    error:
+      'dsh ACP could not start; fell back to the headless runtime, which cannot prompt for permissions. Check the server log for details.',
+    timestamp: Date.now(),
+  });
 }
 
 async function resolveProviderSessionId(sessionId: string): Promise<string> {
@@ -668,7 +701,7 @@ async function handleAbortSession(data: AbortSessionData, writer: WebSocketWrite
   } else if (provider === 'opencode') {
     success = abortOpencodeSession(resolvedSessionId);
   } else if (provider === 'dsh') {
-    success = abortDshSession(resolvedSessionId);
+    success = abortDshAcpSession(resolvedSessionId) || abortDshSession(resolvedSessionId);
   } else {
     // Use Claude Agents SDK
     success = await abortClaudeSDKSession(resolvedSessionId);
@@ -701,6 +734,11 @@ function handlePermissionResponse(data: PermissionResponseData): void {
   // This does not persist permissions; it only resolves the in-flight request,
   // introduced so the SDK can resume once the user clicks Allow/Deny.
   if (data.requestId) {
+    // dsh ACP permission requests are answered over their JSON-RPC channel.
+    if (resolveDshPermission(data.requestId, Boolean(data.allow))) {
+      return;
+    }
+
     // OpenCode serve permission requests use 'per_' prefix.
     if (data.requestId.startsWith('per_')) {
       const reply = data.allow ? 'once' : 'reject';
@@ -770,7 +808,7 @@ async function handleCheckSessionStatus(
   } else if (provider === 'opencode') {
     isActive = isOpencodeSessionActive(resolvedSessionId);
   } else if (provider === 'dsh') {
-    isActive = isDshSessionActive(resolvedSessionId);
+    isActive = isDshAcpSessionActive(resolvedSessionId) || isDshSessionActive(resolvedSessionId);
   } else {
     // Use Claude Agents SDK
     isActive = isClaudeSDKSessionActive(resolvedSessionId);
@@ -840,6 +878,14 @@ function handleGetActiveSessions(writer: WebSocketWriter): void {
       lastUserInput: session.lastUserInput,
     })),
     ...getActiveDshSessions().map((session) => ({
+      provider: 'dsh' as const,
+      sessionId: session.id,
+      status: session.status,
+      startedAt: session.startedAt,
+      projectPath: session.projectPath,
+      lastUserInput: session.lastUserInput,
+    })),
+    ...getActiveDshAcpSessions().map((session) => ({
       provider: 'dsh' as const,
       sessionId: session.id,
       status: session.status,

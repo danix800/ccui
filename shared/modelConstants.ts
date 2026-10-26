@@ -96,18 +96,19 @@ export const OPENCODE_MODELS: ModelConfig = {
 /**
  * DeepSeek Harness (dsh) Models
  *
- * dsh headless has no `--model` flag: the model is composed from the
- * `agent-default-model` config row. The server writes a per-invocation patch
- * overlay when a non-empty value is selected; an empty value keeps the dsh
- * profile default.
+ * The empty value keeps whatever the dsh profile (headless) or the ACP session
+ * declares, which is the safest choice across dsh releases. Non-empty values
+ * are matched against the live ACP model catalog when the ACP runtime is used,
+ * and written as an `agent-default-model` patch for the headless fallback.
  */
 export const DSH_MODELS: ModelConfig = {
   OPTIONS: [
-    { value: 'deepseek-flash', label: 'DeepSeek Flash' },
-    { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
     { value: '', label: 'dsh Default' },
+    { value: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
+    { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+    { value: 'deepseek-flash', label: 'DeepSeek Flash (older dsh)' },
   ],
-  DEFAULT: 'deepseek-flash',
+  DEFAULT: '',
 } as const;
 
 /**
