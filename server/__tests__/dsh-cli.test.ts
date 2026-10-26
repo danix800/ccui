@@ -28,6 +28,7 @@ interface SentEvent {
 const FAKE_CLI_BODY = `const fs = require('fs');
 const argvFile = process.env.FAKE_DSH_ARGV_FILE;
 if (argvFile) fs.writeFileSync(argvFile, JSON.stringify(process.argv.slice(2)));
+if (argvFile) fs.writeFileSync(argvFile + '.env', process.env.DSH_PERMISSION_MODE || '');
 const patchIdx = process.argv.indexOf('--patch');
 if (patchIdx !== -1 && argvFile) {
   const patchPath = process.argv[patchIdx + 1];
@@ -179,6 +180,30 @@ describe('runDsh', () => {
     const patch = readFileSync(`${argvFile}.patch`, 'utf8');
     expect(patch).toContain('- id: agent-default-model');
     expect(patch).toContain('model: "deepseek-v4-pro"');
+  });
+
+  it('maps the CCUI permission mode onto the dsh sandbox policy', async () => {
+    setEvents([
+      { type: 'session', sessionId: 'session-perm-1', cwd: projectDir },
+      { type: 'final', text: 'ok' },
+    ]);
+
+    await runDsh('read only', { projectPath: projectDir }, makeWs());
+    expect(readFileSync(`${argvFile}.env`, 'utf8')).toBe('workspace-write');
+
+    await runDsh(
+      'write anywhere',
+      { projectPath: projectDir, permissionMode: 'bypassPermissions' },
+      makeWs()
+    );
+    expect(readFileSync(`${argvFile}.env`, 'utf8')).toBe('danger-full-access');
+
+    await runDsh(
+      'edit files',
+      { projectPath: projectDir, permissionMode: 'acceptEdits' },
+      makeWs()
+    );
+    expect(readFileSync(`${argvFile}.env`, 'utf8')).toBe('workspace-write');
   });
 
   it('emits an error event and rejects on a non-zero exit', async () => {

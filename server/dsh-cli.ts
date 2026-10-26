@@ -37,6 +37,12 @@ interface DshRunOptions {
   projectPath?: string;
   cwd?: string;
   model?: string;
+  /**
+   * CCUI permission mode (`default` | `acceptEdits` | `bypassPermissions` | …).
+   * dsh has no interactive approval channel in the headless profile, so this
+   * only selects the sandbox policy; it cannot surface Allow/Deny prompts.
+   */
+  permissionMode?: string;
 }
 
 interface WebSocketLike {
@@ -171,6 +177,21 @@ function getTurnEndKind(reason: unknown): string | null {
 }
 
 /**
+ * Map a CCUI permission mode onto dsh's sandbox policy.
+ *
+ * dsh's `headless` profile composes no approval answerer, so `ask` resolves
+ * `unavailable` and fails closed. The only way to grant broader access without
+ * an interactive channel is `danger-full-access`, which also switches the
+ * approval policy to `never` (nothing left to approve).
+ *
+ * @param permissionMode - CCUI permission mode, if any.
+ * @returns the `DSH_PERMISSION_MODE` value for the child process.
+ */
+function sandboxModeFor(permissionMode?: string): 'workspace-write' | 'danger-full-access' {
+  return permissionMode === 'bypassPermissions' ? 'danger-full-access' : 'workspace-write';
+}
+
+/**
  * Write a minimal patch overlay that overrides the composed default model.
  *
  * @param model - provider model id to apply to this invocation.
@@ -275,12 +296,13 @@ export async function runDsh(
     let turnEndKind: string | null = null;
     let settled = false;
 
-    log.info(`Spawning dsh: ${binary}`);
+    const sandboxMode = sandboxModeFor(options.permissionMode);
+    log.info(`Spawning dsh: ${binary} (sandbox: ${sandboxMode})`);
 
     const dshProcess = spawn(binary, args, {
       cwd: workingDirectory,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env },
+      env: { ...process.env, DSH_PERMISSION_MODE: sandboxMode },
     });
 
     activeDshProcesses.set(processKey, dshProcess);

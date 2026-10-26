@@ -430,6 +430,7 @@ export function useMessageSubmit({
             cwd: selectedProject.path,
             sessionId: providerSessionId,
             model: dshModel && dshModel.trim() ? dshModel : undefined,
+            permissionMode: permissionMode === 'plan' ? 'default' : permissionMode,
             appSessionId: appSessionId,
             clientMessageId: clientMessageId,
             userPreferences,

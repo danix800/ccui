@@ -88,6 +88,7 @@ const DshCommandOptionsSchema = z
     cwd: z.string().optional(),
     sessionId: z.string().optional(),
     model: z.string().optional(),
+    permissionMode: z.string().optional(),
     appSessionId: z.string().optional(),
     clientMessageId: z.string().optional(),
   })

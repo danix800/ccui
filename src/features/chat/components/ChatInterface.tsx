@@ -1004,6 +1004,7 @@ const ChatInterface: React.FC<ChatInterfaceProps> = ({
             cwd: selectedProject.path,
             sessionId: providerSessionId,
             model: dshModel || undefined,
+            permissionMode: permissionMode === 'plan' ? 'default' : permissionMode,
             appSessionId: currentSessionId,
           },
         });
