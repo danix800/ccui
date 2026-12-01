@@ -17,7 +17,7 @@ import { getCodeIntelligenceService } from '@server/code-intelligence/index';
 import { initializeDatabase } from '@server/database/db';
 import { stopAllEditors } from '@server/editor/manager';
 import { ensureAIMasterWorkspace, loadAIMasterTemplate } from '@server/index/ai-master';
-import { getServerDir } from '@server/index/config';
+import { getInitialHost, getServerDir } from '@server/index/config';
 import { setupProjectsWatcher } from '@server/index/projects-watcher';
 import {
   getServer,
@@ -89,7 +89,8 @@ export async function startServer(PORT: number): Promise<void> {
     }
 
     // Start listening (port was already validated at module load)
-    server.listen(PORT, '0.0.0.0', async () => {
+    const HOST = getInitialHost();
+    server.listen(PORT, HOST, async () => {
       const appInstallPath = path.join(serverDir, '..');
 
       log.info('═'.repeat(63));
@@ -97,7 +98,7 @@ export async function startServer(PORT: number): Promise<void> {
       log.info('═'.repeat(63));
       // Special marker for dev-manager.js to parse actual port
       log.info(`[SERVER_READY] port=${PORT}`);
-      log.info(`Server URL:  http://0.0.0.0:${PORT}`);
+      log.info(`Server URL:  http://${HOST}:${PORT}`);
       log.info(`Installed at: ${appInstallPath}`);
       log.info('Run "cloudcli status" for full configuration details');
 

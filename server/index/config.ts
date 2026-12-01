@@ -108,3 +108,9 @@ export async function findAvailablePort(startPort: number): Promise<number> {
 export function getInitialPort(): number {
   return parseInt(process.env.PORT || '3001') || 3001;
 }
+
+// Get the bind address from environment (defaults to loopback for security).
+// Set HOST=0.0.0.0 to expose the server to other machines on the network.
+export function getInitialHost(): string {
+  return process.env.HOST || '127.0.0.1';
+}
