@@ -1,372 +1,174 @@
 <div align="center">
   <img src="public/logo.svg" alt="Claude Code UI" width="64" height="64">
-  <h1>Cloud CLI (aka Claude Code UI)</h1>
+  <h1>Claude Code UI</h1>
+  <p>A local and remote web UI for <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>, <a href="https://docs.cursor.com/en/cli/overview">Cursor CLI</a>, <a href="https://developers.openai.com/codex">Codex</a>, <a href="https://opencode.ai">OpenCode</a> and DeepSeek Harness (DSH).</p>
 </div>
 
+[English](./README.md) | [中文](./README.zh-CN.md)
 
-A desktop and mobile UI for [Claude Code](https://docs.anthropic.com/en/docs/claude-code), [Cursor CLI](https://docs.cursor.com/en/cli/overview) and [Codex](https://developers.openai.com/codex). You can use it locally or remotely to view your active projects and sessions in Claude Code, Cursor, or Codex and make changes to them from everywhere (mobile or desktop). This gives you a proper interface that works everywhere. 
+> [!IMPORTANT]
+> **Unofficial fork.** This repository (`ccui`) is an independent fork of [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui) (CloudCLI / Claude Code UI), based on the upstream **v1.16.3** snapshot (GPL-3.0). It has been deeply rewritten since: the backend is TypeScript, agent execution runs through a provider abstraction, and the database schema, API surface, UI and test infrastructure have all diverged. Its git history was **squashed and rebuilt**, so it shares no commits with upstream.
+>
+> It is **not** a drop-in replacement for upstream, and upstream features added after v1.16.3 are not automatically included (for example, the Electron desktop app, plugin system, Browser Use and the Antigravity provider are not present here). For the official project, go to [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui).
+>
+> This fork is not affiliated with or endorsed by Siteboon AI B.V.
 
- [English](./README.md) | [中文](./README.zh-CN.md)
+## Highlights
+
+### Agents and sessions
+
+- **DeepSeek Harness (DSH) provider (PoC)** — use DSH through the same chat UI: ACP-driven interactive sessions, DSH permission modes mapped onto its sandbox policy, discovery of historical DSH sessions, and outline views.
+- **Five-provider abstraction** — Claude Code, Cursor CLI, Codex, OpenCode and DSH share the session and chat layer under `server/providers/`.
+- **Session outline** for Claude, OpenCode and DSH sessions.
+
+### Sharing
+
+- **Public session sharing (MVP)** — create a read-only public link to a session. Tokens are 128-bit, links expire after 7 days, and can be rotated or revoked; public pages are marked `noindex`.
+
+### Triage and automation
+
+- **Conductor Hub, Triage Inbox and Scheduler** — collect stuck-session signals, triage them from the Inbox, and schedule or automate work from the UI. Hub and Inbox are standalone pages (`/hub`, `/inbox`).
+
+### Workspace
+
+- **Floating workbench** — Notebook, Canvas, Memory, Hub, Scheduler and Terminal panels available beside the chat.
+- **Chat add-ons** — turn review cards, bookmarks and text-to-speech.
+
+### Knowledge and agent tooling
+
+- **Bundled Python MCP server** (`mcp-server/`) — exposes session, scheduling, knowledge, archaeology, code-intelligence, harness, notebook and notification tools to external agents.
+- **Knowledge consolidation, code intelligence and archaeology** — built-in tooling for retaining and querying project knowledge.
+- **DingTalk notifications** — send notifications to DingTalk.
+
+### Engineering
+
+- **TypeScript backend rewrite** — the baseline's JavaScript server was rewritten in TypeScript; the project now has 2,075 tracked files (baseline: 167) and a 27-table SQLite schema (baseline: 3).
+- **Test infrastructure** — Jest (backend), Vitest (frontend), Playwright E2E, plus natural-language E2E suites in `nl-tests/`.
+- **Safer defaults** — the HTTP server binds `127.0.0.1` by default and uses structured logging.
+- **Development harness** — worktree-based dev manager, AI Master, and a feature-list driven Generator/Evaluator/Validator orchestration harness (`server/harness`).
+
+## How it differs from upstream
+
+Compared with the upstream v1.16.3 snapshot:
+
+| | Upstream v1.16.3 | This fork |
+| --- | --- | --- |
+| Git history | upstream commits | squashed and rebuilt; no shared commits |
+| Backend | JavaScript | TypeScript rewrite |
+| Agent providers | Claude Code, Cursor CLI, Codex | adds OpenCode and DeepSeek Harness (PoC) |
+| SQLite schema | 3 tables | 27 tables |
+| Tracked files | 167 | 2,075 |
+| New capabilities | — | public session sharing, Conductor Hub / Triage Inbox / Scheduler, outline and floating workbench, knowledge/MCP tooling, and more |
+| License | GPL-3.0 | GPL-3.0 (same `LICENSE`) |
+
+Not included from newer upstream releases: the Electron desktop app, the plugin system, Browser Use, the Antigravity provider, and the multi-language UI/README set (this fork ships English and Simplified Chinese). Cursor CLI, Codex, MCP and TaskMaster AI support are retained.
+
+Some features, including the DSH provider and public session sharing, are marked PoC/MVP above.
 
 ## Screenshots
 
+> [!NOTE]
+> These screenshots are from the upstream v1.16.3 baseline and have not been refreshed for this fork; newer views such as Hub, Inbox and session sharing are not shown.
+
 <div align="center">
-  
+
 <table>
 <tr>
 <td align="center">
 <h3>Desktop View</h3>
 <img src="public/screenshots/desktop-main.png" alt="Desktop Interface" width="400">
 <br>
-<em>Main interface showing project overview and chat</em>
+<em>Chat and project overview</em>
 </td>
 <td align="center">
 <h3>Mobile Experience</h3>
 <img src="public/screenshots/mobile-chat.png" alt="Mobile Interface" width="250">
 <br>
-<em>Responsive mobile design with touch navigation</em>
-</td>
-</tr>
-<tr>
-<td align="center" colspan="2">
-<h3>CLI Selection</h3>
-<img src="public/screenshots/cli-selection.png" alt="CLI Selection" width="400">
-<br>
-<em>Select between Claude Code, Cursor CLI and Codex</em>
+<em>Responsive mobile layout</em>
 </td>
 </tr>
 </table>
 
-
-
 </div>
 
-## Features
+## Requirements
 
-- **Responsive Design** - Works seamlessly across desktop, tablet, and mobile so you can also use Claude Code, Cursor, or Codex from mobile 
-- **Interactive Chat Interface** - Built-in chat interface for seamless communication with Claude Code, Cursor, or Codex
-- **Integrated Shell Terminal** - Direct access to Claude Code, Cursor CLI, or Codex through built-in shell functionality
-- **File Explorer** - Interactive file tree with syntax highlighting and live editing
-- **Git Explorer** - View, stage and commit your changes. You can also switch branches 
-- **Session Management** - Resume conversations, manage multiple sessions, and track history
-- **TaskMaster AI Integration** *(Optional)* - Advanced project management with AI-powered task planning, PRD parsing, and workflow automation
-- **Model Compatibility** - Works with Claude Sonnet 4.5, Opus 4.5, and GPT-5.2 
-
+- **Node.js 20 or newer** (see `.nvmrc`)
+- **Python 3.10+ or `uv`** for the bundled MCP server setup that runs during `npm install`
+- At least one configured agent CLI:
+  - [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
+  - [Cursor CLI](https://docs.cursor.com/en/cli/overview)
+  - [Codex](https://developers.openai.com/codex)
+  - [OpenCode](https://opencode.ai)
+  - DeepSeek Harness (DSH) — experimental; set `DSH_CLI_PATH` if `dsh` is not on `PATH`
 
 ## Quick Start
 
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) v20 or higher
-- [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code) installed and configured, and/or
-- [Cursor CLI](https://docs.cursor.com/en/cli/overview) installed and configured, and/or
-- [Codex](https://developers.openai.com/codex) installed and configured
-
-### One-click Operation (Recommended)
-
-No installation required, direct operation:
-
 ```bash
-npx @siteboon/claude-code-ui
-```
-
-The server will start and be accessible at `http://localhost:3001` (or your configured PORT).
-
-**To restart**: Simply run the same `npx` command again after stopping the server
-### Global Installation (For Regular Use)
-
-For frequent use, install globally once:
-
-```bash
-npm install -g @siteboon/claude-code-ui
-```
-
-Then start with a simple command:
-
-```bash
-claude-code-ui
-```
-
-
-**To restart**: Stop with Ctrl+C and run `claude-code-ui` again.
-
-**To update**:
-```bash
-cloudcli update
-```
-
-### CLI Usage
-
-After global installation, you have access to both `claude-code-ui` and `cloudcli` commands:
-
-| Command / Option | Short | Description |
-|------------------|-------|-------------|
-| `cloudcli` or `claude-code-ui` | | Start the server (default) |
-| `cloudcli start` | | Start the server explicitly |
-| `cloudcli status` | | Show configuration and data locations |
-| `cloudcli update` | | Update to the latest version |
-| `cloudcli help` | | Show help information |
-| `cloudcli version` | | Show version information |
-| `--port <port>` | `-p` | Set server port (default: 3001) |
-| `--database-path <path>` | | Set custom database location |
-
-**Examples:**
-```bash
-cloudcli                          # Start with defaults
-cloudcli -p 8080              # Start on custom port
-cloudcli status                   # Show current configuration
-```
-
-### Run as Background Service (Recommended for Production)
-
-For production use, run Claude Code UI as a background service using PM2 (Process Manager 2):
-
-#### Install PM2
-
-```bash
-npm install -g pm2
-```
-
-#### Start as Background Service
-
-```bash
-# Start the server in background
-pm2 start claude-code-ui --name "claude-code-ui"
-
-# Or using the shorter alias
-pm2 start cloudcli --name "claude-code-ui"
-
-# Start on a custom port
-pm2 start cloudcli --name "claude-code-ui" -- --port 8080
-```
-
-
-#### Auto-Start on System Boot
-
-To make Claude Code UI start automatically when your system boots:
-
-```bash
-# Generate startup script for your platform
-pm2 startup
-
-# Save current process list
-pm2 save
-```
-
-
-### Local Development Installation
-
-1. **Clone the repository:**
-```bash
-git clone https://github.com/siteboon/claudecodeui.git
-cd claudecodeui
-```
-
-2. **Install dependencies:**
-```bash
+git clone https://github.com/danix800/ccui.git
+cd ccui
 npm install
-```
-
-3. **Configure environment:**
-```bash
 cp .env.example .env
-# Edit .env with your preferred settings
-```
-
-4. **Start the application:**
-```bash
-# Development mode (with hot reload)
 npm run dev
-
 ```
-The application will start at the port you specified in your .env
 
-5. **Open your browser:**
-   - Development: `http://localhost:3001`
+`npm run dev` starts the backend and the Vite dev server, picks free ports starting at 3000 (backend) and 5173 (frontend), and prints the URLs. For a production build served without Vite, run `npm start` (it builds the frontend first). Stop with `npm run dev:stop` or `npm run prod:stop`, and check status with `npm run dev:status`.
 
-## Security & Tools Configuration
+> [!WARNING]
+> This fork is not published on npm. Do not install it with `npx @siteboon/claude-code-ui`, `npm install -g @siteboon/claude-code-ui`, or update it with `cloudcli update` — those commands fetch the **upstream** package.
 
-**🔒 Important Notice**: All Claude Code tools are **disabled by default**. This prevents potentially harmful operations from running automatically.
+## Configuration
 
-### Enabling Tools
+Configuration is read from `.env` (copy `.env.example`). The server binds to `127.0.0.1` by default; set `HOST=0.0.0.0` only when you intend to expose it. `npm run dev` and `npm start` choose the first free port starting at 3000 and print the resulting URLs. See `.env.example` for the other settings (database path, logging, speech-to-text, agent CLI paths, etc.). The DSH provider additionally honors `DSH_CLI_PATH` and `DSH_DEFAULT_PROVIDER`.
 
-To use Claude Code's full functionality, you'll need to manually enable tools:
+## Security
 
-1. **Open Tools Settings** - Click the gear icon in the sidebar
-3. **Enable Selectively** - Turn on only the tools you need
-4. **Apply Settings** - Your preferences are saved locally
+- Tool access starts with an empty allowlist; enable only the tools you need in **Tools Settings**.
+- The HTTP server binds to `127.0.0.1` by default. Set `HOST=0.0.0.0` only if you understand the exposure and put authentication and a reverse proxy in front.
+- Public session share links are read-only, tokenised, expire after 7 days, and can be rotated or revoked; public pages are `noindex`. Still share only sessions you are comfortable making public.
+- DSH permission modes are mapped onto the DSH sandbox policy; verify the mapping for your environment before using bypass modes.
 
-<div align="center">
+## Core features carried over from upstream
 
-![Tools Settings Modal](public/screenshots/tools-modal.png)
-*Tools Settings interface - enable only what you need*
-
-</div>
-
-**Recommended approach**: Start with basic tools enabled and add more as needed. You can always adjust these settings later.
-
-## TaskMaster AI Integration *(Optional)*
-
-Claude Code UI supports **[TaskMaster AI](https://github.com/eyaltoledano/claude-task-master)** (aka claude-task-master) integration for advanced project management and AI-powered task planning.
-
-It provides
-- AI-powered task generation from PRDs (Product Requirements Documents)
-- Smart task breakdown and dependency management  
-- Visual task boards and progress tracking
-
-**Setup & Documentation**: Visit the [TaskMaster AI GitHub repository](https://github.com/eyaltoledano/claude-task-master) for installation instructions, configuration guides, and usage examples.
-After installing it you should be able to enable it from the Settings
-
-
-## Usage Guide
-
-### Core Features
-
-#### Project Management
-It automatically discovers Claude Code, Cursor or Codex sessions when available and groups them together into projects
-session counts
-- **Project Actions** - Rename, delete, and organize projects
-- **Smart Navigation** - Quick access to recent projects and sessions
-- **MCP support** - Add your own MCP servers through the UI 
-
-#### Chat Interface
-- **Use responsive chat or Claude Code/Cursor CLI/Codex CLI** - You can either use the adapted chat interface or use the shell button to connect to your selected CLI. 
-- **Real-time Communication** - Stream responses from your selected CLI (Claude Code/Cursor/Codex) with WebSocket connection
-- **Session Management** - Resume previous conversations or start fresh sessions
-- **Message History** - Complete conversation history with timestamps and metadata
-- **Multi-format Support** - Text, code blocks, and file references
-
-#### File Explorer & Editor
-- **Interactive File Tree** - Browse project structure with expand/collapse navigation
-- **Live File Editing** - Read, modify, and save files directly in the interface
-- **Syntax Highlighting** - Support for multiple programming languages
-- **File Operations** - Create, rename, delete files and directories
-
-#### Git Explorer
-
-
-#### TaskMaster AI Integration *(Optional)*
-- **Visual Task Board** - Kanban-style interface for managing development tasks
-- **PRD Parser** - Create Product Requirements Documents and parse them into structured tasks
-- **Progress Tracking** - Real-time status updates and completion tracking
-
-#### Session Management
-- **Session Persistence** - All conversations automatically saved
-- **Session Organization** - Group sessions by project and timestamp
-- **Session Actions** - Rename, delete, and export conversation history
-- **Cross-device Sync** - Access sessions from any device
-
-### Mobile App
-- **Responsive Design** - Optimized for all screen sizes
-- **Touch-friendly Interface** - Swipe gestures and touch navigation
-- **Mobile Navigation** - Bottom tab bar for easy thumb navigation
-- **Adaptive Layout** - Collapsible sidebar and smart content prioritization
-- **Add shortcut to Home Screen** - Add a shortcut to your home screen and the app will behave like a PWA
+- Multi-agent chat with streaming and tool/permission prompts
+- Shell terminal, file explorer/editor and Git integration
+- Session management and history
+- MCP server management in the UI
+- Optional TaskMaster AI integration
+- Responsive mobile/PWA experience
 
 ## Architecture
 
-### System Overview
+- **Frontend** — React 18, Vite, Tailwind CSS, CodeMirror (`src/`)
+- **Backend** — Node.js, Express, WebSocket, SQLite via `better-sqlite3` (`server/`, TypeScript)
+- **Agent providers** — `server/providers/{claude,cursor,codex,opencode,dsh}`
+- **MCP server** — Python (`mcp-server/`)
+- **Tests** — Jest + Vitest + Playwright, plus `nl-tests/`
 
+## Development
+
+```bash
+npm run check      # typecheck + lint + prettier check
+npm test           # backend (Jest) + frontend (Vitest)
+npm run e2e        # Playwright
 ```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Frontend      │    │   Backend       │    │  Agent     │
-│   (React/Vite)  │◄──►│ (Express/WS)    │◄──►│  Integration    │
-│                 │    │                 │    │                │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-```
 
-### Backend (Node.js + Express)
-- **Express Server** - RESTful API with static file serving
-- **WebSocket Server** - Communication for chats and project refresh
-- **Agent Integration (Claude Code / Cursor CLI / Codex)** - Process spawning and management
-- **File System API** - Exposing file browser for projects
-
-### Frontend (React + Vite)
-- **React 18** - Modern component architecture with hooks
-- **CodeMirror** - Advanced code editor with syntax highlighting
-
-
-
-
-
-### Contributing
-
-We welcome contributions! Please follow these guidelines:
-
-#### Getting Started
-1. **Fork** the repository
-2. **Clone** your fork: `git clone <your-fork-url>`
-3. **Install** dependencies: `npm install`
-4. **Create** a feature branch: `git checkout -b feature/amazing-feature`
-
-#### Development Process
-1. **Make your changes** following the existing code style
-2. **Test thoroughly** - ensure all features work correctly
-3. **Run quality checks**: `npm run lint && npm run format`
-4. **Commit** with descriptive messages following [Conventional Commits](https://conventionalcommits.org/)
-5. **Push** to your branch: `git push origin feature/amazing-feature`
-6. **Submit** a Pull Request with:
-   - Clear description of changes
-   - Screenshots for UI changes
-   - Test results if applicable
-
-#### What to Contribute
-- **Bug fixes** - Help us improve stability
-- **New features** - Enhance functionality (discuss in issues first)
-- **Documentation** - Improve guides and API docs
-- **UI/UX improvements** - Better user experience
-- **Performance optimizations** - Make it faster
-
-## Troubleshooting
-
-### Common Issues & Solutions
-
-
-#### "No Claude projects found"
-**Problem**: The UI shows no projects or empty project list
-**Solutions**:
-- Ensure [Claude Code](https://docs.anthropic.com/en/docs/claude-code) is properly installed
-- Run `claude` command in at least one project directory to initialize
-- Verify `~/.claude/projects/` directory exists and has proper permissions
-
-#### File Explorer Issues
-**Problem**: Files not loading, permission errors, empty directories
-**Solutions**:
-- Check project directory permissions (`ls -la` in terminal)
-- Verify the project path exists and is accessible
-- Review server console logs for detailed error messages
-- Ensure you're not trying to access system directories outside project scope
-
+See `AGENT.md` and `docs/` for the fork's development workflow and conventions.
 
 ## License
 
-GNU General Public License v3.0 - see [LICENSE](LICENSE) file for details.
+GNU General Public License v3.0 — see [LICENSE](LICENSE).
 
-This project is open source and free to use, modify, and distribute under the GPL v3 license.
+Claude Code UI / CloudCLI was originally developed by Siteboon AI B.V. and contributors at [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui). This fork is based on upstream v1.16.3 and keeps the same GPL-3.0 license. The `package.json` license metadata has been set to `GPL-3.0-only` to match the `LICENSE` file.
 
-## Acknowledgments
+Upstream versions since v1.27.1 are licensed under AGPL-3.0-or-later with additional terms (see upstream's LICENSE and NOTICE). This fork is based on the GPL-3.0 v1.16.3 snapshot; if you import newer upstream code, review and update the license accordingly.
 
-### Built With
-- **[Claude Code](https://docs.anthropic.com/en/docs/claude-code)** - Anthropic's official CLI
-- **[Cursor CLI](https://docs.cursor.com/en/cli/overview)** - Cursor's official CLI
-- **[Codex](https://developers.openai.com/codex)** - OpenAI Codex
-- **[React](https://react.dev/)** - User interface library
-- **[Vite](https://vitejs.dev/)** - Fast build tool and dev server
-- **[Tailwind CSS](https://tailwindcss.com/)** - Utility-first CSS framework
-- **[CodeMirror](https://codemirror.net/)** - Advanced code editor
-- **[TaskMaster AI](https://github.com/eyaltoledano/claude-task-master)** *(Optional)* - AI-powered project management and task planning
+## Credits
 
-## Support & Community
+- [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui) — original project
+- Claude Code, Cursor CLI, Codex, OpenCode and DeepSeek Harness — agent CLIs
+- React, Vite, Tailwind CSS, CodeMirror and TaskMaster AI — libraries and integrations
 
-### Stay Updated
-- **Star** this repository to show support
-- **Watch** for updates and new releases
-- **Follow** the project for announcements
+## Contributing & support
 
-### Sponsors
-- [Siteboon - AI powered website builder](https://siteboon.ai)
----
-
-<div align="center">
-  <strong>Made with care for the Claude Code, Cursor and Codex community.</strong>
-</div>
+This fork is maintained independently and does not track upstream. Issues and pull requests are welcome at [danix800/ccui](https://github.com/danix800/ccui). Please do not report fork-specific issues to the upstream project.

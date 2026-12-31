@@ -1,14 +1,74 @@
 <div align="center">
   <img src="public/logo.svg" alt="Claude Code UI" width="64" height="64">
-  <h1>Cloud CLI (又名 Claude Code UI)</h1>
+  <h1>Claude Code UI</h1>
+  <p>面向 <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a>、<a href="https://docs.cursor.com/en/cli/overview">Cursor CLI</a>、<a href="https://developers.openai.com/codex">Codex</a>、<a href="https://opencode.ai">OpenCode</a> 和 DeepSeek Harness (DSH) 的本地/远程 Web 界面。</p>
 </div>
 
+[English](./README.md) | [中文](./README.zh-CN.md)
 
-[Claude Code](https://docs.anthropic.com/en/docs/claude-code)、[Cursor CLI](https://docs.cursor.com/en/cli/overview) 和 [Codex](https://developers.openai.com/codex) 的桌面端和移动端界面。您可以在本地或远程使用它来查看 Claude Code、Cursor 或 Codex 中的活跃项目和会话,并从任何地方(移动端或桌面端)对它们进行修改。这为您提供了一个在任何地方都能正常使用的合适界面。
+> [!IMPORTANT]
+> **非官方 fork。** 本仓库（`ccui`）是 [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui)（CloudCLI / Claude Code UI）的独立 fork，基于上游 **v1.16.3** 快照（GPL-3.0）。此后仓库做了深度重写：后端改为 TypeScript，agent 执行抽象为 provider 层，数据库结构、API、UI 和测试基础设施都已与上游分道扬镳。Git 历史也已被**压缩并重建**，与上游没有任何共同提交。
+>
+> 它**不是**上游可以无缝替换的版本，也不会自动包含上游在 v1.16.3 之后新增的能力（例如 Electron 桌面端、插件系统、Browser Use 和 Antigravity provider 均不在此仓库）。如需官方项目，请前往 [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui)。
+>
+> 本 fork 与 Siteboon AI B.V. 无关，也未获其背书。
 
- [English](./README.md) | [中文](./README.zh-CN.md)
+## 新实现的亮点
+
+### Agent 与会话
+
+- **DeepSeek Harness（DSH）provider（PoC）** —— 在同一个聊天界面中使用 DSH：由 ACP 驱动的交互式会话、将 DSH 权限模式映射到其沙箱策略、发现历史 DSH 会话，以及大纲视图。
+- **五 provider 抽象** —— Claude Code、Cursor CLI、Codex、OpenCode 和 DSH 共用 `server/providers/` 下的会话与聊天层。
+- **会话大纲** —— 支持 Claude、OpenCode 和 DSH 会话。
+
+### 分享
+
+- **公开会话分享（MVP）** —— 可为会话生成只读公开链接。Token 为 128 位，链接 7 天后过期，可轮换或撤销；公开页面带 `noindex` 标记。
+
+### 分诊与自动化
+
+- **Conductor Hub、Triage Inbox 和 Scheduler** —— 收集卡住会话发出的信号，在 Inbox 中分诊，并可在界面中定时或自动化任务。Hub 和 Inbox 是独立页面（`/hub`、`/inbox`）。
+
+### 工作区
+
+- **浮动工作台** —— 可在聊天旁打开 Notebook、Canvas、Memory、Hub、Scheduler 和 Terminal 面板。
+- **聊天增强** —— turn review 卡片、书签和文本转语音（TTS）。
+
+### 知识与 agent 工具
+
+- **内置 Python MCP server**（`mcp-server/`） —— 向外部 agent 暴露会话、调度、知识、考古（archaeology）、代码情报、harness、笔记本和通知等工具。
+- **知识沉淀与整合、代码情报、archaeology** —— 用于保存和查询项目知识的内置工具。
+- **钉钉通知** —— 支持向钉钉发送通知。
+
+### 工程
+
+- **后端 TypeScript 重写** —— 基线的 JavaScript 后端已重写为 TypeScript；项目现有 2,075 个被追踪文件（基线 167 个），SQLite 表结构为 27 张表（基线 3 张）。
+- **测试基础设施** —— Jest（后端）、Vitest（前端）、Playwright E2E，以及 `nl-tests/` 中的自然语言 E2E 套件。
+- **更安全的默认值** —— HTTP 服务默认只监听 `127.0.0.1`，并统一使用结构化日志。
+- **开发 harness** —— 基于 worktree 的开发管理器、AI Master，以及由 feature list 驱动的 Generator/Evaluator/Validator 编排 harness（`server/harness`）。
+
+## 与上游的差异
+
+与上游 v1.16.3 快照对比：
+
+| | 上游 v1.16.3 | 本 fork |
+| --- | --- | --- |
+| Git 历史 | 上游提交历史 | 压缩并重建；无共同提交 |
+| 后端 | JavaScript | TypeScript 重写 |
+| Agent provider | Claude Code、Cursor CLI、Codex | 增加 OpenCode 和 DeepSeek Harness（PoC） |
+| SQLite 结构 | 3 张表 | 27 张表 |
+| 被追踪文件数 | 167 | 2,075 |
+| 新增能力 | — | 公开会话分享、Conductor Hub / Triage Inbox / Scheduler、会话大纲与浮动工作台、知识/MCP 工具等 |
+| 许可证 | GPL-3.0 | GPL-3.0（沿用同一份 `LICENSE`） |
+
+未包含更新版上游的以下能力：Electron 桌面端、插件系统、Browser Use、Antigravity provider，以及多语言 UI/README（本 fork 仅提供英文和简体中文）。Cursor CLI、Codex、MCP 和 TaskMaster AI 支持仍然保留。
+
+DSH provider 和公开会话分享等功能在上文标记为 PoC/MVP。
 
 ## 截图
+
+> [!NOTE]
+> 以下截图来自上游 v1.16.3 基线，尚未针对本 fork 重新截取；Hub、Inbox 和会话分享等新界面未包含在内。
 
 <div align="center">
 
@@ -18,354 +78,97 @@
 <h3>桌面视图</h3>
 <img src="public/screenshots/desktop-main.png" alt="Desktop Interface" width="400">
 <br>
-<em>显示项目概览和聊天界面的主界面</em>
+<em>聊天界面与项目概览</em>
 </td>
 <td align="center">
-<h3>移动端体验</h3>
+<h3>移动端</h3>
 <img src="public/screenshots/mobile-chat.png" alt="Mobile Interface" width="250">
 <br>
-<em>具有触摸导航的响应式移动设计</em>
-</td>
-</tr>
-<tr>
-<td align="center" colspan="2">
-<h3>CLI 选择</h3>
-<img src="public/screenshots/cli-selection.png" alt="CLI Selection" width="400">
-<br>
-<em>在 Claude Code、Cursor CLI 和 Codex 之间选择</em>
+<em>响应式移动端布局</em>
 </td>
 </tr>
 </table>
 
-
-
 </div>
 
-## 功能特性
+## 环境要求
 
-- **响应式设计** - 在桌面、平板和移动设备上无缝运行,您也可以在移动端使用 Claude Code、Cursor 或 Codex
-- **交互式聊天界面** - 内置聊天界面,与 Claude Code、Cursor 或 Codex 无缝通信
-- **集成 Shell 终端** - 通过内置 shell 功能直接访问 Claude Code、Cursor CLI 或 Codex
-- **文件浏览器** - 交互式文件树,支持语法高亮和实时编辑
-- **Git 浏览器** - 查看、暂存和提交您的更改。您还可以切换分支
-- **会话管理** - 恢复对话、管理多个会话并跟踪历史记录
-- **TaskMaster AI 集成** *(可选)* - 通过 AI 驱动的任务规划、PRD 解析和工作流自动化实现高级项目管理
-- **模型兼容性** - 适用于 Claude Sonnet 4.5、Opus 4.5 和 GPT-5.2
-
+- **Node.js 20 或更高版本**（参见 `.nvmrc`）
+- **Python 3.10+ 或 `uv`**（`npm install` 期间会运行内置 MCP server 的安装脚本）
+- 至少安装并配置一个 agent CLI：
+  - [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
+  - [Cursor CLI](https://docs.cursor.com/en/cli/overview)
+  - [Codex](https://developers.openai.com/codex)
+  - [OpenCode](https://opencode.ai)
+  - DeepSeek Harness (DSH) —— 实验性功能；如 `dsh` 不在 `PATH` 中，请设置 `DSH_CLI_PATH`
 
 ## 快速开始
 
-### 前置要求
-
-- [Node.js](https://nodejs.org/) v20 或更高版本
-- 已安装并配置 [Claude Code CLI](https://docs.anthropic.com/en/docs/claude-code),和/或
-- 已安装并配置 [Cursor CLI](https://docs.cursor.com/en/cli/overview),和/或
-- 已安装并配置 [Codex](https://developers.openai.com/codex)
-
-### 一键操作(推荐)
-
-无需安装,直接运行:
-
 ```bash
-npx @siteboon/claude-code-ui
-```
-
-服务器将启动并可通过 `http://localhost:3001`(或您配置的 PORT)访问。
-
-**重启**: 停止服务器后只需再次运行相同的 `npx` 命令
-
-### 全局安装(供常规使用)
-
-为了频繁使用,一次性全局安装:
-
-```bash
-npm install -g @siteboon/claude-code-ui
-```
-
-然后使用简单命令启动:
-
-```bash
-claude-code-ui
-```
-
-
-**重启**: 使用 Ctrl+C 停止,然后再次运行 `claude-code-ui`。
-
-**更新**:
-```bash
-cloudcli update
-```
-
-### CLI 使用方法
-
-全局安装后,您可以访问 `claude-code-ui` 和 `cloudcli` 命令:
-
-| 命令 / 选项 | 简写 | 描述 |
-|------------------|-------|-------------|
-| `cloudcli` 或 `claude-code-ui` | | 启动服务器(默认) |
-| `cloudcli start` | | 显式启动服务器 |
-| `cloudcli status` | | 显示配置和数据位置 |
-| `cloudcli update` | | 更新到最新版本 |
-| `cloudcli help` | | 显示帮助信息 |
-| `cloudcli version` | | 显示版本信息 |
-| `--port <port>` | `-p` | 设置服务器端口(默认: 3001) |
-| `--database-path <path>` | | 设置自定义数据库位置 |
-
-**示例:**
-```bash
-cloudcli                          # 使用默认设置启动
-cloudcli -p 8080              # 在自定义端口启动
-cloudcli status                   # 显示当前配置
-```
-
-### 作为后台服务运行(推荐用于生产环境)
-
-在生产环境中,使用 PM2(Process Manager 2)将 Claude Code UI 作为后台服务运行:
-
-#### 安装 PM2
-
-```bash
-npm install -g pm2
-```
-
-#### 作为后台服务启动
-
-```bash
-# 在后台启动服务器
-pm2 start claude-code-ui --name "claude-code-ui"
-
-# 或使用更短的别名
-pm2 start cloudcli --name "claude-code-ui"
-
-# 在自定义端口启动
-pm2 start cloudcli --name "claude-code-ui" -- --port 8080
-```
-
-
-#### 系统启动时自动启动
-
-要使 Claude Code UI 在系统启动时自动启动:
-
-```bash
-# 为您的平台生成启动脚本
-pm2 startup
-
-# 保存当前进程列表
-pm2 save
-```
-
-
-### 本地开发安装
-
-1. **克隆仓库:**
-```bash
-git clone https://github.com/siteboon/claudecodeui.git
-cd claudecodeui
-```
-
-2. **安装依赖:**
-```bash
+git clone https://github.com/danix800/ccui.git
+cd ccui
 npm install
-```
-
-3. **配置环境:**
-```bash
 cp .env.example .env
-# 使用您喜欢的设置编辑 .env
-```
-
-4. **启动应用程序:**
-```bash
-# 开发模式(支持热重载)
 npm run dev
-
 ```
-应用程序将在您在 .env 中指定的端口启动
 
-5. **打开浏览器:**
-   - 开发环境: `http://localhost:3001`
+`npm run dev` 会同时启动后端和 Vite 开发服务器，端口从 3000（后端）和 5173（前端）开始自动寻找可用端口并打印 URL。如需生产构建（不启动 Vite），运行 `npm start`（会先构建前端）。停止可用 `npm run dev:stop` 或 `npm run prod:stop`，查看状态用 `npm run dev:status`。
 
-## 安全与工具配置
+> [!WARNING]
+> 本 fork 没有发布到 npm。不要使用 `npx @siteboon/claude-code-ui`、`npm install -g @siteboon/claude-code-ui` 或 `cloudcli update` —— 这些命令安装/更新的都是**上游**包。
 
-**🔒 重要提示**: 所有 Claude Code 工具**默认禁用**。这可以防止潜在的有害操作自动运行。
+## 配置
 
-### 启用工具
+配置从 `.env` 读取（复制 `.env.example`）。服务默认只绑定 `127.0.0.1`；仅在确实需要对外暴露时才设置 `HOST=0.0.0.0`。`npm run dev` 和 `npm start` 会从 3000 开始寻找第一个可用端口并打印地址。其他配置项（数据库路径、日志、语音识别、agent CLI 路径等）见 `.env.example`。DSH provider 还支持 `DSH_CLI_PATH` 和 `DSH_DEFAULT_PROVIDER`。
 
-要使用 Claude Code 的完整功能,您需要手动启用工具:
+## 安全
 
-1. **打开工具设置** - 点击侧边栏中的齿轮图标
-3. **选择性启用** - 仅打开您需要的工具
-4. **应用设置** - 您的偏好设置将保存在本地
+- 工具白名单初始为空；请在 **Tools Settings** 中只启用需要的工具。
+- HTTP 服务默认绑定 `127.0.0.1`。只有在了解暴露风险、并在前面加好鉴权/反向代理后，才设置 `HOST=0.0.0.0`。
+- 公开会话分享链接为只读、使用 token 校验、7 天后过期，并可轮换或撤销；公开页面带 `noindex` 标记。请仅分享你愿意公开的会话。
+- DSH 权限模式会映射到 DSH 的沙箱策略；使用 bypass 模式前请确认映射符合你的环境。
 
-<div align="center">
+## 保留的上游核心功能
 
-![工具设置模态框](public/screenshots/tools-modal.png)
-*工具设置界面 - 仅启用您需要的内容*
-
-</div>
-
-**推荐方法**: 首先启用基本工具,然后根据需要添加更多。您可以随时调整这些设置。
-
-## TaskMaster AI 集成 *(可选)*
-
-Claude Code UI 支持 **[TaskMaster AI](https://github.com/eyaltoledano/claude-task-master)**(aka claude-task-master)集成,用于高级项目管理和 AI 驱动的任务规划。
-
-它提供
-- 从 PRD(产品需求文档)生成 AI 驱动的任务
-- 智能任务分解和依赖管理
-- 可视化任务板和进度跟踪
-
-**设置与文档**: 访问 [TaskMaster AI GitHub 仓库](https://github.com/eyaltoledano/claude-task-master)获取安装说明、配置指南和使用示例。
-安装后,您应该能够从设置中启用它
-
-
-## 使用指南
-
-### 核心功能
-
-#### 项目管理
-当可用时,它会自动发现 Claude Code、Cursor 或 Codex 会话并将它们分组到项目中
-- **项目操作** - 重命名、删除和组织项目
-- **智能导航** - 快速访问最近的项目和会话
-- **MCP 支持** - 通过 UI 添加您自己的 MCP 服务器
-
-#### 聊天界面
-- **使用响应式聊天或 Claude Code/Cursor CLI/Codex CLI** - 您可以使用自适应聊天界面或使用 shell 按钮连接到您选择的 CLI
-- **实时通信** - 通过 WebSocket 连接从您选择的 CLI(Claude Code/Cursor/Codex)流式传输响应
-- **会话管理** - 恢复之前的对话或启动新会话
-- **消息历史** - 带有时间戳和元数据的完整对话历史
-- **多格式支持** - 文本、代码块和文件引用
-
-#### 文件浏览器与编辑器
-- **交互式文件树** - 使用展开/折叠导航浏览项目结构
-- **实时文件编辑** - 直接在界面中读取、修改和保存文件
-- **语法高亮** - 支持多种编程语言
-- **文件操作** - 创建、重命名、删除文件和目录
-
-#### Git 浏览器
-
-
-#### TaskMaster AI 集成 *(可选)*
-- **可视化任务板** - 用于管理开发任务的看板风格界面
-- **PRD 解析器** - 创建产品需求文档并将其解析为结构化任务
-- **进度跟踪** - 实时状态更新和完成跟踪
-
-#### 会话管理
-- **会话持久化** - 所有对话自动保存
-- **会话组织** - 按项目和 timestamp 分组会话
-- **会话操作** - 重命名、删除和导出对话历史
-- **跨设备同步** - 从任何设备访问会话
-
-### 移动应用
-- **响应式设计** - 针对所有屏幕尺寸进行优化
-- **触摸友好界面** - 滑动手势和触摸导航
-- **移动导航** - 底部选项卡栏,方便拇指导航
-- **自适应布局** - 可折叠侧边栏和智能内容优先级
-- **添加到主屏幕快捷方式** - 添加快捷方式到主屏幕,应用程序将像 PWA 一样运行
+- 多 agent 聊天，支持流式输出和工具/权限提示
+- Shell 终端、文件浏览器/编辑器与 Git 集成
+- 会话管理与历史记录
+- 在 UI 中管理 MCP server
+- 可选的 TaskMaster AI 集成
+- 响应式移动端 / PWA 体验
 
 ## 架构
 
-### 系统概览
+- **前端** —— React 18、Vite、Tailwind CSS、CodeMirror（`src/`）
+- **后端** —— Node.js、Express、WebSocket、SQLite（`better-sqlite3`）（`server/`，TypeScript）
+- **Agent provider** —— `server/providers/{claude,cursor,codex,opencode,dsh}`
+- **MCP server** —— Python（`mcp-server/`）
+- **测试** —— Jest + Vitest + Playwright，以及 `nl-tests/`
 
+## 开发
+
+```bash
+npm run check      # 类型检查 + lint + prettier 检查
+npm test           # 后端（Jest）+ 前端（Vitest）
+npm run e2e        # Playwright
 ```
-┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Frontend      │    │   Backend       │    │  Agent     │
-│   (React/Vite)  │◄──►│ (Express/WS)    │◄──►│  Integration    │
-│                 │    │                 │    │                │
-└─────────────────┘    └─────────────────┘    └─────────────────┘
-```
 
-### 后端 (Node.js + Express)
-- **Express 服务器** - 具有静态文件服务的 RESTful API
-- **WebSocket 服务器** - 用于聊天和项目刷新的通信
-- **Agent 集成 (Claude Code / Cursor CLI / Codex)** - 进程生成和管理
-- **文件系统 API** - 为项目公开文件浏览器
-
-### 前端 (React + Vite)
-- **React 18** - 带有 hooks 的现代组件架构
-- **CodeMirror** - 具有语法高亮的高级代码编辑器
-
-
-
-
-### 贡献
-
-我们欢迎贡献!请遵循以下指南:
-
-#### 入门
-1. **Fork** 仓库
-2. **克隆** 您的 fork: `git clone <your-fork-url>`
-3. **安装** 依赖: `npm install`
-4. **创建** 特性分支: `git checkout -b feature/amazing-feature`
-
-#### 开发流程
-1. **进行更改**,遵循现有代码风格
-2. **彻底测试** - 确保所有功能正常工作
-3. **运行质量检查**: `npm run lint && npm run format`
-4. **提交**,遵循 [Conventional Commits](https://conventionalcommits.org/)的描述性消息
-5. **推送** 到您的分支: `git push origin feature/amazing-feature`
-6. **提交** 拉取请求,包括:
-   - 更改的清晰描述
-   - UI 更改的截图
-   - 适用时的测试结果
-
-#### 贡献内容
-- **错误修复** - 帮助我们提高稳定性
-- **新功能** - 增强功能(先在 issue 中讨论)
-- **文档** - 改进指南和 API 文档
-- **UI/UX 改进** - 更好的用户体验
-- **性能优化** - 让它更快
-
-## 故障排除
-
-### 常见问题与解决方案
-
-
-#### "未找到 Claude 项目"
-**问题**: UI 显示没有项目或项目列表为空
-**解决方案**:
-- 确保已正确安装 [Claude Code](https://docs.anthropic.com/en/docs/claude-code)
-- 至少在一个项目目录中运行 `claude` 命令以进行初始化
-- 验证 `~/.claude/projects/` 目录存在并具有适当的权限
-
-#### 文件浏览器问题
-**问题**: 文件无法加载、权限错误、空目录
-**解决方案**:
-- 检查项目目录权限(在终端中使用 `ls -la`)
-- 验证项目路径存在且可访问
-- 查看服务器控制台日志以获取详细错误消息
-- 确保您未尝试访问项目范围之外的系统目录
-
+开发流程与约定见 `AGENT.md` 和 `docs/`。
 
 ## 许可证
 
-GNU General Public License v3.0 - 详见 [LICENSE](LICENSE) 文件。
+GNU General Public License v3.0 —— 详见 [LICENSE](LICENSE)。
 
-本项目是开源的,在 GPL v3 许可下可自由使用、修改和分发。
+Claude Code UI / CloudCLI 最初由 Siteboon AI B.V. 及其贡献者在 [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui) 开发。本 fork 基于上游 v1.16.3，沿用相同的 GPL-3.0 许可证。`package.json` 中的 license 已修正为 `GPL-3.0-only`，与 `LICENSE` 文件保持一致。
+
+上游自 v1.27.1 起已改为 AGPL-3.0-or-later 并附带额外条款（见上游 LICENSE 和 NOTICE）。本 fork 基于 GPL-3.0 的 v1.16.3 快照；如果引入更新的上游代码，请重新审查并更新许可证。
 
 ## 致谢
 
-### 构建工具
-- **[Claude Code](https://docs.anthropic.com/en/docs/claude-code)** - Anthropic 的官方 CLI
-- **[Cursor CLI](https://docs.cursor.com/en/cli/overview)** - Cursor 的官方 CLI
-- **[Codex](https://developers.openai.com/codex)** - OpenAI Codex
-- **[React](https://react.dev/)** - 用户界面库
-- **[Vite](https://vitejs.dev/)** - 快速构建工具和开发服务器
-- **[Tailwind CSS](https://tailwindcss.com/)** - 实用优先的 CSS 框架
-- **[CodeMirror](https://codemirror.net/)** - 高级代码编辑器
-- **[TaskMaster AI](https://github.com/eyaltoledano/claude-task-master)** *(可选)* - AI 驱动的项目管理和任务规划
+- [siteboon/claudecodeui](https://github.com/siteboon/claudecodeui) —— 原项目
+- Claude Code、Cursor CLI、Codex、OpenCode、DeepSeek Harness —— agent CLI
+- React、Vite、Tailwind CSS、CodeMirror、TaskMaster AI —— 库与集成
 
-## 支持与社区
+## 贡献与支持
 
-### 保持更新
-- **Star** 此仓库以表示支持
-- **Watch** 以获取更新和新版本
-- **Follow** 项目以获取公告
-
-### 赞助商
-- [Siteboon - AI powered website builder](https://siteboon.ai)
----
-
-<div align="center">
-  <strong>为 Claude Code、Cursor 和 Codex 社区精心打造。</strong>
-</div>
+本 fork 独立维护，不跟踪上游。欢迎在 [danix800/ccui](https://github.com/danix800/ccui) 提交 issue 或 PR。请勿将本 fork 特有的问题反馈给上游项目。
