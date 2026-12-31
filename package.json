@@ -1,7 +1,7 @@
 {
-  "name": "@siteboon/claude-code-ui",
+  "name": "ccui",
   "version": "1.16.3",
-  "description": "A web-based UI for Claude Code CLI",
+  "description": "A web-based UI for Claude Code, Cursor CLI, Codex, OpenCode and DeepSeek Harness (ccui fork of Claude Code UI)",
   "type": "module",
   "main": "server/index.ts",
   "bin": {
@@ -14,13 +14,13 @@
     "dist/",
     "README.md"
   ],
-  "homepage": "https://cloudcli.ai",
+  "homepage": "https://github.com/danix800/ccui#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/siteboon/claudecodeui.git"
+    "url": "git+https://github.com/danix800/ccui.git"
   },
   "bugs": {
-    "url": "https://github.com/siteboon/claudecodeui/issues"
+    "url": "https://github.com/danix800/ccui/issues"
   },
   "scripts": {
     "dev": "node scripts/dev-manager.js start",
@@ -71,14 +71,19 @@
     "prepare": "husky || true"
   },
   "keywords": [
-    "claude coode",
+    "ccui",
+    "claude-code-ui",
+    "claude-code",
+    "cursor-cli",
+    "codex",
+    "opencode",
+    "deepseek-harness",
     "ai",
-    "anthropic",
     "ui",
     "mobile"
   ],
   "author": "Claude Code UI Contributors",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "^0.2.72",
     "@anthropic-ai/sdk": "^0.81.0",
